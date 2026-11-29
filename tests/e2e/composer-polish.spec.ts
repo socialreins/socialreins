@@ -56,10 +56,15 @@ for (const size of [{ width: 1280, height: 720 }, { width: 390, height: 700 }])
     // The last field of the form: LinkedIn takes a first comment.
     const last = page.getByLabel("First comment", { exact: true });
     await expect(last).toBeVisible();
-    const scrollTo = (end: boolean) =>
-      page.locator("#main").evaluate((el, end) => {
-        for (let n: Element | null = el; n; n = n.parentElement) n.scrollTop = end ? n.scrollHeight : 0;
-      }, end);
+    // Scrolling is the engine's own here: writing scrollTop on the ancestors scrolls nothing in WebKit's Linux build,
+    // and the sticky bar's geometry is what this test is about, not how the scroll got there.
+    const scrollTo = async (end: boolean) => {
+      if (end) return last.scrollIntoViewIfNeeded();
+      await page.evaluate(() => {
+        window.scrollTo(0, 0);
+        document.scrollingElement?.scrollTo(0, 0);
+      });
+    };
     const bar = page.getByRole("button", { name: "Save draft" }).locator("xpath=ancestor::div[contains(@class,'sticky')][1]");
     // How far the field's lower edge is under the bar's upper edge: above zero, the bar covers it (or it is further down).
     const under = async () => {
