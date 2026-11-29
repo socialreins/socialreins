@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 test.use({ timezoneId: "Europe/Berlin" });
@@ -160,10 +161,10 @@ test("the permission control records an answer and only granted ones offer Post 
 
   // The filter says what each answer holds.
   await expect(cards).toHaveCount(2);
-  await page.getByRole("button", { name: "Declined" }).click();
+  await page.getByRole("button", { name: "Declined", exact: true }).click();
   await expect(cards).toHaveCount(1);
   await expect(cards.first()).toContainText("Thanks @acme");
-  await page.getByRole("button", { name: "Not asked" }).click();
+  await page.getByRole("button", { name: "Not asked", exact: true }).click();
   await expect(page.getByText("No testimonial is waiting for an answer.")).toBeVisible();
   await page.getByRole("button", { name: "All", exact: true }).click();
   await expect(cards).toHaveCount(2);
@@ -190,5 +191,66 @@ test("an empty Testimonials page says where one comes from", async ({ page }) =>
   await page.goto("/testimonials");
   await expect(page.getByText("No testimonials yet")).toBeVisible();
   await expect(page.getByRole("link", { name: "Open Comments" })).toHaveAttribute("href", "/t/acme22/comments");
+  // The empty page says the permission rule too, in the page's own words.
+  await expect(page.locator("p.hint").filter({ hasText: "Only use a testimonial in your own posts once its person has said yes." })).toHaveCount(1);
   await expect(list(page)).toHaveCount(0);
+});
+
+test("the export downloads the granted ones by default, and the whole filter only when asked", async ({ page }) => {
+  const b = await brain(page, [
+    testimonial("t1", { permission: "granted" }),
+    testimonial("t2", { inbox_item_id: "m1", text: 'Great, "really"\nthanks', permission: "not_asked" }),
+    testimonial("t3", { inbox_item_id: "c2", text: "Refund denied", permission: "declined" }),
+  ]);
+  await page.goto("/testimonials");
+  const header = "quote,author_name,author_handle,platform,source_url,permission,note,created_at";
+
+  // The default file: granted only, though the page shows all three.
+  const first = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export granted to CSV" }).click();
+  const file = await first;
+  expect(file.suggestedFilename()).toBe("testimonials-granted.csv");
+  expect(readFileSync((await file.path())!, "utf8")).toBe(
+    `${header}\r\nBest shop I know,Fan Test,fan.test,bluesky,https://example.test/c1,granted,,2026-11-28T10:00:00Z\r\n`,
+  );
+
+  // The asked-for file: every row the filter shows, its name saying so.
+  const second = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export shown to CSV, including not-asked and declined" }).click();
+  const whole = await second;
+  expect(whole.suggestedFilename()).toBe("testimonials-including-not-asked-and-declined.csv");
+  const rows = readFileSync((await whole.path())!, "utf8").trimEnd().split("\r\n");
+  expect(rows).toHaveLength(4);
+  expect(rows[0]).toBe(header);
+  // A comma, a newline and a double quote survive as one quoted cell.
+  expect(rows[2]).toBe('"Great, ""really""\nthanks",Fan Test,fan.test,bluesky,https://example.test/c1,not_asked,,2026-11-28T10:00:00Z');
+  expect(rows[3]).toContain("Refund denied");
+
+  // A filter narrows both files.
+  await page.getByRole("button", { name: "Not asked", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Export granted to CSV" })).toBeDisabled();
+  const third = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export shown to CSV, including not-asked and declined" }).click();
+  const narrowed = readFileSync((await (await third).path())!, "utf8").trimEnd().split("\r\n");
+  expect(narrowed).toHaveLength(2);
+  expect(narrowed[1]).toContain("Great, ");
+  expect(b.patched).toEqual([]);
+});
+
+test("a granted testimonial copies a paragraph for a newsletter", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await brain(page, [
+    testimonial("t1", { permission: "granted" }),
+    testimonial("t2", { inbox_item_id: "m1", text: "Thanks @acme", permission: "declined" }),
+  ]);
+  await page.goto("/testimonials");
+  const cards = page.locator('ul[aria-label="Testimonials"] > li');
+  await expect(cards.first().getByRole("button", { name: "Copy for newsletter" })).toBeVisible();
+  await expect(cards.nth(1).getByRole("button", { name: "Copy for newsletter" })).toHaveCount(0);
+
+  await cards.first().getByRole("button", { name: "Copy for newsletter" }).click();
+  await expect(page.getByText("Newsletter paragraph copied.")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    'Fan Test (@fan.test) on Bluesky said it: "Best shop I know"',
+  );
 });
