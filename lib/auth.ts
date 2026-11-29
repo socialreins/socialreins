@@ -252,6 +252,7 @@ export const codes = [
   "slug_changed_too_often",
   "invalid_contact",
   "invalid_assignee",
+  "invalid_task",
   "invalid_broadcast",
   "already_started",
   "still_sending",

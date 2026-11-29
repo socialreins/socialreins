@@ -171,6 +171,13 @@ async function brain(page: Page) {
     if (/\/v1\/contacts$/.test(p)) return r.fulfill({ json: { items: [], next_cursor: null } });
     if (/\/v1\/views$/.test(p)) return r.fulfill({ json: [] });
     if (/\/v1\/testimonials$/.test(p)) return r.fulfill({ json: { items: [testimonial("t1"), testimonial("t2", { permission: "not_asked", text: "Good value." })], next_cursor: null } });
+    if (/\/v1\/tasks(\?.*)?$/.test(p)) {
+      const overdue = new Date(Date.now() - 86_400_000).toISOString();
+      return r.fulfill({ json: { items: [{ id: "k1", title: "Answer the refund question", notes: "Ask Sam first.", status: "open", assignee_id: "u-max", due_at: overdue, inbox_item_id: "c1", post_id: null, created_by: "u-me", created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-01T10:00:00Z", completed_at: null }], next_cursor: null } });
+    }
+    if (/\/v1\/tasks(\?.*)?$/.test(p)) {
+      return r.fulfill({ json: { items: [{ id: "k1", title: "Answer the refund question", notes: "Ask Sam first.", status: "open", assignee_id: "u-max", due_at: new Date(Date.now() - 86_400_000).toISOString(), inbox_item_id: "c1", post_id: null, created_by: "u-me", created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-01T10:00:00Z", completed_at: null }], next_cursor: null } });
+    }
     if (/\/v1\/automations\/[^/]+\/misses$/.test(p)) return r.fulfill({ json: { misses: [] } });
     if (/\/v1\/automations\/[^/]+\/runs(\?.*)?$/.test(p)) return r.fulfill({ json: { runs: [], next_cursor: null } });
     if (/\/v1\/automations\/[^/]+$/.test(p)) return r.fulfill({ json: automation("a1", { runs: { sent: 12, skipped: 3, failed: 1, waiting: 0, count: 16, last_at: "2026-10-29T10:00:00Z" } }) });
@@ -269,6 +276,7 @@ const pages: { name: string; url: string; ready: (page: Page) => Promise<void> }
   { name: "Inbox", url: "/inbox", ready: async (page) => expect(page.getByRole("heading", { name: "Inbox", level: 1 })).toBeVisible() },
   { name: "Inbox item", url: "/inbox/all?item=c1", ready: async (page) => expect(page.getByRole("region", { name: "Item" })).toBeVisible() },
   { name: "Testimonials", url: "/testimonials", ready: async (page) => expect(page.getByRole("heading", { name: "Testimonials", level: 1 })).toBeVisible() },
+  { name: "Tasks", url: "/tasks", ready: async (page) => expect(page.getByText("Answer the refund question", { exact: true })).toBeVisible() },
   { name: "Automations", url: "/automations", ready: async (page) => expect(page.getByRole("heading", { name: "Automations", level: 1 })).toBeVisible() },
   { name: "Automation detail", url: "/automations/a1", ready: async (page) => expect(page.getByRole("heading", { name: "Price to DM" })).toBeVisible() },
   { name: "Accounts", url: "/connections", ready: async (page) => expect(page.getByRole("heading", { name: "Accounts", level: 1 })).toBeVisible() },
