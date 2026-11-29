@@ -93,7 +93,7 @@ test("Continue with Google shows only when brain offers it, and starts at brain"
   await expect(page.getByRole("link", { name: "Continue with Google" })).toHaveCount(0);
 });
 
-test("Continue with Google stays hidden when brain can't say", async ({ page }) => {
+test("Continue with Google stays hidden when brain can't say", { tag: "@cross-browser" }, async ({ page }) => {
   await page.route("**/auth/providers", (route) => route.fulfill({ status: 500 }));
   await page.goto("/login");
   await expect(page.getByRole("link", { name: "Login with Email" })).toBeVisible();
@@ -116,14 +116,14 @@ test("sign up shows a Google sign-up brain put on the waitlist as a status, then
   await expect(page.locator(".waitlist-error")).toHaveCount(0);
 });
 
-test("login explains Google and closed sign-up errors", async ({ page }) => {
+test("login explains Google and closed sign-up errors", { tag: "@cross-browser" }, async ({ page }) => {
   await page.goto("/login?error=google_failed");
   await expect(page.getByRole("alert").filter({ hasText: "Google sign-in didn't finish" })).toBeVisible();
   await page.goto("/login?error=registration_disabled");
   await expect(page.getByRole("alert").filter({ hasText: "New accounts are closed on this server" })).toBeVisible();
 });
 
-test("only sign up shows the terms, and neither page has a password field", async ({ page }) => {
+test("only sign up shows the terms, and neither page has a password field", { tag: "@cross-browser" }, async ({ page }) => {
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
   await expect(page.locator('input[type="password"]')).toHaveCount(0);
@@ -138,7 +138,7 @@ test("only sign up shows the terms, and neither page has a password field", asyn
   await expect(page.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
 });
 
-test("login passes a safe next path to Google and drops an unsafe one", async ({ page }) => {
+test("login passes a safe next path to Google and drops an unsafe one", { tag: "@cross-browser" }, async ({ page }) => {
   await page.route("**/auth/providers", (route) => route.fulfill({ json: { google: true } }));
   await page.goto("/login?next=%2Finvitations%2Fabc");
   await expect(page.getByRole("link", { name: "Continue with Google" })).toHaveAttribute("href", /\/auth\/google\/start\?next=%2Finvitations%2Fabc&mode=login$/);

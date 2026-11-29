@@ -199,7 +199,7 @@ test("lists the comments and mentions of every network, newest first, with the n
   await expect(page.getByTestId("comments-count")).toContainText("5");
 });
 
-test("filters by set (several), network, account and replies, all in the address, and the count follows", async ({ page }) => {
+test("filters by set (several), network, account and replies, all in the address, and the count follows", { tag: "@cross-browser" }, async ({ page }) => {
   const b = await brain(page);
   await page.goto("/comments");
   await expect(list(page)).toHaveCount(5);

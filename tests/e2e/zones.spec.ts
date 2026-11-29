@@ -30,7 +30,7 @@ async function brain(page: Page, posts: unknown[], current: string) {
 
 const cell = (page: Page, day: number) => page.getByRole("table", { name: "Posts in November 2026" }).locator("td", { has: page.locator("p", { hasText: new RegExp(`^${day}$`) }) });
 
-test("each post sits on the day and time of its own set's zone, tagged and explained", async ({ page }) => {
+test("each post sits on the day and time of its own set's zone, tagged and explained", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(
     page,
     [

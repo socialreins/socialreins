@@ -6,7 +6,7 @@ const C = ({ children }: { children: ReactNode }) => (
   <code className="rounded bg-ink/5 px-1 py-0.5 font-mono text-[0.9em] [overflow-wrap:anywhere]">{children}</code>
 );
 
-// The bodies of the six guides. One component per article, so the page files stay as small as the compare pages.
+// The bodies of the ten guides. One component per article, so the page files stay as small as the compare pages.
 // Every article links to at least two product pages and to another guide; the frame adds two more at the end.
 
 export function ScheduleSeveral() {
@@ -855,6 +855,635 @@ export function PostingCadence() {
         cut to the primary network and the one post that matters, rather than posting nothing everywhere. A smaller
         cadence you keep for a quarter beats a large one you abandon in three weeks. That is the only rule in this
         guide we would defend without asking about your accounts.
+      </p>
+    </>
+  );
+}
+
+export function SlashingTime() {
+  return (
+    <>
+      <p>
+        Running a dozen accounts with two people is not a scheduling problem in the abstract. It is a pile of small
+        repeated jobs: opening each network, pasting the same paragraph, choosing a time, checking that a link still
+        opens, and answering the person who replied. Removing those jobs is most of the work of running more accounts
+        without hiring, and the rest is knowing where a network will still ask for a person.
+      </p>
+
+      <h2>One post, several accounts</h2>
+      <p>
+        Accounts are grouped into a set, such as one brand or one client. The set picked in the top bar decides what
+        Posts, the calendar, the queue and Analytics show, so a person can move between clients without opening a second
+        tool. A post sent to several accounts stays one post: Posts lists it once, the calendar draws it once, analytics
+        counts it once, and <strong>Take down all</strong> removes it from every network in one step. TikTok is the
+        exception: it has no delete through another app, so that copy is deleted in the TikTok app.
+      </p>
+      <p>
+        Choose the accounts under <strong>Post to</strong>. With two or more ticked, each network gets its own tab. Write
+        the base text and add the media once, then open a tab for the networks that need something different: a shorter
+        caption for Bluesky or X, a first comment on Facebook, Instagram, LinkedIn or YouTube, a thread on Bluesky,
+        Threads or X, a carousel on Instagram, or a different image entirely. Changing one tab leaves the others alone.
+        The{" "}
+        <Link href="/post-types" className={link}>
+          post types page
+        </Link>{" "}
+        is the full table of what each network accepts.
+      </p>
+
+      <h2>The work that disappears</h2>
+      <p>
+        The queue removes the most clicks. Set weekly time slots for a set, and a new post takes the next free one
+        instead of asking for a date and a time. The calendar shows the month, and a scheduled post can be dragged to
+        another day or moved with its own date picker. Duplicate copies a post with its text, media and network settings.
+        The Library keeps media links, saved captions and hashtag groups, so a good caption is reused rather than
+        rewritten from memory.
+      </p>
+      <p>
+        Two features remove whole batches of typing. Bulk upload takes a CSV file and schedules many posts at once, with
+        two exceptions: TikTok needs a person for every post, and a Pinterest pin needs a board on the account. An RSS
+        or Atom feed turns each new item into a draft, a queued post or a published post, which suits a blog that already
+        publishes. Recurring posts repeat a post daily, weekly or monthly, forever or until a date you set, and TikTok is
+        the one network left out.
+      </p>
+      <p>
+        Both of those last two are for material that already exists. A feed does not write a post, and a repeat does not
+        make an old post new. They move work that is already done, which is exactly the work worth moving.
+      </p>
+
+      <h2>Where a network sets the pace</h2>
+      <p>Four networks decide the shape of a cross-posted week, and none of them can be argued with:</p>
+      <ul>
+        <li>
+          <strong>TikTok</strong> asks a person to confirm each post and its privacy and disclosure choices. It is not
+          posted from a CSV file, it cannot repeat, and it is not offered for feeds. Until TikTok finishes its review of
+          SocialReins, TikTok also lets posts go out only as private, and only from a private account.
+        </li>
+        <li>
+          <strong>Instagram</strong> needs at least one photo or video. There is no text-only Instagram post, however
+          short the caption.
+        </li>
+        <li>
+          <strong>YouTube</strong> is always one video. The first line of the text is the title, which has to fit in 100
+          characters, and the description after it holds up to 5,000 bytes. YouTube refuses the characters &lt; and
+          &gt;, and a custom thumbnail needs a verified channel.
+        </li>
+        <li>
+          <strong>Pinterest</strong> needs a board. Set a default board on the account, or pick one on the pin. A pin is
+          one to five images or one video, and until Pinterest approves the app behind your install, its pins are
+          visible only to you.
+        </li>
+      </ul>
+      <p>
+        Those are not bugs to route around. They are why the per-network tab exists, and why a post written for the
+        smallest surface usually takes less time than a post written for the largest and then cut down. The{" "}
+        <Link href="/instagram" className={link}>
+          Instagram page
+        </Link>{" "}
+        and the{" "}
+        <Link href="/socials" className={link}>
+          publishing page
+        </Link>{" "}
+        list the rest of the formats.
+      </p>
+      <p>
+        One more habit saves time on a busy week: check the result, not the schedule. A scheduled post is a promise to
+        try, and each account answers on its own. When one account fails, the post&apos;s page shows the account, the
+        reason and the retry, while the other accounts keep their state. A short look at Home in the morning groups the
+        failures by network and reason, so the same missing file is fixed once rather than three times.
+      </p>
+
+      <h2>Approvals without a meeting</h2>
+      <p>
+        When the team requires approval, a member&apos;s scheduled post is held until an owner or admin approves it, or
+        requests changes with a note of up to 500 characters. Posts by owners and admins are not held. The point is that
+        the review happens in the queue rather than in a chat thread: the reviewer opens the waiting post, reads it once,
+        and decides. Home lists the waiting posts for owners and admins, and the calendar marks a waiting post with a
+        hollow dot, so the review has a place to start.
+      </p>
+      <p>
+        This is the one step that adds time on purpose. It is still cheaper than a meeting, and it is covered in more
+        detail in{" "}
+        <Link href="/guides/social-media-approval-workflow" className={link}>
+          the approvals guide
+        </Link>
+        .
+      </p>
+
+      <h2>A week that fits a small team</h2>
+      <p>
+        This part is our opinion, drawn from running small accounts rather than from a study. Name one writer and one
+        reviewer for the week. The writer fills the queue in one block on Monday, with each network tab finished rather
+        than left as a copy of the base text. The reviewer clears the queue in one pass the same day. One person owns the
+        inbox, and a short look on Friday asks which post earned a reply and which format did not. That is one writing
+        block and one review window, not a daily meeting.
+      </p>
+      <p>
+        The queue is what makes that shape survive a bad week. A full queue can run while someone is away, and a quiet
+        week is easier to plan than a missed one. The{" "}
+        <Link href="/guides/posting-cadence-small-team" className={link}>
+          cadence guide
+        </Link>{" "}
+        goes further into how many posts to plan, and it labels its opinions as opinions.
+      </p>
+
+      <h2>What the app cannot show you</h2>
+      <p>
+        Post analytics reads likes and comments on Bluesky, Facebook, Instagram and YouTube, shares on Bluesky and
+        Facebook, and views on YouTube. There are no reach, audience or follower reports. A plan to save time therefore
+        cannot be justified with reach numbers inside the app. Use the replies, the comments and the posts that started
+        a conversation, and keep a separate record if reach matters to your team.
+      </p>
+      <p>
+        The{" "}
+        <Link href="/features" className={link}>
+          features page
+        </Link>{" "}
+        lists what is in each part of the product, and the{" "}
+        <Link href="/pricing" className={link}>
+          pricing page
+        </Link>{" "}
+        says which cloud plan holds what. Scheduling, sets, per-network captions and taking a post down are in the free
+        self-hosted version, so the basics of running many accounts do not depend on a plan decision.
+      </p>
+      <p>
+        The honest summary: a small team can run many accounts because the post, the queue and the calendar are shared
+        work. It cannot run them without reading what comes back, and it cannot skip the few places where a network asks
+        a person to confirm. Plan for those, and the rest is repetition the tool takes.
+      </p>
+    </>
+  );
+}
+
+export function MetaLimits() {
+  return (
+    <>
+      <p>
+        Facebook and Instagram arrive together: one connect brings in your Pages and the Instagram accounts linked to
+        them. They do not publish the same post, though, and the differences are where most failed scheduled posts come
+        from. This guide lists what each surface accepts and what the app refuses before a request is made.
+      </p>
+
+      <h2>Two surfaces, two sets of numbers</h2>
+      <p>
+        A Facebook post in SocialReins goes to a Page, never a personal profile. An Instagram post goes to a business or
+        creator account. The limits below are the ones the app enforces. They mirror the checks in the code that
+        publishes, so a post that breaks one is stopped with a named reason instead of a network error after the fact.
+      </p>
+      <ul>
+        <li>
+          <strong>Facebook:</strong> 63,206 characters of text, up to 10 images, one video posted as a Reel, and a first
+          comment of up to 8,000 characters.
+        </li>
+        <li>
+          <strong>Instagram:</strong> a caption of up to 2,200 characters, a first comment of up to 2,200 characters, and
+          either one photo, one Reel or a carousel of 2 to 20 slides. No text-only post.
+        </li>
+      </ul>
+      <p>
+        The character counts are not the same kind of count everywhere. Instagram counts Unicode code points, so an
+        accented letter is one character and most emoji are one, though a combined emoji can count as several. X is the
+        exception that counts some characters twice, but that is a different guide.
+      </p>
+      <p>
+        The large numbers are ceilings, not targets. A Page that uses a tenth of the Facebook limit in one post is
+        still a long post. Instagram&apos;s 2,200 is the number to write to, since a caption is read on a phone with the
+        first two lines doing most of the work.
+      </p>
+
+      <h2>What media each surface takes</h2>
+      <p>
+        <strong>Facebook</strong> takes up to 10 JPEG, PNG or GIF images. One MP4 or MOV video goes out as a Reel, with a
+        cover image in JPEG or PNG, and photos and videos cannot be mixed in one post. Facebook Stories are not offered
+        yet.
+      </p>
+      <p>
+        <strong>Instagram</strong> takes one JPEG, PNG or WebP photo, and PNG and WebP are turned into JPEG for you. One
+        MP4 or MOV video goes out as a Reel. A carousel holds 2 to 20 photos, and a Motion Carousel holds 2 to 20 slides
+        where any slide can be a video, so photos and videos can be mixed in a carousel even though they cannot be
+        mixed in a single post. A video on its own is a Reel, not a carousel.
+      </p>
+      <p>
+        Two Instagram rules are worth planning around. Instagram crops every slide to the shape of the first one, so make
+        the first slide the shape you want the rest to follow. And a carousel counts as one post toward Instagram&apos;s
+        daily limit.
+      </p>
+      <p>
+        A text-only Instagram post is refused with <strong>media required</strong>, because Instagram has no text-only
+        format. The same refusal covers YouTube, TikTok and Pinterest, for the same reason: each needs a file to show.
+        The{" "}
+        <Link href="/instagram" className={link}>
+          Instagram page
+        </Link>{" "}
+        and the{" "}
+        <Link href="/facebook" className={link}>
+          Facebook page
+        </Link>{" "}
+        hold the full table, including the formats this guide skips.
+      </p>
+
+      <h2>Covers, comments and the small rules</h2>
+      <p>
+        A cover image is offered on Facebook, Instagram and YouTube, and only when the post holds exactly one video. It
+        has to be a public https link. Facebook and YouTube take a JPEG or PNG, and Instagram takes a JPEG, PNG or WebP
+        and turns it into a JPEG. A cover on a post with several files, a cover on another network, or a cover that is
+        not an image link is refused with its own reason.
+      </p>
+      <p>
+        A first comment exists on Facebook, Instagram, LinkedIn and YouTube only, and the app refuses one anywhere else.
+        That is not a setting the team can change: Bluesky, Threads, X, TikTok and Pinterest have no first comment in
+        the app. A first comment is a good place for a link, because the post itself can then stay free of a link. Meta
+        does not publish a first-comment limit in its API documentation, so the app&apos;s figures are a guard rail
+        rather than a promise from Meta.
+      </p>
+
+      <h2>What the app refuses, and why</h2>
+      <p>Most refusals fall into a short list, and each one names what to change:</p>
+      <ul>
+        <li>
+          <strong>No media where a network needs it:</strong> Instagram, YouTube, TikTok and Pinterest all refuse a post
+          without a file.
+        </li>
+        <li>
+          <strong>Too many files:</strong> more than 10 on Facebook, or more than 20 on Instagram.
+        </li>
+        <li>
+          <strong>A file type the network does not take:</strong> an AVI video or a BMP image, for example.
+        </li>
+        <li>
+          <strong>Mixed media where the network takes one kind:</strong> a video with photos on Facebook, or a PDF with
+          images on LinkedIn.
+        </li>
+        <li>
+          <strong>A first comment that is too long, or on a network without one.</strong>
+        </li>
+        <li>
+          <strong>A cover that is not one video, not a supported type, or not a public link.</strong>
+        </li>
+        <li>
+          <strong>Text over the limit, or an empty post.</strong>
+        </li>
+      </ul>
+      <p>
+        The editor gives a hint from a link&apos;s file extension, but the app reads the first bytes of every file when
+        the post is saved, so a link ending in .jpg that is not an image is still refused. The network stays the final
+        judge at publish time: an expired token or a media host that asks for a sign-in can still fail one account while
+        the others go out. Opening the link in a private browser window before scheduling catches most of those.
+      </p>
+      <p>
+        Read the refusals as a checklist rather than as errors. A post that failed for one account is not a lost post:
+        the other accounts keep their state, the post&apos;s page names the account and the reason, and a retry sends
+        only what did not go out.
+      </p>
+
+      <h2>A worked example</h2>
+      <p>
+        Say a team announces a new product with one photograph. On Instagram the post needs the photo, a caption under
+        2,200 characters, and a first comment with the link if the caption is already long. On Facebook the same photo
+        can go with a longer text and a first comment of up to 8,000 characters. The image is fine on both, so one file
+        serves two tabs.
+      </p>
+      <p>
+        Now say the announcement comes with a short video instead. On Instagram the video goes out as a Reel, with a
+        cover in JPEG, PNG or WebP if the team has one. On Facebook it goes out as a Reel with a cover in JPEG or PNG.
+        Neither surface accepts the video and the photograph in the same post, so the photograph becomes a second post
+        or a slide in a carousel on a different day. Planning that split before writing is cheaper than discovering it
+        at 9am.
+      </p>
+      <p>
+        A third case catches people: a text-only update posts to Facebook without complaint and is refused for
+        Instagram, because Instagram has no text-only format. Add one image, or send it to Facebook alone.
+      </p>
+
+      <h2>Plan the post around the smaller surface</h2>
+      <p>
+        When a post goes to both, write the Instagram caption first and let Facebook have the longer version. Instagram
+        is the tighter surface: 2,200 characters, at least one file, and a shape set by the first slide. Facebook can
+        then take the same idea with more room and a longer first comment.
+      </p>
+      <p>
+        Keep one video in a post when the cover matters, because a cover with several files is refused. Use the
+        per-network tabs rather than one caption for both, since the two audiences read differently even when they follow
+        the same brand. And put the link in the first comment on both surfaces, where it does not compete with the
+        caption for attention.
+      </p>
+      <p>
+        The per-network tabs, first comments, covers and carousels are part of scheduling, and scheduling is in
+        the free self-hosted version. The{" "}
+        <Link href="/post-types" className={link}>
+          post types page
+        </Link>{" "}
+        is the one table to keep open while planning, and{" "}
+        <Link href="/guides/slashing-time-per-network" className={link}>
+          the guide to running many accounts
+        </Link>{" "}
+        covers how the tabs and the queue fit into a week. If a post is refused, the post&apos;s own page names the
+        account and the reason, so the fix is usually one field rather than a new post.
+      </p>
+    </>
+  );
+}
+
+export function BlueskyBrands() {
+  return (
+    <>
+      <p>
+        Bluesky is the one network where publishing, the inbox and automations all work end to end in SocialReins. That
+        makes it the easiest place to start, and the easiest place to learn what the rest of the product does. It is
+        also a network with a short post and a direct culture, so a brand that arrives with a press release will be
+        ignored politely.
+      </p>
+
+      <h2>What a Bluesky post can be</h2>
+      <p>
+        300 characters, counted as the characters a reader sees. Up to four images in JPEG, PNG, WebP or GIF, or one
+        MP4 or MOV video, but not images and a video in the same post. A thread can add up to 25 replies after the first
+        post. There is no first comment on Bluesky, so a follow-up belongs in the thread. There is no way to set a video
+        cover image. Links in the text become clickable, which is why a link usually belongs in the post itself.
+      </p>
+      <p>
+        Images can be up to 1 MB. A larger photo is made smaller for you before it is posted, and a larger GIF is
+        refused. That is a small detail with a practical consequence: a screenshot exported at full size may be shrunk
+        without asking, so check the result if the text in an image has to stay readable.
+      </p>
+      <p>
+        The{" "}
+        <Link href="/bluesky" className={link}>
+          Bluesky page
+        </Link>{" "}
+        has the full table of what a post takes, including the formats the app does not offer.
+      </p>
+
+      <h2>Connecting an account</h2>
+      <p>
+        A Bluesky account connects with its handle and an app password, not the main password. That is a small security
+        advantage for a team: the password used by the tool can be revoked without changing the one a person uses to
+        sign in. It is also the one network that needs no developer app, so a self-hosted install can connect Bluesky
+        before it has registered anything with another network.
+      </p>
+      <p>
+        DMs are read only when the app password allows them. If a team wants the inbox without DMs, that is a choice
+        made on the Bluesky side when the password is created, and the app respects it.
+      </p>
+
+      <h2>The inbox, replies and mentions</h2>
+      <p>
+        Replies to your posts and posts that mention you arrive on the Comments page, and DMs arrive in the Inbox as
+        conversations. A public reply holds 300 characters, like a post. A quote of your post counts as a mention, so a
+        brand that is being discussed sees the quote even when nobody typed the handle.
+      </p>
+      <p>
+        There is no private reply to a comment on Bluesky. A DM reaches only someone who follows you or takes DMs from
+        anyone, so the app cannot promise a private answer to a public comment. Keep a fallback public reply in the
+        automation for exactly that case: the public answer is the one that always has somewhere to go.
+      </p>
+      <p>
+        On Bluesky the limit that shapes a DM is who can receive it, not a timer in the app. If the person does not
+        follow you and does not take DMs from anyone, the DM is refused and the fallback carries the answer.
+      </p>
+      <p>
+        The{" "}
+        <Link href="/features/inboxes" className={link}>
+          inboxes page
+        </Link>{" "}
+        covers the readers, filters, assignment and saved replies that come with the inbox.
+      </p>
+
+      <h2>Likes and reposts are quiet activity</h2>
+      <p>
+        A like or a repost reaches SocialReins as quiet activity within a minute or two. Nobody has written anything, so
+        there is nobody to message or tag. That is why a like or repost trigger takes only three actions: follow back, a
+        mail to your team, or a stop. Reposting and following back go to Bluesky only, liking to Bluesky and Facebook,
+        and none of them is ever done to your own accounts or to someone you already follow.
+      </p>
+      <p>
+        Used well, that is enough. A follow back is a small, honest thank you, and a mail to the team is a useful nudge
+        when a post is being shared. A brand that tries to turn every like into a sales conversation will find nothing
+        here to automate, which is a feature of the network rather than a gap in the tool.
+      </p>
+
+      <h2>Automations that fit Bluesky</h2>
+      <p>
+        A comment keyword to DM is the clearest one: someone comments a keyword on your post, and the automation sends
+        the link by DM with a public reply as the fallback. A welcome DM is the second: a new follower already follows
+        you, so a DM reaches them unless they have closed their DMs. A mention can start a flow too, with conditions on
+        the text, the time of day, the language or whether the person has mentioned you before.
+      </p>
+      <p>
+        A team&apos;s automations can answer 500 comments a day, and each automation can have its own daily limit and a
+        cool-down, so one person cannot trigger it again and again. One switch on the Team page pauses every automation.
+        Test an automation before it goes live: the test shows what would match and what would be sent, and it sends
+        nothing. The{" "}
+        <Link href="/features/automations" className={link}>
+          automations page
+        </Link>{" "}
+        lists every trigger and every action with the network it works on.
+      </p>
+      <p>
+        A run that a network refused for rate limiting is tried again. Any other failure is final, so nobody gets the
+        same message twice, and the run log keeps the reason. Read it now and then: a rule that skips half its items
+        usually has a condition that is too narrow rather than a network being difficult.
+      </p>
+
+      <h2>What the app will not do on Bluesky</h2>
+      <ul>
+        <li>It will not send a DM to someone whose settings do not allow one, and it cannot make a private reply to a comment.</li>
+        <li>It has no story replies and no buttons to tap, because Bluesky has neither.</li>
+        <li>It does not offer a first comment or a video cover, for the same reason.</li>
+        <li>It does not report reach, audience or followers. It reads likes, comments and shares for each post.</li>
+      </ul>
+      <p>
+        Those limits are worth telling a client before the first campaign, because each one changes what a response plan
+        can promise. A public reply and a follow back are the two moves that always exist.
+      </p>
+
+      <h2>Writing for 300 characters</h2>
+      <p>
+        Our opinion: one idea per post, with the link in the post rather than in a reply. A thread is better than a
+        crammed paragraph when the idea needs three steps. Reply in public to the mentions that deserve it, and let the
+        quiet activity stay quiet. A brand that posts less and answers more will look more at home than one that
+        schedules a month of announcements and never opens the Comments page.
+      </p>
+      <p>
+        A repost is the cheapest form of distribution on the network. A Bluesky post&apos;s numbers include likes,
+        comments and shares, so reposts are part of the picture a colleague can read later. That is a better use of a
+        minute than another scheduled post, and it is the kind of thing the quiet activity is for.
+      </p>
+      <p>
+        Start with one account, one post a day and one automation. The{" "}
+        <Link href="/guides/social-inbox-automations" className={link}>
+          inbox and automations guide
+        </Link>{" "}
+        covers the rules that apply across networks, and the{" "}
+        <Link href="/guides/posting-cadence-small-team" className={link}>
+          cadence guide
+        </Link>{" "}
+        covers how much to plan. Bluesky is a good place to learn both, because it is the network where the whole loop
+        works today.
+      </p>
+    </>
+  );
+}
+
+export function LinkedInPages() {
+  return (
+    <>
+      <p>
+        LinkedIn is the network where the account type decides what a tool may do. Two accounts that look the same in a
+        browser are different to an app: a personal profile and a company Page have separate permissions, and the Page
+        carries an approval that a small team cannot grant itself. This guide says what works today, what waits, and
+        what a team can do in the meantime.
+      </p>
+
+      <h2>Two kinds of LinkedIn account</h2>
+      <p>
+        SocialReins connects a personal LinkedIn profile through LinkedIn&apos;s Share on LinkedIn product. That is the
+        account a person signs in with, and it can publish. A company Page is a different object, with its own
+        administrators and its own API product, and it needs LinkedIn&apos;s approval before an app can post as the Page.
+        The{" "}
+        <Link href="/linkedin" className={link}>
+          LinkedIn page
+        </Link>{" "}
+        describes the formats in one table; this guide is about the account and the permission.
+      </p>
+
+      <h2>What a personal profile can publish today</h2>
+      <ul>
+        <li>
+          <strong>Text</strong> up to 3,000 characters, which is enough for a proper argument rather than a teaser.
+        </li>
+        <li>
+          <strong>Images</strong>, up to 20, in JPEG, PNG or GIF.
+        </li>
+        <li>
+          <strong>One video</strong> in MP4, on its own, or <strong>one PDF document</strong>, also on its own, which
+          LinkedIn shows as slides to swipe through.
+        </li>
+        <li>
+          <strong>A first comment</strong> of up to 1,250 characters.
+        </li>
+      </ul>
+      <p>
+        Photos and a video cannot be mixed in one post, LinkedIn has no threads, and polls are not offered yet. There is
+        no cover image for a LinkedIn video. The 3,000 characters are the part that changes how a team writes: a
+        LinkedIn post can carry the whole point in the post, with the first comment left for the link. The{" "}
+        <Link href="/post-types" className={link}>
+          post types page
+        </Link>{" "}
+        has the formats side by side with the other networks.
+      </p>
+      <p>
+        A personal profile can post but never run an automation. LinkedIn lets no app read the comments on a
+        member&apos;s posts, so there is nothing for a comment trigger to see. That is not a switch the team can turn on.
+      </p>
+
+      <h2>Why a Page waits</h2>
+      <p>
+        Posting as a Page needs LinkedIn&apos;s Community Management API, approved for each app, for a registered
+        organization with a verified Page and a Page administrator. Until that approval, a Page cannot be connected, and
+        a LinkedIn account in the automation picker says <strong>Needs LinkedIn approval</strong> and cannot be chosen.
+      </p>
+      <p>
+        This is LinkedIn&apos;s gate, not a setting in SocialReins. No plan, price or self-hosted install skips it. The
+        app is built to use the permission once it exists, which is why the next section reads the way it does.
+      </p>
+      <p>
+        Before a team plans around a Page, it is worth checking three things on the LinkedIn side: the app belongs to a
+        registered organization, the Page is verified, and the person connecting it administers that Page. A missing one
+        of those holds the approval, and no change in SocialReins moves it forward. A personal profile, by contrast, can
+        be connected now, and the app marks its token when it is close to ending.
+      </p>
+
+      <h2>No messages, and comments only after approval</h2>
+      <p>
+        LinkedIn gives apps no access to messages at all. There is no LinkedIn inbox, no LinkedIn DM and no LinkedIn
+        broadcast. A conversation that starts in a comment has to be answered on LinkedIn itself, or moved to a channel
+        that can carry it.
+      </p>
+      <p>
+        Comments are narrower than messages but not absent. LinkedIn lets an app read comments on a Page&apos;s posts
+        only, never on a personal profile&apos;s, and only after the approval above. Answering and liking a Page&apos;s
+        comments is built and switched off: it stays off until the app holds the permission, and an install turns it on
+        only after that approval. A public reply as the Page can be up to 300 characters when typed by hand, or up
+        to 1,250 when an AI step writes it, and the app never hides a comment because LinkedIn lets an app delete one
+        but not hide it.
+      </p>
+      <p>
+        The{" "}
+        <Link href="/features/automations" className={link}>
+          automations page
+        </Link>{" "}
+        holds the same facts for the builder, including what a LinkedIn automation can do once the approval lands.
+      </p>
+
+      <h2>The rate limits behind the approval</h2>
+      <p>
+        The first tier allows 500 calls a day for the whole app and 100 for each member, and LinkedIn pushes nothing, so
+        a Page is read every three hours rather than instantly. The reader stops at 80 reads and 100 calls a day. Those
+        numbers matter when a team plans a fast reply: even after approval, LinkedIn is a network where a comment is
+        answered in hours rather than seconds.
+      </p>
+      <p>
+        Analytics are not available for LinkedIn yet. The app reads likes and comments on Bluesky, Facebook, Instagram
+        and YouTube, shares on Bluesky and Facebook, and views on YouTube. A LinkedIn post is published and listed, but
+        its numbers are read on LinkedIn.
+      </p>
+      <p>
+        No messaging also changes the shape of a reply plan. A team cannot assign a LinkedIn conversation in the inbox,
+        cannot send a saved reply there and cannot tag the person as a contact from it. What it can do is watch the
+        Page&apos;s notifications, answer in public where the comment is, and move a real conversation to email or a
+        call once the person asks for one. That is a smaller promise than the other networks allow, and saying so in
+        advance is better than discovering it during a launch.
+      </p>
+
+      <h2>What a team can do in the meantime</h2>
+      <ul>
+        <li>
+          <strong>Post from a personal profile</strong>, which works today, with text, images, one video or one PDF.
+        </li>
+        <li>
+          <strong>Schedule and queue it</strong> with the other networks. A LinkedIn post can share a post with eight
+          other networks and still have its own text and media in its own tab.
+        </li>
+        <li>
+          <strong>Use the first comment for the link</strong>, at up to 1,250 characters, and keep the post itself free
+          of it.
+        </li>
+        <li>
+          <strong>Put a document on LinkedIn</strong> as a PDF, which is the closest thing it has to a carousel.
+        </li>
+        <li>
+          <strong>Keep approvals</strong>. The approval step is about who may publish, not about the network, so a
+          member&apos;s LinkedIn post is held exactly like any other until an owner or admin decides.
+        </li>
+        <li>
+          <strong>Answer comments on LinkedIn</strong>, where the notifications already are, and bring the customer into
+          the inbox only on a network that supports it.
+        </li>
+      </ul>
+      <p>
+        The{" "}
+        <Link href="/guides/social-media-approval-workflow" className={link}>
+          approvals guide
+        </Link>{" "}
+        covers the review step, and{" "}
+        <Link href="/guides/slashing-time-per-network" className={link}>
+          the guide to running many accounts
+        </Link>{" "}
+        covers how one post can serve several networks without a second process for LinkedIn.
+      </p>
+
+      <h2>Deciding whether to wait</h2>
+      <p>
+        If Page publishing or Page comment management is the requirement, the honest answer is that it waits on
+        LinkedIn, and no date should be promised for it. If a personal profile and a review workflow are enough, the
+        work can start today: connect the profile, write the post, schedule it, and answer the comments on LinkedIn while
+        they are still warm.
+      </p>
+      <p>
+        One practical check before planning a month: LinkedIn tokens last about 60 days, and only approved partner apps
+        get a refresh token. The app marks an account whose token ends within seven days, so a reconnect takes a minute
+        rather than costing a scheduled post. Put that check in the same weekly pass as the queue and the inbox, and
+        LinkedIn stops being the account nobody remembered to renew.
       </p>
     </>
   );

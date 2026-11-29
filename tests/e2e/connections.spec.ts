@@ -93,7 +93,7 @@ test("connections sends a signed-out visitor to login", async ({ page }) => {
   await expect(page).toHaveURL("/login");
 });
 
-test("lists accounts and the provider grid", async ({ page }) => {
+test("lists accounts and the provider grid", { tag: "@cross-browser" }, async ({ page }) => {
   await signedIn(page, "admin");
   await page.goto("/connections");
   await expect(page.getByText("Alice", { exact: true })).toBeVisible();

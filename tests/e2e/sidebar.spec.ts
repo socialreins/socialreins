@@ -20,7 +20,7 @@ const accountButton = (page: Page) => page.locator("aside button[data-account]:v
 const accountMenu = (page: Page) => page.locator(".account-menu");
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Add a passkey" });
 
-test("sidebar groups open and close and remember it", async ({ page }) => {
+test("sidebar groups open and close and remember it", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page);
   await page.goto("/posts");
   for (const name of ["Publish", "Engage", "Workspace"]) await expect(group(page, name)).toBeVisible();
@@ -36,12 +36,14 @@ test("sidebar groups open and close and remember it", async ({ page }) => {
   await expect(nav(page).getByRole("link", { name: "Inbox" })).toBeVisible();
 });
 
-test("the group holding the current page stays open", async ({ page }) => {
+test("the group holding the current page stays open", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page);
   await page.goto("/posts");
   await group(page, "Workspace").click();
   await expect(group(page, "Workspace")).toHaveAttribute("aria-expanded", "false");
-  await page.goto("/team");
+  // The team's own address, not the old /team: the proxy's redirect chain can still be finishing as the next
+  // navigation starts, and WebKit cancels the later one when it is (the group is what this test is about).
+  await page.goto("/t/acme22/team");
   await expect(group(page, "Workspace")).toHaveAttribute("aria-expanded", "true");
   const team = nav(page).getByRole("link", { name: "Team", exact: true });
   await expect(team).toHaveAttribute("aria-current", "page");
@@ -125,7 +127,7 @@ test("the account menu opens on hover and holds the profile pages and sign out",
   await expect(accountButton(page)).toBeFocused();
 });
 
-test("the profile page shows the user, with links to security", async ({ page }) => {
+test("the profile page shows the user, with links to security", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page);
   await page.goto("/profile");
   const main = page.getByRole("main");
@@ -246,7 +248,7 @@ test("the profile name is saved and shows in the sidebar", async ({ page }) => {
   await expect(account).toContainText("Mira Stone");
 });
 
-test("Calendar in the Publish group opens the month grid; Posts stays its own page", async ({ page }) => {
+test("Calendar in the Publish group opens the month grid; Posts stays its own page", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page);
   await page.goto("/home");
   await nav(page).getByRole("link", { name: "Calendar", exact: true }).click();

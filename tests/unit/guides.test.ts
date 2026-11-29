@@ -10,8 +10,8 @@ const allStrings = (value: unknown): string[] => {
 };
 
 describe("the guide list", () => {
-  it("has six guides with unique titles and slugs", () => {
-    expect(guides).toHaveLength(6);
+  it("has ten guides with unique titles and slugs", () => {
+    expect(guides).toHaveLength(10);
     expect(new Set(guides.map((g) => g.slug)).size).toBe(guides.length);
     expect(new Set(guides.map((g) => g.title)).size).toBe(guides.length);
   });
