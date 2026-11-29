@@ -1206,12 +1206,25 @@ test.describe("conversations", () => {
 
     await page.keyboard.press("?");
     const help = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+    await expect(help.getByRole("heading", { name: "Moving" })).toBeVisible();
+    await expect(help.getByRole("heading", { name: "Acting" })).toBeVisible();
+    await expect(help.getByRole("heading", { name: "Filters" })).toBeVisible();
     await expect(help).toContainText("Mark done and open the next one");
+    await expect(help).toContainText("Next inbox");
     // Open, the dialog holds the keys.
     await page.keyboard.press("j");
     expect(item()).toBe("k2");
-    await help.getByRole("button", { name: "Close" }).click();
+    // Escape closes it and the focus goes back to where it was.
+    await page.keyboard.press("Escape");
     await expect(help).toHaveCount(0);
+    await expect(reader(page).getByRole("heading", { name: "Cara" })).toBeFocused();
+    // The filter bar's Keyboard button opens it too, and closing it puts the focus back on the button.
+    const keyboard = page.getByRole("button", { name: "Keyboard shortcuts" });
+    await keyboard.click();
+    await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(keyboard).toBeFocused();
   });
 
   test("the filter menus keep the address, and set filters show as chips to remove", { tag: "@cross-browser" }, async ({ page }) => {
@@ -1474,11 +1487,12 @@ test("the switcher puts All inboxes first, one custom inbox puts no chips on row
   await page.keyboard.press("?");
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toContainText("Next inbox");
   await page.keyboard.press("Escape");
-  // In the reply box [ and ] are text, not inbox moves.
+  // In the reply box [ and ] are text, not inbox moves, and so is a question mark. It types, and no help opens.
   const reply = page.getByRole("region", { name: "Item" }).getByLabel("Send DM");
   await reply.click();
-  await page.keyboard.type("[a]");
-  await expect(reply).toHaveValue("[a]");
+  await page.keyboard.type("[a]?");
+  await expect(reply).toHaveValue("[a]?");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page).toHaveURL(/\/inbox\/i2\?item=p1/);
 });
 

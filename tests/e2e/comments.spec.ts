@@ -394,9 +394,20 @@ test("the shortcut help lists the view keys, and not the inbox stepping keys", {
   await expect(list(page)).toHaveCount(5);
   await page.keyboard.press("?");
   const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(dialog.getByRole("heading", { name: "Moving" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Filters" })).toBeVisible();
   await expect(dialog).toContainText("Apply the saved view with that number");
   await expect(dialog).toContainText("Clear every filter");
   await expect(dialog).not.toContainText("Next inbox");
+  // Escape closes it; the filter bar's Keyboard button opens it again and gets the focus back.
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  const keyboard = page.getByRole("button", { name: "Keyboard shortcuts" });
+  await keyboard.click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(keyboard).toBeFocused();
 });
 
 test("Clear and a view also reset the keyword box, and keep the Done tab and the open item", { tag: "@cross-browser" }, async ({ page }) => {

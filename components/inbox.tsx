@@ -77,6 +77,7 @@ import { ModerationBar } from "@/components/inbox-moderation";
 import { ItemAutomations } from "@/components/item-automations";
 import { SnippetMenu } from "@/components/library";
 import { platformName } from "@/components/platform-icons";
+import { ShortcutsDialog } from "@/components/shortcuts-dialog";
 import { TagEditor } from "@/components/tag-editor";
 import { AddAsTestimonial } from "@/components/testimonials";
 import { CreateTask } from "@/components/tasks";
@@ -128,25 +129,6 @@ const assignedOptions = [
   { value: "me", label: "Me" },
   { value: "none", label: "Unassigned" },
 ];
-
-const shortcuts: [string, string][] = [
-  ["J", "Next item"],
-  ["K", "Previous item"],
-  ["E", "Mark done and open the next one"],
-  ["R", "Write a reply"],
-  ["A", "Assign to me"],
-  ["/", "Search this inbox"],
-  ["[", "Previous inbox"],
-  ["]", "Next inbox"],
-  ["?", "Show these shortcuts"],
-  ["Ctrl or Cmd + Enter", "Send the reply"],
-  ["1 to 9", "Apply the saved view with that number"],
-  ["0 or Esc", "Clear every filter"],
-];
-// The Comments page has no inboxes to step through, and has its saved views.
-const commentShortcuts: [string, string][] = shortcuts
-  .filter(([k]) => k !== "[" && k !== "]")
-  .map(([k, w]): [string, string] => [k, w.replace("this inbox", "the comments")]);
 
 // How long Mark done offers Undo.
 const UNDO_MS = 5_000;
@@ -210,37 +192,6 @@ function AccountMenu({ value, groups, onChange }: { value: string; groups: Accou
   );
 }
 
-function ShortcutsDialog({ onClose, comments }: { onClose: () => void; comments: boolean }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
-  return (
-    <dialog ref={ref} aria-labelledby="shortcuts-title" onClose={onClose} className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl bg-paper p-0 text-ink shadow-2xl backdrop:bg-ink/40">
-      <div className="grid gap-4 p-6">
-        <div className="flex items-center justify-between gap-3">
-          <h2 id="shortcuts-title" className="font-display text-xl font-extrabold tracking-tight">
-            Keyboard shortcuts
-          </h2>
-          <button type="button" className="icon-btn" aria-label="Close" onClick={() => ref.current?.close()}>
-            <Icon name="close" />
-          </button>
-        </div>
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 text-sm">
-          {(comments ? commentShortcuts : shortcuts).map(([keys, what]) => (
-            <div key={keys} className="contents">
-              <dt>
-                <kbd className="rounded-md border border-ink/20 bg-canvas px-1.5 py-0.5 font-mono text-xs font-bold">{keys}</kbd>
-              </dt>
-              <dd className="text-ink-soft">{what}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="hint">Shortcuts wait while you type in a box.</p>
-      </div>
-    </dialog>
-  );
-}
 const metaMessages: Partial<Record<Failure, ReactNode>> = {
   invalid_assignee: "That person is no longer in this team. Reload, then pick someone else.",
   invalid_contact: "That tag wasn't saved: a tag takes 1 to 30 characters and no commas, and a contact 20 tags.",
@@ -997,6 +948,21 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                 </Link>
               ))}
             </nav>
+            <button
+              type="button"
+              className="btn btn-quiet btn-sm shrink-0"
+              aria-label="Keyboard shortcuts"
+              aria-haspopup="dialog"
+              title="Keyboard shortcuts (?)"
+              onClick={(e) => {
+                // Focus stays here, so closing the dialog puts it back on this button.
+                e.currentTarget.focus();
+                setHelp(true);
+              }}
+            >
+              <Icon name="keyboard" className="size-4" />
+              <span className="hidden sm:inline">Keyboard</span>
+            </button>
           </div>
           {!comments && (
           <div className="flex flex-wrap items-center gap-1.5">

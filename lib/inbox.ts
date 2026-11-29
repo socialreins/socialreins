@@ -463,6 +463,43 @@ export function shortcutFor(e: KeyLike): Shortcut | null {
   return SHORTCUTS[e.key.toLowerCase() as keyof typeof SHORTCUTS] ?? null;
 }
 
+// The help the ? key opens, grouped by what the keys do. It lists every Shortcut the handlers above act on
+// for that page; the Comments page has no inboxes to step through, so its help leaves those two out.
+// Ctrl or Cmd + Enter is the reply box's own key, so it is shown but is not one of the handlers' Shortcuts.
+export type ShortcutRow = { keys: string; what: string; acts: Shortcut[] };
+export type ShortcutGroup = { title: string; rows: ShortcutRow[] };
+const SAVED_VIEWS: Shortcut[] = ["view1", "view2", "view3", "view4", "view5", "view6", "view7", "view8", "view9"];
+export function shortcutGroups(comments: boolean): ShortcutGroup[] {
+  const moving: ShortcutRow[] = [
+    { keys: "J", what: "Next item", acts: ["next"] },
+    { keys: "K", what: "Previous item", acts: ["previous"] },
+  ];
+  if (!comments) {
+    moving.push({ keys: "[", what: "Previous inbox", acts: ["previousInbox"] }, { keys: "]", what: "Next inbox", acts: ["nextInbox"] });
+  }
+  return [
+    { title: "Moving", rows: moving },
+    {
+      title: "Acting",
+      rows: [
+        { keys: "E", what: "Mark done and open the next one", acts: ["done"] },
+        { keys: "R", what: "Write a reply", acts: ["reply"] },
+        { keys: "A", what: "Assign to me", acts: ["assign"] },
+        { keys: "Ctrl or Cmd + Enter", what: "Send the reply", acts: [] },
+      ],
+    },
+    {
+      title: "Filters",
+      rows: [
+        { keys: "/", what: comments ? "Search the comments" : "Search this inbox", acts: ["search"] },
+        { keys: "?", what: "Show these shortcuts", acts: ["help"] },
+        { keys: "1 to 9", what: "Apply the saved view with that number", acts: SAVED_VIEWS },
+        { keys: "0 or Esc", what: "Clear every filter", acts: ["clear"] },
+      ],
+    },
+  ];
+}
+
 // A send that did not happen: brain's code and its message saying what to do.
 export type SendError = { code: string; message: string };
 // No clear answer. brain sends first and answers after, so a timeout, a lost connection or a 5xx
