@@ -7,11 +7,13 @@ import { compact, engagement, getAnalytics, postTotals, statWords } from "@/lib/
 import { listConnections, needingReconnect } from "@/lib/connections";
 import { address } from "@/lib/ref";
 import { manages } from "@/lib/teams";
-import { authorName, itemSummary, kindName, listInboxes, listItems, relativeTime, type Item } from "@/lib/inbox";
+import { authorName, countItems, inboxCapable, itemSummary, kindName, listInboxes, listItems, relativeTime, type Item } from "@/lib/inbox";
 import { approvalState, listPosts, postRef, rows, toZoneInput, type Post } from "@/lib/posts";
 import { getQueue, loadZones, zoneFor, zoneTag, type Queue } from "@/lib/queue";
+import type { ChecklistCounts } from "@/lib/checklist";
 import { useCurrentSet, useSession } from "@/components/app-shell";
 import { ReconnectNotice } from "@/components/connections";
+import { HomeChecklist } from "@/components/home-checklist";
 import { platformName } from "@/components/platform-icons";
 import { AccountNote, ApprovalBadge, PlatformMark, snippet, StatusBadge } from "@/components/posts";
 import { isFailure, problemText } from "@/components/team-ui";
@@ -22,7 +24,9 @@ const DAY = 86_400_000;
 type Load<T> = T | Failure | null;
 // inboxId is what the inbox's address holds (its number).
 // "All inboxes" holds DMs; the comments and mentions are on their own page.
-type InboxSummary = { inboxId: string; items: Item[]; open: string; comments: Item[]; openComments: string };
+// `inboxes` counts the custom ones ("All" is brain's); `replies` counts the items answered from here,
+// open or done, which the first-run checklist ticks on.
+type InboxSummary = { inboxId: string; items: Item[]; open: string; comments: Item[]; openComments: string; inboxes: number; replies: number };
 
 // Times and days of a post are those of its set's time zone, tagged with the zone ("GMT+6") when it is not the browser's.
 const clock = (iso: string, zone: string) => {
@@ -64,8 +68,14 @@ async function loadInbox(): Promise<InboxSummary | Failure> {
   const r = await listInboxes();
   if (isFailure(r)) return r;
   const all = r.find((i) => i.is_all) ?? r[0];
-  if (!all) return { inboxId: "", items: [], open: "0", comments: [], openComments: "0" };
-  const [page, comments] = await Promise.all([listItems(all.id, "open", null, "dm"), listItems(all.id, "open", null, "comments")]);
+  const inboxes = r.filter((i) => !i.is_all).length;
+  if (!all) return { inboxId: "", items: [], open: "0", comments: [], openComments: "0", inboxes, replies: 0 };
+  const [page, comments, replied] = await Promise.all([
+    listItems(all.id, "open", null, "dm"),
+    listItems(all.id, "open", null, "comments"),
+    // One count for the checklist's last step, over open and done items alike.
+    countItems(all.id, "all", null, undefined, { unanswered: false }),
+  ]);
   if (isFailure(page)) return page;
   // An older brain sends no count: say how many are on the first page instead.
   const few = (p: { items: Item[]; next_cursor: string | null }) => `${p.items.length}${p.next_cursor === null ? "" : "+"}`;
@@ -73,6 +83,9 @@ async function loadInbox(): Promise<InboxSummary | Failure> {
   return { inboxId: address(all), items: page.items, open, // The Comments card must not take the Inbox down with it (an older brain does not know `kind=comments`).
     comments: isFailure(comments) ? [] : comments.items,
     openComments: isFailure(comments) ? "-" : (all.open_comment_count?.toLocaleString() ?? few(comments)),
+    inboxes,
+    // A brain that cannot answer leaves the step unticked rather than half the card missing.
+    replies: isFailure(replied) || typeof replied.count !== "number" ? 0 : replied.count,
   };
 }
 
@@ -140,6 +153,20 @@ export function Dashboard() {
   const hour = new Date(now).getHours();
   const firstName = user.name.trim().split(/\s+/)[0];
   const calm = Array.isArray(posts) && Array.isArray(accounts) && failures.length === 0 && waiting === 0 && reconnect.length === 0;
+  // The first-run checklist, when every count it reads is in (a failed one hides the card, never
+  // guesses). "Posts" is any scheduled, queued or published post: a draft is not a step done.
+  const ready =
+    Array.isArray(posts) && Array.isArray(recent) && Array.isArray(accounts) && inbox !== null && !isFailure(inbox) && !isFailure(recent);
+  const counts: ChecklistCounts | null = ready
+    ? {
+        accounts: accounts.length,
+        inboxAccounts: inboxCapable(accounts).length,
+        inboxes: inbox.inboxes,
+        posts: list.some((p) => p.status === "scheduled" || p.status === "queued" || p.status === "published") || latest.length > 0 ? 1 : 0,
+        replies: inbox.replies,
+        role: user.current_team.role,
+      }
+    : null;
 
   return (
     <div className="grid gap-6">
@@ -161,6 +188,8 @@ export function Dashboard() {
           </Link>
         </div>
       </div>
+
+      {counts && <HomeChecklist counts={counts} />}
 
       <AccountNote />
 
