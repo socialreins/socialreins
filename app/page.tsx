@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CookieSettings } from "@/components/cookie-settings";
+import { DemoClip } from "@/components/demo-clip";
 import { FeaturedBadges } from "@/components/featured-badges";
 import { GitHubLink } from "@/components/github-link";
 import { LogoMark } from "@/components/logo";
@@ -64,6 +65,10 @@ export default function Home() {
           </div>
           <Reins />
         </section>
+
+        <div className="pb-14 md:pb-20">
+          <DemoClip heading="See Comments and Inbox in motion" />
+        </div>
 
         <section aria-labelledby="platforms-title" className="border-y-2 border-ink/10 py-8">
           <h2 id="platforms-title" className="text-sm font-bold tracking-wide text-ink-soft uppercase">

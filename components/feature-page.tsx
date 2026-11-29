@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DemoClip } from "@/components/demo-clip";
 import { JsonLd } from "@/components/json-ld";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { feature } from "@/lib/features";
@@ -31,6 +32,9 @@ export function FeaturePage({ slug }: { slug: string }) {
           <h1 className="font-display text-4xl font-extrabold tracking-tight">{f.name}</h1>
           <p className="text-ink-soft">{f.intro}</p>
         </div>
+
+        {/* The clip is the Inboxes page's own recording: Comments and the Inbox, the two surfaces it covers. */}
+        {f.slug === "inboxes" && <DemoClip heading="Comments and Inbox in one clip" />}
 
         <div className="min-w-0 overflow-x-auto rounded-lg border border-ink/10 bg-paper">
           <table className="w-full border-collapse text-left text-[0.95rem] leading-snug">
