@@ -8,8 +8,9 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test",
-    "test:e2e:engines": "playwright test --project=webkit --project=firefox"
+    "test:e2e": "playwright test --project=chromium",
+    "test:e2e:engines": "playwright test --project=webkit --project=firefox",
+    "test:e2e:all": "playwright test"
   },
   "dependencies": {
     "next": "16.4.6",
