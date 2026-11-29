@@ -1,0 +1,468 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// A phone in portrait. Every page is checked at this size; the shell's desktop sizes are checked once at 1280.
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, timezoneId: "Europe/Berlin" });
+
+const team = { id: "t1", name: "Acme", code: "acme22", role: "owner" };
+const me = { id: "u-me", email: "me@example.com", name: "Me", username: null, current_team: team, is_admin: true };
+const sets = [
+  { id: "d", name: "All sets", is_default: true, account_ids: ["c1", "c2"], account_count: 2, created_at: "2026-10-01T10:00:00Z", deleted_at: null },
+  { id: "s1", name: "Clients", is_default: false, account_ids: ["c1"], account_count: 1, created_at: "2026-10-01T10:00:00Z", deleted_at: null },
+];
+const account = (id: string, provider: string, name: string) => ({
+  id,
+  provider,
+  external_id: `ext-${id}`,
+  handle: `${name.toLowerCase()}.test`,
+  display_name: name,
+  avatar_url: null,
+  token_expires_at: null,
+  set_ids: ["d", "s1"],
+  dm_access: true,
+  created_at: "2026-10-20T10:00:00Z",
+});
+const alice = account("c1", "bluesky", "Alice");
+const bill = account("c2", "linkedin", "Bill");
+const members = [
+  { id: "u-me", name: "Me", email: "me@example.com", role: "owner", joined_at: "2026-10-02T10:00:00Z" },
+  { id: "u-max", name: "Max", email: "max@example.com", role: "member", joined_at: "2026-10-03T10:00:00Z" },
+];
+const post = (id: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  social_set_id: "d",
+  platform: "bluesky",
+  body: `Body of ${id}`,
+  media: [],
+  thread: [],
+  status: "draft",
+  scheduled_at: null as string | null,
+  published_at: null as string | null,
+  error: null as string | null,
+  created_by: "u-me",
+  created_at: "2026-11-01T10:00:00Z",
+  updated_at: "2026-11-01T10:00:00Z",
+  targets: [],
+  lists: [],
+  group_id: null,
+  ...extra,
+});
+const posts = [
+  post("p-sched", { status: "scheduled", scheduled_at: "2026-11-12T09:30:00Z", body: "Launch day for the new collection with a long enough line to wrap on a phone" }),
+  post("p-pub", { status: "published", published_at: "2026-11-08T08:00:00Z", body: "Hello Bluesky" }),
+  post("p-fail", { status: "failed", scheduled_at: "2026-11-09T09:00:00Z", error: "Bluesky refused the image", body: "Broken" }),
+  post("p-draft", { status: "draft", body: "An unfinished thought" }),
+];
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+const item = (id: string, kind: string, text: string, minutes: number, extra: Record<string, unknown> = {}) => ({
+  id,
+  number: Number(id.replace(/\D/g, "")) || 1,
+  social_account_id: "c1",
+  platform: "bluesky",
+  kind,
+  remote_id: `r-${id}`,
+  remote_url: kind === "dm" ? null : `https://example.test/${id}`,
+  parent_remote_id: null,
+  root_remote_id: null,
+  convo_id: kind === "dm" ? "convo1" : null,
+  post_id: null,
+  author: { id: `a-${id}`, handle: `fan-${id}`, name: `Fan ${id}`, avatar_url: null },
+  text,
+  received_at: ago(minutes),
+  state: "open",
+  replied_at: null,
+  replies: [],
+  assigned_to: null,
+  contact_tags: [],
+  ai_draft: null,
+  ...extra,
+});
+const rows = [
+  item("c1", "comment", "Love this post, where can I get one?", 5),
+  item("m1", "mention", "Thanks @alice for the tip", 25),
+  item("d1", "dm", "Hi, can we talk about the order I placed last week?", 30),
+];
+// Enough messages that the conversation has to scroll in its own box.
+const conversation = Array.from({ length: 10 }, (_, n) =>
+  item(`d${n + 1}`, "dm", `Message ${n + 1} about the order, with enough words to take a line or two on a phone.`, 120 - n * 5, { number: n + 1 }),
+);
+const inbox = [
+  { id: "all", name: "All", is_all: true, account_ids: [], filters: { kinds: [], keywords: [], unanswered: false }, created_at: "", updated_at: "" },
+  { id: "i2", name: "Questions", is_all: false, account_ids: ["c1"], filters: { kinds: [], keywords: ["price"], unanswered: false }, created_at: "", updated_at: "" },
+];
+const testimonial = (id: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  inbox_item_id: "c1",
+  contact_id: null,
+  text: "Best shop I know, and the packaging is lovely.",
+  author_name: "Fan One",
+  author_handle: "fan.test",
+  platform: "bluesky",
+  source_url: "https://example.test/c1",
+  permission: "granted",
+  published: false,
+  published_at: null,
+  note: null,
+  created_by: "u-me",
+  created_at: "2026-11-28T10:00:00Z",
+  updated_at: "2026-11-28T10:00:00Z",
+  ...extra,
+});
+const automation = (id: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  name: "Price to DM",
+  active: true,
+  activated_at: "2026-10-28T10:00:00Z",
+  trigger: "comment_received",
+  conditions: { social_set_id: null, account_ids: ["c1"], post_remote_ids: [], keywords: ["price", "link"], first_per_author: false },
+  actions: [{ type: "send_dm", text: "Hi {name}, here it is" }],
+  fallback_public_reply: "Check your DMs, {name}",
+  created_by: "u-me",
+  created_at: "2026-10-28T10:00:00Z",
+  updated_at: "2026-10-28T10:00:00Z",
+  ...extra,
+});
+const zero = { posts: 0, likes: 0, comments: 0, shares: 0, views: 0 };
+
+// A mock brain with enough in it that every page draws its real layout rather than an empty state.
+async function brain(page: Page) {
+  await page.clock.setFixedTime(new Date("2026-11-10T12:00:00Z"));
+  await page.addInitScript(() => {
+    localStorage.setItem("passkey-prompt-snoozed-at", String(Date.now()));
+    localStorage.setItem("current-set:t1", "d");
+  });
+  await page.route("**/auth/me", (r) => r.fulfill({ json: me }));
+  await page.route("**/auth/passkeys", (r) => r.fulfill({ json: [] }));
+  await page.route("https://cdn.bsky.app/**", (r) => r.fulfill({ status: 404 }));
+  await page.route(/\/v1\//, (r) => {
+    const req = r.request();
+    const url = new URL(req.url());
+    const p = url.pathname;
+    const method = req.method();
+    if (method !== "GET") return r.fulfill({ status: 204 });
+
+    if (/\/v1\/social-sets$/.test(p)) return r.fulfill({ json: sets });
+    if (/\/v1\/social-sets\/[^/]+\/queue$/.test(p)) return r.fulfill({ json: { time_zone: "Europe/Berlin", slots: [{ weekday: 1, time: "09:00" }, { weekday: 3, time: "15:30" }], next: ["2026-11-12T08:00:00Z", "2026-11-16T14:30:00Z"] } });
+    if (/\/v1\/connections$/.test(p)) return r.fulfill({ json: [alice, bill] });
+    if (/\/v1\/connections\/providers$/.test(p)) return r.fulfill({ json: [{ provider: "bluesky", configured: true }, { provider: "linkedin", configured: true }, { provider: "facebook", configured: true }] });
+    if (/\/v1\/teams$/.test(p)) return r.fulfill({ json: [team] });
+    if (/\/v1\/current-team$/.test(p)) return r.fulfill({ json: team });
+    if (/\/v1\/team$/.test(p)) return r.fulfill({ json: team });
+    if (/\/v1\/team\/members$/.test(p)) return r.fulfill({ json: members });
+    if (/\/v1\/team\/invitations$/.test(p)) return r.fulfill({ json: [] });
+    if (/\/v1\/team\/billing$/.test(p)) return r.fulfill({ json: { enabled: true, plan: "scheduler", status: "active", limits: { inboxes: 5, members: 5, accounts: 10 } } });
+    if (/\/v1\/posts(\?.*)?$/.test(p)) return r.fulfill({ json: posts });
+    if (/\/v1\/post-groups/.test(p)) return r.fulfill({ json: [] });
+    if (/\/v1\/analytics$/.test(p)) return r.fulfill({ json: { supported: ["bluesky"], totals: { ...zero, posts: 4, likes: 12 }, by_platform: [], by_day: [{ date: "2026-11-08", engagement: 12 }], top_posts: [] } });
+    if (/\/v1\/lists$/.test(p)) return r.fulfill({ json: [{ id: "l1", social_set_id: null, name: "Series", remote_ids: {}, created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-01T10:00:00Z" }] });
+    if (/\/v1\/media-library$/.test(p)) return r.fulfill({ json: { items: [{ id: "m1", url: "https://cdn.example.com/photo-1.png", name: "Photo one", created_at: "2026-11-01T10:00:00Z", created_by: "u-me" }], next_cursor: null } });
+    if (/\/v1\/snippets$/.test(p)) return r.fulfill({ json: [{ id: "sn1", kind: "reply", name: "Refund", body: "We have sent your refund.", created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-01T10:00:00Z" }] });
+    if (/\/v1\/feeds$/.test(p)) return r.fulfill({ json: [] });
+    if (/\/v1\/inboxes$/.test(p)) return r.fulfill({ json: inbox });
+    if (/\/v1\/inboxes\/[^/]+\/count$/.test(p)) return r.fulfill({ json: { count: 3 } });
+    if (/\/v1\/inboxes\/[^/]+\/items/.test(p)) return r.fulfill({ json: { items: rows, next_cursor: null } });
+    if (/\/v1\/inbox-items\/[^/]+\/actions$/.test(p)) return r.fulfill({ json: { viewer: null, viewer_error: null, convo: null, hidden: false, log: [] } });
+    if (/\/v1\/inbox-items\/[^/]+\/thread/.test(p)) return r.fulfill({ json: { posts: [], truncated: false } });
+    if (/\/v1\/inbox-items\/[^/]+\/conversation/.test(p)) return r.fulfill({ json: { items: conversation, has_more: false } });
+    if (/\/v1\/inbox-items\/[^/]+$/.test(p)) {
+      const id = p.split("/").pop();
+      return r.fulfill({ json: [...rows, ...conversation].find((i) => i.id === id) ?? rows[0] });
+    }
+    if (/\/v1\/contact-tags$/.test(p)) return r.fulfill({ json: [{ tag: "vip", count: 2 }] });
+    if (/\/v1\/contacts$/.test(p)) return r.fulfill({ json: { items: [], next_cursor: null } });
+    if (/\/v1\/views$/.test(p)) return r.fulfill({ json: [] });
+    if (/\/v1\/testimonials$/.test(p)) return r.fulfill({ json: { items: [testimonial("t1"), testimonial("t2", { permission: "not_asked", text: "Good value." })], next_cursor: null } });
+    if (/\/v1\/automations\/[^/]+\/misses$/.test(p)) return r.fulfill({ json: { misses: [] } });
+    if (/\/v1\/automations\/[^/]+\/runs(\?.*)?$/.test(p)) return r.fulfill({ json: { runs: [], next_cursor: null } });
+    if (/\/v1\/automations\/[^/]+$/.test(p)) return r.fulfill({ json: automation("a1", { runs: { sent: 12, skipped: 3, failed: 1, waiting: 0, count: 16, last_at: "2026-10-29T10:00:00Z" } }) });
+    if (/\/v1\/automations$/.test(p)) {
+      return r.fulfill({ json: [automation("a1", { runs: { sent: 12, skipped: 3, failed: 1, waiting: 0, count: 16, last_at: "2026-10-29T10:00:00Z" } }), automation("a2", { name: "Guide flow", active: false, trigger: "mention_received", actions: [], steps: [{ type: "send_dm", text: "Hello" }], runs: { sent: 2, skipped: 0, failed: 0, waiting: 1, count: 3, last_at: null } })] });
+    }
+    if (/\/v1\/admin\/overview$/.test(p)) return r.fulfill({ json: { users: 1234, new_users_7d: 12, teams: 300, accounts: { total: 7, by_provider: { bluesky: 4 } }, posts: { scheduled: 5, published: 40, failed: 2, draft: 9 }, waitlist: { total: 1200, verified: 700, approved: 30, signed_up: 12 } } });
+    if (/\/v1\/admin\/teams(\?.*)?$/.test(p)) return r.fulfill({ json: { total: 2, teams: [
+      { id: "t1", name: "Acme", created_at: "2026-10-01T10:00:00Z", members: 3, accounts: 4, posts: 1500, owner_email: "ada@example.com", plan: "automation", plan_status: "active", plan_provider: "comp", storage_used: 1288490189, storage_budget: 5 * 1024 ** 3, storage_budget_override: null },
+      { id: "t2", name: "Globex", created_at: "2026-10-02T10:00:00Z", members: 1, accounts: 0, posts: 0, owner_email: null, plan: null, plan_status: null, plan_provider: null, storage_used: 0, storage_budget: 0, storage_budget_override: 0 },
+    ] } });
+    if (/\/v1\/admin\/settings\/signup$/.test(p)) return r.fulfill({ json: { mode: "closed", domains: [], source: "env" } });
+    if (/\/v1\/admin\/waitlist/.test(p)) return r.fulfill({ json: { total: 0, verified: 0, matched: 0, signups: [] } });
+    if (/\/v1\/admin\/users/.test(p)) return r.fulfill({ json: { total: 0, users: [] } });
+    if (/\/v1\/subscribers/.test(p)) return r.fulfill({ json: { subscribers: [], total: 0 } });
+    if (/\/v1\/newsletter/.test(p)) return r.fulfill({ json: [] });
+    return r.fulfill({ json: [] });
+  });
+}
+
+const main = (page: Page) => page.locator("#main");
+
+// A deliberate sideways scroller, with the reason the page keeps it. Each must also be named and reachable.
+const scrollAllowlist = [
+  { selector: 'ul[aria-label="Status"]', reason: "the Posts status chips stay on one line and scroll sideways on a phone; each chip is a focusable button" },
+  { selector: "div.card.overflow-x-auto", reason: "a wide table keeps its columns and scrolls sideways inside its card, which is named and holds focusable links" },
+];
+// A control a thumb aims at that is smaller on purpose. Empty: every control on these pages reaches 44 by 44.
+const tapAllowlist: { selector: string; reason: string }[] = [];
+
+type Audit = {
+  docOverflow: number;
+  sideways: string[];
+  small: { tag: string; name: string; w: number; h: number }[];
+  clipped: string[];
+  scrollers: { name: string; label: string | null; reachable: boolean; allowed: boolean; matched: string | null }[];
+};
+
+// What is wrong with the page at 390 wide, read from the live DOM.
+async function audit(page: Page): Promise<Audit> {
+  return page.evaluate(({ scrollAllowlist, tapAllowlist }) => {
+    const describe = (el: Element) => {
+      const id = el.id ? `#${el.id}` : "";
+      const cls = typeof el.className === "string" && el.className.trim() ? `.${el.className.trim().split(/\s+/).slice(0, 3).join(".")}` : "";
+      const text = (el.getAttribute("aria-label") ?? el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
+      return `${el.tagName.toLowerCase()}${id}${cls} "${text}"`;
+    };
+    const shown = (el: Element) => {
+      const s = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      return s.display !== "none" && s.visibility !== "hidden" && r.width > 1 && r.height > 1 && !el.closest(".sr-only");
+    };
+    const matchedAllow = (el: Element, list: { selector: string }[]) => list.find((a) => el.matches(a.selector))?.selector ?? null;
+    const allScrollers = [...document.querySelectorAll("body *")].filter((el) => {
+      const s = getComputedStyle(el);
+      return shown(el) && /(auto|scroll)/.test(s.overflowX) && el.scrollWidth > el.clientWidth + 1;
+    });
+    const scrollers = allScrollers.map((el) => ({
+      name: describe(el),
+      label: el.getAttribute("aria-label") ?? el.querySelector("table")?.getAttribute("aria-label") ?? el.querySelector("table")?.querySelector("caption")?.textContent?.trim() ?? null,
+      reachable: el.matches("a, button, input, select, textarea, [tabindex]") || !!el.querySelector("a, button, input, select, textarea, [tabindex]"),
+      allowed: matchedAllow(el, scrollAllowlist) !== null,
+      matched: matchedAllow(el, scrollAllowlist),
+    }));
+    const sideways = allScrollers.filter((el) => matchedAllow(el, scrollAllowlist) === null).map(describe);
+
+    const small: Audit["small"] = [];
+    const act = [...document.querySelectorAll('button, [role="button"], a[role="button"], a.btn, [role="tab"], [role="switch"], a[aria-pressed]')].filter(shown);
+    for (const el of act) {
+      if (tapAllowlist.some((a) => el.matches(a.selector))) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 44 || r.height < 44) small.push({ tag: el.tagName.toLowerCase(), name: describe(el), w: Math.round(r.width), h: Math.round(r.height) });
+    }
+
+    // Text cut off by a fixed height, rather than wrapped: a card or row with hidden overflow that holds more than it shows.
+    const clipped: string[] = [];
+    for (const el of document.querySelectorAll("body *")) {
+      const s = getComputedStyle(el);
+      if (!shown(el) || (!/(hidden|clip)/.test(s.overflow) && !/(hidden|clip)/.test(s.overflowY))) continue;
+      if (el.closest(".truncate, .scroll-fade, .overflow-x-auto, [data-scroll-x]")) continue;
+      if (el.scrollHeight > el.clientHeight + 1 && (el.textContent ?? "").trim()) clipped.push(describe(el));
+    }
+    return { docOverflow: Math.max(0, document.scrollingElement!.scrollWidth - document.scrollingElement!.clientWidth), sideways, small, clipped, scrollers };
+  }, { scrollAllowlist, tapAllowlist });
+}
+
+const pages: { name: string; url: string; ready: (page: Page) => Promise<void> }[] = [
+  { name: "Home", url: "/home", ready: async (page) => expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible() },
+  { name: "Posts", url: "/posts", ready: async (page) => expect(main(page).getByText("Launch day").first()).toBeVisible() },
+  { name: "Calendar", url: "/calendar", ready: async (page) => expect(page.getByRole("heading", { name: "Calendar", level: 1 })).toBeVisible() },
+  { name: "Composer", url: "/posts/new", ready: async (page) => expect(page.getByLabel("Post", { exact: true })).toBeVisible() },
+  { name: "Queue", url: "/queue", ready: async (page) => expect(page.getByRole("heading", { name: "Queue", level: 1 })).toBeVisible() },
+  { name: "Lists", url: "/lists", ready: async (page) => expect(page.getByRole("heading", { name: "Lists", level: 1 })).toBeVisible() },
+  { name: "Library", url: "/library", ready: async (page) => expect(page.getByRole("heading", { name: "Library", level: 1 })).toBeVisible() },
+  { name: "Comments", url: "/comments", ready: async (page) => expect(page.getByRole("heading", { name: "Comments", level: 1 })).toBeVisible() },
+  { name: "Inbox", url: "/inbox", ready: async (page) => expect(page.getByRole("heading", { name: "Inbox", level: 1 })).toBeVisible() },
+  { name: "Inbox item", url: "/inbox/all?item=c1", ready: async (page) => expect(page.getByRole("region", { name: "Item" })).toBeVisible() },
+  { name: "Testimonials", url: "/testimonials", ready: async (page) => expect(page.getByRole("heading", { name: "Testimonials", level: 1 })).toBeVisible() },
+  { name: "Automations", url: "/automations", ready: async (page) => expect(page.getByRole("heading", { name: "Automations", level: 1 })).toBeVisible() },
+  { name: "Automation detail", url: "/automations/a1", ready: async (page) => expect(page.getByRole("heading", { name: "Price to DM" })).toBeVisible() },
+  { name: "Accounts", url: "/connections", ready: async (page) => expect(page.getByRole("heading", { name: "Accounts", level: 1 })).toBeVisible() },
+  { name: "Sets", url: "/sets", ready: async (page) => expect(page.getByRole("heading", { name: "Sets", level: 1 })).toBeVisible() },
+  { name: "Team", url: "/team", ready: async (page) => expect(page.getByRole("heading", { name: "Team", level: 1 })).toBeVisible() },
+  { name: "Admin teams", url: "/admin/teams", ready: async (page) => expect(page.getByRole("heading", { name: "Teams", level: 1 })).toBeVisible() },
+];
+
+const notes = (a: Audit) =>
+  [
+    a.sideways.length ? `sideways: ${a.sideways.join(" | ")}` : "",
+    a.small.length ? `under 44: ${a.small.map((s) => `${s.w}x${s.h} ${s.name}`).join(" | ")}` : "",
+    a.clipped.length ? `cut off: ${a.clipped.join(" | ")}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+test("every page fits a phone and every control is thumb-sized", async ({ page }) => {
+  await brain(page);
+  for (const p of pages) {
+    await page.goto(p.url);
+    await p.ready(page);
+    const a = await audit(page);
+    expect(a.docOverflow, `${p.name}: the page scrolls sideways\n${notes(a)}`).toBeLessThanOrEqual(1);
+    expect(a.sideways, `${p.name}: an unnamed sideways scroller\n${notes(a)}`).toEqual([]);
+    expect(a.small, `${p.name}: a control under 44 by 44\n${notes(a)}`).toEqual([]);
+    expect(a.clipped, `${p.name}: text cut off by a fixed height\n${notes(a)}`).toEqual([]);
+    // A deliberate scroller is only allowed while it is named and reachable.
+    const unnamed = a.scrollers.filter((s) => s.allowed && (!s.label || !s.reachable)).map((s) => `${s.name}: label=${s.label} reachable=${s.reachable}`);
+    expect(unnamed, `${p.name}: a deliberate sideways scroller that cannot be named or reached`).toEqual([]);
+  }
+});
+
+test("the phone menu opens without pushing the page sideways, and its controls are thumb-sized", async ({ page }) => {
+  await brain(page);
+  await page.goto("/home");
+  await page.getByRole("button", { name: "Menu" }).click();
+  await expect(page.getByRole("navigation", { name: "App" })).toBeVisible();
+  const a = await audit(page);
+  expect(a.docOverflow, notes(a)).toBeLessThanOrEqual(1);
+  expect(a.small, notes(a)).toEqual([]);
+  expect(a.sideways, notes(a)).toEqual([]);
+  await page.getByRole("button", { name: "Menu" }).click();
+});
+
+test("the Inbox and Comments panes stack, the conversation scrolls in its box, and the reply box clears a phone keyboard", async ({ page }) => {
+  await brain(page);
+  // Comments with no item open: the filters and the list are both on screen, one above the other, each as wide as the phone.
+  await page.goto("/comments");
+  const views = page.getByRole("complementary", { name: "Views and filters" });
+  const firstRow = page.getByRole("link", { name: /Fan c1/ }).first();
+  await expect(views).toBeVisible();
+  await expect(firstRow).toBeVisible();
+  const [v, l] = [await views.boundingBox(), await firstRow.boundingBox()];
+  expect(v!.y + v!.height, "the filters and the list stack, filters first").toBeLessThanOrEqual(l!.y + 1);
+
+  // With an item open, one pane at a time: the reader replaces the list, and Back leads to it.
+  await page.goto("/comments?item=c1");
+  await expect(page.getByRole("region", { name: "Item" })).toBeVisible();
+  await expect(views).toBeHidden();
+
+  // A DM conversation scrolls inside its own box, not with the window.
+  await page.goto("/inbox/all?item=d1");
+  const thread = page.getByRole("list", { name: "Conversation" });
+  await expect(thread).toBeVisible();
+  const scrollBox = await thread.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { overflowY: s.overflowY, taller: el.scrollHeight > el.clientHeight + 1, before: window.scrollY };
+  });
+  expect(scrollBox.overflowY, "the conversation has its own scroll").toMatch(/auto|scroll/);
+  expect(scrollBox.taller, "the conversation is longer than its box").toBe(true);
+  await thread.evaluate((el) => (el.scrollTop = 0));
+  const moved = await thread.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+    return { box: el.scrollTop, window: window.scrollY };
+  });
+  expect(moved.box).toBeGreaterThan(0);
+  expect(moved.window, "the window did not move with it").toBe(scrollBox.before);
+
+  // The reply box, with the keyboard up (a 400px viewport), is in reach once it is focused.
+  await page.setViewportSize({ width: 390, height: 400 });
+  const reply = page.locator("#reply-text");
+  await reply.scrollIntoViewIfNeeded();
+  await reply.focus();
+  const r = await reply.boundingBox();
+  expect(r!.y, "the reply box starts on screen").toBeGreaterThanOrEqual(0);
+  expect(r!.y + r!.height, "the reply box ends above the keyboard").toBeLessThanOrEqual(400);
+});
+
+test("the composer's action bar covers neither the last field nor the last row", async ({ page }) => {
+  await brain(page);
+  await page.goto("/posts/new");
+  await expect(page.getByLabel("Post", { exact: true })).toBeVisible();
+  await page.getByLabel("Post", { exact: true }).fill("Launch day");
+  const lastField = page.getByLabel("First comment", { exact: true });
+  const lastRow = page.getByRole("button", { name: "Add to thread" });
+  const bar = page.getByRole("button", { name: "Save draft" }).locator("xpath=ancestor::div[contains(@class,'sticky')][1]");
+  const under = async (locator: typeof lastField) => {
+    const [field, box] = await Promise.all([locator.boundingBox(), bar.boundingBox()]);
+    return field!.y + field!.height - box!.y;
+  };
+  const scrollToEnd = () =>
+    page.locator("#main").evaluate((el) => {
+      for (let n: Element | null = el; n; n = n.parentElement) n.scrollTop = n.scrollHeight;
+    });
+  await scrollToEnd();
+  await expect.poll(() => under(lastField), "the last field stays above the bar").toBeLessThanOrEqual(0);
+  await expect.poll(() => under(lastRow), "the last row stays above the bar").toBeLessThanOrEqual(0);
+  await expect(lastField).toBeInViewport();
+  await expect(lastRow).toBeInViewport();
+});
+
+test("dialogs fit a phone and their buttons are in reach", async ({ page }) => {
+  await brain(page);
+  const fits = async (role: "dialog" | "alertdialog", label: string) => {
+    const d = page.getByRole(role).last();
+    await expect(d, label).toBeVisible();
+    const box = (await d.boundingBox())!;
+    const vp = page.viewportSize()!;
+    expect(box.x, `${label}: starts off the left`).toBeGreaterThanOrEqual(0);
+    expect(box.y, `${label}: starts off the top`).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, `${label}: runs off the right`).toBeLessThanOrEqual(vp.width + 1);
+    expect(box.y + box.height, `${label}: runs off the bottom`).toBeLessThanOrEqual(vp.height + 1);
+    for (const btn of await d.getByRole("button").all()) {
+      const b = await btn.boundingBox();
+      if (!b) continue;
+      expect(b.y, `${label}: a button starts off screen`).toBeGreaterThanOrEqual(0);
+      expect(b.y + b.height, `${label}: a button ends below the fold`).toBeLessThanOrEqual(vp.height + 1);
+    }
+    const a = await audit(page);
+    expect(a.small, `${label}: ${notes(a)}`).toEqual([]);
+  };
+
+  // The Move to dialog is only opened from the calendar's chips, which the phone's list layout does not draw:
+  // open it at 1280 and shrink, so a phone that does show it is covered too.
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await page.goto("/calendar");
+  await expect(page.getByRole("heading", { name: "Calendar", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: /Move to/ }).first().click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fits("dialog", "Move to");
+  await page.keyboard.press("Escape");
+
+  // The library picker, at 390 from the composer.
+  await page.goto("/posts/new");
+  await page.getByRole("button", { name: "Add from library" }).click();
+  await fits("dialog", "Add from library");
+  await page.keyboard.press("Escape");
+
+  // A confirmation, the new inbox form and the account picker.
+  await page.goto("/testimonials");
+  await page.getByRole("button", { name: "Delete" }).first().scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: "Delete" }).first().click();
+  await fits("alertdialog", "Delete testimonial");
+  await page.getByRole("button", { name: "Keep it" }).click();
+
+  await page.goto("/inbox");
+  await page.getByRole("button", { name: "New inbox" }).click();
+  await fits("dialog", "New inbox");
+  await page.keyboard.press("Escape");
+
+  await page.goto("/connections");
+  await page.getByRole("button", { name: "Add account" }).click();
+  await fits("dialog", "Add account");
+  await page.keyboard.press("Escape");
+});
+
+test("desktop keeps its dense sizes and never scrolls sideways", async ({ page }) => {
+  await brain(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/home");
+  await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
+  for (const p of ["/home", "/posts", "/inbox", "/automations"]) {
+    await page.goto(p);
+    await expect(main(page)).toBeVisible();
+    const a = await page.evaluate(() => {
+      const doc = document.scrollingElement!;
+      const h = (sel: string) => {
+        const el = document.querySelector(sel);
+        return el ? Math.round(el.getBoundingClientRect().height) : null;
+      };
+      return {
+        overflow: doc.scrollWidth - doc.clientWidth,
+        primary: h(".btn-primary:not(.btn-sm)"),
+        small: h(".btn-sm"),
+        menu: getComputedStyle(document.querySelector(".icon-btn.md\\:hidden")!).display,
+      };
+    });
+    expect(a.overflow, `${p} scrolls sideways at 1280`).toBeLessThanOrEqual(1);
+    if (a.primary !== null) expect(a.primary, `${p}: a primary button stays 32 tall`).toBe(32);
+    if (a.small !== null) expect(a.small, `${p}: a small button stays 28 tall`).toBe(28);
+    expect(a.menu, `${p}: the phone menu button stays hidden`).toBe("none");
+  }
+  // Home's New post proves a full-size button is still 32 tall, not only the small ones.
+  await page.goto("/home");
+  await expect(page.getByRole("link", { name: "New post" })).toHaveCSS("height", "32px");
+});

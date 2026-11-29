@@ -212,6 +212,12 @@ body { margin: 0; font-family: var(--font-body); font-size: 1.0625rem; line-heig
 .app-root .btn-danger-solid { box-shadow: 0 1px 1px rgb(0 0 0 / 0.12), inset 0 -1px 0 rgb(0 0 0 / 0.15); }
 .app-root .card-danger { box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-danger) 40%, transparent), 0 1px 2px rgb(0 0 0 / 0.04); }
 .app-root .badge { font-size: 0.75rem; padding: 0.05rem 0.5rem; border-radius: 0.25rem; }
+/* Phones: every control a thumb aims at is at least 44 by 44 CSS pixels. The desktop sizes above are untouched. */
+@media (max-width: 47.999rem) {
+  .app-root :is(.btn, .icon-btn, button, [role="button"], [role="tab"], [role="switch"]) {
+    min-height: 2.75rem; min-width: 2.75rem;
+  }
+}
 /* Feel, shared: a loading placeholder, content that fades in once it arrives and a card that lifts under the pointer.
    Nothing moves for a reader who asks for no motion; the lift then only darkens the edge. */
 .skeleton { display: block; border-radius: 0.25rem; background: color-mix(in srgb, var(--color-ink) 8%, transparent); }
