@@ -523,7 +523,7 @@ export function TestimonialsPage() {
               {hasOther && (
                 <button
                   type="button"
-                  className="btn btn-quiet btn-sm"
+                  className="btn btn-quiet btn-sm max-w-full whitespace-normal text-left"
                   disabled={exporting !== null}
                   onClick={() => download(true)}
                 >

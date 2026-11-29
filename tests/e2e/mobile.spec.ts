@@ -419,10 +419,22 @@ test("dialogs fit a phone and their buttons are in reach", async ({ page }) => {
   await page.keyboard.press("Escape");
 
   // A confirmation, the new inbox form and the account picker.
+  // This confirmation is inline in the card, not a fixed overlay, so it scrolls with the page: check it never
+  // runs sideways and that its buttons can be scrolled to and are thumb-sized.
   await page.goto("/testimonials");
-  await page.getByRole("button", { name: "Delete" }).first().scrollIntoViewIfNeeded();
-  await page.getByRole("button", { name: "Delete" }).first().click();
-  await fits("alertdialog", "Delete testimonial");
+  const del = page.getByRole("button", { name: "Delete" }).first();
+  await del.scrollIntoViewIfNeeded();
+  await del.click();
+  const confirm = page.getByRole("alertdialog", { name: "Delete this testimonial?" });
+  await expect(confirm).toBeVisible();
+  const box = (await confirm.boundingBox())!;
+  expect(box.x, "Delete testimonial: starts off the left").toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width, "Delete testimonial: runs off the right").toBeLessThanOrEqual(391);
+  for (const btn of await confirm.getByRole("button").all()) {
+    await btn.scrollIntoViewIfNeeded();
+    const b = (await btn.boundingBox())!;
+    expect(b.height, "Delete testimonial: a button is under 44 tall").toBeGreaterThanOrEqual(44);
+  }
   await page.getByRole("button", { name: "Keep it" }).click();
 
   await page.goto("/inbox");
