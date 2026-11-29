@@ -20,12 +20,15 @@ import {
   isProblem,
   listTasks,
   readTaskQuery,
+  taskCounts,
   taskQuery,
   TASK_VIEWS,
   viewOf,
   type Problem,
   type Task,
+  type TaskCounts,
   type TaskQuery,
+  type TaskView,
 } from "@/lib/tasks";
 
 const taskMessages: Partial<Record<Failure, ReactNode>> = {
@@ -38,6 +41,15 @@ const taskMessages: Partial<Record<Failure, ReactNode>> = {
 
 // Every task, whatever the chips say, to tell an empty list from a filter that hides everything.
 const ALL: TaskQuery = { status: "all", assignee: "", due: "", order: "" };
+
+// The four main chips carry a count, the way the Posts chips do. Due today and Due this week do
+// not: the Comments chips show no count either, so the taller row stays plain.
+const CHIP_COUNTS: Partial<Record<TaskView, keyof TaskCounts>> = {
+  open: "open",
+  mine: "mine_open",
+  overdue: "overdue",
+  done: "done",
+};
 
 const linkText = "font-bold underline decoration-signal decoration-2 underline-offset-4";
 
@@ -224,6 +236,9 @@ export function TasksPage() {
   // Whether the team has any task at all, for an empty view: told apart from an empty team.
   const [teamHas, setTeamHas] = useState<{ key: string; any: boolean } | null>(null);
   const [reloads, setReloads] = useState(0);
+  // The chips' numbers, read again whenever a change could move one.
+  const [counts, setCounts] = useState<TaskCounts | null>(null);
+  const [countReads, setCountReads] = useState(0);
   const [editing, setEditing] = useState<Task | "new" | null>(null);
   const [deleting, setDeleting] = useState<Task | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -233,6 +248,17 @@ export function TasksPage() {
   useEffect(() => {
     listMembers().then((r) => Array.isArray(r) && setMembers(r));
   }, []);
+
+  // The chips' numbers. A failed read leaves them off rather than blocking the list.
+  useEffect(() => {
+    let live = true;
+    taskCounts().then((r) => {
+      if (live && !isProblem(r)) setCounts(r);
+    });
+    return () => {
+      live = false;
+    };
+  }, [countReads]);
 
   useEffect(() => {
     let live = true;
@@ -287,6 +313,7 @@ export function TasksPage() {
     setBusy(null);
     if (isProblem(r)) return setProblem(r);
     setDone(r.status === "done" ? "Marked done." : "Opened again.");
+    setCountReads((n) => n + 1);
     setList((l) =>
       l && l.key === key
         ? {
@@ -309,6 +336,7 @@ export function TasksPage() {
     setDeleting(null);
     if (isProblem(r)) return setProblem(r);
     setDone("Task deleted.");
+    setCountReads((n) => n + 1);
     const left = (rows ?? []).filter((x) => x.id !== t.id);
     setList((l) => (l && l.key === key ? { ...l, items: left } : l));
     // The last one gone: say whether the team has none at all or another view does.
@@ -318,6 +346,7 @@ export function TasksPage() {
   const saved = (t: Task) => {
     setEditing(null);
     setDone("Task saved.");
+    setCountReads((n) => n + 1);
     setList((l) => {
       if (!l || l.key !== key) return l;
       if (query.status !== "all" && t.status !== query.status) return { ...l, items: l.items.filter((x) => x.id !== t.id) };
@@ -341,17 +370,24 @@ export function TasksPage() {
       </p>
 
       <div role="group" aria-label="Task views" className="flex flex-wrap gap-1">
-        {TASK_VIEWS.map((v) => (
-          <button
-            key={v.id}
-            type="button"
-            aria-pressed={view === v.id}
-            onClick={() => router.push(`/tasks${taskQuery(v.query)}`)}
-            className={`rounded-full border px-3 py-1 text-sm font-bold ${view === v.id ? "border-ink bg-ink text-paper" : "border-ink/15 text-ink-soft hover:border-ink hover:text-ink"}`}
-          >
-            {v.label}
-          </button>
-        ))}
+        {TASK_VIEWS.map((v) => {
+          const count = CHIP_COUNTS[v.id];
+          const n = count && counts ? counts[count] : undefined;
+          return (
+            <button
+              key={v.id}
+              type="button"
+              aria-pressed={view === v.id}
+              onClick={() => router.push(`/tasks${taskQuery(v.query)}`)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-bold ${view === v.id ? "border-ink bg-ink text-paper" : "border-ink/15 text-ink-soft hover:border-ink hover:text-ink"}`}
+            >
+              {v.label}
+              {n !== undefined && (
+                <span className={`tabular-nums ${view === v.id ? "opacity-75" : "font-normal"}`}>{n}</span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       <p role="status" className={done ? "waitlist-done" : "sr-only"}>

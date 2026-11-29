@@ -71,7 +71,7 @@ const task = (id: string, over: Partial<Task> = {}): Task => ({
 // A small in-memory brain: the team's tasks filtered the way brain does, plus the Comments reader
 // this page's "Create task" action sits in.
 async function brain(page: Page, start: Task[] = []) {
-  const state = { tasks: start, queries: [] as URLSearchParams[], post: [] as unknown[], patched: [] as unknown[], deleted: [] as string[] };
+  const state = { tasks: start, queries: [] as URLSearchParams[], countQueries: [] as URLSearchParams[], post: [] as unknown[], patched: [] as unknown[], deleted: [] as string[] };
   await page.route("**/auth/me", (route) => route.fulfill({ json: me }));
   await page.route("**/v1/team/members", (route) => route.fulfill({ json: members }));
   await page.route("**/v1/connections", (route) => route.fulfill({ json: [account] }));
@@ -142,8 +142,7 @@ async function brain(page: Page, start: Task[] = []) {
     return route.fulfill({ json: { items, next_cursor: null } });
   });
 
-  await page.route(/\/v1\/tasks\/[^/]+$/, (route) => {
-    const id = new URL(route.request().url()).pathname.split("/")[3]!;
+  await page.route(/\/v1\/tasks\/[^/]+$/, (route) => {    const id = new URL(route.request().url()).pathname.split("/")[3]!;
     const found = state.tasks.find((t) => t.id === id);
     if (!found) return route.fulfill({ status: 404, json: { error: "not_found" } });
     if (route.request().method() === "DELETE") {
@@ -167,6 +166,25 @@ async function brain(page: Page, start: Task[] = []) {
     };
     state.tasks = state.tasks.map((t) => (t.id === id ? updated : t));
     return route.fulfill({ json: updated });
+  });
+  // The chips' numbers, as brain's one statement reads them: the reader's days, open or done.
+  await page.route(/\/v1\/tasks\/counts(\?.*)?$/, (route) => {
+    state.countQueries.push(new URL(route.request().url()).searchParams);
+    const now = Date.now();
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const from = today.getTime();
+    const within = (t: Task, days: number) => Boolean(t.due_at && Date.parse(t.due_at) >= from && Date.parse(t.due_at) < from + days * 86_400_000);
+    const open = state.tasks.filter((t) => t.status === "open");
+    return route.fulfill({
+      json: {
+        open: open.length,
+        done: state.tasks.filter((t) => t.status === "done").length,
+        overdue: open.filter((t) => t.due_at && Date.parse(t.due_at) < now).length,
+        due_today: open.filter((t) => within(t, 1)).length,
+        mine_open: open.filter((t) => t.assignee_id === "u-me").length,
+      },
+    });
   });
   return state;
 }
@@ -201,21 +219,31 @@ test("a tick completes a task, and the chips filter the list", async ({ page }) 
   const late = row(page, "Late invoice");
   await expect(late.getByText("Overdue", { exact: true })).toBeVisible();
 
+  // A chip's number is the length of the list it opens.
+  const chip = (label: string) => page.getByRole("button", { name: new RegExp(`^${label}\\b`) });
+  await expect(chip("Open")).toContainText("3");
+  await expect(chip("Mine")).toContainText("1");
+  await expect(chip("Overdue")).toContainText("1");
+  await expect(chip("Done")).toContainText("0");
+
   await page.getByRole("checkbox", { name: "Complete Late invoice" }).click();
   await expect(page.getByText("Marked done.")).toBeVisible();
   await expect(page.getByText("Late invoice", { exact: true })).toHaveCount(0);
+  await expect(chip("Open")).toContainText("2");
+  await expect(chip("Done")).toContainText("1");
+  await expect(chip("Overdue")).toContainText("0");
 
-  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await page.getByRole("button", { name: /^Done\b/ }).click();
   await expect(page).toHaveURL(/status=done/);
   await expect(row(page, "Late invoice")).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Open Late invoice" })).toBeChecked();
 
-  await page.getByRole("button", { name: "Mine", exact: true }).click();
+  await page.getByRole("button", { name: /^Mine\b/ }).click();
   await expect(page).toHaveURL(/assignee=me/);
   await expect(row(page, "Mine tomorrow")).toBeVisible();
   await expect(page.getByText("Someone else's", { exact: true })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Overdue", exact: true }).click();
+  await page.getByRole("button", { name: /^Overdue\b/ }).click();
   await expect(page).toHaveURL(/due=overdue/);
   await expect(page.getByText("Nothing in this view")).toBeVisible();
 });
@@ -252,18 +280,20 @@ test("the due chips filter today and this week, and the address keeps them", asy
 test("the view is in the address and presses its chip on a reload", async ({ page }) => {
   const state = await brain(page, [task("a1", { title: "A task", status: "done", completed_at: ago(60) })]);
   await page.goto("/tasks?status=done&order=newest");
-  await expect(page.getByRole("button", { name: "Done", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("button", { name: "Open", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: /^Done\b/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /^Open\b/ })).toHaveAttribute("aria-pressed", "false");
   // The zone the days count in goes with every call.
   expect(state.queries.map((q) => q.get("tz") ?? "none")).toEqual(state.queries.map(() => "Europe/Berlin"));
+  expect(state.countQueries.length).toBeGreaterThan(0);
+  expect(state.countQueries.every((q) => q.get("tz") === "Europe/Berlin")).toBe(true);
   expect(state.queries.at(-1)?.get("status")).toBe("done");
 
-  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await page.getByRole("button", { name: /^Open\b/ }).click();
   await expect(page).toHaveURL(/\/tasks$/);
   // Open is the default, so its address carries no status at all. The click updates the address before
   // the list has asked again, so wait for that call instead of reading the log at once.
   await expect.poll(() => state.queries.some((q) => q.get("status") === null)).toBe(true);
-  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await page.getByRole("button", { name: /^Done\b/ }).click();
   await expect(page).toHaveURL(/status=done/);
   await page.reload();
   await expect(row(page, "A task")).toBeVisible();

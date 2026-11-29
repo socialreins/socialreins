@@ -4,6 +4,7 @@ import { gaId } from "@/lib/ga";
 import { permissionsPolicy } from "@/lib/security";
 import { retiredAddress, retiredRedirect } from "@/lib/slug-redirect";
 import { legacyRedirect, splitTeamPath } from "@/lib/team-path";
+import { wallExists } from "@/lib/wall-address";
 
 const dev = process.env.NODE_ENV === "development";
 
@@ -64,6 +65,22 @@ export async function proxy(req: NextRequest) {
       to.pathname = retiredRedirect(path, address);
       const res = NextResponse.redirect(to, 308);
       // Never kept by a browser: a team that takes its old address back would otherwise send that browser round in a circle.
+      res.headers.set("Cache-Control", "no-store");
+      return harden(res, policy());
+    }
+  }
+
+  // /wall/<address that is no team's or was taken down>: a real 404. It has to be decided here,
+  // before the page renders: under Cache Components the page's own notFound() arrives after the
+  // shell, and its 200 status has already been sent. The site's not-found page carries the words.
+  if (path.startsWith("/wall/")) {
+    const address = path.slice("/wall/".length).replace(/\/+$/, "");
+    if (!(await wallExists(address, brainUrl()))) {
+      const requestHeaders = new Headers(req.headers);
+      // The site's not-found page says which address is missing (app/not-found.tsx).
+      requestHeaders.set("x-wall-missing", "1");
+      const res = NextResponse.rewrite(new URL("/_not-found", req.url), { request: { headers: requestHeaders } });
+      // Not kept: a team that makes its wall public soon is found on the next visit.
       res.headers.set("Cache-Control", "no-store");
       return harden(res, policy());
     }

@@ -6,6 +6,7 @@ import {
   dueWords,
   listTasks,
   readTaskQuery,
+  taskCounts,
   taskQuery,
   taskTitle,
   TASK_VIEWS,
@@ -54,6 +55,15 @@ describe("the list's filters", () => {
     expect(readTaskQuery(new URLSearchParams("status=later&assignee=you&due=soon&order=oldest"))).toEqual(DEFAULT_QUERY);
     expect(readTaskQuery(new URLSearchParams("status=all&due=none"))).toEqual({ ...DEFAULT_QUERY, status: "all", due: "none" });
     expect(tab("status=all&due=none")).toBe("?status=all&due=none");
+  });
+
+  it("asks brain for the counts in the reader's own zone", async () => {
+    const fetch = reply(200, { open: 3, done: 1, overdue: 1, due_today: 0, mine_open: 2 });
+    vi.stubGlobal("fetch", fetch);
+    const counts = await taskCounts("Europe/Berlin");
+    const [url] = call(fetch);
+    expect(url).toContain("/v1/tasks/counts?tz=Europe%2FBerlin");
+    expect(counts).toEqual({ open: 3, done: 1, overdue: 1, due_today: 0, mine_open: 2 });
   });
 
   it("asks brain for the page, the zone and the cursor it names", async () => {

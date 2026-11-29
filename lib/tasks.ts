@@ -102,6 +102,13 @@ export function listTasks(q: TaskQuery, zone = browserZone(), cursor: string | n
   if (cursor) p.set("cursor", cursor);
   return call<TaskPage>(`/v1/tasks?${p}`);
 }
+
+// The numbers beside the chips, in one call. Each is the length of the list its chip opens, in
+// the reader's own days like `listTasks`.
+export type TaskCounts = { open: number; done: number; overdue: number; due_today: number; mine_open: number };
+export function taskCounts(zone = browserZone()) {
+  return call<TaskCounts>(`/v1/tasks/counts?tz=${enc(zone)}`);
+}
 export const createTask = (input: TaskInput) => call<Task>("/v1/tasks", "POST", input);
 export const changeTask = (id: string, change: TaskChange) => call<Task>(`/v1/tasks/${enc(id)}`, "PATCH", change);
 export const deleteTask = (id: string) => call(`/v1/tasks/${enc(id)}`, "DELETE");

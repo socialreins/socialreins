@@ -1,6 +1,43 @@
+import { createServer, type Server } from "node:http";
 import { expect, test, type Page } from "@playwright/test";
 
-// The public wall at /wall/<team>, read in the browser from brain's public route: no sign-in.
+// The public wall at /wall/<team>, read in the browser from brain's public route: no sign-in. The
+// page itself answers a team that is none with a 404, so it asks brain from the server as well;
+// page.route cannot answer that, so this stands in for brain's public route on the server's port.
+const wallAnswer = { team: "Acme Co.", items: [] };
+let standIn: Server | null = null;
+
+test.beforeAll(async () => {
+  standIn = createServer((req, res) => {
+    const team = decodeURIComponent((req.url ?? "").split("/").pop() ?? "");
+    const found = team === "acme";
+    res.writeHead(found ? 200 : 404, { "content-type": "application/json" });
+    res.end(JSON.stringify(found ? wallAnswer : { error: "not_found" }));
+  });
+  // The slug-redirect spec binds the same port for its own server, so wait for it to be free.
+  for (let tries = 0; ; tries++) {
+    const taken = await new Promise<Error | null>((done) => {
+      const failed = (e: Error) => {
+        standIn!.off("listening", ok);
+        done(e);
+      };
+      const ok = () => {
+        standIn!.off("error", failed);
+        done(null);
+      };
+      standIn!.once("error", failed);
+      standIn!.once("listening", ok);
+      standIn!.listen(8080);
+    });
+    if (!taken) break;
+    if (tries > 120) throw new Error(`no stand-in for brain on 8080: ${taken.message}`);
+    await new Promise((done) => setTimeout(done, 250));
+  }
+});
+test.afterAll(async () => {
+  if (standIn?.listening) await new Promise((done) => standIn!.close(done));
+});
+
 const wall = {
   team: "Acme Co.",
   items: [
@@ -65,7 +102,9 @@ test("a wall with nothing on it says so, and an address that is no team's says t
   await expect(page.locator('ul[aria-label^="What people say about"]')).toHaveCount(0);
 
   await brain(page, { status: 404, json: { error: "not_found" } });
-  await page.goto("/wall/not-a-team");
+  const missing = await page.goto("/wall/not-a-team");
+  // A team that is none, or a wall an admin took down, is a real 404 rather than a 200 that says so.
+  expect(missing?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "No wall at this address", level: 1 })).toBeVisible();
   await expect(page.getByText("Either the address is not a team's, or the team does not have a wall.")).toBeVisible();
 

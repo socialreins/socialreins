@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { brainUrl } from "@/lib/brain-url";
 import { getWall, wallMeta } from "@/lib/testimonials";
@@ -31,12 +32,18 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     const wall = await previewWall((await params).team);
     return wall ? wallMeta(wall) : fallback;
   } catch {
+    // brain is away: the page still answers, and its reader offers Retry.
     return fallback;
   }
 }
 
 export default async function WallPage({ params }: Params) {
   const { team } = await params;
+  // An address that is no team's, or a wall an admin took down, renders the site's not-found page.
+  // proxy.ts has already answered the full page load with a 404; this covers a visit from inside
+  // the app, where the response status is not in question.
+  const found = await previewWall(team).catch(() => "error" as const);
+  if (found === null) notFound();
   return (
     <main className="mx-auto grid min-h-dvh max-w-2xl content-start gap-8 px-4 py-10">
       <Suspense fallback={<p className="text-ink-soft">Loading the wall...</p>}>
