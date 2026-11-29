@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanName, getMe, requestLink, signOut, updateName } from "@/lib/auth";
+import { acceptTerms, cleanName, getMe, requestLink, signOut, termsGate, updateName } from "@/lib/auth";
 import { apiUrl } from "@/lib/waitlist";
 
 const respond = (status: number, body: unknown = null) =>
@@ -125,5 +125,46 @@ describe("signOut", () => {
     expect(await signOut()).toBe(false);
     vi.stubGlobal("fetch", offline());
     expect(await signOut()).toBe(false);
+  });
+});
+
+describe("acceptTerms", () => {
+  it("posts the version read to /auth/terms with credentials", async () => {
+    const fetch = respond(200, { accepted: true, version: "2026-11-29", current: "2026-11-29" });
+    vi.stubGlobal("fetch", fetch);
+    expect(await acceptTerms("2026-11-29")).toBe("ok");
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).toBe(`${apiUrl}/auth/terms`);
+    expect(init).toMatchObject({ method: "POST", credentials: "include" });
+    expect(JSON.parse(init.body)).toEqual({ version: "2026-11-29" });
+  });
+
+  it("keeps brain's word for an old version and for a failure", async () => {
+    vi.stubGlobal("fetch", respond(422, { error: "stale_terms" }));
+    expect(await acceptTerms("2026-01-01")).toBe("stale_terms");
+    vi.stubGlobal("fetch", respond(500));
+    expect(await acceptTerms("2026-11-29")).toBe("error");
+    vi.stubGlobal("fetch", offline());
+    expect(await acceptTerms("2026-11-29")).toBe("error");
+  });
+});
+
+describe("termsGate", () => {
+  const accepted = { accepted: true, version: "2026-11-29", current: "2026-11-29" };
+  const pending = { accepted: false, version: null, current: "2026-11-29" };
+
+  it("sends an unaccepted person to the terms page with the page they asked for", () => {
+    expect(termsGate({ terms: pending }, "/t/acme22/posts?status=draft#top")).toBe(
+      `/welcome/terms?next=${encodeURIComponent("/t/acme22/posts?status=draft#top")}`,
+    );
+    // A version they agreed to that is no longer current asks again.
+    expect(termsGate({ terms: { accepted: false, version: "2026-01-01", current: "2026-11-29" } }, "/home")).toBe(
+      `/welcome/terms?next=${encodeURIComponent("/home")}`,
+    );
+  });
+
+  it("lets an accepted person through, and an older brain with no terms at all", () => {
+    expect(termsGate({ terms: accepted }, "/home")).toBeNull();
+    expect(termsGate({}, "/home")).toBeNull();
   });
 });
