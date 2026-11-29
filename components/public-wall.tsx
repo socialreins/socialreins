@@ -6,6 +6,20 @@ import { REPORT_REASONS, reportWall, type ReportReason, type ReportResult } from
 import { getWall, wallAttribution, type Wall } from "@/lib/testimonials";
 import { captchaMessages, useTurnstile } from "@/components/turnstile";
 
+// What a wall's address says when it is no team's, or when its wall was taken down: the page has
+// always worded it so, and its own not-found page keeps the words.
+export function WallMissing() {
+  return (
+    <>
+      <h1 className="font-display text-2xl font-extrabold tracking-tight">No wall at this address</h1>
+      <p className="text-ink-soft">
+        Either the address is not a team&apos;s, or the team does not have a wall. Check the link, or ask the team for
+        theirs.
+      </p>
+    </>
+  );
+}
+
 // The wall's quotes, read in the browser like a public post page: brain limits its public route
 // per IP and the page itself is one answer for any visitor.
 export function PublicWallView({ team }: { team: string }) {
@@ -40,13 +54,7 @@ export function PublicWallView({ team }: { team: string }) {
     );
   if (wall === null)
     return (
-      <>
-        <h1 className="font-display text-2xl font-extrabold tracking-tight">No wall at this address</h1>
-        <p className="text-ink-soft">
-          Either the address is not a team&apos;s, or the team does not have a wall. Check the link, or ask the team for
-          theirs.
-        </p>
-      </>
+      <WallMissing />
     );
   return (
     <>

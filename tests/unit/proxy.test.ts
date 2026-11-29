@@ -1,7 +1,10 @@
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { permissionsPolicy } from "@/lib/security";
+import { forgetWalls } from "@/lib/wall-address";
 import { proxy } from "@/proxy";
+
+afterEach(() => vi.unstubAllGlobals());
 
 const run = async (path = "/") => proxy(new NextRequest(`http://localhost:3000${path}`));
 
@@ -43,5 +46,33 @@ describe("proxy CSP", () => {
     expect(permissionsPolicy()).toContain("payment=()");
     expect(permissionsPolicy()).toContain("publickey-credentials-get=(self)");
     expect(permissionsPolicy()).toContain("clipboard-write=(self)");
+  });
+});
+
+describe("proxy and a wall that is no team's", () => {
+  it("sends the address to the site's not-found page, which answers the real 404", async () => {
+    forgetWalls();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })));
+    const res = await run("/wall/not-a-team");
+    expect(res.headers.get("x-middleware-rewrite")).toBe("http://localhost:3000/_not-found");
+    expect(res.headers.get("x-middleware-request-x-wall-missing")).toBe("1");
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(res.headers.get("Content-Security-Policy")).toMatch(/frame-ancestors 'none'/);
+  });
+
+  it("leaves a wall that is a team's to the page", async () => {
+    forgetWalls();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ team: "Acme Co.", items: [] })));
+    const res = await run("/wall/acme");
+    expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+    expect(res.headers.get("x-middleware-request-x-wall-missing")).toBeNull();
+    expect(res.status).toBe(200);
+  });
+
+  it("leaves the page to say so when brain cannot be asked", async () => {
+    forgetWalls();
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new Error("down"))));
+    const res = await run("/wall/acme");
+    expect(res.headers.get("x-middleware-rewrite")).toBeNull();
   });
 });
