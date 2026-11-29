@@ -41,7 +41,9 @@ test("the group holding the current page stays open", { tag: "@cross-browser" },
   await page.goto("/posts");
   await group(page, "Workspace").click();
   await expect(group(page, "Workspace")).toHaveAttribute("aria-expanded", "false");
-  await page.goto("/team");
+  // The team's own address, not the old /team: the proxy's redirect chain can still be finishing as the next
+  // navigation starts, and WebKit cancels the later one when it is (the group is what this test is about).
+  await page.goto("/t/acme22/team");
   await expect(group(page, "Workspace")).toHaveAttribute("aria-expanded", "true");
   const team = nav(page).getByRole("link", { name: "Team", exact: true });
   await expect(team).toHaveAttribute("aria-current", "page");

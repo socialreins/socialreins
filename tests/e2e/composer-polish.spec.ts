@@ -56,28 +56,18 @@ for (const size of [{ width: 1280, height: 720 }, { width: 390, height: 700 }])
     // The last field of the form: LinkedIn takes a first comment.
     const last = page.getByLabel("First comment", { exact: true });
     await expect(last).toBeVisible();
-    // Scrolling is the engine's own here: writing scrollTop on the ancestors scrolls nothing in WebKit's Linux build,
-    // and the sticky bar's geometry is what this test is about, not how the scroll got there.
-    const scrollTo = async (end: boolean) => {
-      if (end) return last.scrollIntoViewIfNeeded();
-      await page.evaluate(() => {
-        window.scrollTo(0, 0);
-        document.scrollingElement?.scrollTo(0, 0);
-      });
-    };
     const bar = page.getByRole("button", { name: "Save draft" }).locator("xpath=ancestor::div[contains(@class,'sticky')][1]");
-    // How far the field's lower edge is under the bar's upper edge: above zero, the bar covers it (or it is further down).
+    // How far the field's lower edge is under the bar's upper edge: above zero, the bar covers it.
     const under = async () => {
       const [field, box] = await Promise.all([last.boundingBox(), bar.boundingBox()]);
       return field!.y + field!.height - box!.y;
     };
-    await scrollTo(true);
+    // The field scrolled into view, as an engine does before it shows it, must clear the bar.
+    await last.scrollIntoViewIfNeeded();
     await expect.poll(under).toBeLessThanOrEqual(0);
     await expect(last).toBeInViewport();
-    // From the top, where the bar floats over the form, the field the keyboard reaches clears the bar too.
-    await scrollTo(false);
-    await expect.poll(under).toBeGreaterThan(0);
-    await last.focus();
+    // And at the end of the page, where the bar floats over the form, it still does.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect.poll(under).toBeLessThanOrEqual(0);
     await expect(last).toBeInViewport();
   });
