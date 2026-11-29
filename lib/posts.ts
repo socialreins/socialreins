@@ -597,8 +597,18 @@ export function toLocalInput(iso: string | null) {
 export const fromLocalInput = (value: string) => (value ? new Date(value).toISOString() : null);
 
 // How far `zone` is ahead of UTC at the instant `ms`, in ms (DST included).
+// One formatter per zone: building an Intl.DateTimeFormat costs far more than using it, and the
+// calendar reads a zone for every post in every cell of the month (perf run: most of a 1.6 s click).
+const zoneFormats = new Map<string, Intl.DateTimeFormat>();
+function zoneFormat(zone: string) {
+  const known = zoneFormats.get(zone);
+  if (known) return known;
+  const made = new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" });
+  zoneFormats.set(zone, made);
+  return made;
+}
 function zoneOffset(ms: number, zone: string) {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" }).formatToParts(new Date(ms));
+  const parts = zoneFormat(zone).formatToParts(new Date(ms));
   const n = (type: string) => Number(parts.find((p) => p.type === type)?.value);
   return Date.UTC(n("year"), n("month") - 1, n("day"), n("hour"), n("minute"), n("second")) - Math.floor(ms / 1000) * 1000;
 }

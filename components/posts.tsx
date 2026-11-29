@@ -886,7 +886,21 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
   const teamPath = useTeamPath();
   const search = useRef<HTMLInputElement>(null);
   const setFilters = (f: PostFilters) => window.history.replaceState(null, "", teamPath(`/posts${filterQuery(f)}`));
+  // Typing waits a moment before the month is read again: filtering 300 posts is about 60 ms of work,
+  // which no keystroke should pay. The box itself keeps every letter at once (it is uncontrolled).
+  const typing = useRef<number | null>(null);
+  const searchTyped = (q: string) => {
+    if (typing.current) window.clearTimeout(typing.current);
+    typing.current = window.setTimeout(() => {
+      // The address as it is now, so a chip picked while typing stays picked.
+      setFilters({ ...parseFilters(new URLSearchParams(window.location.search)), q });
+    }, 200);
+  };
+  useEffect(() => () => {
+    if (typing.current) window.clearTimeout(typing.current);
+  }, []);
   const clear = () => {
+    if (typing.current) window.clearTimeout(typing.current);
     if (search.current) search.current.value = "";
     setFilters(noFilters);
   };
@@ -895,6 +909,18 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
       .filter((p) => at(p)?.getFullYear() === month.y && at(p)?.getMonth() === month.m)
       .sort((a, b) => postDay(a)!.getTime() - postDay(b)!.getTime()),
   );
+  // Each row's day, read once for the grid: its 42 cells ask for one otherwise, a zone conversion a row.
+  const rowsByDay = new Map<string, Post[][]>();
+  for (const r of monthRows) {
+    const d = at(r[0]!);
+    if (!d) continue;
+    const k = d.toDateString();
+    const held = rowsByDay.get(k);
+    if (held) held.push(r);
+    else rowsByDay.set(k, [r]);
+  }
+  // Where the chip being dragged is, and when, for the days that say whether they can take it.
+  const draggedDay = dragging ? at(dragging[0]!) : null;
   const draftRows = Array.isArray(drafts) ? rows(drafts, () => "") : [];
   const shownDrafts = draftRows.filter((r) => matchesFilters(r, filters));
   const loaded = Array.isArray(posts);
@@ -935,7 +961,7 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
                 defaultValue={filters.q}
                 maxLength={200}
                 className="field min-w-0 flex-1"
-                onChange={(e) => setFilters({ ...filters, q: e.target.value.trim() })}
+                onChange={(e) => searchTyped(e.target.value.trim())}
               />
             </div>
             <Chips
@@ -1027,10 +1053,10 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
                 {monthWeeks(month.y, month.m).map((week, i) => (
                   <tr key={i}>
                     {week.map((day, j) => {
-                      const list = day ? monthRows.filter((r) => sameDay(at(r[0]!)!, day)) : [];
+                      const list = day ? (rowsByDay.get(day.toDateString()) ?? []) : [];
                       const today = day && sameDay(day, now);
                       // While a chip is dragged, each day says whether it can take it: not its own day, not the past.
-                      const from = dragging && at(dragging[0]!);
+                      const from = draggedDay;
                       const real = dragging && postDay(dragging[0]!);
                       const drop = day && from && real ? (!sameDay(day, from) && moveToZoneDay(real, day, zoneFor(dragging[0]!.social_set_id)) ? "ok" : "no") : undefined;
                       const key = day?.toDateString() ?? "";
