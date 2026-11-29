@@ -16,11 +16,14 @@ import {
   isProblem,
   listTestimonials,
   markdownQuote,
+  newsletterParagraph,
   PERMISSIONS,
   permissionName,
   permissionNote,
   quoteText,
   startPost,
+  testimonialsCsv,
+  testimonialsCsvName,
   type Permission,
   type Problem,
   type Testimonial,
@@ -156,11 +159,14 @@ function Card({
       return `Marked ${permissionName[permission].toLowerCase()}.`;
     });
 
-  async function copy(what: "quote" | "markdown") {
-    const value = what === "quote" ? quoteText(t) : markdownQuote(t);
+  async function copy(what: "quote" | "markdown" | "newsletter") {
+    const value =
+      what === "quote" ? quoteText(t) : what === "markdown" ? markdownQuote(t) : newsletterParagraph(t);
     try {
       await navigator.clipboard.writeText(value);
-      setCopied(what === "quote" ? "Quote copied." : "Markdown copied.");
+      setCopied(
+        what === "quote" ? "Quote copied." : what === "markdown" ? "Markdown copied." : "Newsletter paragraph copied.",
+      );
     } catch {
       setCopied("This browser would not copy. Select the quote and copy it yourself.");
     }
@@ -248,9 +254,14 @@ function Card({
               Copy as Markdown
             </button>
             {t.permission === "granted" && (
-              <button type="button" className={linkButton} onClick={() => router.push(startPost(t))}>
-                Post it
-              </button>
+              <>
+                <button type="button" className={linkButton} onClick={() => copy("newsletter")}>
+                  Copy for newsletter
+                </button>
+                <button type="button" className={linkButton} onClick={() => router.push(startPost(t))}>
+                  Post it
+                </button>
+              </>
             )}
             {editable && (
               <button type="button" className={linkButton} onClick={() => setEditing(true)}>
@@ -308,6 +319,8 @@ export function TestimonialsPage() {
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState<Permission | "all">("all");
   const [paging, setPaging] = useState(false);
+  const [exporting, setExporting] = useState<"granted" | "shown" | null>(null);
+  const [exportFailed, setExportFailed] = useState(false);
   const [reloads, setReloads] = useState(0);
   const me = user.current_team;
 
@@ -341,6 +354,42 @@ export function TestimonialsPage() {
   const shown = (rows ?? []).filter((t) => filter === "all" || t.permission === filter);
   const manager = manages(me.role);
   const editable = (t: Testimonial) => manager || t.created_by === user.id;
+  const hasGranted = shown.some((t) => t.permission === "granted");
+  const hasOther = shown.some((t) => t.permission !== "granted");
+
+  // Every page of the list, so a file called all really is all of it.
+  async function everyRow(): Promise<Testimonial[] | null> {
+    let all = rows ?? [];
+    let cursor = next;
+    while (cursor) {
+      const r = await listTestimonials(cursor);
+      if (isProblem(r)) return null;
+      const known = new Set(all.map((t) => t.id));
+      all = [...all, ...r.items.filter((t) => !known.has(t.id))];
+      cursor = r.next_cursor;
+    }
+    setRows(all);
+    setNext(null);
+    return all;
+  }
+
+  // The current filter only: granted ones by default, the not asked and declined ones only when asked for.
+  async function download(includeAll: boolean) {
+    setExporting(includeAll ? "shown" : "granted");
+    setExportFailed(false);
+    const all = await everyRow();
+    if (!all) {
+      setExporting(null);
+      return setExportFailed(true);
+    }
+    const inFilter = all.filter((t) => filter === "all" || t.permission === filter);
+    const text = testimonialsCsv(inFilter, includeAll);
+    const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: testimonialsCsvName(includeAll) });
+    a.click();
+    URL.revokeObjectURL(url);
+    setExporting(null);
+  }
 
   return (
     <div className="grid gap-5">
@@ -362,32 +411,62 @@ export function TestimonialsPage() {
           The testimonials could not be loaded.
         </LoadFailed>
       ) : rows.length === 0 ? (
-        <EmptyState
-          title="No testimonials yet"
-          action={
-            <Link href="/comments" className="btn btn-primary btn-sm">
-              Open Comments
-            </Link>
-          }
-        >
-          Open a comment or a mention on the Comments page and choose Add as testimonial. Its words and author are kept
-          here, and you can track whether the person agreed to them being reused.
-        </EmptyState>
+        <div className="grid gap-3">
+          <EmptyState
+            title="No testimonials yet"
+            action={
+              <Link href="/comments" className="btn btn-primary btn-sm">
+                Open Comments
+              </Link>
+            }
+          >
+            Open a comment or a mention on the Comments page and choose Add as testimonial. Its words and author are kept
+            here, and you can track whether the person agreed to them being reused.
+          </EmptyState>
+          <p className="hint">{permissionNote}</p>
+        </div>
       ) : (
         <>
-          <div role="group" aria-label="Filter by permission" className="flex flex-wrap gap-1">
-            {FILTERS.map((f) => (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div role="group" aria-label="Filter by permission" className="flex flex-wrap gap-1">
+              {FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={filter === f.id}
+                  onClick={() => setFilter(f.id)}
+                  className={`rounded-full border px-3 py-1 text-sm font-bold ${filter === f.id ? "border-ink bg-ink text-paper" : "border-ink/15 text-ink-soft hover:border-ink hover:text-ink"}`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <span className="flex flex-wrap items-center gap-2">
               <button
-                key={f.id}
                 type="button"
-                aria-pressed={filter === f.id}
-                onClick={() => setFilter(f.id)}
-                className={`rounded-full border px-3 py-1 text-sm font-bold ${filter === f.id ? "border-ink bg-ink text-paper" : "border-ink/15 text-ink-soft hover:border-ink hover:text-ink"}`}
+                className="btn btn-secondary btn-sm"
+                disabled={!hasGranted || exporting !== null}
+                onClick={() => download(false)}
               >
-                {f.label}
+                {exporting === "granted" ? "Preparing..." : "Export granted to CSV"}
               </button>
-            ))}
+              {hasOther && (
+                <button
+                  type="button"
+                  className="btn btn-quiet btn-sm"
+                  disabled={exporting !== null}
+                  onClick={() => download(true)}
+                >
+                  {exporting === "shown" ? "Preparing..." : "Export shown to CSV, including not-asked and declined"}
+                </button>
+              )}
+            </span>
           </div>
+          {exportFailed && (
+            <p role="alert" className="waitlist-error">
+              The file could not be prepared. Try again.
+            </p>
+          )}
           {shown.length === 0 ? (
             <p role="status" className="card px-4 py-3 text-ink-soft">
               No testimonial is {filter === "granted" ? "granted yet" : filter === "declined" ? "declined" : "waiting for an answer"}.
@@ -410,6 +489,7 @@ export function TestimonialsPage() {
               {paging ? "Loading..." : "Load more"}
             </button>
           )}
+          <p className="hint">{permissionNote}</p>
         </>
       )}
     </div>

@@ -1,4 +1,5 @@
 import { failure, request, type Failure } from "@/lib/auth";
+import { csvCell } from "@/lib/csv";
 import { platformName } from "@/components/platform-icons";
 
 // A comment or mention a team keeps to reuse as content. The text and author are brain's own copy,
@@ -85,6 +86,49 @@ export function markdownQuote(
 
 // What the composer starts with on "Post it": the quote and the attribution, nothing else.
 export const postText = quoteText;
+
+// A short paragraph for a newsletter: who said it, then the words on one line, ready to paste.
+export function newsletterParagraph(t: Pick<Testimonial, "text" | "author_name" | "author_handle" | "platform">): string {
+  const words = `"${t.text.trim().split(/\s*\n\s*/).join(" ")}"`;
+  const who = attribution(t);
+  return who ? `${who} said it: ${words}` : words;
+}
+
+// The columns of the CSV export, in the order the file shows them.
+export const CSV_COLUMNS = [
+  "quote",
+  "author_name",
+  "author_handle",
+  "platform",
+  "source_url",
+  "permission",
+  "note",
+  "created_at",
+] as const;
+
+// The rows as a CSV for a spreadsheet. Granted only by default, since a quote that was not asked
+// about or was declined must never be published; `includeAll` writes the set as it is.
+export function testimonialsCsv(list: Testimonial[], includeAll = false): string {
+  const rows = (includeAll ? list : list.filter((t) => t.permission === "granted")).map((t) =>
+    [
+      t.text,
+      t.author_name ?? "",
+      t.author_handle ?? "",
+      t.platform ?? "",
+      t.source_url ?? "",
+      t.permission,
+      t.note ?? "",
+      t.created_at,
+    ]
+      .map((v) => csvCell(v))
+      .join(","),
+  );
+  return [CSV_COLUMNS.join(","), ...rows].join("\r\n") + "\r\n";
+}
+
+// The name of the file, so it says what it holds before anyone opens it.
+export const testimonialsCsvName = (includeAll: boolean) =>
+  includeAll ? "testimonials-including-not-asked-and-declined.csv" : "testimonials-granted.csv";
 
 // "Post it" hands the text to the composer through sessionStorage, so a long quote never has to
 // fit in an address, and a shared link never carries someone's words in it.

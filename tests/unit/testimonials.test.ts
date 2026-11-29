@@ -6,10 +6,13 @@ import {
   deleteTestimonial,
   listTestimonials,
   markdownQuote,
+  newsletterParagraph,
   postText,
   quoteText,
   startPost,
   takePostText,
+  testimonialsCsv,
+  testimonialsCsvName,
 } from "@/lib/testimonials";
 
 const reply = (status: number, body?: unknown) =>
@@ -62,6 +65,65 @@ describe("the words and who said them", () => {
 
   it("hands the quote to the composer without the network or the link", () => {
     expect(postText(quote)).toBe('"Best shop I know."\nFan Test (@fan.test) on Bluesky');
+  });
+
+  it("makes a short newsletter paragraph, on one line", () => {
+    expect(newsletterParagraph(quote)).toBe('Fan Test (@fan.test) on Bluesky said it: "Best shop I know."');
+    expect(newsletterParagraph({ ...quote, text: "  Two lines\nof praise  " })).toBe(
+      'Fan Test (@fan.test) on Bluesky said it: "Two lines of praise"',
+    );
+    expect(newsletterParagraph({ ...quote, author_name: null, author_handle: null, platform: null })).toBe(
+      '"Best shop I know."',
+    );
+  });
+});
+
+describe("the CSV export", () => {
+  const header = "quote,author_name,author_handle,platform,source_url,permission,note,created_at";
+  const lines = (csv: string) => csv.split("\r\n");
+
+  it("writes the granted ones only unless told otherwise", () => {
+    const csv = testimonialsCsv([
+      quote,
+      { ...quote, id: "t2", text: "Ask me first", permission: "not_asked" },
+      { ...quote, id: "t3", text: "No thanks", permission: "declined" },
+    ]);
+    expect(lines(csv)).toEqual([
+      header,
+      "Best shop I know.,Fan Test,fan.test,bluesky,https://bsky.app/profile/fan.test/post/1,granted,,2026-11-28T10:00:00Z",
+      "",
+    ]);
+
+    expect(lines(testimonialsCsv([quote, { ...quote, id: "t3", text: "No thanks", permission: "declined" }], true))).toEqual([
+      header,
+      "Best shop I know.,Fan Test,fan.test,bluesky,https://bsky.app/profile/fan.test/post/1,granted,,2026-11-28T10:00:00Z",
+      "No thanks,Fan Test,fan.test,bluesky,https://bsky.app/profile/fan.test/post/1,declined,,2026-11-28T10:00:00Z",
+      "",
+    ]);
+  });
+
+  it("quotes a comma, a newline and a double quote as RFC 4180 does", () => {
+    const csv = testimonialsCsv([
+      {
+        ...quote,
+        text: 'She said, "It is great"\nand left.',
+        note: "From launch, ask legal",
+        author_name: null,
+        author_handle: null,
+        platform: null,
+        source_url: null,
+      },
+    ]);
+    expect(lines(csv)).toEqual([
+      header,
+      '"She said, ""It is great""\nand left.",,,,,granted,"From launch, ask legal",2026-11-28T10:00:00Z',
+      "",
+    ]);
+  });
+
+  it("names the file after what it holds", () => {
+    expect(testimonialsCsvName(false)).toBe("testimonials-granted.csv");
+    expect(testimonialsCsvName(true)).toBe("testimonials-including-not-asked-and-declined.csv");
   });
 });
 
