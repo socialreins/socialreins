@@ -454,6 +454,24 @@ test("dialogs fit a phone and their buttons are in reach", async ({ page }) => {
   await page.getByRole("button", { name: "Add account" }).click();
   await fits("dialog", "Add account");
   await page.keyboard.press("Escape");
+
+  // The keyboard help on both pages: the button is a thumb target, the dialog fits, and its rows are readable.
+  for (const [url, title] of [["/inbox/i2", "Inbox"], ["/comments", "Comments"]] as const) {
+    await page.goto(url);
+    const keyboard = page.getByRole("button", { name: "Keyboard shortcuts" });
+    await expect(keyboard, `${title}: the Keyboard button shows`).toBeVisible();
+    const size = (await keyboard.boundingBox())!;
+    expect(size.width, `${title}: the Keyboard button is thumb sized`).toBeGreaterThanOrEqual(44);
+    expect(size.height, `${title}: the Keyboard button is thumb sized`).toBeGreaterThanOrEqual(44);
+    await keyboard.click();
+    await fits("dialog", "Keyboard shortcuts");
+    const help = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+    for (const group of ["Moving", "Acting", "Filters"]) await expect(help.getByRole("heading", { name: group }), `${title}: ${group}`).toBeVisible();
+    for (const row of await help.locator("dd").all()) await expect(row, `${title}: a shortcut row is cut off`).toBeInViewport();
+    await page.keyboard.press("Escape");
+    await expect(help).toHaveCount(0);
+    await expect(keyboard, `${title}: the focus comes back to the button`).toBeFocused();
+  }
 });
 
 test("desktop keeps its dense sizes and never scrolls sideways", async ({ page }) => {
