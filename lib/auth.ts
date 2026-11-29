@@ -9,6 +9,10 @@ export type Role = "owner" | "admin" | "member";
 // `public_pages`: posts of the team may have a public page (`/p/<code>`); `newsletter`: those pages offer a sign-up;
 // `require_approval`: a member's post waits for an owner or admin to approve it.
 export type Team = { id: string; name: string; code: string; slug?: string | null; role: Role; public_pages?: boolean; newsletter?: boolean; newsletter_sender?: { name: string; address: string; logo?: string | null } | null; require_approval?: boolean; automations_paused?: boolean };
+// The version of the Terms of Service and Privacy Policy a person agreed to (`version`), and the one
+// brain asks for now (`current`). A new `current` asks everyone again; brain's `users.terms_version`
+// is the record.
+export type Terms = { accepted: boolean; version: string | null; current: string };
 export type User = {
   id: string;
   email: string;
@@ -17,6 +21,8 @@ export type User = {
   current_team: Team;
   // Site admins see the /admin console; optional until every brain sends it.
   is_admin?: boolean;
+  // Optional too: a brain from before the terms has no gate, so this web app can deploy first.
+  terms?: Terms;
 };
 // "not_found": the address names a team the user is not in, or no team at all; brain answers both the same.
 export type MeResult = { user: User } | "signed_out" | "not_found" | "error";
@@ -81,10 +87,31 @@ export async function signOut(): Promise<boolean> {
   }
 }
 
+// Records that the signed-in person agreed to the current Terms of Service and Privacy Policy.
+// `stale_terms` means the text changed after the page was opened: read it again and ask once more.
+export async function acceptTerms(version: string): Promise<"ok" | Failure> {
+  try {
+    const res = await fetch(`${apiUrl}/auth/terms`, send("POST", { version }));
+    return res.ok ? "ok" : await failure(res);
+  } catch (e) {
+    return caught(e);
+  }
+}
+
+// Where a signed-in person has to go before using the app, or null when nothing stands in the way:
+// /welcome/terms, carrying `here` (the page they asked for) to come back to. The app shell checks
+// this on every app page, so no route is reachable around it; public pages are outside the shell.
+export function termsGate(user: Pick<User, "terms">, here: string): string | null {
+  if (!user.terms || user.terms.accepted) return null;
+  return `/welcome/terms?next=${encodeURIComponent(here)}`;
+}
+
 // Error codes brain sends for the auth endpoints.
 export const codes = [
   "invalid_credentials",
   "reauth_required",
+  // POST /auth/terms with a version that is no longer current: the text changed, so read it again.
+  "stale_terms",
   "invalid_name",
   "invalid_challenge",
   "invalid_passkey",

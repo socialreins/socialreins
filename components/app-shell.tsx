@@ -4,7 +4,7 @@ import { createContext, Suspense, useContext, useEffect, useRef, useState, useSy
 import { flushSync } from "react-dom";
 import { TeamCode, TeamLink as Link, usePagePath } from "@/components/team-link";
 import { usePathname, useRouter } from "next/navigation";
-import { getMe, getTabTeam, setTabTeam, type MeResult, type Team, type User } from "@/lib/auth";
+import { getMe, getTabTeam, setTabTeam, termsGate, type MeResult, type Team, type User } from "@/lib/auth";
 import { isTeamSegment, MY_TEAM, splitTeamPath, teamPath, teamSegment } from "@/lib/team-path";
 import { Account } from "@/components/account";
 import { LogoMark } from "@/components/logo";
@@ -161,6 +161,11 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
       if (!live) return;
       if (r === "signed_out") return router.replace("/login");
       if (typeof r !== "object") return setMe(r);
+      // The Terms come before the app: whoever has not accepted them is sent to /welcome/terms, which
+      // brings them back to the page they asked for. This is the one gate, so every app page has it;
+      // the marketing pages, docs and /p/ are outside this shell and stay open.
+      const gate = termsGate(r.user, location.pathname + location.search + location.hash);
+      if (gate) return router.replace(gate);
       // brain refuses admin calls from anyone else; this only spares them a page of errors.
       if (admin && !r.user.is_admin) return router.replace(teamPath(MY_TEAM, "/home"));
       const team = r.user.current_team;
