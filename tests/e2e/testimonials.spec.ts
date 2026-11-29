@@ -285,7 +285,8 @@ test("a granted testimonial goes on the public wall and off again", async ({ pag
   await page.getByRole("button", { name: "Copy wall link" }).click();
   await expect(page.getByText("Wall link copied.")).toBeVisible();
   // The origin comes from the page, so a suite on another port (another checkout holding 3000) still passes.
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${new URL(location.href).origin}/wall/acme22`);
+  const origin = new URL(page.url()).origin;
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${origin}/wall/acme22`);
 
   // Off the wall until the box is ticked.
   const box = granted.getByRole("checkbox", { name: "Show on your public wall" });
