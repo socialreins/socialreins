@@ -578,6 +578,22 @@ test("the reply box grows with its text and stops at its own height", { tag: "@c
   await expect(page.getByRole("status").filter({ hasText: /Sending|Reply sent/ })).toHaveCount(0);
 });
 
+// The clipboard belongs to Chromium in Playwright: WebKit and Firefox cannot put text on it from a test, so this
+// one stays untagged while the reply box itself is proven on all three engines above.
+test("a paste into the reply box counts and sends like typed text", async ({ page }) => {
+  await brain(page, "member");
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/inbox/i2?item=p1");
+  const detail = page.getByRole("region", { name: "Item" });
+  const box = detail.getByLabel("Reply publicly");
+  await page.evaluate(() => navigator.clipboard.writeText("Pasted reply"));
+  await box.click();
+  await page.keyboard.press("ControlOrMeta+V");
+  await expect(box).toHaveValue("Pasted reply");
+  await expect(detail.getByText("12 of 300 characters")).toBeVisible();
+  await expect(detail.getByRole("button", { name: "Reply publicly" })).toBeEnabled();
+});
+
 test("a DM that can't be sent says why", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner");
   await page.route("**/v1/inbox-items/p3/reply", (route) =>
