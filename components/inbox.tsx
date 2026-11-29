@@ -59,6 +59,7 @@ import {
   type Page,
   type ThreadContext,
 } from "@/lib/inbox";
+import { taskTitle } from "@/lib/tasks";
 import { createSnippet, isProblem, libraryText, type Problem } from "@/lib/library";
 import { proxiedImage } from "@/lib/posts";
 import { listSets, type SocialSet } from "@/lib/sets";
@@ -77,6 +78,7 @@ import { SnippetMenu } from "@/components/library";
 import { platformName } from "@/components/platform-icons";
 import { TagEditor } from "@/components/tag-editor";
 import { AddAsTestimonial } from "@/components/testimonials";
+import { CreateTask } from "@/components/tasks";
 import { isFailure, linkButton, planLimit, problemText, Status, useAction, useSearchInUrl } from "@/components/team-ui";
 import { Icon } from "@/components/ui";
 import { ThreadsActions } from "@/components/threads-actions";
@@ -1518,7 +1520,10 @@ function Detail({
         <Status problem={meta.problem} done={meta.done} overrides={metaMessages} />
         {acts.wanted && dm && <DmTools itemId={item.id} canManage={canManage} state={acts.actions} reload={acts.reload} />}
         {acts.wanted && <ItemActionsMenu item={item} canManage={canManage} state={acts.actions} loading={acts.loading} failed={acts.failed} reload={acts.reload} />}
-        <AddAsTestimonial itemId={item.id} kind={item.kind} />
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <AddAsTestimonial itemId={item.id} kind={item.kind} />
+          <CreateTask itemId={item.id} summary={taskTitle(itemSummary(item))} />
+        </div>
       </header>
 
       {/* A conversation scrolls in its own box on every screen, so it can open at the newest message. */}
