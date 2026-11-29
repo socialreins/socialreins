@@ -116,7 +116,7 @@ test("team page sends a signed-out visitor to login", async ({ page }) => {
   await expect(page).toHaveURL("/login");
 });
 
-test("an admin manages members and invitations but can't touch owners or delete the team", async ({ page }) => {
+test("an admin manages members and invitations but can't touch owners or delete the team", { tag: "@cross-browser" }, async ({ page }) => {
   const loads = await signedIn(page, "admin");
   const calls: string[] = [];
   await page.route("**/v1/team/members/*", (route) => {

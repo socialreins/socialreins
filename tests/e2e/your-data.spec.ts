@@ -31,7 +31,7 @@ async function brain(page: Page) {
   return state;
 }
 
-test("downloads a copy of your data, once an hour", async ({ page }) => {
+test("downloads a copy of your data, once an hour", { tag: "@cross-browser" }, async ({ page }) => {
   const state = await brain(page);
   await page.goto("/profile");
   await expect(page.getByRole("heading", { name: "Your data" })).toBeVisible();

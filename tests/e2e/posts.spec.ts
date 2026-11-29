@@ -78,7 +78,7 @@ test("posts sends a signed-out visitor to login", async ({ page }) => {
   await expect(page).toHaveURL("/login");
 });
 
-test("calendar shows the month's posts, with filter and month steps; posts lists them with drafts", async ({ page }) => {
+test("calendar shows the month's posts, with filter and month steps; posts lists them with drafts", { tag: "@cross-browser" }, async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-11-10T12:00:00+01:00"));
   await brain(page);
   const queries: URLSearchParams[] = [];
@@ -574,7 +574,7 @@ test("a failed post is read-only with its error and target statuses", async ({ p
   await expect(page.getByRole("button", { name: /Delete|Take down|Save draft/ })).toHaveCount(0);
 });
 
-test("a draft can be edited and deleted", async ({ page }) => {
+test("a draft can be edited and deleted", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page);
   const calls: string[] = [];
   await page.route("**/v1/posts/p6", (route) => {

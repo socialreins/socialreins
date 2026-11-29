@@ -276,7 +276,7 @@ test("sidebar lists Home, Posts, Calendar, Queue, Lists, Library, Feeds and Anal
   await expect(links.nth(14)).toHaveText("Automations");
 });
 
-test("All inboxes lists DMs only, a custom inbox lists what it holds and filters by kind, and either opens an item by URL", async ({ page }) => {
+test("All inboxes lists DMs only, a custom inbox lists what it holds and filters by kind, and either opens an item by URL", { tag: "@cross-browser" }, async ({ page }) => {
   const state = await brain(page, "owner");
   await page.goto("/inbox");
   const nav = page.getByRole("navigation", { name: "Inboxes" });
@@ -522,7 +522,7 @@ test("a message request waits for Accept, a group says who a reply reaches, a co
   expect(state.acted.at(-1)).toEqual({ action: "react", emoji: "👍", confirm: true });
 });
 
-test("reply publicly, then mark done and reopen", async ({ page }) => {
+test("reply publicly, then mark done and reopen", { tag: "@cross-browser" }, async ({ page }) => {
   const state = await brain(page, "member");
   let sent: unknown;
   await page.route("**/v1/inbox-items/p1/reply", (route) => {
