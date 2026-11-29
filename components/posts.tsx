@@ -683,7 +683,7 @@ function DayGroup({ date, list, today, review }: { date: Date; list: Post[][]; t
 // A row of toggle chips; `counts` is filled once the posts are in.
 function Chips<T extends string>({ label, value, options, onPick }: { label: string; value: T; options: { id: T; name: ReactNode; count?: number }[]; onPick: (v: T) => void }) {
   return (
-    <ul aria-label={label} className="flex gap-1.5 max-sm:-m-0.5 max-sm:overflow-x-auto max-sm:p-0.5 sm:flex-wrap">
+    <ul aria-label={label} className="flex gap-1.5 max-sm:overflow-x-auto max-sm:px-0.5 sm:flex-wrap">
       {options.map((o) => (
         <li key={o.id} className="shrink-0">
           <button
