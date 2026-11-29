@@ -199,7 +199,7 @@ const testimonial = (id: string, extra: Record<string, unknown> = {}) => ({
 const zero = { posts: 0, likes: 0, comments: 0, shares: 0, views: 0 };
 
 // Enough of brain that each page draws its real layout, chips and buttons rather than an empty state.
-async function darkBrain(page: Page) {
+async function appBrain(page: Page) {
   await page.addInitScript(() => localStorage.setItem("passkey-prompt-snoozed-at", String(Date.now())));
   await page.route("**/auth/me", (r) => r.fulfill({ json: me }));
   await page.route("**/auth/passkeys", (r) => r.fulfill({ json: [] }));
@@ -264,7 +264,7 @@ test.describe("dark theme", () => {
 
   for (const p of darkPages)
     test(`${p.name} has no serious accessibility violation in dark`, async ({ page }) => {
-      await darkBrain(page);
+      await appBrain(page);
       await page.goto(p.url);
       await p.ready(page);
       await expect(page.locator("html"), `${p.url} did not take the dark theme`).toHaveAttribute("data-theme", "dark");
@@ -277,7 +277,7 @@ test.describe("dark theme", () => {
   // the app's own CSS in the browser, the same way tests/e2e/contrast.spec.ts reads the tokens, so a chip that
   // passes by accident of compositing is still measured against what a person sees.
   test("the primary button, links, muted text and status chips meet AA in dark", async ({ page }) => {
-    await darkBrain(page);
+    await appBrain(page);
     for (const p of darkPages) {
       await page.goto(p.url);
       await p.ready(page);
@@ -292,7 +292,27 @@ test.describe("dark theme", () => {
   });
 });
 
+
+// The same Comments and Inbox surfaces in the light theme, at the width where the three panes sit side by side.
+// The dark sweep above draws them one pane at a time at 390; this one covers the desktop layout and the light
+// palette the same markup paints in.
+test.describe("light theme", () => {
+  test.use({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
+  const painted = (page: Page) => page.addStyleTag({ content: ".enter { animation: none !important; }" });
+  const lightPages = darkPages.filter((p) => ["Comments", "Comments item", "Inbox", "Inbox conversation"].includes(p.name));
+
+  for (const p of lightPages)
+    test(`${p.name} has no serious accessibility violation in light`, async ({ page }) => {
+      await appBrain(page);
+      await page.goto(p.url);
+      await p.ready(page);
+      await painted(page);
+      expect(await seriousViolations(page), `${p.url} at 1280 in light`).toEqual([]);
+    });
+});
+
 type Failure = { kind: string; where: string; ratio: number; fg: string; bg: string; needs: number };
+
 
 // Every measured pair: the text's colour against the layers it sits on, painted in order on a canvas so a
 // translucent fill lands on the card under it. Large text is held to 3:1, everything else to 4.5:1.

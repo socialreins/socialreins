@@ -255,7 +255,7 @@ async function brain(page: Page, role: Role, opts: { accounts?: unknown[]; items
   return state;
 }
 
-test("sidebar lists Home, Posts, Calendar, Queue, Lists, Library, Feeds and Analytics, then Inbox, Comments, Tasks, Testimonials, Contacts, Broadcasts, Newsletters and Automations", async ({ page }) => {
+test("sidebar lists Home, Posts, Calendar, Queue, Lists, Library, Feeds and Analytics, then Inbox, Comments, Tasks, Testimonials, Contacts, Broadcasts, Newsletters and Automations", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner");
   await page.goto("/posts");
   const links = page.getByRole("navigation", { name: "App" }).getByRole("link");
@@ -315,7 +315,7 @@ test("All inboxes lists DMs only, a custom inbox lists what it holds and filters
   await expect(page.getByRole("navigation", { name: "Inboxes" }).getByRole("link", { name: "Questions" })).toHaveAttribute("aria-current", "page");
 });
 
-test("an old link to a comment or a mention in All inboxes moves to Comments, and a custom inbox link stays", async ({ page }) => {
+test("an old link to a comment or a mention in All inboxes moves to Comments, and a custom inbox link stays", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner");
   await page.goto("/inbox?item=p1");
   await expect(page).toHaveURL("/t/acme22/comments?item=p1");
@@ -331,7 +331,7 @@ test("an old link to a comment or a mention in All inboxes moves to Comments, an
   await expect(page).toHaveURL("/t/acme22/inbox?item=p3");
 });
 
-test("the account menu narrows an inbox of two accounts on one network, and the address keeps it", async ({ page }) => {
+test("the account menu narrows an inbox of two accounts on one network, and the address keeps it", { tag: "@cross-browser" }, async ({ page }) => {
   const blair = { ...alice, id: "c2", external_id: "did:plc:blair", handle: "blair.bsky.social", display_name: "Blair" };
   const carol = { ...alice, id: "c3", external_id: "did:plc:carol", handle: "carol.bsky.social", display_name: "Carol" };
   await brain(page, "owner", {
@@ -377,7 +377,7 @@ test("the account menu narrows an inbox of two accounts on one network, and the 
   await expect(questions.getByText("2 open in Questions")).toBeAttached();
 });
 
-test("an account filter that hides everything names it and offers Clear filters", async ({ page }) => {
+test("an account filter that hides everything names it and offers Clear filters", { tag: "@cross-browser" }, async ({ page }) => {
   const blair = { ...alice, id: "c2", external_id: "did:plc:blair", handle: "blair.bsky.social", display_name: "Blair" };
   const carol = { ...alice, id: "c3", external_id: "did:plc:carol", handle: "carol.bsky.social", display_name: "Carol" };
   await brain(page, "owner", {
@@ -393,7 +393,7 @@ test("an account filter that hides everything names it and offers Clear filters"
   await expect(list.getByRole("list", { name: "Items" }).getByRole("listitem")).toHaveCount(2);
 });
 
-test("an item says which automations ran on it and, when none did, why", async ({ page }) => {
+test("an item says which automations ran on it and, when none did, why", { tag: "@cross-browser" }, async ({ page }) => {
   const state = await brain(page, "owner");
   await page.goto("/inbox/i2?item=p1");
   const detail = page.getByRole("region", { name: "Item" });
@@ -421,7 +421,7 @@ test("an item says which automations ran on it and, when none did, why", async (
   await expect(some).toContainText("Welcome: It is for a different kind of item");
 });
 
-test("likes and reposts are quiet activity behind their own filter, and a reply shows the posts above it", async ({ page }) => {
+test("likes and reposts are quiet activity behind their own filter, and a reply shows the posts above it", { tag: "@cross-browser" }, async ({ page }) => {
   const state = await brain(page, "owner", {
     items: [
       item("p1", "comment", "Thanks, that helped", { parent_remote_id: "at://did:plc:alice/app.bsky.feed.post/mid" }),
@@ -452,7 +452,7 @@ test("likes and reposts are quiet activity behind their own filter, and a reply 
   await expect(detail.getByLabel("Reply publicly")).toBeVisible();
 });
 
-test("actions on Bluesky are confirmed first, follow the live state, and the risky ones are for owners and admins", async ({ page }) => {
+test("actions on Bluesky are confirmed first, follow the live state, and the risky ones are for owners and admins", { tag: "@cross-browser" }, async ({ page }) => {
   const state = await brain(page, "owner");
   await page.goto("/inbox/i2?item=p1");
   const detail = page.getByRole("region", { name: "Item" });
@@ -485,7 +485,7 @@ test("actions on Bluesky are confirmed first, follow the live state, and the ris
   expect(state.acted.at(-1)).toEqual({ action: "report", reason_type: "rude", reason: "Insults", account: true, confirm: true });
 });
 
-test("a member can like and mute but is not offered block, hide or report", async ({ page }) => {
+test("a member can like and mute but is not offered block, hide or report", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "member");
   await page.goto("/inbox/i2?item=p1");
   const detail = page.getByRole("region", { name: "Item" });
@@ -495,7 +495,7 @@ test("a member can like and mute but is not offered block, hide or report", asyn
   for (const name of ["Block", "Hide reply", "Report"]) await expect(detail.getByRole("button", { name, exact: true })).toHaveCount(0);
 });
 
-test("a message request waits for Accept, a group says who a reply reaches, a conversation can be muted, and a message takes a reaction", async ({ page }) => {
+test("a message request waits for Accept, a group says who a reply reaches, a conversation can be muted, and a message takes a reaction", { tag: "@cross-browser" }, async ({ page }) => {
   const state = await brain(page, "owner");
   state.convo = { status: "request", muted: false, group: true, members: 3, unread: 1 };
   await page.goto("/inbox?item=p3");
@@ -559,7 +559,42 @@ test("reply publicly, then mark done and reopen", { tag: "@cross-browser" }, asy
   await expect(detail.getByText("Reopened.")).toBeFocused();
 });
 
-test("a DM that can't be sent says why", async ({ page }) => {
+test("the reply box grows with its text and stops at its own height", { tag: "@cross-browser" }, async ({ page }) => {
+  await brain(page, "member");
+  await page.goto("/inbox/i2?item=p1");
+  const detail = page.getByRole("region", { name: "Item" });
+  const box = detail.getByLabel("Reply publicly");
+  const height = () => box.evaluate((el) => Math.round(el.getBoundingClientRect().height));
+  const one = await height();
+  await box.fill("First line.\nSecond line.\nThird line.");
+  expect(await height()).toBeGreaterThan(one);
+  // Never taller than its cap: past that it scrolls, so the buttons under it stay in reach.
+  await box.fill(Array.from({ length: 20 }, (_, n) => `Line ${n + 1}.`).join("\n"));
+  expect(await height()).toBeLessThanOrEqual(194);
+  // Enter makes a new line in the box; only Ctrl or Cmd and Enter send.
+  await box.fill("One");
+  await box.press("Enter");
+  await expect(box).toHaveValue("One\n");
+  await expect(page.getByRole("status").filter({ hasText: /Sending|Reply sent/ })).toHaveCount(0);
+});
+
+// The clipboard belongs to Chromium in Playwright: WebKit and Firefox cannot put text on it from a test, so this
+// one stays untagged while the reply box itself is proven on all three engines above.
+test("a paste into the reply box counts and sends like typed text", async ({ page }) => {
+  await brain(page, "member");
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/inbox/i2?item=p1");
+  const detail = page.getByRole("region", { name: "Item" });
+  const box = detail.getByLabel("Reply publicly");
+  await page.evaluate(() => navigator.clipboard.writeText("Pasted reply"));
+  await box.click();
+  await page.keyboard.press("ControlOrMeta+V");
+  await expect(box).toHaveValue("Pasted reply");
+  await expect(detail.getByText("12 of 300 characters")).toBeVisible();
+  await expect(detail.getByRole("button", { name: "Reply publicly" })).toBeEnabled();
+});
+
+test("a DM that can't be sent says why", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner");
   await page.route("**/v1/inbox-items/p3/reply", (route) =>
     route.fulfill({ status: 422, json: { error: "no_dm_access", message: "The app password has no DM access." } }),
@@ -573,9 +608,15 @@ test("a DM that can't be sent says why", async ({ page }) => {
   // The message stays in the chat, marked as not sent.
   await expect(detail.getByRole("list", { name: "Conversation" })).toContainText("Sure");
   await expect(detail.getByRole("button", { name: "Retry" })).toBeVisible();
+  // Retry sends the same words once the account takes them, and the failure line goes with it.
+  await page.unroute("**/v1/inbox-items/p3/reply");
+  await detail.getByRole("button", { name: "Retry" }).click();
+  await expect(detail.getByRole("alert")).toHaveCount(0);
+  await expect(detail.getByRole("list", { name: "Conversation" })).toContainText("Team, DM");
+  await expect(detail.getByRole("button", { name: /Retry|Send again/ })).toHaveCount(0);
 });
 
-test("empty states: no accounts, then no items", async ({ page }) => {
+test("empty states: no accounts, then no items", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner", { accounts: [] });
   await page.goto("/inbox");
   await expect(page.getByText("No accounts connected")).toBeVisible();
@@ -588,7 +629,7 @@ test("empty states: no accounts, then no items", async ({ page }) => {
   await expect(page.getByText("New comments, mentions and DMs show up here within a minute")).toBeVisible();
 });
 
-test("owners create, edit and delete an inbox; All is not editable", async ({ page }) => {
+test("owners create, edit and delete an inbox; All is not editable", { tag: "@cross-browser" }, async ({ page }) => {
   const state = await brain(page, "owner", { accounts: [alice, xavier] });
   await page.goto("/inbox");
   await expect(page.getByRole("button", { name: "Edit All" })).toHaveCount(0);
@@ -629,7 +670,7 @@ test("owners create, edit and delete an inbox; All is not editable", async ({ pa
 const commentsOnly = (extra = {}) => inbox("i5", "Comments", { filters: { kinds: ["comment", "mention"], keywords: ["price"], unanswered: false }, ...extra });
 const dmsOnly = () => inbox("i4", "DMs", { filters: { kinds: ["dm"], keywords: [], unanswered: false } });
 
-test("every inbox says what it listens to: in the switcher, on the open inbox and in the editor as the choices change", async ({ page }) => {
+test("every inbox says what it listens to: in the switcher, on the open inbox and in the editor as the choices change", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner", { accounts: [alice, fbPage], inboxes: [inbox("all", "All"), dmsOnly()] });
   await page.goto("/inbox/i4");
   const nav = page.getByRole("navigation", { name: "Inboxes" });
@@ -648,7 +689,7 @@ test("every inbox says what it listens to: in the switcher, on the open inbox an
   await expect(listens).toHaveText("Listens to DMs from 1 account on Bluesky");
 });
 
-test("a comments-only inbox opens Comments with its filter, saying so before it moves, while a DM inbox stays", async ({ page }) => {
+test("a comments-only inbox opens Comments with its filter, saying so before it moves, while a DM inbox stays", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner", { accounts: [alice], inboxes: [inbox("all", "All"), commentsOnly(), dmsOnly()] });
   await page.goto("/inbox");
   const nav = page.getByRole("navigation", { name: "Inboxes" });
@@ -669,7 +710,7 @@ test("a comments-only inbox opens Comments with its filter, saying so before it 
   await expect(page.locator('[data-testid="inbox-summary"]:visible')).toHaveText("DMs from 1 account on Bluesky");
 });
 
-test("a new inbox with no account is refused with a message, not a disabled button alone", async ({ page }) => {
+test("a new inbox with no account is refused with a message, not a disabled button alone", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner", { accounts: [alice] });
   await page.route("**/v1/inboxes", (route) => (route.request().method() === "POST" ? route.fulfill({ status: 422, json: { error: "invalid_accounts" } }) : route.fallback()));
   await page.goto("/inbox");
@@ -687,7 +728,7 @@ test("a new inbox with no account is refused with a message, not a disabled butt
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
-  test("panes stack with back links", async ({ page }) => {
+  test("panes stack with back links", { tag: "@cross-browser" }, async ({ page }) => {
     await brain(page, "owner");
     await page.goto("/inbox");
     await expect(page.getByRole("navigation", { name: "Inboxes" })).toBeVisible();
@@ -704,7 +745,7 @@ test.describe("on a phone", () => {
   });
 });
 
-test("a kind filter asks brain for that kind, and load more keeps it", async ({ page }) => {
+test("a kind filter asks brain for that kind, and load more keeps it", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner", { items: [item("p1", "comment", "First page")] });
   const asked: URLSearchParams[] = [];
   await page.route(/\/v1\/inboxes\/i2\/items/, (route) => {
@@ -727,7 +768,7 @@ test("a kind filter asks brain for that kind, and load more keeps it", async ({ 
   expect(asked.at(-1)?.get("cursor")).toBe("p8");
 });
 
-test("saved Inbox views apply by click and by the number keys, Esc clears, and the address keeps them", async ({ page }) => {
+test("saved Inbox views apply by click and by the number keys, Esc clears, and the address keeps them", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner", { views: [view("v1", "About the price", { q: "price" }), view("v2", "Comments only", { kind: "comment" })] });
   await page.goto("/inbox/i2");
   const views = page.getByRole("list", { name: "Saved views" });
@@ -754,7 +795,7 @@ test("saved Inbox views apply by click and by the number keys, Esc clears, and t
   await expect(page).not.toHaveURL(/kind=/);
 });
 
-test("saves the Inbox filters as a view, opens it by default, says which view is on, and deletes it after a confirm", async ({ page }) => {
+test("saves the Inbox filters as a view, opens it by default, says which view is on, and deletes it after a confirm", { tag: "@cross-browser" }, async ({ page }) => {
   const b = await brain(page, "owner");
   await page.goto("/inbox/i2?kind=comment&assigned=me");
   await page.getByLabel("Save these filters as a view").fill("My comments");
@@ -783,7 +824,7 @@ test("saves the Inbox filters as a view, opens it by default, says which view is
   expect(b.views).toHaveLength(0);
 });
 
-test("the Inbox asks for inbox views only, so a Comments view never shows and the reverse", async ({ page }) => {
+test("the Inbox asks for inbox views only, so a Comments view never shows and the reverse", { tag: "@cross-browser" }, async ({ page }) => {
   const b = await brain(page, "owner", { views: [view("v1", "For comments", { kind: "comment" }, false, "comments"), view("v2", "For the inbox", { kind: "dm" })] });
   await page.goto("/inbox/i2");
   const views = page.getByRole("list", { name: "Saved views" });
@@ -798,7 +839,7 @@ test("the Inbox asks for inbox views only, so a Comments view never shows and th
   await expect.poll(() => b.views.find((v) => v.name === "DMs only")?.scope).toBe("inbox");
 });
 
-test("the open list picks up new items without a reload", async ({ page }) => {
+test("the open list picks up new items without a reload", { tag: "@cross-browser" }, async ({ page }) => {
   await page.clock.install();
   const state = await brain(page, "owner", { items: [item("p1", "comment", "Older comment")] });
   await page.goto("/inbox/i2");
@@ -810,7 +851,7 @@ test("the open list picks up new items without a reload", async ({ page }) => {
   await expect(rows).toHaveCount(2);
 });
 
-test("search asks brain with q, keeps it in the address and on reload", async ({ page }) => {
+test("search asks brain with q, keeps it in the address and on reload", { tag: "@cross-browser" }, async ({ page }) => {
   const state = await brain(page, "owner");
   await page.goto("/inbox/i2");
   const items = page.getByRole("list", { name: "Items" }).getByRole("listitem");
@@ -839,7 +880,20 @@ test("search asks brain with q, keeps it in the address and on reload", async ({
   await expect(page).toHaveURL("/t/acme22/inbox/i2?state=done&item=p1");
 });
 
-test("each inbox shows its open count, kept fresh by the poll and by Mark done", async ({ page }) => {
+test("an empty search names the words and offers Clear search", { tag: "@cross-browser" }, async ({ page }) => {
+  const state = await brain(page, "owner");
+  await page.goto("/inbox/i2");
+  const box = page.getByRole("searchbox", { name: "Search Questions" });
+  await box.fill("zzz");
+  await expect(page.getByText('Nothing matches "zzz".')).toBeVisible();
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(box).toHaveValue("");
+  await expect(page.getByRole("list", { name: "Items" }).getByRole("listitem")).toHaveCount(3);
+  await expect(page).toHaveURL("/t/acme22/inbox/i2");
+  expect(state.asked.at(-1)?.get("q")).toBeNull();
+});
+
+test("each inbox shows its open count, kept fresh by the poll and by Mark done", { tag: "@cross-browser" }, async ({ page }) => {
   await page.clock.install();
   const state = await brain(page, "owner");
   await page.goto("/inbox/i2?item=p1");
@@ -867,7 +921,7 @@ test("each inbox shows its open count, kept fresh by the poll and by Mark done",
 
 test.describe("on a wide screen", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
-  test("the panes scroll on their own, not the page, and the reply box stays in view", async ({ page }) => {
+  test("the panes scroll on their own, not the page, and the reply box stays in view", { tag: "@cross-browser" }, async ({ page }) => {
     const kinds = ["comment", "mention"] as const;
     await brain(page, "owner", { items: Array.from({ length: 40 }, (_, n) => item(`q${n}`, kinds[n % 2], `Message number ${n}`, { received_at: ago(n * 7) })) });
     await page.goto("/inbox/i2");
@@ -894,7 +948,7 @@ test.describe("on a wide screen", () => {
     expect(await page.evaluate(() => document.scrollingElement!.scrollHeight <= innerHeight + 1)).toBe(true);
   });
 
-  test("Up and Down move between items, Enter opens one", async ({ page }) => {
+  test("Up and Down move between items, Enter opens one", { tag: "@cross-browser" }, async ({ page }) => {
     await brain(page, "owner");
     await page.goto("/inbox/i2");
     const items = page.getByRole("list", { name: "Items" });
@@ -937,7 +991,7 @@ test.describe("conversations", () => {
   const chat = (page: Page) => reader(page).getByRole("list", { name: "Conversation" });
   const bubbles = (page: Page) => chat(page).locator("[data-row]");
 
-  test("the list asks brain for conversations and shows one row for each, with its count", async ({ page }) => {
+  test("the list asks brain for conversations and shows one row for each, with its count", { tag: "@cross-browser" }, async ({ page }) => {
     const state = await brain(page, "owner", { items: mixed() });
     await page.goto("/inbox/i2");
     // Newest first: the comment, Bob's conversation, Cara's, then the older comments.
@@ -960,7 +1014,21 @@ test.describe("conversations", () => {
     expect(state.asked.at(-1)?.get("kind")).toBe("dm");
   });
 
-  test("a conversation opens as a chat at its newest message, and Load earlier brings the rest", async ({ page }) => {
+  test("a conversation that grows while it is open shows the new message", { tag: "@cross-browser" }, async ({ page }) => {
+    await page.clock.install();
+    const state = await brain(page, "owner", { items: mixed() });
+    await page.goto("/inbox?item=b4");
+    await expect(bubbles(page).last()).toContainText("I would like two of them.");
+    // They wrote again while this tab sat on the conversation: the poll brings it, and so does the chat.
+    state.items.push(item("b5", "dm", "And one for my sister?", { received_at: "2026-11-12T11:05:00Z" }));
+    await page.clock.runFor(31_000);
+    await expect(chat(page)).toContainText("And one for my sister?");
+    await expect(rows(page)).toHaveCount(2);
+    await expect(rows(page).first()).toContainText("And one for my sister?");
+    await expect(rows(page).first()).toContainText("5 messages");
+  });
+
+  test("a conversation opens as a chat at its newest message, and Load earlier brings the rest", { tag: "@cross-browser" }, async ({ page }) => {
     const state = await brain(page, "owner", { items: mixed(), convoPage: 2 });
     await page.goto("/inbox/i2");
     await rows(page).nth(1).getByRole("link").click();
@@ -995,7 +1063,7 @@ test.describe("conversations", () => {
     await expect(bubbles(page).last()).toContainText("12:00");
   });
 
-  test("a reply goes to the latest message for the whole conversation and shows at once", async ({ page }) => {
+  test("a reply goes to the latest message for the whole conversation and shows at once", { tag: "@cross-browser" }, async ({ page }) => {
     const state = await brain(page, "owner", { items: mixed() });
     // The first send is refused, the second waits until the test lets it through.
     let attempt = 0;
@@ -1032,7 +1100,7 @@ test.describe("conversations", () => {
     await expect(reader(page).getByRole("button", { name: "Reopen" })).toBeVisible();
   });
 
-  test("Mark done closes the whole conversation at once, Undo brings it back, and a refusal says so", async ({ page }) => {
+  test("Mark done closes the whole conversation at once, Undo brings it back, and a refusal says so", { tag: "@cross-browser" }, async ({ page }) => {
     const state = await brain(page, "owner", { items: mixed() });
     await page.goto("/inbox/i2?item=b4");
     await expect(bubbles(page).last()).toContainText("I would like two of them.");
@@ -1066,7 +1134,7 @@ test.describe("conversations", () => {
     await expect(page.getByRole("alert").filter({ hasText: "marked done" })).toHaveCount(0);
   });
 
-  test("the Undo line goes after five seconds", async ({ page }) => {
+  test("the Undo line goes after five seconds", { tag: "@cross-browser" }, async ({ page }) => {
     await page.clock.install({ time: new Date(NOW) });
     await brain(page, "owner", { items: mixed() });
     await page.goto("/inbox/i2?item=m1");
@@ -1079,7 +1147,7 @@ test.describe("conversations", () => {
     await expect(line).toHaveCount(0);
   });
 
-  test("J, K, E, R, A, / and ? work, and never while typing", async ({ page }) => {
+  test("J, K, E, R, A, / and ? work, and never while typing", { tag: "@cross-browser" }, async ({ page }) => {
     const state = await brain(page, "owner", { items: mixed() });
     await page.goto("/inbox/i2");
     await expect(rows(page)).toHaveCount(5);
@@ -1146,7 +1214,7 @@ test.describe("conversations", () => {
     await expect(help).toHaveCount(0);
   });
 
-  test("the filter menus keep the address, and set filters show as chips to remove", async ({ page }) => {
+  test("the filter menus keep the address, and set filters show as chips to remove", { tag: "@cross-browser" }, async ({ page }) => {
     const state = await brain(page, "owner", { items: mixed() });
     await page.goto("/inbox/i2?q=price&tag=vip&item=m1");
     const chips = page.getByRole("list", { name: "Active filters" });
@@ -1179,7 +1247,7 @@ test.describe("conversations", () => {
     expect(Object.fromEntries(query(page))).toEqual({ state: "done", item: "m1", q: "price" });
   });
 
-  test("a comment still opens in the thread reader and answers for itself", async ({ page }) => {
+  test("a comment still opens in the thread reader and answers for itself", { tag: "@cross-browser" }, async ({ page }) => {
     const state = await brain(page, "owner", { items: mixed() });
     await page.goto("/inbox/i2");
     await rows(page).first().getByRole("link").click();
@@ -1203,7 +1271,7 @@ test.describe("conversations", () => {
     for (const i of state.items) if (i.kind === "dm" && i.author.id === to.author.id) i.state = "done";
   };
 
-  test("a reply with no clear answer is never retried blindly: the conversation is read again, and Send again asks first", async ({ page }) => {
+  test("a reply with no clear answer is never retried blindly: the conversation is read again, and Send again asks first", { tag: "@cross-browser" }, async ({ page }) => {
     const state = await brain(page, "owner", { items: mixed() });
     // brain answers 500 each time; the first time it had sent the DM before failing.
     let mode: "sent" | "lost" | "ok" = "sent";
@@ -1258,7 +1326,7 @@ test.describe("conversations", () => {
     expect(tries).toEqual(["b4", "k2", "k2"]);
   });
 
-  test("a reply on its way or not sent stays with its conversation while another item is open", async ({ page }) => {
+  test("a reply on its way or not sent stays with its conversation while another item is open", { tag: "@cross-browser" }, async ({ page }) => {
     const state = await brain(page, "owner", { items: mixed() });
     // Bob refuses DMs; the DM to Cara waits until the test lets it through.
     let release = () => {};
@@ -1304,7 +1372,7 @@ test.describe("conversations", () => {
     await expect(lines).toHaveText(["A reply to Bob was not sent"]);
   });
 
-  test("a held E marks one item done, and each done keeps its own Undo", async ({ page }) => {
+  test("a held E marks one item done, and each done keeps its own Undo", { tag: "@cross-browser" }, async ({ page }) => {
     const state = await brain(page, "owner", { items: mixed() });
     const done = () => state.patches.filter((p) => p.body.state === "done").map((p) => p.id);
     await page.goto("/inbox/i2?item=b4");
@@ -1338,7 +1406,7 @@ test.describe("conversations", () => {
     await expect(lines).toHaveCount(0);
   });
 
-  test("Undo never doubles a conversation that a newer DM already brought back", async ({ page }) => {
+  test("Undo never doubles a conversation that a newer DM already brought back", { tag: "@cross-browser" }, async ({ page }) => {
     const state = await brain(page, "owner", { items: mixed() });
     await page.goto("/inbox/i2?item=b4");
     await expect(bubbles(page).last()).toContainText("I would like two of them.");
@@ -1358,7 +1426,7 @@ test.describe("conversations", () => {
     await expect(rows(page)).toHaveCount(5);
   });
 
-  test("a conversation that can't be loaded says so with Retry, and Load earlier is there once it loads", async ({ page }) => {
+  test("a conversation that can't be loaded says so with Retry, and Load earlier is there once it loads", { tag: "@cross-browser" }, async ({ page }) => {
     await brain(page, "owner", { items: mixed(), convoPage: 2 });
     let down = true;
     await page.route(/\/v1\/inbox-items\/[^/]+\/conversation(\?.*)?$/, (route) => (down ? route.fulfill({ status: 500, json: { error: "server_error" } }) : route.fallback()));
@@ -1374,7 +1442,7 @@ test.describe("conversations", () => {
   });
 });
 
-test("the switcher puts All inboxes first, one custom inbox puts no chips on rows, and [ and ] move between inboxes", async ({ page }) => {
+test("the switcher puts All inboxes first, one custom inbox puts no chips on rows, and [ and ] move between inboxes", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner", {
     accounts: [alice, fbPage],
     items: [item("p1", "dm", "What is the price?", { inbox_ids: ["i2"] }), item("p2", "dm", "Hello", { received_at: ago(90), inbox_ids: [], author: { id: "did:plc:cara", handle: "cara.bsky.social", name: "Cara", avatar_url: null } })],
@@ -1414,7 +1482,7 @@ test("the switcher puts All inboxes first, one custom inbox puts no chips on row
   await expect(page).toHaveURL(/\/inbox\/i2\?item=p1/);
 });
 
-test("with two custom inboxes, rows in All inboxes carry the chips of the inboxes that hold them", async ({ page }) => {
+test("with two custom inboxes, rows in All inboxes carry the chips of the inboxes that hold them", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner", {
     inboxes: [inbox("all", "All"), inbox("i2", "Questions"), inbox("i3", "Sales")],
     items: [item("p1", "dm", "What is the price?", { inbox_ids: ["i2", "i3"] }), item("p2", "dm", "Hello", { received_at: ago(90), inbox_ids: [], author: { id: "did:plc:cara", handle: "cara.bsky.social", name: "Cara", avatar_url: null } })],
@@ -1430,7 +1498,7 @@ test("with two custom inboxes, rows in All inboxes carry the chips of the inboxe
   await expect(page.getByRole("region", { name: "Questions" }).getByRole("list", { name: "Items" }).getByRole("listitem").first()).not.toContainText("Sales");
 });
 
-test("photos and stickers show as thumbnails linking to the original, and a label when there is no text or the link expired", async ({ page }) => {
+test("photos and stickers show as thumbnails linking to the original, and a label when there is no text or the link expired", { tag: "@cross-browser" }, async ({ page }) => {
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
   // Every picture goes through brain's proxy now, so the mock answers that endpoint, not the platform's host.
   const via = (url: string) => `http://localhost:8080/v1/public/image?url=${encodeURIComponent(url)}`;
@@ -1472,7 +1540,7 @@ test("photos and stickers show as thumbnails linking to the original, and a labe
   await expect(link).toHaveAttribute("href", expired.url);
 });
 
-test("a new inbox opened before the accounts load ticks them once they arrive", async ({ page }) => {
+test("a new inbox opened before the accounts load ticks them once they arrive", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner");
   let release = () => {};
   const loaded = new Promise<void>((r) => (release = r));
@@ -1488,7 +1556,7 @@ test("a new inbox opened before the accounts load ticks them once they arrive", 
   await expect(dialog.getByRole("checkbox", { name: "Alice, Bluesky" })).toBeChecked();
 });
 
-test("empty states: no inboxes, an inbox without accounts, and the plan's inbox limit", async ({ page }) => {
+test("empty states: no inboxes, an inbox without accounts, and the plan's inbox limit", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner", { inboxes: [inbox("all", "All")] });
   await page.goto("/inbox");
   await expect(page.getByText("No inboxes yet")).toBeVisible();
@@ -1513,7 +1581,7 @@ test("empty states: no inboxes, an inbox without accounts, and the plan's inbox 
   await expect(page.getByRole("button", { name: "New inbox" })).toHaveCount(0);
 });
 
-test("a create past the plan says so with an Upgrade link", async ({ page }) => {
+test("a create past the plan says so with an Upgrade link", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner");
   await page.route("**/v1/inboxes", (route) =>
     route.request().method() === "POST" ? route.fulfill({ status: 402, json: { error: "plan_limit", limit: "inboxes" } }) : route.fallback(),
@@ -1530,7 +1598,7 @@ test("a create past the plan says so with an Upgrade link", async ({ page }) => 
 const igPage = { ...alice, id: "i1", provider: "instagram", external_id: "1784", handle: "acme", display_name: "acme" };
 const can = (...actions: string[]) => ({ hidden: false, liked: false, deleted: false, can: actions });
 
-test("Facebook and Instagram comments are hidden, liked and deleted from the inbox, with Meta's refusals said", async ({ page }) => {
+test("Facebook and Instagram comments are hidden, liked and deleted from the inbox, with Meta's refusals said", { tag: "@cross-browser" }, async ({ page }) => {
   const state = await brain(page, "owner", {
     accounts: [alice, fbPage, igPage],
     items: [
@@ -1564,12 +1632,18 @@ test("Facebook and Instagram comments are hidden, liked and deleted from the inb
   await bar.getByRole("button", { name: "Like", exact: true }).click();
   await expect(bar.getByText("Liked as your Page.")).toBeVisible();
   await expect(bar.getByRole("button", { name: "Remove like" })).toBeVisible();
+  // The reader says what hidden means, and Show again takes the line away.
+  await expect(detail.getByText("Hidden on Facebook, so it no longer shows under the post.")).toBeVisible();
+  await bar.getByRole("button", { name: "Show again" }).click();
+  await expect(bar.getByText("Shown again.", { exact: true })).toBeVisible();
+  await expect(detail.getByText("Hidden on Facebook, so it no longer shows under the post.")).toHaveCount(0);
+  expect(asked.map((a) => a.action)).toEqual(["hide", "like", "unhide"]);
   // Delete asks first, and the comment then takes no reply.
   await bar.getByRole("button", { name: "Delete", exact: true }).click();
-  expect(asked.map((a) => a.action)).toEqual(["hide", "like"]);
+  expect(asked.map((a) => a.action)).toEqual(["hide", "like", "unhide"]);
   await bar.getByRole("button", { name: "Yes, delete" }).click();
   await expect(bar.getByText("Deleted.", { exact: true })).toBeVisible();
-  expect(asked.map((a) => a.action)).toEqual(["hide", "like", "delete"]);
+  expect(asked.map((a) => a.action)).toEqual(["hide", "like", "unhide", "delete"]);
   await expect(detail.getByText("This comment was deleted on Facebook, so it takes no reply.")).toBeVisible();
   await expect(detail.getByLabel("Reply publicly")).toBeHidden();
 
@@ -1583,7 +1657,7 @@ test("Facebook and Instagram comments are hidden, liked and deleted from the inb
   await expect(ig.getByRole("alert").getByRole("link", { name: "Reconnect it under Accounts" })).toHaveAttribute("href", "/t/acme22/connections");
 });
 
-test("a member can hide a comment but not delete it", async ({ page }) => {
+test("a member can hide a comment but not delete it", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "member", {
     accounts: [alice, fbPage],
     items: [item("p1", "comment", "Love it", { platform: "facebook", social_account_id: "f1", moderation: can("hide", "delete", "like") })],
@@ -1595,7 +1669,7 @@ test("a member can hide a comment but not delete it", async ({ page }) => {
   await expect(bar.getByText("Deleting is for owners and admins.")).toBeVisible();
 });
 
-test("a Meta DM says how long it can be answered, and blocks a send Meta would refuse", async ({ page }) => {
+test("a Meta DM says how long it can be answered, and blocks a send Meta would refuse", { tag: "@cross-browser" }, async ({ page }) => {
   const hours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
   const win = (closes: number, agent: number | null) => ({ last_message_at: hours(closes - 24), closes_at: hours(closes), human_agent_until: agent === null ? null : hours(agent), open: closes > 0 });
   const dm = (id: string, window: object) => item(id, "dm", "Hi there", { platform: "facebook", social_account_id: "f1", reply_window: window });

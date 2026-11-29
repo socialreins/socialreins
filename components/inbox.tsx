@@ -6,7 +6,7 @@ import { TeamLink as Link } from "@/components/team-link";
 import { useSearchParams } from "next/navigation";
 import { useTeamRouter as useRouter } from "@/components/team-link";
 import type { Failure } from "@/lib/auth";
-import { listConnections, safeAvatar, type Connection } from "@/lib/connections";
+import { attention, endDate, listConnections, safeAvatar, type Connection } from "@/lib/connections";
 import { commentCapable, commentsHref, inboxCommentsHref, listArguments, narrows, readFilters, type Filters as CommentFilters } from "@/lib/comments";
 import { listContactTags, updateContact } from "@/lib/contacts";
 import {
@@ -409,6 +409,11 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const itemId = detail && !isFailure(detail) ? detail.id : asked && isUuid(asked) ? asked : null;
   // What is open, as the list knows it: a conversation matches its row whichever of its DMs the address names.
   const openKey = detail && !isFailure(detail) ? threadKey(detail) : itemId;
+  // Read by the poll: the thread open here, and the state the reader has for it, so another tab's Mark done lands.
+  const openRef = useRef<{ asked: string | null; thread: string | null; state: ItemState | null }>({ asked: null, thread: null, state: null });
+  useLayoutEffect(() => {
+    openRef.current = { asked, thread: openKey ?? null, state: detail && !isFailure(detail) ? detail.state : null };
+  });
   // A move of the filters (a tick, a view, Clear) keeps the open item, and the keyword box follows the
   // address. Comments also keeps its Done tab: its views never hold the tab, while an Inbox view does.
   const goFilters = (to: string) => {
@@ -475,6 +480,14 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     // The button goes with the filter; the search box is the next useful stop.
     document.getElementById("inbox-search")?.focus();
   }
+  // An empty search names what it looked for and offers this: the box empties at once, the rest of the filters stay.
+  function clearSearch() {
+    setSearch("");
+    const q = new URLSearchParams(window.location.search);
+    q.delete("q");
+    router.replace(`${window.location.pathname}${q.size ? `?${q}` : ""}`, { scroll: false });
+    document.getElementById("inbox-search")?.focus();
+  }
 
   useEffect(() => {
     if (!ready || !currentId) return;
@@ -512,6 +525,20 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       const r = await fetchItems(currentId);
       if (!live || isFailure(r)) return;
       setLoaded((l) => (l?.key === key && !isFailure(l.page) ? { key, page: mergeFresh(l.page, r) } : l));
+      // Another tab (or an automation) may have changed the open item: Mark done, reopen, a new DM. When the
+      // fresh page no longer holds its thread, the reader reads the item again, so a second tab never acts on
+      // a state that moved.
+      const open = openRef.current;
+      if (!open.asked || !open.thread || r.items.some((x) => threadKey(x) === open.thread)) return;
+      const again = await getItem(open.asked);
+      if (!live || isFailure(again)) return;
+      const moved = again.state !== open.state;
+      setShown((s) => (s && !isFailure(s.item) && threadKey(s.item) === open.thread ? { asked: s.asked, item: patched(s.item, again) } : s));
+      if (moved) {
+        // The tab that changed it moved the counts too; the poll's own check keeps them right here.
+        listInboxes().then((l) => live && Array.isArray(l) && setInboxes(l));
+        if (current && wantsCount) fetchCount(current.id);
+      }
     };
     const timer = setInterval(() => check(), REFRESH_MS);
     const onVisible = () => document.visibilityState === "visible" && check(true);
@@ -714,7 +741,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       : cf.show === "activity"
         ? "No follows, likes or reposts yet."
         : narrows(cf) || search.trim()
-          ? "No comments match these filters."
+          ? search.trim()
+            ? `No comments match "${search.trim()}".`
+            : "No comments match these filters."
           : commentCapable(accountList).length === 0
             ? "None of your accounts has comments to read yet. Connect Bluesky, Facebook, Instagram, Threads, X or YouTube under Accounts."
             : "No comments yet. New comments and mentions show up here within a minute.";
@@ -1101,6 +1130,11 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                 Clear filters
               </button>
             )}
+            {!comments && q && (
+              <button type="button" className="btn btn-secondary btn-sm justify-self-start" onClick={clearSearch}>
+                Clear search
+              </button>
+            )}
             {!comments && (account || network || kind !== "all" || assigned || tag) && (
               <button type="button" className="btn btn-secondary btn-sm justify-self-start" onClick={clearFilters}>
                 Clear filters
@@ -1194,6 +1228,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             row={items.find((x) => threadKey(x) === openKey)}
             focus={opened === detail.id}
             account={accountList.find((a) => a.id === detail.social_account_id)}
+            accountsLoaded={Array.isArray(accounts)}
             me={user}
             canManage={canManage}
             members={members}
@@ -1305,6 +1340,7 @@ function Detail({
   item,
   row,
   account,
+  accountsLoaded,
   focus,
   me,
   canManage,
@@ -1319,6 +1355,8 @@ function Detail({
   // The list row of this item or, for a DM, of its conversation.
   row?: Item;
   account?: Connection;
+  // Whether the accounts have loaded: until they do, a missing one is not a removed one.
+  accountsLoaded: boolean;
   focus: boolean;
   me: Person;
   // Owners and admins block, hide, report and delete replies.
@@ -1404,6 +1442,10 @@ function Detail({
   }, [win]);
   const note = win ? windowNote(win, now) : null;
   const deleted = item.moderation?.deleted === true;
+  // The account this came from is gone (not merely still loading), or its sign-in expired. Both leave the item
+  // readable and answerable only through a note, never a dead end.
+  const gone = accountsLoaded && !account;
+  const needsAttention = account ? attention(account) : null;
 
   const assign = (id: string | null) =>
     meta.run("assign", () => assignItem(item.id, id, dm), (r) => {
@@ -1520,7 +1562,7 @@ function Detail({
           </h2>
           <p className="truncate text-sm text-ink-soft">
             {item.author.handle && item.author.name ? `@${item.author.handle}, ` : ""}
-            {dm ? "DMs with" : isActivity(item.kind) ? "Activity on" : `${kindName[item.kind]} to`} {account ? accountName(account) : "your account"}
+            {dm ? "DMs with" : isActivity(item.kind) ? "Activity on" : `${kindName[item.kind]} to`} {account ? accountName(account) : gone ? "an account no longer connected" : "your account"}
             {messages ? `, ${messageCount(messages)}` : ""}
           </p>
         </div>
@@ -1729,10 +1771,32 @@ function Detail({
       )}
       <ItemAutomations key={`automations-${item.id}`} itemId={item.id} />
       {!dm && <ModerationBar key={item.id} item={item} canDelete={canManage} onChange={onChange} />}
+      {item.moderation?.hidden && !deleted && (
+        <p className="text-sm text-ink-soft">
+          {item.platform === "youtube"
+            ? "Held for review, so only you can see it on YouTube until you publish it again."
+            : `Hidden on ${platformName(item.platform)}, so it no longer shows under the post.`}
+        </p>
+      )}
+      {gone && (
+        <p role="note" className="rounded-xl border border-ink/15 bg-canvas p-3 text-sm">
+          <strong>This account was removed.</strong> What it received stays here, but nothing can be sent from it.{" "}
+          {canManage ? accountsLink : "Ask a team owner or admin to connect it again under Accounts."}
+        </p>
+      )}
+      {needsAttention && (
+        <p role="note" className="rounded-xl border border-ink/15 bg-canvas p-3 text-sm">
+          <strong>{needsAttention === "reconnect" ? `${platform} needs reconnecting.` : `${platform} stops working soon.`}</strong>{" "}
+          {needsAttention === "reconnect"
+            ? "Its sign-in expired or was refused, so a reply or a change may fail until it is connected again."
+            : `Its sign-in stops working on ${endDate(account!)}, so this inbox stops reading and sending then.`}{" "}
+          {canManage ? accountsLink : "Ask a team owner or admin to reconnect it."}
+        </p>
+      )}
 
       {deleted && <p className="text-sm text-ink-soft">This comment was {item.platform === "youtube" ? "rejected" : "deleted"} on {platform}, so it takes no reply.</p>}
       {/* A follow, like or repost has nothing to reply to, nor does a deleted comment. */}
-      <form onSubmit={onReply} hidden={isActivity(item.kind) || deleted} className="grid gap-2 border-t border-ink/10 pt-4 [&[hidden]]:hidden">
+      <form onSubmit={onReply} hidden={isActivity(item.kind) || deleted || gone} className="grid gap-2 border-t border-ink/10 pt-4 [&[hidden]]:hidden">
         {item.ai_draft && !dm && (
           <div className="grid gap-2 rounded-lg bg-ink/5 p-3 text-sm">
             <p>
