@@ -3,7 +3,7 @@ import { cacheLife } from "next/cache";
 import { Suspense } from "react";
 import { brainUrl } from "@/lib/brain-url";
 import { getWall, wallMeta } from "@/lib/testimonials";
-import { PublicWallView } from "@/components/public-wall";
+import { PublicWallView, WallReport } from "@/components/public-wall";
 import { LogoMark } from "@/components/logo";
 
 // The public wall of a team: the quotes it granted and chose to show, at /wall/<team>. `wall` is a
@@ -35,19 +35,21 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   }
 }
 
-export default function WallPage({ params }: Params) {
+export default async function WallPage({ params }: Params) {
+  const { team } = await params;
   return (
     <main className="mx-auto grid min-h-dvh max-w-2xl content-start gap-8 px-4 py-10">
       <Suspense fallback={<p className="text-ink-soft">Loading the wall...</p>}>
         <Team params={params} />
       </Suspense>
-      <footer className="border-t border-ink/10 pt-6 text-sm text-ink-soft">
+      <footer className="grid gap-3 border-t border-ink/10 pt-6 text-sm text-ink-soft">
         {/* A full page load, so the next page gets its own stricter image policy (proxy.ts). */}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a href="/" className="inline-flex items-center gap-2 font-bold text-ink">
           <LogoMark className="size-6" />
           Made with SocialReins
         </a>
+        <WallReport team={team} />
       </footer>
     </main>
   );

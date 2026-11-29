@@ -41,23 +41,44 @@ test("a report that brain refuses says why", async ({ page }) => {
   await expect(page.getByText("Too many reports from this connection. Try again later.")).toBeVisible();
 });
 
-test("an admin sees the reports and takes a page down", async ({ page }) => {
+test("an admin sees the reports and takes a page down and a wall down", async ({ page }) => {
   await page.route("**/auth/me", (route) =>
     route.fulfill({ json: { id: "u-me", email: "me@example.com", name: "Me", username: null, is_admin: true, current_team: { id: "t1", name: "Acme", code: "acme22", role: "owner" } } }),
   );
   await page.route(/\/v1\/social-sets$/, (route) => route.fulfill({ json: [] }));
-  const report = { id: "r1", code, team_id: "t9", team: "Shady Co", reason: "phishing", message: "Asks for a password", contact: null, created_at: "2026-11-26T08:00:00Z", reports: 2, taken_down: false };
+  const report = { id: "r1", kind: "page", target: code, team_id: "t9", team: "Shady Co", reason: "phishing", message: "Asks for a password", contact: null, created_at: "2026-11-26T08:00:00Z", reports: 2, taken_down: false };
+  const wall = { id: "r2", kind: "wall", target: "acme", team_id: "t8", team: "Acme", reason: "spam", message: "A fake quote", contact: "me@example.com", created_at: "2026-11-27T08:00:00Z", reports: 1, taken_down: false };
   const calls: unknown[] = [];
-  await page.route("**/v1/admin/page-reports", (route) => route.fulfill({ json: { reports: [report] } }));
+  await page.route("**/v1/admin/page-reports", (route) => route.fulfill({ json: { reports: [wall, report] } }));
   await page.route(`**/v1/admin/pages/${code}/takedown`, (route) => {
-    calls.push(route.request().postDataJSON());
+    calls.push({ path: "page", body: route.request().postDataJSON() });
+    return route.fulfill({ status: 204 });
+  });
+  await page.route("**/v1/admin/walls/acme/takedown", (route) => {
+    calls.push({ path: "wall", body: route.request().postDataJSON() });
     return route.fulfill({ status: 204 });
   });
   await page.goto("/admin/reports");
   await expect(page.getByText("Shady Co")).toBeVisible();
   await expect(page.getByText("Asks for a password")).toBeVisible();
+  await expect(page.getByText("A fake quote")).toBeVisible();
+  // The wall row says which wall, and links to it.
+  await expect(page.getByRole("link", { name: "acme", exact: true })).toHaveAttribute("href", "/wall/acme");
+
   await page.getByRole("button", { name: `Take down the page ${code}` }).click();
   await expect(page.getByText(`The page ${code} is down.`)).toBeVisible();
   await expect(page.getByRole("button", { name: `Bring back the page ${code}` })).toBeVisible();
-  expect(calls).toEqual([{ taken_down: true }]);
+
+  await page.getByRole("button", { name: "Take down the wall acme" }).click();
+  await expect(page.getByText("The wall acme is down.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Bring back the wall acme" })).toBeVisible();
+  await page.getByRole("button", { name: "Bring back the wall acme" }).click();
+  await expect(page.getByText("The wall acme is back.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Take down the wall acme" })).toBeVisible();
+
+  expect(calls).toEqual([
+    { path: "page", body: { taken_down: true } },
+    { path: "wall", body: { hidden: true } },
+    { path: "wall", body: { hidden: false } },
+  ]);
 });

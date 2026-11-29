@@ -38,6 +38,25 @@ test("a team's wall shows the quotes it published, with each author and network"
   await expect(page.getByRole("link", { name: /Made with SocialReins/ })).toHaveAttribute("href", "/");
 });
 
+test("a visitor reports a wall with a reason and an optional email", async ({ page }) => {
+  const asked = await brain(page, { status: 200, json: wall });
+  await page.route("**/auth/providers", (route) => route.fulfill({ json: { google: false, turnstile_site_key: null } }));
+  const sent: unknown[] = [];
+  await page.route("**/v1/public/testimonials/acme/report", (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ status: 202, json: {} });
+  });
+  await page.goto("/wall/acme");
+  await expect(page.getByRole("heading", { name: "Acme Co.", level: 1 })).toBeVisible();
+  expect(asked[0]).toMatch(/\/v1\/public\/testimonials\/acme$/);
+  await page.getByText("Report this wall").click();
+  await page.getByLabel("What is wrong with it?").selectOption("spam");
+  await page.getByLabel("Email for an answer (optional)").fill("me@example.com");
+  await page.getByRole("button", { name: "Send the report" }).click();
+  await expect(page.getByText("Thank you. We read every report.")).toBeVisible();
+  expect(sent).toEqual([{ reason: "spam", email: "me@example.com" }]);
+});
+
 test("a wall with nothing on it says so, and an address that is no team's says that instead", async ({ page }) => {
   await brain(page, { status: 200, json: { team: "Acme Co.", items: [] } });
   await page.goto("/wall/acme");

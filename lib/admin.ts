@@ -87,15 +87,17 @@ export function approvalText({ signup, mail }: Approval) {
 
 export type PageReport = {
   id: string;
-  // The page's public address, /p/<code>.
-  code: string;
+  // "page" for a public post page, "wall" for a team's public wall.
+  kind: "page" | "wall";
+  // The page's code (/p/<code>) or the team's address now (/wall/<target>).
+  target: string;
   team_id: string;
   team: string;
   reason: string;
   message: string;
   contact: string | null;
   created_at: string;
-  // Reports about this page in all.
+  // Reports about this target in all.
   reports: number;
   taken_down: boolean;
 };
@@ -104,6 +106,9 @@ export const listPageReports = () => api<{ reports: PageReport[] }>("/v1/admin/p
 // A taken-down page is a 404 for everyone and its team cannot switch it back on.
 export const takeDownPage = (code: string, takenDown: boolean) =>
   api(`/v1/admin/pages/${encodeURIComponent(code)}/takedown`, "PUT", { taken_down: takenDown });
+// A hidden wall is a 404 for everyone and its team cannot bring it back.
+export const hideWall = (team: string, hidden: boolean) =>
+  api(`/v1/admin/walls/${encodeURIComponent(team)}/takedown`, "PUT", { hidden });
 
 export type Overview = {
   users: number;
