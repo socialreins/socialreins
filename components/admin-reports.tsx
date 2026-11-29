@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { listPageReports, takeDownPage, type PageReport } from "@/lib/admin";
+import { hideWall, listPageReports, takeDownPage, type PageReport } from "@/lib/admin";
 import { isFailure, linkButton, problemText, Status, useAction } from "@/components/team-ui";
 import { day, Forbidden, td, th } from "@/components/admin";
 
-// Reports of public pages, newest first. A page with several reports shows the same state on each row.
+// Reports of public pages and walls, newest first. A target with several reports shows the same
+// state on each row.
 export function AdminReports() {
   const [rows, setRows] = useState<PageReport[] | null | "forbidden" | "error">(null);
   const { run, busy, problem, done } = useAction();
@@ -27,12 +28,15 @@ export function AdminReports() {
         Loading the reports...
       </p>
     );
-  if (rows.length === 0) return <p className="text-ink-soft">No page has been reported.</p>;
+  if (rows.length === 0) return <p className="text-ink-soft">No page or wall has been reported.</p>;
 
-  function toggle(code: string, down: boolean) {
-    run(`down-${code}`, () => takeDownPage(code, down), () => {
-      setRows((all) => (Array.isArray(all) ? all.map((r) => (r.code === code ? { ...r, taken_down: down } : r)) : all));
-      return down ? `The page ${code} is down.` : `The page ${code} is back.`;
+  function toggle(report: PageReport, down: boolean) {
+    const { kind, target } = report;
+    const call = kind === "wall" ? hideWall(target, down) : takeDownPage(target, down);
+    const said = kind === "wall" ? "wall" : "page";
+    run(`${kind}-${target}`, () => call, () => {
+      setRows((all) => (Array.isArray(all) ? all.map((r) => (r.kind === kind && r.target === target ? { ...r, taken_down: down } : r)) : all));
+      return down ? `The ${said} ${target} is down.` : `The ${said} ${target} is back.`;
     });
   }
 
@@ -43,7 +47,7 @@ export function AdminReports() {
         <table className="w-full text-left text-sm">
           <thead>
             <tr>
-              {["Page", "Team", "Reason", "Message", "From", "When", "Reports", "Action"].map((h) => (
+              {["Page or wall", "Team", "Reason", "Message", "From", "When", "Reports", "Action"].map((h) => (
                 <th key={h} scope="col" className={th}>
                   {h}
                 </th>
@@ -54,9 +58,10 @@ export function AdminReports() {
             {rows.map((r) => (
               <tr key={r.id} className="border-b border-ink/10 align-top last:border-0">
                 <td className={td}>
-                  <a href={`/p/${r.code}`} target="_blank" rel="noopener noreferrer" className={linkButton}>
-                    {r.code}
+                  <a href={r.kind === "wall" ? `/wall/${r.target}` : `/p/${r.target}`} target="_blank" rel="noopener noreferrer" className={linkButton}>
+                    {r.target}
                   </a>
+                  <span className="ml-2 text-xs text-ink-soft">{r.kind}</span>
                   {r.taken_down && <span className="ml-2 font-bold text-signal-deep">down</span>}
                 </td>
                 <td className={td}>{r.team}</td>
@@ -66,7 +71,13 @@ export function AdminReports() {
                 <td className={`${td} whitespace-nowrap`}>{day(r.created_at)}</td>
                 <td className={td}>{r.reports}</td>
                 <td className={td}>
-                  <button type="button" className={linkButton} disabled={busy !== null} aria-label={`${r.taken_down ? "Bring back" : "Take down"} the page ${r.code}`} onClick={() => toggle(r.code, !r.taken_down)}>
+                  <button
+                    type="button"
+                    className={linkButton}
+                    disabled={busy !== null}
+                    aria-label={`${r.taken_down ? "Bring back" : "Take down"} the ${r.kind} ${r.target}`}
+                    onClick={() => toggle(r, !r.taken_down)}
+                  >
                     {r.taken_down ? "Bring back" : "Take down"}
                   </button>
                 </td>
