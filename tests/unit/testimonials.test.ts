@@ -4,6 +4,7 @@ import {
   attribution,
   changeTestimonial,
   deleteTestimonial,
+  getWall,
   listTestimonials,
   markdownQuote,
   newsletterParagraph,
@@ -13,6 +14,9 @@ import {
   takePostText,
   testimonialsCsv,
   testimonialsCsvName,
+  wallAttribution,
+  wallHref,
+  wallMeta,
 } from "@/lib/testimonials";
 
 const reply = (status: number, body?: unknown) =>
@@ -31,10 +35,20 @@ const quote = {
   platform: "bluesky",
   source_url: "https://bsky.app/profile/fan.test/post/1",
   permission: "granted" as const,
+  published: false,
+  published_at: null,
   note: null,
   created_by: "u1",
   created_at: "2026-11-28T10:00:00Z",
   updated_at: "2026-11-28T10:00:00Z",
+};
+
+// Brain's public answer: no source link, note, contact or id.
+const wall = {
+  team: "Acme Co.",
+  items: [
+    { text: "Best shop I know.", author_name: "Fan Test", author_handle: "fan.test", platform: "bluesky", published_at: "2026-11-28T10:00:00Z" },
+  ],
 };
 
 afterEach(() => vi.unstubAllGlobals());
@@ -207,5 +221,59 @@ describe("testimonial requests", () => {
     vi.stubGlobal("fetch", fetch);
     expect(await deleteTestimonial("t1")).toBe("ok");
     expect(call(fetch)[1].method).toBe("DELETE");
+  });
+
+  it("puts a quote on the wall and takes it off", async () => {
+    const fetch = reply(200, { ...quote, published: true, published_at: "2026-11-29T09:00:00Z" });
+    vi.stubGlobal("fetch", fetch);
+    expect(await changeTestimonial("t1", { published: true })).toMatchObject({ published: true });
+    expect(sent(fetch)).toEqual({ published: true });
+    vi.stubGlobal("fetch", reply(200, { ...quote, published: false, published_at: null }));
+    expect(await changeTestimonial("t1", { published: false })).toMatchObject({ published: false });
+    // Brain's refusal when the person has not said yes.
+    vi.stubGlobal("fetch", reply(422, { error: "not_granted" }));
+    expect(await changeTestimonial("t1", { published: true })).toEqual({ code: "not_granted" });
+  });
+});
+
+describe("the public wall", () => {
+  it("live at the team's own address, the slug when it has one", () => {
+    expect(wallHref({ code: "k7q2mf", slug: "acme" })).toBe("/wall/acme");
+    expect(wallHref({ code: "k7q2mf", slug: null })).toBe("/wall/k7q2mf");
+    expect(wallHref({ code: "k7q2mf" })).toBe("/wall/k7q2mf");
+  });
+
+  it("reads brain's public answer, and says when there is no wall", async () => {
+    const fetch = reply(200, wall);
+    vi.stubGlobal("fetch", fetch);
+    expect(await getWall("  ACME  ")).toEqual(wall);
+    expect(call(fetch)[0]).toContain("/v1/public/testimonials/acme");
+    vi.stubGlobal("fetch", reply(404));
+    expect(await getWall("nobody")).toBeNull();
+    vi.stubGlobal("fetch", reply(500));
+    expect(await getWall("acme")).toBe("error");
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new Error("down"))));
+    expect(await getWall("acme")).toBe("error");
+  });
+
+  it("shows a quote with its author, the same words as the Testimonials page", () => {
+    expect(wallAttribution(wall.items[0])).toBe("Fan Test (@fan.test) on Bluesky");
+    expect(wallAttribution({ author_name: null, author_handle: "fan.test", platform: null })).toBe("@fan.test");
+  });
+
+  it("makes its own link preview, and is meant to be found", () => {
+    const meta = wallMeta(wall);
+    expect(meta.title).toBe("What people say about Acme Co.");
+    expect(meta.description).toBe("Best shop I know.");
+    expect(meta.robots).toEqual({ index: true, follow: true });
+    expect(meta.openGraph).toMatchObject({ title: "What people say about Acme Co.", type: "website" });
+    // Nothing on the wall yet still says something honest.
+    expect(wallMeta({ team: "Acme Co.", items: [] }).description).toBe(
+      "Kind words Acme Co. kept, with their authors' names.",
+    );
+    // A long quote is cut for the preview.
+    const long = wallMeta({ ...wall, items: [{ ...wall.items[0], text: "word ".repeat(60) }] }).description ?? "";
+    expect(long.length).toBeLessThanOrEqual(160);
+    expect(long.endsWith("\u2026")).toBe(true);
   });
 });

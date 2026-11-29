@@ -41,6 +41,8 @@ type Testimonial = {
   platform: string | null;
   source_url: string | null;
   permission: string;
+  published: boolean;
+  published_at: string | null;
   note: string | null;
   created_by: string | null;
   created_at: string;
@@ -56,6 +58,8 @@ const testimonial = (id: string, over: Partial<Testimonial> = {}): Testimonial =
   platform: "bluesky",
   source_url: "https://example.test/c1",
   permission: "not_asked",
+  published: false,
+  published_at: null,
   note: null,
   created_by: "u-me",
   created_at: "2026-11-28T10:00:00Z",
@@ -120,7 +124,16 @@ async function brain(page: Page, start: Testimonial[] = []) {
     }
     const body = route.request().postDataJSON();
     state.patched.push(body);
+    // Brain's rule: nothing goes on the wall until its person said yes, and a permission that
+    // moves away from granted takes it off by itself.
+    const permission = body.permission ?? found.permission;
+    if (body.published === true && permission !== "granted")
+      return route.fulfill({ status: 422, json: { error: "not_granted" } });
     Object.assign(found, body);
+    if (body.published !== undefined || body.permission !== undefined) {
+      found.published = found.published && permission === "granted";
+      found.published_at = found.published ? "2026-11-29T09:00:00Z" : null;
+    }
     return route.fulfill({ json: found });
   });
   return state;
@@ -253,4 +266,54 @@ test("a granted testimonial copies a paragraph for a newsletter", async ({ page,
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
     'Fan Test (@fan.test) on Bluesky said it: "Best shop I know"',
   );
+});
+
+test("a granted testimonial goes on the public wall and off again", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const b = await brain(page, [
+    testimonial("t1", { permission: "granted" }),
+    testimonial("t2", { inbox_item_id: "m1", text: "Thanks @acme", permission: "declined" }),
+  ]);
+  await page.goto("/testimonials");
+  const cards = page.locator('ul[aria-label="Testimonials"] > li');
+  const granted = cards.first();
+  const declined = cards.nth(1);
+
+  // The wall of this team: its code, since it has no address of its own.
+  await expect(page.getByRole("link", { name: "View your wall" })).toHaveAttribute("href", "/wall/acme22");
+  await expect(granted.getByRole("link", { name: /See your wall/ })).toHaveAttribute("href", "/wall/acme22");
+  await page.getByRole("button", { name: "Copy wall link" }).click();
+  await expect(page.getByText("Wall link copied.")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("http://localhost:3000/wall/acme22");
+
+  // Off the wall until the box is ticked.
+  const box = granted.getByRole("checkbox", { name: "Show on your public wall" });
+  await expect(box).not.toBeChecked();
+  await expect(granted).toContainText("Off your wall. Tick it to show the quote, their name and their network there.");
+  await box.click();
+  await expect(page.getByText("On your public wall.")).toBeVisible();
+  expect(b.patched).toEqual([{ published: true }]);
+  await expect(box).toBeChecked();
+  await expect(granted).toContainText("On your wall now, with their name and network.");
+
+  // A quote whose person said no cannot go on it, and says so.
+  await expect(declined.getByRole("checkbox", { name: "Show on your public wall" })).toBeDisabled();
+  await expect(declined).toContainText("Not on your wall: only a quote they agreed to can be.");
+
+  // Revoked: the permission takes it off the wall by itself, and the switch stops.
+  await granted.getByLabel("Permission").selectOption("declined");
+  await expect(page.getByText("Marked declined.")).toBeVisible();
+  await expect(box).not.toBeChecked();
+  await expect(box).toBeDisabled();
+  await expect(granted).toContainText("Not on your wall: only a quote they agreed to can be.");
+  expect(b.patched.at(-1)).toEqual({ permission: "declined" });
+
+  // Off again by hand.
+  await granted.getByLabel("Permission").selectOption("granted");
+  await expect(box).toBeEnabled();
+  await box.click();
+  await expect(page.getByText("On your public wall.")).toBeVisible();
+  await box.click();
+  await expect(page.getByText("Off your wall.", { exact: true })).toBeVisible();
+  expect(b.patched.slice(-3)).toEqual([{ permission: "granted" }, { published: true }, { published: false }]);
 });
