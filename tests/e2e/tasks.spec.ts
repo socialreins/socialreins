@@ -113,11 +113,26 @@ async function brain(page: Page, start: Task[] = []) {
     const due = q.get("due");
     const assignee = q.get("assignee");
     const now = Date.now();
+    // The day starts in the test's own zone (Europe/Berlin), as brain counts it there.
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const from = today.getTime();
+    const within = (t: Task, days: number) => Boolean(t.due_at && Date.parse(t.due_at) >= from && Date.parse(t.due_at) < from + days * 86_400_000);
     const items = state.tasks
       .filter((t) => status === "all" || t.status === status)
       .filter((t) => !assignee || t.assignee_id === (assignee === "me" ? "u-me" : assignee))
       .filter((t) =>
-        !due ? true : due === "overdue" ? Boolean(t.due_at && Date.parse(t.due_at) < now) : due === "none" ? !t.due_at : true,
+        !due
+          ? true
+          : due === "overdue"
+            ? Boolean(t.due_at && Date.parse(t.due_at) < now)
+            : due === "today"
+              ? within(t, 1)
+              : due === "week"
+                ? within(t, 7)
+                : due === "none"
+                  ? !t.due_at
+                  : true,
       )
       .sort((a, b) =>
         q.get("order") === "newest"
@@ -203,6 +218,35 @@ test("a tick completes a task, and the chips filter the list", async ({ page }) 
   await page.getByRole("button", { name: "Overdue", exact: true }).click();
   await expect(page).toHaveURL(/due=overdue/);
   await expect(page.getByText("Nothing in this view")).toBeVisible();
+});
+
+test("the due chips filter today and this week, and the address keeps them", async ({ page }) => {
+  const state = await brain(page, [
+    task("a1", { title: "Due today", due_at: days(0), created_at: "2026-11-20T10:00:00Z" }),
+    task("a2", { title: "Due in three days", due_at: days(3), created_at: "2026-11-21T10:00:00Z" }),
+    task("a3", { title: "Due next month", due_at: days(30), created_at: "2026-11-22T10:00:00Z" }),
+  ]);
+  await page.goto("/tasks");
+
+  await page.getByRole("button", { name: "Due today", exact: true }).click();
+  await expect(page).toHaveURL(/due=today/);
+  await expect(page.getByRole("button", { name: "Due today", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(row(page, "Due today")).toBeVisible();
+  await expect(page.getByText("Due in three days", { exact: true })).toHaveCount(0);
+  expect(state.queries.at(-1)?.get("due")).toBe("today");
+
+  await page.getByRole("button", { name: "Due this week", exact: true }).click();
+  await expect(page).toHaveURL(/due=week/);
+  await expect(row(page, "Due today")).toBeVisible();
+  await expect(row(page, "Due in three days")).toBeVisible();
+  await expect(page.getByText("Due next month", { exact: true })).toHaveCount(0);
+  expect(state.queries.at(-1)?.get("due")).toBe("week");
+
+  // A reload keeps the chip and the list it shows.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Due this week", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(row(page, "Due in three days")).toBeVisible();
+  expect(state.queries.at(-1)?.get("due")).toBe("week");
 });
 
 test("the view is in the address and presses its chip on a reload", async ({ page }) => {

@@ -52,12 +52,15 @@ export type TaskQuery = { status: TaskStatus; assignee: "" | "me"; due: "" | Due
 
 export const DEFAULT_QUERY: TaskQuery = { status: "open", assignee: "", due: "", order: "" };
 
-// The four views as chips. Each one is entirely its query, so the address can hold it and a link
-// opens the same list for a teammate.
+// The views as chips. Each one is entirely its query, so the address can hold it and a link
+// opens the same list for a teammate. The two due chips are brain's own `today` and `week`
+// filters, counted by the days of the reader's zone, which `listTasks` sends.
 export const TASK_VIEWS = [
   { id: "open", label: "Open", query: { status: "open", assignee: "", due: "", order: "" } },
   { id: "mine", label: "Mine", query: { status: "open", assignee: "me", due: "", order: "" } },
   { id: "overdue", label: "Overdue", query: { status: "open", assignee: "", due: "overdue", order: "" } },
+  { id: "today", label: "Due today", query: { status: "open", assignee: "", due: "today", order: "" } },
+  { id: "week", label: "Due this week", query: { status: "open", assignee: "", due: "week", order: "" } },
   { id: "done", label: "Done", query: { status: "done", assignee: "", due: "", order: "newest" } },
 ] as const satisfies readonly { id: string; label: string; query: TaskQuery }[];
 export type TaskView = (typeof TASK_VIEWS)[number]["id"];

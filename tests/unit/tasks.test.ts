@@ -24,8 +24,20 @@ describe("the list's filters", () => {
       ["open", ""],
       ["mine", "?assignee=me"],
       ["overdue", "?due=overdue"],
+      ["today", "?due=today"],
+      ["week", "?due=week"],
       ["done", "?status=done&order=newest"],
     ]);
+  });
+
+  it("words the due chips and sends each as brain's own due filter", () => {
+    const due = TASK_VIEWS.filter((v) => v.query.due === "today" || v.query.due === "week");
+    expect(due.map((v) => [v.label, v.query.due, taskQuery(v.query)])).toEqual([
+      ["Due today", "today", "?due=today"],
+      ["Due this week", "week", "?due=week"],
+    ]);
+    // The address read back presses the same chip.
+    for (const v of due) expect(viewOf(readTaskQuery(new URLSearchParams(taskQuery(v.query))))).toBe(v.id);
   });
 
   it("reads the address back to the same view, and finds its chip", () => {
