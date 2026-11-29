@@ -14,6 +14,8 @@ export type Feature = {
   support: Record<string, Support>;
   // Questions the page already answers, word for word, for FAQPage structured data.
   faq?: [string, string][];
+  // Docs that explain the feature in full, linked under its sections.
+  docs?: { name: string; href: string }[];
   sections: { heading: string; text?: string; bullets?: string[] }[];
 };
 
@@ -28,6 +30,10 @@ export const features: Feature[] = [
     short: "Keyword triggers and flows",
     description: "Automations in SocialReins: triggers for comments, DMs, mentions and more, flows of steps with waits and buttons, and contact tags. See which networks work.",
     intro: "An automation watches for something and then acts on it for you. For example, comment to DM: someone comments a keyword on your post, and SocialReins sends them a DM.",
+    docs: [
+      { name: "Comments and AI reply drafts", href: "/docs/self-hosted/comments" },
+      { name: "The Inbox and its DMs", href: "/docs/self-hosted/inbox" },
+    ],
     support,
     faq: [
       [
@@ -123,6 +129,10 @@ export const features: Feature[] = [
     short: "DMs in the inbox, comments and mentions on their own page",
     description: "Inbox and Comments in SocialReins: DMs as conversations, comments and mentions on their own page with filters you can save, assigning and saved replies.",
     intro: "DMs from your connected accounts arrive in the Inbox, and comments and mentions arrive on the Comments page, and you answer them both there. Comments has filters by set, network and account that you can save and open in one click. Make custom inboxes, each showing only what you choose, comments only if you like: 1 on Scheduler, 10 on Scheduler and Automation, as many as you like when you self-host.",
+    docs: [
+      { name: "Comments", href: "/docs/self-hosted/comments" },
+      { name: "Inbox", href: "/docs/self-hosted/inbox" },
+    ],
     support,
     faq: [
       [
