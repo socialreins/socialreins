@@ -249,7 +249,17 @@ export function AuthorAvatar({ author, size = "size-10" }: { author: Author; siz
   const src = safeAvatar(author.avatar_url);
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element -- a remote avatar, no Next image loader configured
-    <img src={src} alt="" width={40} height={40} referrerPolicy="no-referrer" className={`${size} shrink-0 rounded-full`} />
+    <img
+      src={src}
+      alt=""
+      width={40}
+      height={40}
+      // A list can hold hundreds of authors: only the ones on screen are fetched.
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      className={`${size} shrink-0 rounded-full`}
+    />
   ) : (
     <span aria-hidden="true" className={`grid ${size} shrink-0 place-items-center rounded-full bg-ink/10 font-bold`}>
       {authorName(author).replace(/^@/, "").charAt(0).toUpperCase()}

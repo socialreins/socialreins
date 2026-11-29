@@ -45,3 +45,6 @@ next-env.d.ts
 /playwright-report/
 
 !.env.example
+
+# perf run results
+/tests/perf/results/

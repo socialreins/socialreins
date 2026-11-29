@@ -134,6 +134,9 @@ function Picture({ url, name, size, bg = "bg-ink/[0.06]" }: { url: string | null
       alt=""
       width={40}
       height={40}
+      // An account list can be long, and its pictures are not what the reader came for.
+      loading="lazy"
+      decoding="async"
       referrerPolicy="no-referrer"
       className={`${size} rounded-full`}
       onError={() => setBroken(true)}
