@@ -8,9 +8,13 @@ test("the docs index lists every guide for both versions and says Cloud is not o
   await expect(self).toContainText("Works today");
   await expect(self.getByRole("link", { name: "Install" })).toHaveAttribute("href", "/docs/self-hosted");
   await expect(self.getByRole("link", { name: "AI setup" })).toHaveAttribute("href", "/docs/self-hosted/ai");
+  await expect(self.getByRole("link", { name: "Comments" })).toHaveAttribute("href", "/docs/self-hosted/comments");
+  await expect(self.getByRole("link", { name: "Inbox" })).toHaveAttribute("href", "/docs/self-hosted/inbox");
   const cloud = page.getByRole("region", { name: "Cloud" });
   await expect(cloud).toContainText("Not open yet");
   await expect(cloud.getByRole("link", { name: "AI setup" })).toHaveAttribute("href", "/docs/cloud/ai");
+  await expect(cloud.getByRole("link", { name: "Comments" })).toHaveAttribute("href", "/docs/cloud/comments");
+  await expect(cloud.getByRole("link", { name: "Inbox" })).toHaveAttribute("href", "/docs/cloud/inbox");
 });
 
 test("the version switcher keeps the same guide and swaps the addresses", async ({ page }) => {
@@ -89,4 +93,73 @@ test("the Network apps guide lists every network with its redirect address and k
   await expect(pinterest).toContainText("Standard access makes the pins public");
   await page.goto("/docs/cloud/apps");
   await expect(page.getByRole("article")).toContainText("You do not create any app or key");
+});
+
+test("the Comments guide says what each network sends and keeps the AI reply a draft", async ({ page }) => {
+  const titles = {
+    "self-hosted": "Comments: answer comments and mentions, self-hosted",
+    cloud: "Comments on SocialReins Cloud: comments and mentions",
+  };
+  for (const mode of ["self-hosted", "cloud"] as const) {
+    await page.goto(`/docs/${mode}/comments`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(titles[mode]);
+    const nav = page.getByRole("navigation", { name: "Docs" });
+    await expect(nav.getByRole("link", { name: "Comments" })).toHaveAttribute("aria-current", "page");
+    await expect(nav.getByRole("link", { name: "Inbox" })).toHaveAttribute("href", `/docs/${mode}/inbox`);
+    const article = page.getByRole("article");
+    for (const id of ["arrives", "default", "filters", "views", "actions", "moderation", "ai-draft"]) {
+      await expect(article.getByRole("navigation", { name: "In this guide" }).locator(`a[href="#${id}"]`)).toBeVisible();
+    }
+    // What each network refuses, said plainly, and the parts a person uses.
+    await expect(article).toContainText("Only posts that mention the account");
+    await expect(article).toContainText("Threads has no DMs");
+    await expect(article).toContainText("Instagram's API has no like for comments");
+    await expect(article).toContainText("Add as testimonial");
+    await expect(article).toContainText("Create task");
+    await expect(article).toContainText("AI draft, not sent");
+    await expect(article).toContainText("never sends by itself");
+  }
+  // The two tables scroll on a phone rather than the page.
+  await page.setViewportSize({ width: 320, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("the Inbox guide covers DMs, Meta windows, the X cap and the reconnects", async ({ page }) => {
+  const titles = {
+    "self-hosted": "Inbox: DMs and conversations, self-hosted",
+    cloud: "Inbox on SocialReins Cloud: DMs and conversations",
+  };
+  for (const mode of ["self-hosted", "cloud"] as const) {
+    await page.goto(`/docs/${mode}/inbox`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(titles[mode]);
+    const nav = page.getByRole("navigation", { name: "Docs" });
+    await expect(nav.getByRole("link", { name: "Inbox" })).toHaveAttribute("aria-current", "page");
+    await expect(nav.getByRole("link", { name: "Comments" })).toHaveAttribute("href", `/docs/${mode}/comments`);
+    const article = page.getByRole("article");
+    for (const id of ["what", "custom", "windows", "x", "reconnect", "difference"]) {
+      await expect(article.getByRole("navigation", { name: "In this guide" }).locator(`a[href="#${id}"]`)).toBeVisible();
+    }
+    await expect(article).toContainText("The Inbox holds DMs only");
+    await expect(article).toContainText("24 hours after the person's last message");
+    await expect(article).toContainText("Human Agent permission");
+    await expect(article).toContainText("from $0.10 to $100, $2 by default");
+    await expect(article).toContainText("Reconnect to enable replies");
+    await expect(article).toContainText("Opens Comments");
+    // The one table that tells the two surfaces apart.
+    const compared = page.getByRole("region", { name: "Comments and the Inbox compared" });
+    await expect(compared).toContainText("One conversation: one person and one account");
+    await expect(compared).toContainText("Public, under the comment");
+  }
+});
+
+test("the Inboxes and Automations pages link to the new guides, and the sitemap lists them", async ({ page, request }) => {
+  await page.goto("/features/inboxes");
+  await expect(page.getByRole("link", { name: "Comments" })).toHaveAttribute("href", "/docs/self-hosted/comments");
+  await expect(page.getByRole("link", { name: "Inbox" })).toHaveAttribute("href", "/docs/self-hosted/inbox");
+  await page.goto("/features/automations");
+  await expect(page.getByRole("link", { name: "Comments and AI reply drafts" })).toHaveAttribute("href", "/docs/self-hosted/comments");
+  const body = await (await request.get("/sitemap.xml")).text();
+  for (const path of ["/docs/self-hosted/comments", "/docs/self-hosted/inbox", "/docs/cloud/comments", "/docs/cloud/inbox"]) {
+    expect(body).toContain(`<loc>https://socialreins.com${path}</loc>`);
+  }
 });

@@ -15,6 +15,7 @@ const link = "font-bold underline decoration-signal decoration-2 underline-offse
 
 export function FeaturePage({ slug }: { slug: string }) {
   const f = feature(slug)!;
+  const docs = f.docs ?? [];
   return (
     <main className={sitePage}>
       <SiteHeader />
@@ -79,6 +80,20 @@ export function FeaturePage({ slug }: { slug: string }) {
               )}
             </section>
           ))}
+          {f.docs && (
+            <p>
+              Read the docs:{" "}
+              {f.docs.map((d, i) => (
+                <span key={d.href}>
+                  {i > 0 && (i === docs.length - 1 ? " and " : ", ")}
+                  <Link href={d.href} className={link}>
+                    {d.name}
+                  </Link>
+                </span>
+              ))}
+              .
+            </p>
+          )}
           <p>
             See what you can post to each network on{" "}
             <Link href="/socials" className={link}>

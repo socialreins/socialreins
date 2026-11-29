@@ -22,6 +22,7 @@ const pages: [string, string][] = [
   ["compare buffer", "/compare/buffer"],
   ["docs", "/docs"],
   ["docs self-hosted", "/docs/self-hosted"],
+  ["docs comments", "/docs/self-hosted/comments"],
   ["login", "/login"],
   ["login with an email link", "/login/email"],
   ["contact", "/contact"],

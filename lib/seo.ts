@@ -45,7 +45,7 @@ function isoDate(printed: string): string {
 }
 
 export type Mode = "self-hosted" | "cloud";
-export type Guide = "start" | "use" | "ai" | "apps";
+export type Guide = "start" | "use" | "comments" | "inbox" | "ai" | "apps";
 
 export const docPath = (mode: Mode, guide: Guide) => `/docs/${mode}${guide === "start" ? "" : `/${guide}`}`;
 
@@ -53,6 +53,8 @@ export const docPath = (mode: Mode, guide: Guide) => `/docs/${mode}${guide === "
 export const docTitles: Record<Guide, Record<Mode, string>> = {
   start: { "self-hosted": "Install SocialReins on your own server", cloud: "Get started with SocialReins Cloud" },
   use: { "self-hosted": "Connect accounts and publish, self-hosted", cloud: "Connect accounts and publish on SocialReins Cloud" },
+  comments: { "self-hosted": "Comments: answer comments and mentions, self-hosted", cloud: "Comments on SocialReins Cloud: comments and mentions" },
+  inbox: { "self-hosted": "Inbox: DMs and conversations, self-hosted", cloud: "Inbox on SocialReins Cloud: DMs and conversations" },
   ai: { "self-hosted": "Connect an AI assistant to your own SocialReins", cloud: "Connect an AI assistant to SocialReins Cloud" },
   apps: { "self-hosted": "Create the network apps for your own SocialReins", cloud: "Network apps on SocialReins Cloud" },
 };
@@ -65,6 +67,14 @@ const docDescriptions: Record<Guide, Record<Mode, string>> = {
   use: {
     "self-hosted": "How to use your own SocialReins install: connect accounts, schedule posts, set up the queue, feeds, approvals, the inbox, automations and more.",
     cloud: "How SocialReins Cloud works once you have an account: connect accounts, schedule posts, set up the queue, feeds, approvals, the inbox and more.",
+  },
+  comments: {
+    "self-hosted": "How Comments works in your own SocialReins install: what reaches it from each network, filters and saved views, testimonials, tasks, moderation and AI drafts.",
+    cloud: "How Comments works on SocialReins Cloud: what reaches it from each network, filters and saved views, testimonials, tasks, moderation and AI reply drafts.",
+  },
+  inbox: {
+    "self-hosted": "How the Inbox works in your own SocialReins install: DMs as conversations, custom inboxes, Meta reply windows, the X inbox budget and when to reconnect.",
+    cloud: "How the Inbox works on SocialReins Cloud: DMs as conversations, custom inboxes, Meta reply windows, the X inbox budget and when to reconnect an account.",
   },
   ai: {
     "self-hosted": "Connect Claude or another AI assistant to your own SocialReins install through its MCP server, using an API token you create in the app.",
@@ -84,6 +94,14 @@ const docKeywords: Record<Guide, Record<Mode, string[]>> = {
   use: {
     "self-hosted": ["social media scheduler guide", "connect social accounts", "social media posting setup"],
     cloud: ["social media scheduler guide", "connect social accounts", "social media posting setup"],
+  },
+  comments: {
+    "self-hosted": ["social media comments inbox", "reply to comments and mentions", "save comment filters"],
+    cloud: ["social media comments inbox", "reply to comments and mentions", "save comment filters"],
+  },
+  inbox: {
+    "self-hosted": ["social media dm inbox", "social media conversations", "x inbox cost"],
+    cloud: ["social media dm inbox", "social media conversations", "x inbox cost"],
   },
   ai: {
     "self-hosted": ["social media mcp server", "ai social media assistant", "socialreins api token"],

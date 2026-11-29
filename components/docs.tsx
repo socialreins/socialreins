@@ -23,11 +23,13 @@ const modes: Record<Mode, { name: string; web: string; api: string }> = {
 const short: Record<Guide, Record<Mode, string>> = {
   start: { "self-hosted": "Install", cloud: "Get started" },
   use: { "self-hosted": "Connect and publish", cloud: "Connect and publish" },
+  comments: { "self-hosted": "Comments", cloud: "Comments" },
+  inbox: { "self-hosted": "Inbox", cloud: "Inbox" },
   ai: { "self-hosted": "AI setup", cloud: "AI setup" },
   apps: { "self-hosted": "Network apps", cloud: "Network apps" },
 };
 
-export const guides: Guide[] = ["start", "use", "ai", "apps"];
+export const guides: Guide[] = ["start", "use", "comments", "inbox", "ai", "apps"];
 export const docModes: Mode[] = ["self-hosted", "cloud"];
 export const docTitle = (mode: Mode, guide: Guide) => short[guide][mode];
 
@@ -388,6 +390,292 @@ function Use({ mode }: { mode: Mode }) {
   );
 }
 
+const commentsSections: [string, string][] = [
+  ["arrives", "What reaches Comments"],
+  ["default", "The default view"],
+  ["filters", "Filters"],
+  ["views", "Saved views"],
+  ["actions", "Testimonials and tasks"],
+  ["moderation", "Moderation"],
+  ["ai-draft", "AI drafts"],
+];
+
+// The Comments guide: what reaches the page, how it is filtered, and what a person can do to an item.
+function Comments({ mode }: { mode: Mode }) {
+  return (
+    <>
+      <p>
+        Comments is the page for everything public: the comments and mentions of your connected accounts in one list, newest first. DMs are in the{" "}
+        <Link href={docPath(mode, "inbox")} className={link}>
+          Inbox
+        </Link>
+        . Both pages use the same reader, reply box, assignment and saved replies, so what you learn on one works on the other.
+      </p>
+      <nav aria-label="In this guide">
+        <ul className="!flex !list-none flex-wrap !gap-x-4 !gap-y-1 !pl-0">
+          {commentsSections.map(([id, name]) => (
+            <li key={id}>
+              <a href={`#${id}`} className={link}>
+                {name}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <h2 id="arrives">What reaches Comments</h2>
+      <p>
+        Every comment and mention from the accounts of the networks that send them, with the person, the network, the account and the post it is on. A mention is listed with the comments, because it is one kind of thing to answer. A comment on a post made
+        elsewhere is grouped by the thread&apos;s first post, or by its network when that is unknown.
+      </p>
+      <p>Each network decides what its API returns. This is what SocialReins can read today:</p>
+      <div tabIndex={0} role="region" aria-label="What each network sends to Comments" className="min-w-0 overflow-x-auto rounded-lg border border-ink/10 bg-paper">
+        <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
+          <thead>
+            <tr>
+              <th scope="col" className="border-b border-ink/10 p-3">Network</th>
+              <th scope="col" className="border-b border-ink/10 p-3">What arrives</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              ["Bluesky", "Replies to your posts, including replies under your own replies, and mentions. DMs are in the Inbox."],
+              ["Facebook Pages", "Comments and their replies on your Page's posts."],
+              ["Instagram", "Comments and their replies on your posts. A story that mentions your account is a message, not a comment, so it is not here."],
+              [
+                "Threads",
+                "Replies directly under your posts or under your replies, and posts that mention you. Threads has no DMs.",
+              ],
+              [
+                "X",
+                "Only posts that mention the account. A reply that does not mention it is never returned, so most replies to your posts are not here. The account's X inbox must be on, because X charges for every post it returns.",
+              ],
+              [
+                "YouTube",
+                "Comments on your videos and Shorts, and replies under them. No DMs, and SocialReins keeps a comment for 30 days, as YouTube requires.",
+              ],
+              [
+                "LinkedIn",
+                "A Page's comments only, and only after LinkedIn approves the app. A personal profile's comments are never read, and LinkedIn has no messages.",
+              ],
+              ["TikTok and Pinterest", "Nothing. TikTok's posting API has no comment calls, and we found no comments or messages API at Pinterest."],
+            ].map(([name, what]) => (
+              <tr key={name}>
+                <th scope="row" className="w-2/5 border-t border-r border-ink/10 p-3 align-top font-bold">
+                  {name}
+                </th>
+                <td className="border-t border-ink/10 p-3 align-top">{what}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>Follows, likes and reposts are not comments. Choose the Activity filter to see them.</p>
+
+      <h2 id="default">The default view</h2>
+      <p>
+        Comments opens on Open items, newest first, with comments and mentions together. The Open and Done switch shows what you have marked done. A row shows the text, the person, the network, the account and a link to the post. Opening a row shows the
+        thread, and the reply box under it answers that item.
+      </p>
+      <p>Mark done, assign the item to a teammate, give the contact a tag and insert a saved reply, all in the reader. An old link to a comment in the Inbox opens here instead.</p>
+
+      <h2 id="filters">Filters</h2>
+      <ul>
+        <li>Sets, networks and accounts: one or several of each. A pick must match all three, and a pick that reaches no account lists nothing.</li>
+        <li>Open or Done.</li>
+        <li>Unanswered or answered.</li>
+        <li>A keyword, and one post.</li>
+        <li>Dates: from and to, in your own time zone, with the whole end day included.</li>
+        <li>Hidden or held comments, for the networks that report them.</li>
+        <li>Activity, which shows follows, likes and reposts instead of comments.</li>
+        <li>By post: one card per post with its comments from every network, and the unanswered count of what is loaded.</li>
+      </ul>
+      <p>Every filter is in the address, so a link shares exactly what you see.</p>
+
+      <h2 id="views">Saved views and keys</h2>
+      <p>
+        Save the filters as a view with a name of 1 to 60 characters. A chip above the list applies one, and the keys 1 to 9 apply the first nine. 0 or Esc clears every filter, and never deletes a view. One view can be the default: it applies when Comments
+        opens with no filters at all, and a link that opens one item keeps the list as it is.
+      </p>
+      <p>Delete asks first. Views are yours, for this team and this page: at most 20, and a Comments view never appears in the Inbox.</p>
+
+      <h2 id="actions">Add as testimonial, Create task</h2>
+      <p>
+        Add as testimonial copies the words, the author, the network and the link into Testimonials, where the quote stays even if the item is later deleted. It carries a permission of Not asked, Granted or Declined. Copy quote, Copy for newsletter and Post it are
+        for a Granted quote only, and the page repeats that line. Editing, exporting and the public wall are on Testimonials.
+      </p>
+      <p>Create task opens a task with the item&apos;s summary as the title and a link back to it, and says Task created when it is saved.</p>
+
+      <h2 id="moderation">Moderation actions</h2>
+      <p>A moderation bar under a comment offers what the network allows on that item:</p>
+      <ul>
+        <li>Facebook: hide and show again, like, and delete for owners and admins.</li>
+        <li>Instagram: hide and show again, and delete for owners and admins. Instagram&apos;s API has no like for comments.</li>
+        <li>YouTube: hold for review, publish again, reject, and reject and ban the author for owners and admins. A rejected comment cannot be published again, and YouTube has no like.</li>
+        <li>X: like, repost, hide a reply and show it again.</li>
+        <li>Threads: hide or show a reply directly under your post. A reply nested under another reply cannot be hidden alone, and the page says so.</li>
+        <li>Bluesky: no moderation buttons here. Hide on Bluesky itself.</li>
+        <li>LinkedIn: delete only, and only after approval.</li>
+      </ul>
+      <p>A refusal says what to do. When the account&apos;s sign-in is the problem, the message links to Accounts so you can reconnect it.</p>
+
+      <h2 id="ai-draft">The AI reply stays a draft</h2>
+      <p>
+        Automate comments like this opens the comment rule builder with the accounts the filters reach (or the single set) and the keyword filled in. The template writes a reply with AI for each new matching comment and keeps it on the item as AI draft, not
+        sent. Read it, then choose Use this draft to put it in the reply box, or Throw it away. Nothing is sent until a person sends it, and a draft does not count as one of the day&apos;s sends.
+      </p>
+      <p>
+        The Rules list under the filters shows each rule with its switch and what it did last. A rule saved from this template never sends by itself. An automation that sends an AI reply without a person is a different step you add yourself, and a deliberate
+        choice.
+      </p>
+    </>
+  );
+}
+
+const inboxSections: [string, string][] = [
+  ["what", "What the Inbox holds"],
+  ["custom", "What a custom inbox listens to"],
+  ["windows", "Reply windows on Meta"],
+  ["x", "X: what it costs"],
+  ["reconnect", "When to reconnect"],
+  ["difference", "Comments and the Inbox"],
+];
+
+// The Inbox guide: DMs as conversations, the custom inboxes, Meta's windows, X's price and the reconnects.
+function Inbox({ mode }: { mode: Mode }) {
+  return (
+    <>
+      <p>
+        The Inbox holds DMs only. Comments and mentions are on the{" "}
+        <Link href={docPath(mode, "comments")} className={link}>
+          Comments
+        </Link>{" "}
+        page. Every item here is a message between one person and one account.
+      </p>
+      <nav aria-label="In this guide">
+        <ul className="!flex !list-none flex-wrap !gap-x-4 !gap-y-1 !pl-0">
+          {inboxSections.map(([id, name]) => (
+            <li key={id}>
+              <a href={`#${id}`} className={link}>
+                {name}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <h2 id="what">What the Inbox holds</h2>
+      <p>
+        All inboxes lists the DMs of every account, one row per conversation: one person and one account, with the latest message, how many messages it holds, and an Unread dot while any are open. A conversation opens as a chat, oldest first, with a day row
+        before each new day and Load earlier for what came before. The reply box answers the latest message, and reply, Mark done, Reopen and Assign cover the whole conversation in one step.
+      </p>
+      <p>Follows, likes and reposts are not here. They are the Activity filter on Comments.</p>
+      <ul>
+        <li>Bluesky: DMs, read only when the account&apos;s app password allows them.</li>
+        <li>Facebook Pages and Instagram: DMs, under Meta&apos;s reply windows below.</li>
+        <li>Threads: no DMs. Threads has none, so only its comments and mentions arrive, on Comments.</li>
+        <li>X: DMs, once the account&apos;s X inbox is on and it was connected with the DM permission.</li>
+        <li>YouTube: no DMs. YouTube has none.</li>
+        <li>LinkedIn: no messages. LinkedIn has no messaging API for apps.</li>
+        <li>TikTok and Pinterest: no messages we can read.</li>
+      </ul>
+
+      <h2 id="custom">What a custom inbox listens to</h2>
+      <p>
+        An inbox is a saved set of accounts plus what to listen to: comments, mentions, DMs, a keyword, or only what nobody has answered. It belongs to the team, so everyone sees the same inboxes, and an account can be in more than one.
+      </p>
+      <p>
+        Under its name, an inbox says what it listens to in one line, such as Comments and mentions from 2 accounts on Instagram, or DMs from 3 accounts. With no kind ticked it reads Everything, and a new inbox needs at least one account.
+      </p>
+      <p>
+        A comments-only inbox (a kind ticked, no DM, and not All inboxes) opens Comments with its accounts, its first keyword and unanswered-only. Its link in the switcher says Opens Comments, and its own inbox address says so and moves there after a couple of
+        seconds. An inbox that holds DMs, or every kind, stays here. On Comments, Save as inbox makes one from the accounts, keyword and answer state you filtered to.
+      </p>
+      <p>Use [ and ] to move between inboxes, or the switcher under All inboxes.</p>
+
+      <h2 id="windows">Reply windows on Meta</h2>
+      <p>On Facebook and Instagram, the reply box says how long Meta still takes a message:</p>
+      <ul>
+        <li>A reply goes out for 24 hours after the person&apos;s last message, and the box counts the time down.</li>
+        <li>After that Meta refuses it. Answering later, up to 7 days, needs Meta&apos;s Human Agent permission, which SocialReins has not been granted, so the box says no reply goes out.</li>
+        <li>A private reply to a comment goes within 7 days of the comment and only once. That is what a comment automation uses; on Comments your reply is public.</li>
+        <li>Instagram takes a DM of at most 1000 bytes, and a Facebook message of 2000 characters. The box counts characters, so the network has the last word.</li>
+      </ul>
+      <p>
+        A send is never retried on its own. When the answer is unclear, the item says it may have been sent and offers Send again behind a confirm, or Discard. A refusal with a known reason shows Not sent and a plain Retry.
+      </p>
+
+      <h2 id="x">X: what it costs, and its monthly cap</h2>
+      <p>
+        X bills for every post, user and DM event it returns, so an X inbox is off until an owner or admin turns it on for that account. Every member can read the settings and act on items. Choose how often it reads, from every 15 minutes to once a day (60
+        minutes by default), and the most it may spend in a calendar month (UTC), from $0.10 to $100, $2 by default.
+      </p>
+      <p>
+        Reading stops when the month&apos;s budget is used up, until the month turns or someone raises it. It also stops when X says the app is out of credits or its usage cap is reached, and waits for a person to resume it. With billing on, the team&apos;s X
+        credits pay as well: 1 for each reply, DM or action, and 1 for every 3 items read.
+      </p>
+      <p>
+        An account with nothing new costs nothing for mentions, because the read asks only for what came after the last one. DMs have no such cursor, so it asks for one event first, and more only when that one is new. Five failed reads in a row pause the
+        account, which tries once more by itself after 2 hours.
+      </p>
+
+      <h2 id="reconnect">When to reconnect</h2>
+      <p>A permission added after an account was connected is not retroactive. The account says so until it is connected again:</p>
+      <ul>
+        <li>Threads: Reconnect to enable replies, on Accounts and in the inbox, for an account connected before replies were added. Until then Threads does not read that account.</li>
+        <li>X: an account connected before the inbox was added has no DM permission, so it reads mentions but offers no DMs. Reconnect to grant it.</li>
+        <li>YouTube: a channel without youtube.force-ssl says Reconnect to enable comments.</li>
+        <li>Meta: when Meta refuses the sign-in, reconnect the account under Accounts. The reader links there.</li>
+      </ul>
+      <p>A reconnect clears the flag. A read that fails is not retried in a loop: it waits for the next interval.</p>
+
+      <h2 id="difference">Comments and the Inbox</h2>
+      <p>Both pages share the reader, the reply box, Mark done, assignment, tags, saved replies, contacts and the keys. What differs is what they hold and how they show it.</p>
+      <div tabIndex={0} role="region" aria-label="Comments and the Inbox compared" className="min-w-0 overflow-x-auto rounded-lg border border-ink/10 bg-paper">
+        <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
+          <caption className="sr-only">Comments and the Inbox compared</caption>
+          <thead>
+            <tr>
+              <th scope="col" className="border-b border-ink/10 p-3"></th>
+              <th scope="col" className="border-b border-ink/10 p-3">Comments</th>
+              <th scope="col" className="border-b border-ink/10 p-3">Inbox</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              ["What it holds", "Comments and mentions", "DMs"],
+              ["A row is", "One comment or mention", "One conversation: one person and one account"],
+              ["A reply is", "Public, under the comment", "A DM to that person"],
+              [
+                "Filters",
+                "Set, network, account, state, answered, keyword, post, dates, hidden, activity, by post",
+                "Kind, Done, keyword, assignee, tag, account, network",
+              ],
+              ["Saved views", "Kept for Comments", "Kept for the Inbox"],
+              ["What is left out", "Follows, likes and reposts, under Activity", "Everything that is not a DM"],
+            ].map(([what, comments, inbox]) => (
+              <tr key={what}>
+                <th scope="row" className="border-t border-r border-ink/10 p-3 align-top font-bold">
+                  {what}
+                </th>
+                <td className="border-t border-ink/10 p-3 align-top">{comments}</td>
+                <td className="border-t border-ink/10 p-3 align-top">{inbox}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        The{" "}
+        <Link href={docPath(mode, "comments")} className={link}>
+          Comments guide
+        </Link>{" "}
+        covers what each network sends, the filters and the AI draft.
+      </p>
+    </>
+  );
+}
+
 function Ai({ mode }: { mode: Mode }) {
   const { web, api } = modes[mode];
   return (
@@ -605,7 +893,7 @@ function Apps({ mode }: { mode: Mode }) {
   );
 }
 
-const bodies: Record<Guide, (props: { mode: Mode }) => ReactNode> = { start: Start, use: Use, ai: Ai, apps: Apps };
+const bodies: Record<Guide, (props: { mode: Mode }) => ReactNode> = { start: Start, use: Use, comments: Comments, inbox: Inbox, ai: Ai, apps: Apps };
 
 // The self-hosted / cloud switcher: the same guide in the other version.
 function Switcher({ mode, guide }: { mode: Mode; guide: Guide }) {
