@@ -18,5 +18,20 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     env: { BRAIN_URL: "http://localhost:8080", INDEXNOW_KEY: "e2e-indexnow-key", GA_MEASUREMENT_ID: "G-E2ETEST01" },
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // Chromium runs everything. WebKit and Firefox run only the tests tagged `@cross-browser`: the paths where an engine
+  // difference (focus rings, date inputs, `dialog`, clipboard permissions, downloads, scrolling a row into view) would
+  // otherwise ship unnoticed. Safari is the engine with no Chromium fallback, so it needs the most care.
+  //
+  // Chromium-only, and the reason a test may not carry the tag:
+  // - login.spec.ts "passkey sign-in with a virtual authenticator": Playwright's virtual authenticator is a Chrome
+  //   DevTools Protocol feature, and WebKit and Firefox have no equivalent. The passkey round trip stays Chromium's;
+  //   every other login test runs on all three.
+  // Untagged CDP specs (pwa.spec.ts, security.spec.ts's CSP tests, welcome.spec.ts's passkey ones) stay Chromium for
+  // the same reason. Reading the clipboard back is also Chromium's, so api-tokens.spec.ts asserts the button's Copied
+  // state everywhere and the pasted text only on Chromium.
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "webkit", use: { ...devices["Desktop Safari"] }, grep: /@cross-browser/ },
+    { name: "firefox", use: { ...devices["Desktop Firefox"] }, grep: /@cross-browser/ },
+  ],
 });

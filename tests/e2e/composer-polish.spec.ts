@@ -48,7 +48,7 @@ test("one network shows the short media hint and the disclosure, like the tabs d
 });
 
 for (const size of [{ width: 1280, height: 720 }, { width: 390, height: 700 }])
-  test(`at the bottom of the page the last field stays above the action bar (${size.width} wide)`, async ({ page }) => {
+  test(`at the bottom of the page the last field stays above the action bar (${size.width} wide)`, { tag: "@cross-browser" }, async ({ page }) => {
     await page.setViewportSize(size);
     await brain(page, ["bluesky", "linkedin"]);
     await page.goto("/posts/new");
@@ -77,7 +77,7 @@ for (const size of [{ width: 1280, height: 720 }, { width: 390, height: 700 }])
     await expect(last).toBeInViewport();
   });
 
-test("Ctrl or Cmd + S saves the draft once and stops the browser's dialog", async ({ page }) => {
+test("Ctrl or Cmd + S saves the draft once and stops the browser's dialog", { tag: "@cross-browser" }, async ({ page }) => {
   const posted = await brain(page, ["bluesky"]);
   await page.goto("/posts/new");
   const text = page.getByLabel("Post", { exact: true });
@@ -90,7 +90,7 @@ test("Ctrl or Cmd + S saves the draft once and stops the browser's dialog", asyn
   expect(await page.evaluate(() => (window as unknown as { stopped: boolean }).stopped)).toBe(true);
 });
 
-test("Ctrl or Cmd + Enter moves to Publish at without a time and schedules with one", async ({ page }) => {
+test("Ctrl or Cmd + Enter moves to Publish at without a time and schedules with one", { tag: "@cross-browser" }, async ({ page }) => {
   const posted = await brain(page, ["bluesky"]);
   await page.goto("/posts/new");
   const text = page.getByLabel("Post", { exact: true });

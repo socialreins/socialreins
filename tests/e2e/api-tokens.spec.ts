@@ -82,8 +82,10 @@ test("lists tokens with scope, prefix and dates", async ({ page }) => {
   await expect(list.nth(1)).toContainText(/Last used never\. Expires .+2027\./);
 });
 
-test("create asks for a fresh sign-in, then shows the secret once", async ({ page, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+test("create asks for a fresh sign-in, then shows the secret once", { tag: "@cross-browser" }, async ({ page, context, browserName }) => {
+  // Only Chromium grants clipboard permissions. WebKit and Firefox copy from the click instead, and a page cannot
+  // read the clipboard back there, so the read below is Chromium's and the button's Copied state is asserted everywhere.
+  if (browserName === "chromium") await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const state = await brain(page, "owner");
   state.reauth = true;
   await page.goto("/api-tokens");
@@ -122,7 +124,7 @@ test("create asks for a fresh sign-in, then shows the secret once", async ({ pag
   await expect(page.getByText(/curl -H "Authorization: Bearer <token>" http:\/\/\S+\/v1\/me/)).toBeVisible();
   await page.getByRole("button", { name: "Copy" }).click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(SECRET);
+  if (browserName === "chromium") expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(SECRET);
   await page.getByRole("button", { name: "Done, hide the secret" }).click();
   await expect(page.getByLabel(/Secret for/)).toHaveCount(0);
   await expect(page.getByLabel("Token name")).toBeFocused();

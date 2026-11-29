@@ -69,7 +69,7 @@ test("sets sends a signed-out visitor to login", async ({ page }) => {
   await expect(page).toHaveURL("/login");
 });
 
-test("lists sets with All sets pinned and never deletable", async ({ page }) => {
+test("lists sets with All sets pinned and never deletable", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner");
   await page.goto("/sets");
   const items = page.getByRole("region", { name: "Sets" }).getByRole("listitem").filter({ has: page.getByRole("heading", { level: 3 }) });
