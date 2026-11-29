@@ -2,12 +2,16 @@ import { expect, test } from "@playwright/test";
 
 // Kept here rather than read from lib/guides: the test should fail when the copy or a slug changes unexpectedly.
 const guides = [
-  { slug: "schedule-post-to-several-networks", title: "How to schedule a post to several social networks at once" },
-  { slug: "social-media-approval-workflow", title: "Running a social media approval workflow with a small team" },
-  { slug: "self-hosting-a-social-media-scheduler", title: "Self-hosting a social media scheduler: what it takes" },
-  { slug: "social-inbox-automations", title: "Social inbox and automations: what a small team can automate" },
-  { slug: "open-source-vs-hosted-social-media-tools", title: "Open source versus hosted social media tools: how to choose" },
-  { slug: "posting-cadence-small-team", title: "A realistic posting cadence for a 1 to 5 person team" },
+  { slug: "schedule-post-to-several-networks", title: "How to schedule a post to several social networks at once", updated: "28 November 2026" },
+  { slug: "social-media-approval-workflow", title: "Running a social media approval workflow with a small team", updated: "28 November 2026" },
+  { slug: "self-hosting-a-social-media-scheduler", title: "Self-hosting a social media scheduler: what it takes", updated: "28 November 2026" },
+  { slug: "social-inbox-automations", title: "Social inbox and automations: what a small team can automate", updated: "28 November 2026" },
+  { slug: "open-source-vs-hosted-social-media-tools", title: "Open source versus hosted social media tools: how to choose", updated: "28 November 2026" },
+  { slug: "posting-cadence-small-team", title: "A realistic posting cadence for a 1 to 5 person team", updated: "28 November 2026" },
+  { slug: "slashing-time-per-network", title: "Slashing time per network when one team runs many accounts", updated: "29 November 2026" },
+  { slug: "instagram-facebook-posting-limits", title: "Instagram and Facebook posting limits: what each surface accepts", updated: "29 November 2026" },
+  { slug: "bluesky-for-brands", title: "Bluesky for brands: posting, replies and mentions", updated: "29 November 2026" },
+  { slug: "linkedin-page-posting-what-works", title: "LinkedIn Page posting: what works today and what does not", updated: "29 November 2026" },
 ];
 
 test("the guides index is in the header and the footer, and lists every guide", async ({ page }) => {
@@ -28,7 +32,7 @@ test("every guide renders its own page, date, author and FAQ markup", async ({ p
     const url = `https://socialreins.com/guides/${g.slug}`;
     await page.goto(`/guides/${g.slug}`);
     await expect(page.getByRole("heading", { name: g.title, level: 1 })).toBeVisible();
-    await expect(page.getByText("By The SocialReins team. Last updated 28 November 2026.")).toBeVisible();
+    await expect(page.getByText(`By The SocialReins team. Last updated ${g.updated}.`)).toBeVisible();
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", url);
     await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", url);
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", `${g.title}: SocialReins`);
