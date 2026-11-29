@@ -260,8 +260,9 @@ test("the view is in the address and presses its chip on a reload", async ({ pag
 
   await page.getByRole("button", { name: "Open", exact: true }).click();
   await expect(page).toHaveURL(/\/tasks$/);
-  // Open is the default, so its address carries no status at all.
-  expect(state.queries.some((q) => q.get("status") === null)).toBe(true);
+  // Open is the default, so its address carries no status at all. The click updates the address before
+  // the list has asked again, so wait for that call instead of reading the log at once.
+  await expect.poll(() => state.queries.some((q) => q.get("status") === null)).toBe(true);
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(page).toHaveURL(/status=done/);
   await page.reload();
