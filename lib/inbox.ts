@@ -229,10 +229,11 @@ export type Page = { items: Item[]; next: string | null };
 
 // The count of what the list would show under the same filters, one number instead of a page:
 // the badge of the inbox being viewed. "All" keeps its own `open_count` total, so it never asks.
-export function countItems(inboxId: string, state: ItemState, kind?: ListKind | null, search?: string, more: Narrowing = {}) {
+// `state` "all" leaves it out, so brain counts open and done items alike (Home's reply step).
+export function countItems(inboxId: string, state: ItemState | "all", kind?: ListKind | null, search?: string, more: Narrowing = {}) {
   const q = new URLSearchParams();
   // Activity is stored done and never open work: it is counted whatever the Open / Done choice is.
-  if (kind !== "activity") q.set("state", state);
+  if (kind !== "activity" && state !== "all") q.set("state", state);
   narrow(q, kind, search, more);
   const query = q.toString();
   return api<{ count: number }>(`/v1/inboxes/${enc(inboxId)}/count${query ? `?${query}` : ""}`);

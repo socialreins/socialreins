@@ -1,0 +1,150 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Home says "Good afternoon" and "Today" by the local clock: pin the zone so it reads the same everywhere.
+test.use({ timezoneId: "Europe/Berlin" });
+
+const me = (role: string) => ({
+  id: "u-me",
+  email: "me@example.com",
+  name: "Me",
+  username: null,
+  current_team: { id: "t1", name: "Acme", code: "acme22", role },
+});
+const sets = [{ id: "d", name: "All sets", is_default: true, account_ids: ["c1"], account_count: 1, created_at: "2026-10-01T10:00:00Z", deleted_at: null }];
+const alice = {
+  id: "c1",
+  provider: "bluesky",
+  external_id: "did:plc:alice",
+  handle: "alice.bsky.social",
+  display_name: "Alice",
+  avatar_url: null,
+  token_expires_at: null,
+  set_ids: ["d"],
+  dm_access: true,
+  created_at: "2026-10-20T10:00:00Z",
+};
+const all = { id: "all", number: 1, name: "All", is_all: true, account_ids: [], filters: { kinds: [], keywords: [], unanswered: false }, created_at: "", updated_at: "" };
+const post = (id: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  social_set_id: "d",
+  platform: "bluesky",
+  body: `Body of ${id}`,
+  media: [],
+  thread: [],
+  status: "draft",
+  scheduled_at: null,
+  published_at: null,
+  error: null,
+  created_by: "u-me",
+  created_at: "2026-11-01T10:00:00Z",
+  updated_at: "2026-11-01T10:00:00Z",
+  targets: [],
+  lists: [],
+  group_id: null,
+  ...extra,
+});
+
+// A mock brain with room for the counts the checklist reads: accounts, posts, inboxes and replies.
+async function brain(page: Page, options: { role?: string; accounts?: unknown[]; posts?: unknown[]; inboxes?: unknown[]; replied?: number } = {}) {
+  const { role = "owner", accounts = [], posts = [], inboxes = [all], replied = 0 } = options;
+  await page.clock.setFixedTime(new Date("2026-11-10T12:00:00Z"));
+  await page.addInitScript(() => {
+    localStorage.setItem("passkey-prompt-snoozed-at", String(Date.now()));
+    localStorage.setItem("current-set:t1", "d");
+  });
+  await page.route("http://localhost:8080/**", (r) => r.fulfill({ json: [] }));
+  await page.route("**/auth/me", (r) => r.fulfill({ json: me(role) }));
+  await page.route(/\/v1\/social-sets$/, (r) => r.fulfill({ json: sets }));
+  await page.route("**/v1/connections", (r) => r.fulfill({ json: accounts }));
+  await page.route("**/v1/inboxes", (r) => r.fulfill({ json: inboxes }));
+  await page.route(/\/v1\/inboxes\/all\/items/, (r) => r.fulfill({ json: { items: [], next_cursor: null } }));
+  await page.route(/\/v1\/inboxes\/all\/count/, (r) => r.fulfill({ json: { count: replied } }));
+  await page.route(/\/v1\/social-sets\/d\/queue$/, (r) => r.fulfill({ json: { time_zone: "Europe/Berlin", slots: [], next: [] } }));
+  await page.route(/\/v1\/posts(\?.*)?$/, (r) => r.fulfill({ json: new URL(r.request().url()).searchParams.get("status") === "published" ? [] : posts }));
+}
+
+const step = (page: Page) => page.getByRole("region", { name: "Get started" }).getByRole("listitem");
+
+test("a fresh team sees the checklist at the top, with the steps that cannot apply yet disabled and explained", async ({ page }) => {
+  await brain(page);
+  await page.goto("/home");
+  const card = page.getByRole("region", { name: "Get started" });
+  await expect(card.getByRole("heading", { name: "Get started", level: 2 })).toBeVisible();
+  await expect(step(page)).toHaveCount(4);
+  await expect(step(page).nth(0)).toContainText("Connect your first account");
+  await expect(step(page).nth(1)).toContainText("Create an inbox");
+  await expect(step(page).nth(2)).toContainText("Schedule your first post");
+  await expect(step(page).nth(3)).toContainText("Reply to your first comment or message");
+  // With no account, nothing else can happen: the steps stay, disabled, with the reason in words.
+  await expect(step(page).nth(0).getByRole("link", { name: "Connect your first account" })).toHaveAttribute("href", "/t/acme22/connections");
+  await expect(step(page).nth(1).getByText("Connect an account that has an inbox first.")).toBeVisible();
+  await expect(step(page).nth(2).getByText("Connect an account first.")).toBeVisible();
+  await expect(step(page).nth(3)).toContainText("so a comment or message can arrive.");
+  await expect(step(page).nth(2).getByRole("link")).toHaveCount(0);
+  await expect(card).toContainText("0 of 4 done");
+});
+
+test("scheduling a post ticks its step, and the rest stay as they were", async ({ page }) => {
+  await brain(page, { accounts: [alice] });
+  let made = false;
+  // Home reads the week's posts again after the composer sends one.
+  await page.route(/\/v1\/posts(\?.*)?$/, (r) =>
+    r.fulfill({ json: made ? [post("p1", { status: "scheduled", scheduled_at: "2026-11-20T08:30:00Z", body: "Launch day" })] : [] }),
+  );
+  await page.route("**/v1/posts", (r) => {
+    made = true;
+    return r.fulfill({ status: 201, json: post("p1", { ...r.request().postDataJSON(), status: "scheduled" }) });
+  });
+  await page.route("**/v1/posts/p1", (r) => r.fulfill({ json: post("p1", { status: "scheduled", scheduled_at: "2026-11-20T08:30:00Z", body: "Launch day" }) }));
+  await page.goto("/home");
+  await expect(step(page).nth(0).getByText("Done", { exact: true })).toBeVisible();
+  await expect(step(page).nth(2).getByText("Done", { exact: true })).toHaveCount(0);
+
+  await step(page).nth(2).getByRole("link", { name: "Schedule your first post" }).click();
+  await expect(page).toHaveURL("/t/acme22/posts/new");
+  await page.getByLabel("Post", { exact: true }).fill("Launch day");
+  await page.getByLabel("Publish at").fill("2026-11-20T09:30");
+  await page.getByRole("button", { name: "Schedule" }).click();
+  await expect(page).toHaveURL("/t/acme22/posts/p1");
+  expect(made).toBe(true);
+
+  await page.goto("/home");
+  await expect(step(page).nth(2).getByText("Done", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Get started" })).toContainText("2 of 4 done");
+  // The inbox and reply steps are for a person who has done the inbox work, not this one.
+  await expect(step(page).nth(1).getByText("Done", { exact: true })).toHaveCount(0);
+  await expect(step(page).nth(3).getByText("Done", { exact: true })).toHaveCount(0);
+});
+
+test("a dismissal is remembered for that person after a reload", async ({ page }) => {
+  await brain(page, { accounts: [alice] });
+  await page.goto("/home");
+  const card = page.getByRole("region", { name: "Get started" });
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "Dismiss" }).click();
+  await expect(card).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening)/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Get started" })).toHaveCount(0);
+});
+
+test("the card is gone when every step is done", async ({ page }) => {
+  const inbox = { ...all, id: "i2", number: 2, name: "Brand", is_all: false, account_ids: ["c1"] };
+  await brain(page, { accounts: [alice], inboxes: [all, inbox], posts: [post("p1", { status: "scheduled", scheduled_at: "2026-11-12T09:00:00Z" })], replied: 1 });
+  await page.goto("/home");
+  await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening)/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Get started" })).toHaveCount(0);
+});
+
+test("a member sees only the steps they can do", async ({ page }) => {
+  await brain(page, { role: "member", accounts: [alice] });
+  await page.goto("/home");
+  const card = page.getByRole("region", { name: "Get started" });
+  await expect(card).toBeVisible();
+  await expect(step(page)).toHaveCount(2);
+  await expect(step(page).nth(0)).toContainText("Schedule your first post");
+  await expect(step(page).nth(1)).toContainText("Reply to your first comment or message");
+  await expect(card).not.toContainText("Connect your first account");
+  await expect(card).not.toContainText("Create an inbox");
+  await expect(card).toContainText("0 of 2 done");
+});

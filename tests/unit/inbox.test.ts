@@ -114,6 +114,9 @@ describe("inbox requests", () => {
     expect((fetch.mock.calls[1] as unknown as [string])[0]).toBe(`${apiUrl}/v1/inboxes/all/count?kind=activity`);
     await countItems("i2", "open");
     expect((fetch.mock.calls[2] as unknown as [string])[0]).toBe(`${apiUrl}/v1/inboxes/i2/count?state=open`);
+    // "all" counts open and done together, which is what Home's reply step asks.
+    await countItems("all", "all", null, undefined, { unanswered: false });
+    expect((fetch.mock.calls[3] as unknown as [string])[0]).toBe(`${apiUrl}/v1/inboxes/all/count?unanswered=false`);
   });
 
   it("patches the state", async () => {
