@@ -57,7 +57,7 @@ export function ContactForm() {
       {!sent && (
         <>
           <label htmlFor="contact-name">Name</label>
-          <input id="contact-name" name="name" required maxLength={100} autoComplete="name" aria-invalid={invalid("name")} />
+          <input id="contact-name" name="name" required maxLength={100} autoComplete="name" aria-invalid={invalid("name")} aria-describedby="contact-status" />
           <label htmlFor="contact-email">Email</label>
           <input
             id="contact-email"
@@ -68,6 +68,7 @@ export function ContactForm() {
             autoComplete="email"
             placeholder="you@example.com"
             aria-invalid={invalid("email")}
+            aria-describedby="contact-status"
           />
           <label htmlFor="contact-message">Message</label>
           <textarea
