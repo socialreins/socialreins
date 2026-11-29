@@ -70,6 +70,7 @@ async function brain(page: Page, opts: { views?: View[]; accounts?: typeof accou
     rows: items(),
     views: opts.views ?? ([] as View[]),
     asked: [] as URLSearchParams[],
+    countsAsked: [] as URLSearchParams[],
     inboxBodies: [] as unknown[],
     viewCalls: [] as { method: string; body: unknown }[],
     automations: (opts.automations ?? []) as Record<string, unknown>[],
@@ -121,6 +122,32 @@ async function brain(page: Page, opts: { views?: View[]; accounts?: typeof accou
     const match = matching(q);
     return route.fulfill({ json: { count: state.rows.filter((i) => match(i) && (q.get("kind") === "activity" || i.state === q.get("state"))).length } });
   });
+  // The Comments chips' numbers: one answer for every chip, from the filters the list shares.
+  await page.route(/\/v1\/comments\/counts/, (route) => {
+    const q = new URL(route.request().url()).searchParams;
+    state.countsAsked.push(q);
+    const accounts = q.get("account_ids")?.split(",");
+    const scope = state.rows.filter(
+      (i) =>
+        ["comment", "mention"].includes(i.kind) &&
+        (!q.get("state") || i.state === q.get("state")) &&
+        (!accounts || accounts.includes(i.social_account_id)) &&
+        (!q.get("post_id") || i.post_id === q.get("post_id")) &&
+        (!q.get("q") || i.text.toLowerCase().includes(q.get("q")!.toLowerCase())),
+    );
+    const by_network: Record<string, number> = {};
+    for (const i of scope) by_network[i.platform] = (by_network[i.platform] ?? 0) + 1;
+    const moderation = (i: Row) => (i as { moderation?: { hidden?: boolean; held?: boolean } }).moderation;
+    return route.fulfill({
+      json: {
+        all: scope.length,
+        unanswered: scope.filter((i) => !i.replied_at).length,
+        assigned_to_me: scope.filter((i) => i.assigned_to?.id === "u-me").length,
+        hidden: scope.filter((i) => moderation(i)?.hidden || moderation(i)?.held).length,
+        by_network,
+      },
+    });
+  });
   await page.route(/\/v1\/inbox-items\/[^/]+$/, (route) => {
     const id = new URL(route.request().url()).pathname.split("/")[3]!;
     const found = state.rows.find((i) => i.id === id || String(i.number) === id);
@@ -128,6 +155,8 @@ async function brain(page: Page, opts: { views?: View[]; accounts?: typeof accou
       const body = route.request().postDataJSON();
       state.patches.push(body);
       if (body.discard_draft) found.ai_draft = null;
+      if (body.state === "open" || body.state === "done") found.state = body.state;
+      if ("assigned_to" in body) found.assigned_to = body.assigned_to;
     }
     return found ? route.fulfill({ json: found }) : route.fulfill({ status: 404, json: { error: "not_found" } });
   });
@@ -199,6 +228,45 @@ test("lists the comments and mentions of every network, newest first, with the n
   await expect(page.getByTestId("comments-count")).toContainText("5");
 });
 
+test("the filters carry the list's numbers, from one call, and marking one done moves them", { tag: "@cross-browser" }, async ({ page }) => {
+  const b = await brain(page);
+  await page.goto("/comments");
+  await expect(list(page)).toHaveCount(5);
+  // Each number is the length of the list its chip opens; Answered is the rest of Any.
+  await panel(page).getByText("Replies", { exact: true }).click();
+  const radio = (name: RegExp) => page.getByRole("radio", { name });
+  await expect(radio(/^Any/)).toHaveAccessibleName(/^Any\s+5$/);
+  await expect(radio(/^Unanswered/)).toHaveAccessibleName(/^Unanswered\s+4$/);
+  await expect(radio(/^Answered/)).toHaveAccessibleName(/^Answered\s+1$/);
+  // The networks, the assignee and the hidden ones, each from the same answer.
+  await panel(page).getByText("Networks", { exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: /^Bluesky\s+3/ })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /^Facebook\s+1/ })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /^YouTube\s+1/ })).toBeVisible();
+  await panel(page).getByText("Assigned", { exact: true }).click();
+  await expect(page.getByRole("option", { name: "Me (0)" })).toBeAttached();
+  await panel(page).getByText("Moderation", { exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: /^Hidden or held for review\s+0/ })).toBeVisible();
+  // One call for every chip, and every number came from that one answer.
+  expect(new Set(b.countsAsked.map((q) => q.toString())).size).toBe(1);
+  const asked = b.countsAsked[0]!;
+  expect(asked.get("state")).toBe("open");
+  expect(asked.get("tz")).toBe("Europe/Berlin");
+  for (const k of ["answer", "assigned", "hidden", "platforms", "kind"]) expect(asked.has(k), k).toBe(false);
+
+  // One marked done leaves the open list and moves the numbers without another visit.
+  await page.goto("/comments?item=c1");
+  const before = b.countsAsked.length;
+  await panel(page).getByText("Replies", { exact: true }).click();
+  await page.getByRole("region", { name: "Item" }).getByRole("button", { name: "Mark done" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Marked done." })).toBeVisible();
+  await expect(radio(/^Any/)).toHaveAccessibleName(/^Any\s+4$/);
+  await expect(radio(/^Unanswered/)).toHaveAccessibleName(/^Unanswered\s+3$/);
+  await expect(radio(/^Answered/)).toHaveAccessibleName(/^Answered\s+1$/);
+  await expect(page.getByTestId("comments-count")).toContainText("4");
+  expect(b.countsAsked.length).toBeGreaterThan(before);
+});
+
 test("filters by set (several), network, account and replies, all in the address, and the count follows", { tag: "@cross-browser" }, async ({ page }) => {
   const b = await brain(page);
   await page.goto("/comments");
@@ -225,7 +293,7 @@ test("filters by set (several), network, account and replies, all in the address
   expect(last.get("account_ids")).toBe("bsky2");
   // Unanswered only.
   await panel(page).getByText("Replies", { exact: true }).click();
-  await page.getByRole("radio", { name: "Answered", exact: true }).click();
+  await page.getByRole("radio", { name: /^Answered/ }).click();
   await expect(page).toHaveURL(/answer=answered/);
   await expect(list(page)).toHaveCount(0);
   await expect(page.getByText("No comments match these filters.")).toBeVisible();

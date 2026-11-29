@@ -42,8 +42,8 @@ const taskMessages: Partial<Record<Failure, ReactNode>> = {
 // Every task, whatever the chips say, to tell an empty list from a filter that hides everything.
 const ALL: TaskQuery = { status: "all", assignee: "", due: "", order: "" };
 
-// The four main chips carry a count, the way the Posts chips do. Due today and Due this week do
-// not: the Comments chips show no count either, so the taller row stays plain.
+// The four main chips carry a count, the way the Posts and Comments filters do. Due today and Due
+// this week do not: their own list is already open, so the taller row stays plain.
 const CHIP_COUNTS: Partial<Record<TaskView, keyof TaskCounts>> = {
   open: "open",
   mine: "mine_open",

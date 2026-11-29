@@ -7,7 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { useTeamRouter as useRouter } from "@/components/team-link";
 import type { Failure } from "@/lib/auth";
 import { attention, endDate, listConnections, safeAvatar, type Connection } from "@/lib/connections";
-import { commentCapable, commentsHref, inboxCommentsHref, listArguments, narrows, readFilters, type Filters as CommentFilters } from "@/lib/comments";
+import { commentCapable, commentsHref, getCommentCounts, inboxCommentsHref, listArguments, narrows, readFilters, type CommentCounts, type Filters as CommentFilters } from "@/lib/comments";
 import { listContactTags, updateContact } from "@/lib/contacts";
 import {
   accountGroups,
@@ -335,6 +335,15 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       // Kept by the view it answers, so a late answer for another view never takes this one's place.
       if (!isFailure(r)) setCounted((c) => ({ ...Object.fromEntries(Object.entries(c).slice(-7)), [key]: r.count }));
     });
+  // The Comments chips' numbers, keyed like the list and read by one call: a failed or malformed
+  // answer leaves the labels plain rather than showing a zero that is not true.
+  const commentsKey = comments && spec ? JSON.stringify([state, spec.search, spec.more]) : "";
+  const [chipCounts, setChipCounts] = useState<{ key: string; counts: CommentCounts } | null>(null);
+  const chips = comments && chipCounts?.key === commentsKey ? chipCounts.counts : null;
+  const fetchChipCounts = () =>
+    getCommentCounts(cf, Array.isArray(accounts) ? accounts : [], state, spec?.search ?? "").then((r) => {
+      if (!isFailure(r) && Number.isFinite(r.all) && r.by_network && typeof r.by_network === "object") setChipCounts({ key: commentsKey, counts: r });
+    });
   const page = loaded?.key === key ? loaded.page : null;
   const setPage = (f: (p: Page | Failure | null) => Page | Failure | null) =>
     // A late answer for another inbox or tab leaves the newer page alone.
@@ -418,6 +427,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const refreshCounts = () => {
     listInboxes().then((l) => Array.isArray(l) && setInboxes(l));
     if (current && wantsCount) fetchCount(current.id);
+    if (comments && commentsKey) fetchChipCounts();
   };
   const go = (item: { id: string; number?: number } | null, how: "push" | "replace" = "replace") => {
     if (item) setOpened(item.id);
@@ -458,6 +468,14 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` holds every filter fetchCount reads
   }, [currentId, key, reloads, current?.is_all]);
 
+  // The Comments chips' numbers, asked with the list and after a reload; the poll and an item's
+  // change refresh them, so a number never outlives the list it labels.
+  useEffect(() => {
+    if (!comments || !commentsKey) return;
+    fetchChipCounts();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `commentsKey` holds every filter it reads
+  }, [commentsKey, reloads]);
+
   useSearchInUrl(search, q);
 
   // While the tab shows, fold the newest page into the list (and now and then refresh the open counts); a failed check waits for the next.
@@ -473,6 +491,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       }
       // The narrowed count rides the same path as the list, so the badge keeps up with the poll.
       if (current && wantsCount) fetchCount(current.id);
+      if (comments && commentsKey) fetchChipCounts();
       const r = await fetchItems(currentId);
       if (!live || isFailure(r)) return;
       setLoaded((l) => (l?.key === key && !isFailure(l.page) ? { key, page: mergeFresh(l.page, r) } : l));
@@ -489,6 +508,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
         // The tab that changed it moved the counts too; the poll's own check keeps them right here.
         listInboxes().then((l) => live && Array.isArray(l) && setInboxes(l));
         if (current && wantsCount) fetchCount(current.id);
+        if (comments && commentsKey) fetchChipCounts();
       }
     };
     const timer = setInterval(() => check(), REFRESH_MS);
@@ -786,6 +806,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             search={search}
             go={views.move}
             posts={posts}
+            counts={chips}
           />
         </aside>
       ) : (

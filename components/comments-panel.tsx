@@ -10,7 +10,7 @@ import { CommentRules } from "@/components/automations";
 import { SavedViews, useViews } from "@/components/saved-views";
 import { Icon } from "@/components/ui";
 import type { Connection } from "@/lib/connections";
-import { automationHref, commentCapable, commentsHref, inboxFromFilters, listOf, narrows, notInInbox, notInRule, pickedAccounts, sameFilters, setLabel, type FilterKey, type Filters } from "@/lib/comments";
+import { automationHref, commentCapable, commentsHref, inboxFromFilters, listOf, narrows, notInInbox, notInRule, pickedAccounts, sameFilters, setLabel, type CommentCounts, type FilterKey, type Filters } from "@/lib/comments";
 import { createInbox, inboxCapable } from "@/lib/inbox";
 import { getPost } from "@/lib/posts";
 import { address } from "@/lib/ref";
@@ -68,12 +68,15 @@ function Group({ title, open, count, children }: { title: string; open?: boolean
   );
 }
 
-function Check({ label, checked, onChange, hint }: { label: ReactNode; checked: boolean; onChange: (on: boolean) => void; hint?: string }) {
+function Check({ label, checked, onChange, hint, count }: { label: ReactNode; checked: boolean; onChange: (on: boolean) => void; hint?: string; count?: number }) {
   return (
     <label className="flex cursor-pointer items-start gap-2 rounded-lg px-1 py-1 text-sm hover:bg-ink/[0.04]">
       <input type="checkbox" className="mt-0.5" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <span className="min-w-0 break-words">
-        {label}
+      <span className="min-w-0 flex-1 break-words">
+        <span className="flex items-baseline justify-between gap-2">
+          <span>{label}</span>
+          {count !== undefined && <span className="shrink-0 text-xs font-normal tabular-nums text-ink-soft">{count}</span>}
+        </span>
         {hint && <span className="block text-xs text-ink-soft">{hint}</span>}
       </span>
     </label>
@@ -97,6 +100,7 @@ export function CommentsPanel({
   search,
   go,
   posts,
+  counts,
 }: {
   filters: Filters;
   accounts: Connection[];
@@ -109,6 +113,8 @@ export function CommentsPanel({
   go: (href: string) => void;
   // The post filter's text, when it has loaded.
   posts: Map<string, { text: string; number: number }>;
+  // The numbers beside the chips, from brain's one call; null while it loads or if it failed.
+  counts: CommentCounts | null;
 }) {
   const capable = commentCapable(accounts);
   const networks = [...new Set(capable.map((a) => a.provider))];
@@ -201,7 +207,14 @@ export function CommentsPanel({
         )}
         <Group title="Networks" open={picked("network").length > 0} count={picked("network").length}>
           {networks.map((n) => (
-            <Check key={n} label={platformName(n)} checked={picked("network").includes(n)} onChange={(on) => toggle("network", n, on)} hint={networkNote[n]} />
+            <Check
+              key={n}
+              label={platformName(n)}
+              checked={picked("network").includes(n)}
+              onChange={(on) => toggle("network", n, on)}
+              hint={networkNote[n]}
+              count={counts ? (counts.by_network[n] ?? 0) : undefined}
+            />
           ))}
           {networks.length === 0 && <p className="px-1 text-sm text-ink-soft">No network with comments is connected.</p>}
         </Group>
@@ -212,12 +225,17 @@ export function CommentsPanel({
         </Group>
         <Group title="Replies" open={Boolean(filters.answer)} count={filters.answer ? 1 : 0}>
           <div role="radiogroup" aria-label="Replies" className="grid gap-1">
-            {(["", "unanswered", "answered"] as const).map((v) => (
-              <label key={v} className="flex cursor-pointer items-center gap-2 rounded-lg px-1 py-1 text-sm hover:bg-ink/[0.04]">
-                <input type="radio" name="comments-answer" checked={(filters.answer ?? "") === v} onChange={() => change({ answer: v })} />
-                {v === "" ? "Any" : v === "unanswered" ? "Unanswered" : "Answered"}
-              </label>
-            ))}
+            {(["", "unanswered", "answered"] as const).map((v) => {
+              const name = v === "" ? "Any" : v === "unanswered" ? "Unanswered" : "Answered";
+              const n = counts ? (v === "" ? counts.all : v === "unanswered" ? counts.unanswered : counts.all - counts.unanswered) : undefined;
+              return (
+                <label key={v} className="flex cursor-pointer items-center gap-2 rounded-lg px-1 py-1 text-sm hover:bg-ink/[0.04]">
+                  <input type="radio" name="comments-answer" checked={(filters.answer ?? "") === v} onChange={() => change({ answer: v })} />
+                  <span className="flex-1">{name}</span>
+                  {n !== undefined && <span className="text-xs font-normal tabular-nums text-ink-soft">{n}</span>}
+                </label>
+              );
+            })}
           </div>
         </Group>
         <Group title="Assigned" open={Boolean(filters.assigned)} count={filters.assigned ? 1 : 0}>
@@ -225,7 +243,7 @@ export function CommentsPanel({
             <span className="sr-only">Assigned to</span>
             <select className="field w-full py-1" value={filters.assigned ?? ""} onChange={(e) => change({ assigned: e.target.value })}>
               <option value="">Anyone</option>
-              <option value="me">Me</option>
+              <option value="me">Me{counts ? ` (${counts.assigned_to_me})` : ""}</option>
               <option value="none">Unassigned</option>
               {members.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -246,7 +264,7 @@ export function CommentsPanel({
           </label>
         </Group>
         <Group title="Moderation" open={filters.hidden === "1" || filters.show === "activity"} count={(filters.hidden === "1" ? 1 : 0) + (filters.show === "activity" ? 1 : 0)}>
-          <Check label="Hidden or held for review" hint="Facebook and Instagram comments you hid, YouTube comments held." checked={filters.hidden === "1"} onChange={(on) => change({ hidden: on ? "1" : "" })} />
+          <Check label="Hidden or held for review" hint="Facebook and Instagram comments you hid, YouTube comments held." checked={filters.hidden === "1"} onChange={(on) => change({ hidden: on ? "1" : "" })} count={counts?.hidden} />
           <Check label="Activity instead of comments" hint="Follows, likes and reposts." checked={filters.show === "activity"} onChange={(on) => change({ show: on ? "activity" : "" })} />
         </Group>
       </div>

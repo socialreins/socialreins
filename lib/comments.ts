@@ -1,5 +1,7 @@
 import { INBOX_PLATFORMS, type Inbox, type InboxInput, type Narrowing } from "@/lib/inbox";
 import type { Connection } from "@/lib/connections";
+import { api } from "@/lib/auth";
+import { browserZone } from "@/lib/queue";
 import { address } from "@/lib/ref";
 import type { SocialSet } from "@/lib/sets";
 
@@ -81,6 +83,44 @@ export function listArguments(f: Filters, accounts: Connection[]): { kind: "comm
   if (validDay(f.to)) more.to = afterDay(f.to!).toISOString();
   if (f.hidden === "1") more.hidden = true;
   return { kind: f.show === "activity" ? "activity" : "comments", search: f.q ?? "", more };
+}
+
+// The numbers beside the Comments filter chips, in one call. Each is the length of the list its
+// chip opens: the filters a chip counts (the reply state, who it is assigned to, hidden or held,
+// the network) are left out, so no number depends on its own chip being on.
+export type CommentCounts = {
+  all: number;
+  unanswered: number;
+  assigned_to_me: number;
+  hidden: number;
+  by_network: Record<string, number>;
+};
+
+// What the counts take from the filters: the scope the chips count within, without the chip
+// filters themselves. Days go as days, with the reader's zone beside them, so brain resolves the
+// same instants the list does.
+export function countArguments(f: Filters, accounts: Connection[]) {
+  const pick = pickedAccounts(f, accounts);
+  const q = new URLSearchParams();
+  if (pick) {
+    const ids = pick.slice(0, MAX_ACCOUNTS).map((a) => a.id);
+    q.set("account_ids", ids.length ? ids.join(",") : NOBODY);
+  }
+  if (f.post) q.set("post_id", f.post);
+  if (validDay(f.from)) q.set("from", f.from!);
+  if (validDay(f.to)) q.set("to", f.to!);
+  return q;
+}
+
+// The chips' numbers for one view of Comments: the open or done list, the keyword, and the
+// reader's own days. `null` when the call fails, so the chips stay plain rather than say zero.
+export function getCommentCounts(f: Filters, accounts: Connection[], state: "open" | "done", search = "") {
+  const q = countArguments(f, accounts);
+  q.set("state", state);
+  const term = (search.trim() || f.q?.trim() || "").slice(0, 100);
+  if (term) q.set("q", term);
+  q.set("tz", browserZone());
+  return api<CommentCounts>(`/v1/comments/counts?${q}`);
 }
 
 // "Save as inbox": a custom inbox of the same accounts, holding comments and mentions, narrowed by the keyword and answer
