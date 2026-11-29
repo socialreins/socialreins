@@ -189,6 +189,118 @@ export const guides: Guide[] = [
       },
     ],
   },
+  {
+    slug: "slashing-time-per-network",
+    title: "Slashing time per network when one team runs many accounts",
+    description:
+      "How one small team runs many social accounts in SocialReins: one post to several networks, per-network text and media, the queue, approvals and the limits.",
+    keywords: ["manage multiple social media accounts", "cross-posting workflow", "social media queue", "small social team"],
+    intro:
+      "More accounts do not have to mean more people. Most of the saving comes from doing one piece of work once, and the rest comes from knowing where a network will still ask for a person.",
+    updated: "2026-11-29",
+    related: ["instagram-facebook-posting-limits", "social-media-approval-workflow"],
+    faq: [
+      {
+        question: "Can one post really go to several accounts?",
+        answer:
+          "Yes. Accounts are grouped into a set, and a post can go to several accounts in the set at once. It stays one post in Posts, the calendar and analytics, while each account gets its own result.",
+      },
+      {
+        question: "Which network still needs a person?",
+        answer:
+          "TikTok. Every TikTok post carries privacy and disclosure choices that a person confirms, so it is not posted from a CSV file, it cannot repeat, and it is not offered for feeds. Plan a moment to confirm it.",
+      },
+      {
+        question: "Does the queue pick the time for me?",
+        answer:
+          "Yes, once you set weekly time slots for a set. A queued post takes the next free slot, so you can fill a week without opening a calendar and choosing each time by hand.",
+      },
+    ],
+  },
+  {
+    slug: "instagram-facebook-posting-limits",
+    title: "Instagram and Facebook posting limits: what each surface accepts",
+    description:
+      "The Instagram and Facebook limits SocialReins enforces: caption and comment counts, image and slide counts, cover images, and the posts the app refuses to send.",
+    keywords: ["instagram caption limit", "facebook post character limit", "instagram carousel limit", "facebook page posting"],
+    intro:
+      "Instagram and Facebook connect together, but they accept different posts. This is what each surface takes, and what the app refuses before a post leaves.",
+    updated: "2026-11-29",
+    related: ["slashing-time-per-network", "schedule-post-to-several-networks"],
+    faq: [
+      {
+        question: "Why can a Facebook post carry text but an Instagram post cannot?",
+        answer:
+          "Facebook Pages take a text-only post of up to 63,206 characters. Instagram needs at least one photo or video, so the app refuses an Instagram post with no media and names the reason.",
+      },
+      {
+        question: "How long can a first comment be?",
+        answer:
+          "8,000 characters on Facebook and 2,200 on Instagram. A first comment exists on Facebook, Instagram, LinkedIn and YouTube only, so the app refuses one on the other networks.",
+      },
+      {
+        question: "Can a cover image go on any video?",
+        answer:
+          "No. A cover is offered on Facebook, Instagram and YouTube, and only when the post holds exactly one video. It has to be a public https link, and Facebook and YouTube take a JPEG or PNG.",
+      },
+    ],
+  },
+  {
+    slug: "bluesky-for-brands",
+    title: "Bluesky for brands: posting, replies and mentions",
+    description:
+      "What a brand should know about Bluesky in SocialReins: the 300-character post, threads, the inbox, mentions, DMs, and likes and reposts as quiet activity.",
+    keywords: ["bluesky for business", "bluesky posting", "bluesky replies", "bluesky automation"],
+    intro:
+      "Bluesky is the one network where publishing, the inbox and automations all work end to end in SocialReins. It is also the one that rewards a shorter, more direct voice.",
+    updated: "2026-11-29",
+    related: ["social-inbox-automations", "posting-cadence-small-team"],
+    faq: [
+      {
+        question: "How long can a Bluesky post be?",
+        answer:
+          "300 characters, counted as the characters a reader sees rather than as bytes. Images and links go in the same post, and a thread can add up to 25 replies after the first one.",
+      },
+      {
+        question: "Can SocialReins send a Bluesky DM to anyone?",
+        answer:
+          "No. A DM reaches only someone who follows you or takes DMs from anyone, so keep a public reply as the fallback when a DM is refused. Bluesky has no private reply to a comment.",
+      },
+      {
+        question: "Do likes and reposts trigger an automation?",
+        answer:
+          "They can start one, but there is nobody to message or tag on a like or repost. Those triggers take only a follow back, a mail to your team or a stop, and they arrive as quiet activity within a minute or two.",
+      },
+    ],
+  },
+  {
+    slug: "linkedin-page-posting-what-works",
+    title: "LinkedIn Page posting: what works today and what does not",
+    description:
+      "What SocialReins can do on LinkedIn now: personal profile posts, the formats each post takes, why a Page waits for LinkedIn's approval, and no messaging.",
+    keywords: ["linkedin page posting", "linkedin api posting", "linkedin company page tool", "linkedin scheduling"],
+    intro:
+      "LinkedIn is the network where the account type decides what a tool may do. A personal profile posts today. A Page waits for LinkedIn's own approval, and messages are not offered to apps at all.",
+    updated: "2026-11-29",
+    related: ["social-media-approval-workflow", "slashing-time-per-network"],
+    faq: [
+      {
+        question: "Can SocialReins post to a LinkedIn Page today?",
+        answer:
+          "No. A Page needs LinkedIn's Community Management API approval for the app, with a registered organization, a verified Page and a Page administrator. Until that approval, a Page cannot be connected.",
+      },
+      {
+        question: "Can a personal LinkedIn profile post?",
+        answer:
+          "Yes. Connecting a personal profile with Share on LinkedIn lets it publish text, images, one video or one PDF. It cannot run an automation, because LinkedIn lets no app read the comments on a member's posts.",
+      },
+      {
+        question: "Can SocialReins read or send LinkedIn messages?",
+        answer:
+          "No. LinkedIn gives apps no access to messages, so there is no LinkedIn inbox and no LinkedIn DM. Comments on a Page's posts are readable only after the same approval.",
+      },
+    ],
+  },
 ];
 
 export const guide = (slug: string) => guides.find((g) => g.slug === slug);
