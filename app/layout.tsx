@@ -7,6 +7,7 @@ import { Analytics } from "@/components/analytics";
 import { ConsentBanner } from "@/components/consent-banner";
 import { JsonLd } from "@/components/json-ld";
 import { Pwa } from "@/components/pwa";
+import { RouteFocus } from "@/components/route-focus";
 import { organizationSchema, softwareApplicationSchema, websiteSchema } from "@/lib/seo";
 import { Bricolage_Grotesque, Geist } from "next/font/google";
 import "./globals.css";
@@ -61,6 +62,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <JsonLd data={softwareApplicationSchema} />
         <Script src="/config.js" strategy="beforeInteractive" nonce={nonce} />
         {children}
+        {/* After the page, so its own focus (an opened item) is in place first: see components/route-focus.tsx. */}
+        <RouteFocus />
         <Suspense fallback={null}>
           <Analytics nonce={nonce} />
           <ConsentBanner />
