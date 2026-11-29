@@ -7,7 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { useTeamRouter as useRouter } from "@/components/team-link";
 import type { Failure } from "@/lib/auth";
 import { listConnections, safeAvatar, type Connection } from "@/lib/connections";
-import { commentCapable, commentsHref, listArguments, narrows, readFilters, type Filters as CommentFilters } from "@/lib/comments";
+import { commentCapable, commentsHref, inboxCommentsHref, listArguments, narrows, readFilters, type Filters as CommentFilters } from "@/lib/comments";
 import { listContactTags, updateContact } from "@/lib/contacts";
 import {
   accountGroups,
@@ -28,6 +28,7 @@ import {
   isActivity,
   itemSummary,
   kindName,
+  listeningSummary,
   listInboxes,
   listItems,
   maxFor,
@@ -332,6 +333,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   }, []);
 
   const list = Array.isArray(inboxes) ? inboxes : [];
+  // A comments-only inbox that sent the reader here from the Inbox: its name and line stay on the page.
+  const askedInbox = comments ? params.get("inbox") : null;
+  const fromInbox = askedInbox ? list.find((i) => i.id === askedInbox || String(i.number) === askedInbox) : undefined;
   // The address holds the inbox's number; an old one holds its UUID, and a number waits for the list to say which inbox it is.
   const current = comments ? list.find((i) => i.is_all) : inboxId ? list.find((i) => i.id === inboxId || String(i.number) === inboxId) : list[0];
   // A number the list does not know goes to brain as it is, which answers not found; only a list still loading waits.
@@ -339,7 +343,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const base = inboxId ? `/inbox/${current ? address(current) : encodeURIComponent(inboxId)}` : "/inbox";
   const href = (to: { item?: string | null; state?: ItemState; kind?: string; assigned?: string; tag?: string; account?: string; network?: string }) => {
     // Comments keeps its filters in the address, the typed keyword included.
-    if (comments) return commentsHref({ ...cf, ...(search.trim() ? { q: search.trim() } : {}) }, { item: to.item, state: to.state ?? state, view: params.get("view") === "none" ? "none" : undefined });
+    if (comments) return commentsHref({ ...cf, ...(search.trim() ? { q: search.trim() } : {}) }, { item: to.item, state: to.state ?? state, view: params.get("view") === "none" ? "none" : undefined, inbox: params.get("inbox") ?? undefined });
     const s = new URLSearchParams();
     if ((to.state ?? state) === "done") s.set("state", "done");
     if (to.item) s.set("item", to.item);
@@ -435,6 +439,15 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const filtersOn = Object.keys(inboxShown).length > 0;
   // The posts of ours the comments hang off, for the line under a comment and the By post cards.
   const posts = usePosts(comments ? [...items.map((i) => i.post_id), cf.post] : []);
+  // An inbox that only listens to comments lives on the Comments page: its address here says so,
+  // then moves with the inbox's own filter. A DM inbox, or one with no kind ticked, stays.
+  const commentsTo = !comments && current ? inboxCommentsHref(current) : null;
+  useEffect(() => {
+    if (!commentsTo) return;
+    const timer = setTimeout(() => router.replace(commentsTo, { scroll: false }), 2500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the address of the inbox being opened is the rule
+  }, [commentsTo]);
   // An old link keeps working across the split: a comment or mention opened in "All inboxes" moves to Comments, and a DM opened in Comments to the Inbox.
   useEffect(() => {
     if (!detail || isFailure(detail)) return;
@@ -636,7 +649,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       else if (s === "search") document.getElementById("inbox-search")?.focus();
       else if (s === "nextInbox" || s === "previousInbox") {
         const next = comments ? null : stepInbox(list, current?.id, s === "nextInbox" ? 1 : -1);
-        if (next) router.push(`/inbox/${address(next)}`);
+        if (next) router.push(inboxCommentsHref(next) ?? `/inbox/${address(next)}`);
       } else if (s === "help") setHelp(true);
       else if (s === "clear") views.clear();
       else {
@@ -827,10 +840,14 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             {inboxes.map((i) => {
               const active = i.id === current?.id;
               const badge = inboxBadge(i, current?.id, own);
+              // A comments-only inbox opens on Comments; the line under its name says what it
+              // listens to and where it opens.
+              const toComments = inboxCommentsHref(i);
+              const listens = `${listeningSummary({ kinds: i.filters.kinds, accountIds: i.account_ids, accounts: accountList, all: i.is_all })}${toComments ? " Opens Comments." : ""}`;
               return (
                 <li key={i.id} className="group flex items-center gap-1">
                   <Link
-                    href={`/inbox/${address(i)}`}
+                    href={toComments ?? `/inbox/${address(i)}`}
                     aria-current={active ? "page" : undefined}
                     className={`grid min-w-0 flex-1 gap-1 rounded-xl px-3 py-2 font-bold focus-visible:outline-offset-[-3px] ${
                       active ? "bg-ink text-paper" : "text-ink-soft hover:bg-ink/5 hover:text-ink"
@@ -840,6 +857,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                       <Icon name="inbox" className={`size-4 shrink-0 ${active ? "text-signal" : ""}`} />
                       <span className="truncate">{inboxName(i)}</span>
                     </span>
+                    <span title={listens} className={`truncate pl-6 text-xs font-normal ${active ? "text-paper/70" : "text-ink-soft"}`}>{listens}</span>
                     {!i.is_all && i.account_ids.length > 0 && (
                       <span aria-hidden="true" className="flex -space-x-1.5 pl-6">
                         {i.account_ids.slice(0, 4).flatMap((id) => {
@@ -905,7 +923,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             Inboxes
           </Link>
         )}
-        <h2 id="items-heading" className="flex items-center gap-2 font-display text-lg font-extrabold tracking-tight lg:mb-3">
+        <h2 id="items-heading" className={`flex items-center gap-2 font-display text-lg font-extrabold tracking-tight ${(!comments && current) || (comments && fromInbox) ? "lg:mb-0.5" : "lg:mb-3"}`}>
           {comments ? "Comments" : current ? inboxName(current) : "Inbox"}
           {comments && ownCount !== null && (
             <span className="badge tone tabular-nums" data-testid="comments-count">
@@ -914,6 +932,23 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             </span>
           )}
         </h2>
+        {!comments && current && (
+          // What the open inbox listens to, the same one line as the switcher.
+          <p className="-mt-2 text-sm text-ink-soft lg:mb-3" data-testid="inbox-summary">
+            {listeningSummary({ kinds: current.filters.kinds, accountIds: current.account_ids, accounts: accountList, all: current.is_all })}
+          </p>
+        )}
+        {comments && fromInbox && (
+          // The inbox this page opened from keeps its name and its line here.
+          <p className="-mt-2 text-sm text-ink-soft lg:mb-3" data-testid="inbox-summary">
+            From the inbox &quot;{inboxName(fromInbox)}&quot;: {listeningSummary({ kinds: fromInbox.filters.kinds, accountIds: fromInbox.account_ids, accounts: accountList })}
+          </p>
+        )}
+        {commentsTo && (
+          <p role="status" className="card p-3 text-sm">
+            This inbox listens to comments, so it opens on the Comments page with its filter.
+          </p>
+        )}
         <div className="grid gap-2 lg:mb-3">
           <div className="flex items-center gap-2">
             <label className="relative block min-w-0 flex-1">

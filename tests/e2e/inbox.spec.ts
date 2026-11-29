@@ -281,7 +281,7 @@ test("All inboxes lists DMs only, a custom inbox lists what it holds and filters
   const state = await brain(page, "owner");
   await page.goto("/inbox");
   const nav = page.getByRole("navigation", { name: "Inboxes" });
-  await expect(nav.getByRole("link").first()).toHaveText("All inboxes");
+  await expect(nav.getByRole("link").first()).toContainText("All inboxes");
   await expect(nav.getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "page");
   const list = page.getByRole("region", { name: "All" });
   const rows = list.getByRole("list", { name: "Items" }).getByRole("listitem");
@@ -600,7 +600,8 @@ test("owners create, edit and delete an inbox; All is not editable", async ({ pa
   await expect(dialog.getByRole("checkbox", { name: /Xavier/ })).toHaveCount(0);
   await expect(dialog.getByText("Bluesky, Facebook, Instagram, X and YouTube accounts have an inbox.")).toBeVisible();
   await dialog.getByRole("checkbox", { name: "Alice, Bluesky" }).uncheck();
-  await expect(dialog.getByRole("button", { name: "Create inbox" })).toBeDisabled();
+  // A new inbox without an account is refused with a message, so the button stays usable.
+  await expect(dialog.getByRole("button", { name: "Create inbox" })).toBeEnabled();
   await dialog.getByRole("checkbox", { name: "Alice, Bluesky" }).check();
   await dialog.getByRole("checkbox", { name: "DMs" }).check();
   await dialog.getByLabel("Keywords").fill("price, link");
@@ -614,7 +615,7 @@ test("owners create, edit and delete an inbox; All is not editable", async ({ pa
     account_ids: ["c1"],
     filters: { kinds: ["dm"], keywords: ["price", "link"], unanswered: true },
   });
-  await expect(page.getByRole("navigation", { name: "Inboxes" }).getByRole("link", { name: "DMs" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Inboxes" }).getByRole("link", { name: /^DMs / })).toBeVisible();
 
   await page.getByRole("button", { name: "Edit Questions" }).click();
   const edit = page.getByRole("dialog", { name: "Edit Questions" });
@@ -623,6 +624,65 @@ test("owners create, edit and delete an inbox; All is not editable", async ({ pa
   await edit.getByRole("button", { name: "Yes, delete" }).click();
   await expect(edit).toBeHidden();
   await expect(page.getByRole("navigation", { name: "Inboxes" }).getByRole("link", { name: "Questions" })).toHaveCount(0);
+});
+
+const commentsOnly = (extra = {}) => inbox("i5", "Comments", { filters: { kinds: ["comment", "mention"], keywords: ["price"], unanswered: false }, ...extra });
+const dmsOnly = () => inbox("i4", "DMs", { filters: { kinds: ["dm"], keywords: [], unanswered: false } });
+
+test("every inbox says what it listens to: in the switcher, on the open inbox and in the editor as the choices change", async ({ page }) => {
+  await brain(page, "owner", { accounts: [alice, fbPage], inboxes: [inbox("all", "All"), dmsOnly()] });
+  await page.goto("/inbox/i4");
+  const nav = page.getByRole("navigation", { name: "Inboxes" });
+  await expect(nav.getByRole("link", { name: /^All inboxes/ })).toContainText("DMs from every account");
+  await expect(nav.getByRole("link", { name: /^DMs / })).toContainText("DMs from 1 account on Bluesky");
+  // The open inbox says the same line under its name.
+  await expect(page.getByTestId("inbox-summary")).toHaveText("DMs from 1 account on Bluesky");
+  await page.getByRole("button", { name: "New inbox" }).click();
+  const dialog = page.getByRole("dialog", { name: "New inbox" });
+  const listens = dialog.getByTestId("inbox-listening");
+  // Every account with an inbox starts picked: two networks, so no network named.
+  await expect(listens).toHaveText("Listens to Everything from 2 accounts");
+  await dialog.getByRole("checkbox", { name: "DMs" }).check();
+  await expect(listens).toHaveText("Listens to DMs from 2 accounts");
+  await dialog.getByRole("checkbox", { name: "Acme Page, Facebook" }).uncheck();
+  await expect(listens).toHaveText("Listens to DMs from 1 account on Bluesky");
+});
+
+test("a comments-only inbox opens Comments with its filter, saying so before it moves, while a DM inbox stays", async ({ page }) => {
+  await brain(page, "owner", { accounts: [alice], inboxes: [inbox("all", "All"), commentsOnly(), dmsOnly()] });
+  await page.goto("/inbox");
+  const nav = page.getByRole("navigation", { name: "Inboxes" });
+  const link = nav.getByRole("link", { name: /^Comments / });
+  await expect(link).toContainText("Opens Comments.");
+  await link.click();
+  await expect(page).toHaveURL(/\/comments\?account=c1&q=price&inbox=i5$/);
+  // The page keeps the inbox's name and its line.
+  await expect(page.locator('[data-testid="inbox-summary"]:visible')).toHaveText('From the inbox "Comments": Comments and mentions from 1 account on Bluesky');
+  // The same inbox opened by its own address says so, then moves.
+  await page.goto("/inbox/i5");
+  await expect(page.getByText("This inbox listens to comments, so it opens on the Comments page with its filter.")).toBeVisible();
+  await expect(page).toHaveURL(/\/comments\?account=c1&q=price&inbox=i5$/);
+  // A DM inbox stays in the Inbox.
+  await page.goto("/inbox");
+  await nav.getByRole("link", { name: /^DMs / }).click();
+  await expect(page).toHaveURL(/\/inbox\/i4$/);
+  await expect(page.locator('[data-testid="inbox-summary"]:visible')).toHaveText("DMs from 1 account on Bluesky");
+});
+
+test("a new inbox with no account is refused with a message, not a disabled button alone", async ({ page }) => {
+  await brain(page, "owner", { accounts: [alice] });
+  await page.route("**/v1/inboxes", (route) => (route.request().method() === "POST" ? route.fulfill({ status: 422, json: { error: "invalid_accounts" } }) : route.fallback()));
+  await page.goto("/inbox");
+  await page.getByRole("button", { name: "New inbox" }).click();
+  const dialog = page.getByRole("dialog", { name: "New inbox" });
+  await expect(dialog.getByText("A new inbox needs at least one account: it holds the messages of the accounts you choose.")).toBeVisible();
+  await dialog.getByLabel("Name").fill("Empty");
+  await dialog.getByRole("checkbox", { name: "Alice, Bluesky" }).uncheck();
+  await expect(dialog.getByTestId("inbox-listening")).toHaveText("Listens to No accounts picked, so it would hold nothing.");
+  const create = dialog.getByRole("button", { name: "Create inbox" });
+  await expect(create).toBeEnabled();
+  await create.click();
+  await expect(dialog.getByRole("alert")).toContainText("Pick at least one account. An inbox needs one to hold anything");
 });
 
 test.describe("on a phone", () => {
