@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { automationHref, commentsHref, inboxCommentsHref, inboxFromFilters, listArguments, notInInbox, notInRule, pickedAccounts, readFilters, sameFilters, narrows } from "@/lib/comments";
+import { automationHref, commentsHref, getCommentCounts, inboxCommentsHref, inboxFromFilters, listArguments, notInInbox, notInRule, pickedAccounts, readFilters, sameFilters, narrows } from "@/lib/comments";
 import { countItems, inboxBadge, listeningSummary, listItems, type Filters, type Inbox } from "@/lib/inbox";
 import { viewForKey, type View } from "@/lib/views";
 import type { Connection } from "@/lib/connections";
@@ -68,6 +68,35 @@ describe("what the list and count are asked", () => {
     expect(list!.searchParams.get("kind")).toBe("comments");
     expect(list!.searchParams.get("account_ids")).toBe("b1,b2,f1");
     expect(list!.pathname.endsWith("/items") && count!.pathname.endsWith("/count")).toBe(true);
+  });
+
+  it("asks the chips' numbers once, without the filters a chip itself counts", async () => {
+    const asked: string[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (url: string) => (
+      asked.push(String(url)),
+      new Response(JSON.stringify({ all: 5, unanswered: 2, assigned_to_me: 1, hidden: 1, by_network: { bluesky: 3, facebook: 2 } }), { status: 200 })
+    )) as typeof fetch;
+    let got: unknown;
+    try {
+      got = await getCommentCounts({ set: "s1", network: "bluesky", answer: "unanswered", assigned: "me", hidden: "1", post: "p-1", q: "refund", from: "2026-11-01", to: "2026-11-30" }, accounts, "open");
+    } finally {
+      globalThis.fetch = real;
+    }
+    const url = new URL(asked[0]!, "http://x");
+    expect(url.pathname).toBe("/v1/comments/counts");
+    const p = url.searchParams;
+    // The scope the chips count in: the accounts picked, one post, the days and the keyword.
+    expect(p.get("account_ids")).toBe("b1");
+    expect(p.get("post_id")).toBe("p-1");
+    expect(p.get("from")).toBe("2026-11-01");
+    expect(p.get("to")).toBe("2026-11-30");
+    expect(p.get("q")).toBe("refund");
+    expect(p.get("state")).toBe("open");
+    expect(p.get("tz")).toBeTruthy();
+    // The chip filters themselves are the numbers, never the question.
+    for (const k of ["answer", "assigned", "hidden", "platforms"]) expect(p.has(k), k).toBe(false);
+    expect(got).toMatchObject({ all: 5, unanswered: 2, assigned_to_me: 1, hidden: 1, by_network: { bluesky: 3 } });
   });
 });
 
