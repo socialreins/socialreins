@@ -313,7 +313,8 @@ export function SelfHosting() {
         need Docker with Docker Compose. The published images support <C>linux/amd64</C> and <C>linux/arm64</C>. The
         quick start is a clone, a settings file and one command:
       </p>
-      <pre className="min-w-0 overflow-x-auto rounded-xl bg-ink p-4 font-mono text-sm leading-relaxed text-paper">
+      {/* A phone cannot show the commands whole, so the block scrolls: it takes focus to be reachable by keyboard. */}
+      <pre tabIndex={0} className="min-w-0 overflow-x-auto rounded-xl bg-ink p-4 font-mono text-sm leading-relaxed text-paper">
         <code>{`git clone --recurse-submodules https://github.com/socialreins/socialreins
 cd socialreins && cp .env.example .env
 # edit .env: POSTGRES_PASSWORD, ENCRYPTION_KEY, BRAIN_URL, WEB_URL

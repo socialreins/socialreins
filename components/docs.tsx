@@ -36,8 +36,9 @@ export function docMetadata(mode: Mode, guide: Guide): Metadata {
 }
 
 function Code({ children }: { children: string }) {
+  // Long lines scroll on a narrow screen, so the block takes focus to be reachable by keyboard.
   return (
-    <pre className="min-w-0 overflow-x-auto rounded-xl bg-ink p-4 font-mono text-sm leading-relaxed text-paper">
+    <pre tabIndex={0} className="min-w-0 overflow-x-auto rounded-xl bg-ink p-4 font-mono text-sm leading-relaxed text-paper">
       <code>{children}</code>
     </pre>
   );
@@ -125,7 +126,13 @@ function Start({ mode }: { mode: Mode }) {
       <p>
         Bluesky works straight away. Every other network needs your own developer app with that network, and stays off until its values are in <C>.env</C>. Register the redirect address with <C>BRAIN_URL</C> in front:
       </p>
-      <div className="min-w-0 overflow-x-auto rounded-lg border border-ink/10 bg-paper">
+      {/* A phone cannot show the table whole, so it scrolls: it takes focus to be reachable by keyboard. */}
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Redirect addresses by network"
+        className="min-w-0 overflow-x-auto rounded-lg border border-ink/10 bg-paper"
+      >
         <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
           <thead>
             <tr>

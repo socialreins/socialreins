@@ -107,7 +107,7 @@ export default function Home() {
 
         <section
           aria-labelledby="oss-title"
-          className="-mx-5 grid gap-10 bg-ink px-5 py-14 text-paper sm:-mx-8 sm:px-8 md:grid-cols-2 md:items-center md:rounded-[2.5rem] md:px-14 md:py-16"
+          className="on-ink -mx-5 grid gap-10 bg-ink px-5 py-14 text-paper sm:-mx-8 sm:px-8 md:grid-cols-2 md:items-center md:rounded-[2.5rem] md:px-14 md:py-16"
         >
           <div>
             <h2 id="oss-title" className="font-display text-3xl font-extrabold tracking-tight md:text-4xl">
@@ -132,7 +132,13 @@ export default function Home() {
             </div>
           </div>
           <figure className="min-w-0">
-            <pre className="overflow-x-auto rounded-2xl bg-paper/10 p-5 font-mono text-sm leading-relaxed">
+            {/* A phone cannot show the commands whole, so the block scrolls: it takes focus to be reachable by keyboard. */}
+            <pre
+              tabIndex={0}
+              role="region"
+              aria-label="Install commands"
+              className="overflow-x-auto rounded-2xl bg-paper/10 p-5 font-mono text-sm leading-relaxed"
+            >
               <code>{compose}</code>
             </pre>
             <figcaption className="mt-3 text-sm text-canvas/80">
