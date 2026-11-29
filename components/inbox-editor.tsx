@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Failure } from "@/lib/auth";
 import type { Connection } from "@/lib/connections";
-import { createInbox, deleteInbox, inboxCapable, KINDS, updateInbox, type Inbox, type Kind } from "@/lib/inbox";
+import { createInbox, deleteInbox, inboxCapable, KINDS, listeningSummary, updateInbox, type Inbox, type Kind } from "@/lib/inbox";
 import { accountName, Avatar } from "@/components/connections";
 import { platformName } from "@/components/platform-icons";
 import { PlatformMark } from "@/components/posts";
@@ -13,7 +13,7 @@ import { Icon } from "@/components/ui";
 
 export const inboxMessages: Partial<Record<Failure, ReactNode>> = {
   invalid_filters: "A keyword is too long. Check them and try again.",
-  invalid_accounts: "Pick at least one account. One you picked may have been disconnected: reload and try again.",
+  invalid_accounts: "Pick at least one account. An inbox needs one to hold anything, and an account you picked may have been disconnected: reload and try again.",
   plan_limit_inboxes: planLimit("inboxes"),
   too_many_inboxes: "This team already has 50 inboxes, the most allowed. Delete one first.",
   all_inbox: "The All inbox can't be changed.",
@@ -131,6 +131,7 @@ export function InboxEditor({
             </ul>
           )}
           <p className="hint">Bluesky, Facebook, Instagram, X and YouTube accounts have an inbox. An X or YouTube inbox is off until it is turned on in the account&apos;s settings. An account can be in more than one.</p>
+          {!inbox && <p className="hint">A new inbox needs at least one account: it holds the messages of the accounts you choose.</p>}
         </fieldset>
         <fieldset className="grid gap-1">
           <legend className="label mb-1">Kinds</legend>
@@ -148,6 +149,10 @@ export function InboxEditor({
           </div>
           <p className="hint">None ticked shows every kind.</p>
         </fieldset>
+        <p className="rounded-xl bg-ink/[0.04] px-3 py-2 text-sm" data-testid="inbox-listening" aria-live="polite">
+          <span className="text-ink-soft">Listens to </span>
+          <strong>{listeningSummary({ kinds, accountIds: picked, accounts: usable })}</strong>
+        </p>
         <KeywordsField
           id="inbox-keywords"
           label="Keywords"
@@ -161,7 +166,7 @@ export function InboxEditor({
         </label>
         <Status problem={problem} done={done} overrides={inboxMessages} />
         <div className="flex flex-wrap items-center gap-2">
-          <button type="submit" className="btn btn-primary" disabled={busy !== null || picked.length === 0}>
+          <button type="submit" className="btn btn-primary" disabled={busy !== null}>
             {busy === "save" ? "Saving..." : inbox ? "Save inbox" : "Create inbox"}
           </button>
           <button type="button" className="btn btn-quiet" disabled={busy !== null} onClick={() => ref.current?.close()}>

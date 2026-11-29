@@ -23,6 +23,31 @@ export type Inbox = { id: string; number: number; name: string; is_all: boolean;
 export const INBOX_PLATFORMS = ["bluesky", "facebook", "instagram", "threads", "x", "youtube"];
 export const inboxCapable = <A extends { provider: string }>(accounts: A[]) => accounts.filter((a) => INBOX_PLATFORMS.includes(a.provider));
 export const inboxName = (i: Inbox) => (i.is_all ? "All inboxes" : i.name);
+// What an inbox listens to, in one plain line, so a DM inbox and a comments inbox are told apart:
+// "Comments and mentions from 2 accounts on Instagram", "DMs from 3 accounts", "Everything from
+// these accounts". No kind ticked means every kind, and so does all three. The network is named
+// only when every account is on one; accounts not in the list (gone or still loading) are left out
+// of the network count but still counted.
+export type Listening = { kinds: Kind[]; accountIds: string[]; accounts: { id: string; provider: string }[]; all?: boolean };
+const listeningKinds = (kinds: Kind[]) => {
+  const has = (k: Kind) => kinds.includes(k);
+  const post = has("comment") && has("mention") ? "Comments and mentions" : has("comment") ? "Comments" : has("mention") ? "Mentions" : "";
+  if (has("dm")) {
+    if (!post) return "DMs";
+    // All three is every kind.
+    return has("comment") && has("mention") ? "Everything" : has("comment") ? "DMs and comments" : "DMs and mentions";
+  }
+  return post || "Everything";
+};
+export function listeningSummary({ kinds, accountIds, accounts, all }: Listening): string {
+  // "All inboxes" holds the DMs of every account.
+  if (all) return "DMs from every account";
+  if (accountIds.length === 0) return "No accounts picked, so it would hold nothing.";
+  const held = accounts.filter((a) => accountIds.includes(a.id));
+  const networks = [...new Set(held.map((a) => a.provider))];
+  const count = `${accountIds.length} ${accountIds.length === 1 ? "account" : "accounts"}`;
+  return `${listeningKinds(kinds)} from ${count}${networks.length === 1 ? ` on ${platformName(networks[0]!)}` : ""}`;
+}
 // Inbox-capable accounts no custom inbox holds: their items show only in All inboxes.
 export function unboxed<A extends { id: string; provider: string }>(accounts: A[], inboxes: Inbox[]) {
   const held = new Set(inboxes.flatMap((i) => i.account_ids));

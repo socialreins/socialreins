@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { automationHref, commentsHref, inboxFromFilters, listArguments, notInInbox, notInRule, pickedAccounts, readFilters, sameFilters, narrows } from "@/lib/comments";
-import { countItems, inboxBadge, listItems } from "@/lib/inbox";
+import { automationHref, commentsHref, inboxCommentsHref, inboxFromFilters, listArguments, notInInbox, notInRule, pickedAccounts, readFilters, sameFilters, narrows } from "@/lib/comments";
+import { countItems, inboxBadge, listeningSummary, listItems, type Filters, type Inbox } from "@/lib/inbox";
 import { viewForKey, type View } from "@/lib/views";
 import type { Connection } from "@/lib/connections";
 
@@ -109,5 +109,48 @@ describe("inbox badges", () => {
     expect(inboxBadge({ id: "a", is_all: true, open_count: 9, open_dm_count: 2 }, undefined, null)).toEqual({ n: 2, word: "open" });
     expect(inboxBadge({ id: "a", is_all: true, open_count: 9 }, undefined, null)).toEqual({ n: 9, word: "open" });
     expect(inboxBadge({ id: "c", is_all: false, open_count: 5, open_dm_count: 1 }, undefined, null)).toEqual({ n: 5, word: "open" });
+  });
+});
+
+describe("what an inbox listens to", () => {
+  const held = [
+    { id: "i1", provider: "instagram" },
+    { id: "i2", provider: "instagram" },
+    { id: "b1", provider: "bluesky" },
+  ];
+  it("says the kinds and the accounts, naming the network when they share one", () => {
+    expect(listeningSummary({ kinds: ["comment", "mention"], accountIds: ["i1", "i2"], accounts: held })).toBe("Comments and mentions from 2 accounts on Instagram");
+    expect(listeningSummary({ kinds: ["dm"], accountIds: ["i1"], accounts: held })).toBe("DMs from 1 account on Instagram");
+    expect(listeningSummary({ kinds: ["dm"], accountIds: ["i1", "i2", "b1"], accounts: held })).toBe("DMs from 3 accounts");
+    expect(listeningSummary({ kinds: ["comment", "dm"], accountIds: ["i1", "i2"], accounts: held })).toBe("DMs and comments from 2 accounts on Instagram");
+  });
+  it("says everything for no kind and for all three, and nothing for no account", () => {
+    expect(listeningSummary({ kinds: [], accountIds: ["i1"], accounts: held })).toBe("Everything from 1 account on Instagram");
+    expect(listeningSummary({ kinds: ["comment", "mention", "dm"], accountIds: ["b1"], accounts: held })).toBe("Everything from 1 account on Bluesky");
+    expect(listeningSummary({ kinds: ["dm"], accountIds: [], accounts: held })).toBe("No accounts picked, so it would hold nothing.");
+    expect(listeningSummary({ kinds: [], accountIds: [], accounts: held, all: true })).toBe("DMs from every account");
+  });
+});
+
+describe("opening a comments inbox", () => {
+  const box = (filters: Filters, extra: Partial<Inbox> = {}): Inbox => ({
+    id: "i2",
+    number: 22,
+    name: "Comments: Bluesky",
+    is_all: false,
+    account_ids: ["b1", "f1"],
+    filters,
+    created_at: "",
+    updated_at: "",
+    ...extra,
+  });
+  it("takes a comments-only inbox to Comments with its own filter and keeps its number in the address", () => {
+    expect(inboxCommentsHref(box({ kinds: ["comment", "mention"], keywords: ["refund"], unanswered: true }))).toBe("/comments?account=b1%2Cf1&answer=unanswered&q=refund&inbox=22");
+  });
+  it("keeps a DM, a mixed or an every-kind inbox in the Inbox", () => {
+    expect(inboxCommentsHref(box({ kinds: ["dm"], keywords: [], unanswered: false }))).toBeNull();
+    expect(inboxCommentsHref(box({ kinds: ["dm", "comment"], keywords: [], unanswered: false }))).toBeNull();
+    expect(inboxCommentsHref(box({ kinds: [], keywords: [], unanswered: false }))).toBeNull();
+    expect(inboxCommentsHref(box({ kinds: ["comment"], keywords: [], unanswered: false }, { is_all: true }))).toBeNull();
   });
 });
