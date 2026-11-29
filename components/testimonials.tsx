@@ -24,6 +24,7 @@ import {
   startPost,
   testimonialsCsv,
   testimonialsCsvName,
+  wallHref,
   type Permission,
   type Problem,
   type Testimonial,
@@ -44,6 +45,8 @@ export function testimonialText(p: Problem): string | null {
           : "Write the quote first, and keep it under 5,000 characters.";
     case "forbidden":
       return "Only the member who added it, an owner or an admin can change this testimonial.";
+    case "not_granted":
+      return "Only a quote whose person said yes can go on your wall. Ask them first, then mark it Granted.";
     default:
       return null;
   }
@@ -131,12 +134,15 @@ export function AddAsTestimonial({ itemId, kind, added }: { itemId: string; kind
 function Card({
   t,
   editable,
+  wallPath,
   onChanged,
   onDeleted,
 }: {
   t: Testimonial;
   // The member who added it, an owner or an admin.
   editable: boolean;
+  // The address of the team's public wall (`/wall/<team>`).
+  wallPath: string;
   onChanged: (t: Testimonial) => void;
   onDeleted: (id: string) => void;
 }) {
@@ -157,6 +163,14 @@ function Card({
     ask.run("permission", () => changeTestimonial(t.id, { permission }), (r) => {
       onChanged(r);
       return `Marked ${permissionName[permission].toLowerCase()}.`;
+    });
+
+  // Putting a quote on the team's public wall, or taking it off. Brain refuses one whose
+  // permission is not granted, and a permission that moves away takes it off by itself.
+  const setWall = (published: boolean) =>
+    ask.run("wall", () => changeTestimonial(t.id, { published }), (r) => {
+      onChanged(r);
+      return published ? "On your public wall." : "Off your wall.";
     });
 
   async function copy(what: "quote" | "markdown" | "newsletter") {
@@ -246,6 +260,33 @@ function Card({
               {t.permission === "granted" ? "They said yes to it being reused." : t.permission === "declined" ? "They said no. Keep it here, do not post it." : "Ask before you reuse it."}
             </span>
           </div>
+          <div className="grid gap-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <label htmlFor={`wall-${t.id}`} className="flex items-center gap-2 text-sm">
+                <input
+                  id={`wall-${t.id}`}
+                  type="checkbox"
+                  className="size-4 accent-ink"
+                  checked={t.published}
+                  disabled={!editable || t.permission !== "granted" || ask.busy !== null}
+                  onChange={(e) => setWall(e.target.checked)}
+                />
+                <span className="font-bold">Show on your public wall</span>
+              </label>
+              <a href={wallPath} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-sm font-bold text-ink-soft hover:text-ink">
+                See your wall
+                <Icon name="external" className="size-3.5" />
+                <span className="sr-only">(opens in a new tab)</span>
+              </a>
+            </div>
+            <p className="text-sm text-ink-soft">
+              {t.published
+                ? "On your wall now, with their name and network. Untick it, or change the permission, to take it off."
+                : t.permission === "granted"
+                  ? "Off your wall. Tick it to show the quote, their name and their network there."
+                  : "Not on your wall: only a quote they agreed to can be."}
+            </p>
+          </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <button type="button" className={linkButton} onClick={() => copy("quote")}>
               Copy quote
@@ -321,8 +362,20 @@ export function TestimonialsPage() {
   const [paging, setPaging] = useState(false);
   const [exporting, setExporting] = useState<"granted" | "shown" | null>(null);
   const [exportFailed, setExportFailed] = useState(false);
+  const [wallCopied, setWallCopied] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
   const me = user.current_team;
+  // The team's public wall: the quotes switched on below, for anyone with the link.
+  const wallPath = wallHref(me);
+  const wallUrl = () => new URL(wallPath, window.location.origin).toString();
+  async function copyWall() {
+    try {
+      await navigator.clipboard.writeText(wallUrl());
+      setWallCopied("Wall link copied.");
+    } catch {
+      setWallCopied("This browser would not copy. The link is on See your wall.");
+    }
+  }
 
   useEffect(() => {
     let live = true;
@@ -396,6 +449,23 @@ export function TestimonialsPage() {
       <p className="max-w-2xl text-sm text-ink-soft">
         The kind words people wrote you, kept to reuse. {permissionNote}
       </p>
+
+      <div className="grid gap-1">
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          <span className="text-ink-soft">Your public wall shows the quotes you switch on below.</span>
+          <a href={wallPath} target="_blank" rel="noopener noreferrer" className="font-bold text-ink underline decoration-signal decoration-2 underline-offset-4">
+            View your wall
+          </a>
+          <button type="button" className={linkButton} onClick={copyWall}>
+            Copy wall link
+          </button>
+        </p>
+        {wallCopied && (
+          <p role="status" className="hint">
+            {wallCopied}
+          </p>
+        )}
+      </div>
 
       {rows === null ? (
         <div className="grid gap-3">
@@ -478,6 +548,7 @@ export function TestimonialsPage() {
                   key={t.id}
                   t={t}
                   editable={editable(t)}
+                  wallPath={wallPath}
                   onChanged={(r) => setRows((l) => (l ?? []).map((x) => (x.id === r.id ? r : x)))}
                   onDeleted={(id) => setRows((l) => (l ?? []).filter((x) => x.id !== id))}
                 />

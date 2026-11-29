@@ -208,6 +208,7 @@ export const codes = [
   "invalid_testimonial",
   "not_a_comment",
   "already_testimonial",
+  "not_granted",
   "approval_required",
   "not_awaiting_approval",
   "not_scheduled",

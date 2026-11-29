@@ -1,6 +1,10 @@
 import { failure, request, type Failure } from "@/lib/auth";
+import type { Team } from "@/lib/auth";
+import type { Metadata } from "next";
 import { csvCell } from "@/lib/csv";
 import { platformName } from "@/components/platform-icons";
+import { teamSegment } from "@/lib/team-path";
+import { apiUrl } from "@/lib/waitlist";
 
 // A comment or mention a team keeps to reuse as content. The text and author are brain's own copy,
 // taken when it was made, so a purged inbox item never empties it.
@@ -16,6 +20,9 @@ export type Testimonial = {
   platform: string | null;
   source_url: string | null;
   permission: Permission;
+  // On the team's public wall. Only ever true while the permission is granted.
+  published: boolean;
+  published_at: string | null;
   note: string | null;
   created_by: string | null;
   created_at: string;
@@ -47,7 +54,7 @@ export function listTestimonials(cursor: string | null = null, limit = 50) {
 // `text` left out takes the item's own, trimmed by brain.
 export const addTestimonial = (inboxItemId: string, note = "") =>
   call<Testimonial>("/v1/testimonials", "POST", { inbox_item_id: inboxItemId, ...(note.trim() && { note: note.trim() }) });
-export const changeTestimonial = (id: string, change: { text?: string; note?: string; permission?: Permission }) =>
+export const changeTestimonial = (id: string, change: { text?: string; note?: string; permission?: Permission; published?: boolean }) =>
   call<Testimonial>(`/v1/testimonials/${enc(id)}`, "PATCH", change);
 export const deleteTestimonial = (id: string) => call(`/v1/testimonials/${enc(id)}`, "DELETE");
 
@@ -165,3 +172,56 @@ export function takePostText(): string | null {
 // What the page says about a permission, in one honest line.
 export const permissionNote =
   "Only use a testimonial in your own posts once its person has said yes. The note is for you, and publishing their words stays your call.";
+
+// The public wall: brain's answer for a team, a quote at a time. It carries no source link, no
+// note and no ids, so nothing on the wall can lead back to an inbox item or to any of our ids.
+export type WallQuote = {
+  text: string;
+  author_name: string | null;
+  author_handle: string | null;
+  platform: string | null;
+  published_at: string;
+};
+export type Wall = { team: string; items: WallQuote[] };
+
+// The wall's address: the team's own address (slug, else code), the same one its pages use, so a
+// team that changes its slug keeps one wall. `wall` is a reserved team address in brain, so this
+// can never be mistaken for a team's own page.
+export const wallHref = (team: Pick<Team, "code" | "slug">) => `/wall/${teamSegment(team)}`;
+
+// Brain's public answer for the wall of `team` (slug or code): null when there is no such team
+// ("error" when brain could not be asked). `base` is brain's URL: the browser's apiUrl, or
+// brainUrl() on the server, where the page builds its metadata too.
+export async function getWall(team: string, base = apiUrl, timeoutMs = 10_000): Promise<Wall | null | "error"> {
+  try {
+    const res = await fetch(`${base}/v1/public/testimonials/${enc(team.trim().toLowerCase())}`, {
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (res.status === 404) return null;
+    return res.ok ? ((await res.json()) as Wall) : "error";
+  } catch {
+    return "error";
+  }
+}
+
+// A wall quote's author, the same words the Testimonials page uses.
+export const wallAttribution = (q: Pick<WallQuote, "author_name" | "author_handle" | "platform">) => attribution(q);
+
+// The wall's own link preview. Unlike a post's page (/p) a wall is meant to be found: it says the
+// team's name and what people said, and nothing that only the team should see.
+const cut = (text: string, max: number) => {
+  const chars = [...text.replace(/\s+/g, " ").trim()];
+  return chars.length > max ? `${chars.slice(0, max - 1).join("").trimEnd()}\u2026` : chars.join("");
+};
+export function wallMeta(wall: Wall): Metadata {
+  const title = `What people say about ${wall.team}`;
+  const first = wall.items[0]?.text ?? "";
+  const description = cut(first, 160) || `Kind words ${wall.team} kept, with their authors' names.`;
+  return {
+    title,
+    description,
+    robots: { index: true, follow: true },
+    openGraph: { title, description, type: "website" },
+    twitter: { card: "summary", title, description },
+  };
+}
