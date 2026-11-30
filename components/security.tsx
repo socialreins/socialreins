@@ -9,14 +9,14 @@ import {
   type Failure,
   type Passkey,
 } from "@/lib/auth";
-import { reverify, signInLink } from "@/components/team-ui";
+import { signInLink } from "@/components/team-ui";
 
 const signIn = signInLink;
 
 type Problem = Failure | "cancelled" | "unsupported";
 
 const messages: Partial<Record<Problem, ReactNode>> = {
-  reauth_required: reverify,
+  reauth_required: "You did not confirm it is you, so nothing changed. Try again when you are ready.",
   signed_out: <>You are signed out. {signIn("Sign in again")} to continue.</>,
   rate_limited: "Too many attempts. Wait a minute, then try again.",
   invalid_name: "Keep the passkey name to 64 characters or fewer.",

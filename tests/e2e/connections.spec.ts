@@ -673,10 +673,13 @@ test("disconnect asks to sign in again when brain needs it", async ({ page }) =>
   await openSettings(page, "Alice");
   await page.getByRole("button", { name: "Disconnect", exact: true }).click();
   await page.getByRole("button", { name: "Yes, disconnect" }).click();
-  const alert = page.getByRole("alert").filter({ hasText: "needs a fresh sign-in" });
-  await expect(alert).toBeVisible();
-  await expect(alert.getByRole("button", { name: "an emailed link" })).toBeVisible();
-  await expect(alert.getByRole("link", { name: "Sign in again" })).toHaveCount(0);
+  // brain wants a fresh sign-in: the Confirm it's you dialog asks, and closing it changes nothing.
+  const confirmYou = page.getByRole("dialog", { name: "Confirm it's you" });
+  await expect(confirmYou.getByRole("button", { name: "Use passkey" })).toBeVisible();
+  await expect(confirmYou.getByRole("button", { name: "Email me a link" })).toBeVisible();
+  await confirmYou.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirmYou).toHaveCount(0);
+  await expect(page.getByRole("alert").filter({ hasText: "You did not confirm it is you" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Disconnect", exact: true })).toBeFocused();
 });
 

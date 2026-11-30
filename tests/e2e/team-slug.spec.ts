@@ -13,6 +13,8 @@ async function brain(page: Page, all = teams()) {
   const sent: [string, string | null][] = [];
   const patches: unknown[] = [];
   const checks: string[] = [];
+  // Whether the sign-in is from the last 10 minutes, as brain sees it.
+  const session = { fresh: true };
   await page.addInitScript(() => localStorage.setItem("passkey-prompt-snoozed-at", String(Date.now())));
   await page.route("http://localhost:8080/**", (route) => {
     const req = route.request();
@@ -32,39 +34,60 @@ async function brain(page: Page, all = teams()) {
     if (path === "/v1/team/slug" && req.method() === "PATCH") {
       const { slug } = req.postDataJSON();
       patches.push(req.postDataJSON());
+      if (!session.fresh) return route.fulfill({ status: 403, json: { error: "reauth_required" } });
       if (slug === "busy") return route.fulfill({ status: 429, json: { error: "slug_changed_too_often" } });
-      if (slug === "stale") return route.fulfill({ status: 403, json: { error: "reauth_required" } });
       if (slug === "race") return route.fulfill({ status: 409, json: { error: "slug_taken" } });
       team.slug = slug;
       return route.fulfill({ json: team });
     }
     return route.fulfill({ json: [] });
   });
-  return { sent, patches, checks };
+  return { sent, patches, checks, session };
 }
-const general = (page: Page) => page.getByRole("region", { name: "General" });
+const general = (page: Page) => page.getByRole("region", { name: "Name and address" });
+const change = (page: Page) => page.getByRole("dialog", { name: "Change team address" });
+const open = (page: Page) => general(page).getByRole("button", { name: "Change address" }).click();
 
 test("an owner sets the team address: the address bar moves and pages keep working with the code in X-Team", async ({ page }) => {
   const { sent, patches, checks } = await brain(page);
   await page.goto("/t/acme22/team");
-  const field = page.getByLabel("Team address");
-  const save = page.getByRole("button", { name: "Save address" });
+  const host = new URL(page.url()).host;
+  // The page shows the address; changing it is a dialog, not a form on the page.
+  await expect(general(page)).toContainText(`${host}/t/acme22`);
+  await expect(page.getByLabel("New address")).toHaveCount(0);
+  await open(page);
+  const dialog = change(page);
+  const field = dialog.getByLabel("New address");
+  const save = dialog.getByRole("button", { name: "Change the address" });
+  await expect(field).toBeFocused();
   await expect(field).toHaveValue("");
   await expect(field).toHaveAttribute("placeholder", "acme22");
-  await expect(general(page)).toContainText(`${new URL(page.url()).host}/t/`);
-  await expect(general(page)).toContainText("3 to 32 lowercase letters, digits or dashes. Short is best: it is in every link.");
-  await expect(save).toHaveClass(/btn-secondary/);
-  await expect(page.getByRole("button", { name: "Use the default address" })).toHaveCount(0);
+  await expect(dialog).toContainText(`Current address ${host}/t/acme22`);
+  await expect(dialog).toContainText("3 to 32 lowercase letters, digits or dashes. Short is best: it is in every link.");
+  // What happens to the old links is said before anything is sent.
+  await expect(dialog).toContainText("Every link to the team changes.");
+  await expect(dialog).toContainText("Links with the old address keep working for a year and lead to the new one.");
+  await expect(dialog).toContainText("3 times in 30 days");
+  await expect(save).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Use the default address" })).toHaveCount(0);
+  // Escape and a click outside close it, and the focus goes back to the button.
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(general(page).getByRole("button", { name: "Change address" })).toBeFocused();
+  await open(page);
+  await page.mouse.click(5, 5);
+  await expect(dialog).toHaveCount(0);
+  await open(page);
 
   // Checked while typing, with brain's rules; nothing is sent while it is wrong.
   await field.fill("ac");
-  await expect(general(page)).toContainText("Use 3 to 32 characters.");
+  await expect(dialog).toContainText("Use 3 to 32 characters.");
   await field.fill("ac_me");
-  await expect(general(page)).toContainText("Use only lowercase letters, digits and dashes.");
+  await expect(dialog).toContainText("Use only lowercase letters, digits and dashes.");
   await field.fill("ac--me");
-  await expect(general(page)).toContainText("Use one dash at a time");
+  await expect(dialog).toContainText("Use one dash at a time");
   await field.fill("-acme");
-  await expect(general(page)).toContainText("Start and end with a letter or digit.");
+  await expect(dialog).toContainText("Start and end with a letter or digit.");
   await expect(save).toBeDisabled();
   await field.press("Enter");
   expect(patches).toEqual([]);
@@ -78,26 +101,22 @@ test("an owner sets the team address: the address bar moves and pages keep worki
     ["beta-co", "That address is taken"],
   ]) {
     await field.fill(typed);
-    await expect(general(page)).toContainText(text);
+    await expect(dialog).toContainText(text);
     await expect(save).toBeDisabled();
   }
   await field.fill("Acme");
   await expect(field).toHaveValue("acme");
-  await expect(general(page)).toContainText("That address is free.");
-  await expect(save).toHaveClass(/btn-primary/);
+  await expect(dialog).toContainText("That address is free.");
+  await expect(save).toBeEnabled();
   sent.length = 0;
-  // Nothing is sent until the change is confirmed: every link to the team changes.
-  await save.click();
-  const ask = page.getByRole("group", { name: "Confirm the address change" });
-  await expect(ask).toContainText(`${new URL(page.url()).host}/t/acme? Every link to the team changes.`);
-  await expect(ask).toContainText("3 times in 30 days");
   expect(patches).toEqual([]);
-  await ask.getByRole("button", { name: "Change the address" }).click();
-  await expect(page.getByText(`The team address is now ${new URL(page.url()).host}/t/acme. Old links keep working and lead here.`)).toBeFocused();
+  await save.click();
+  await expect(page.getByText(`The team address is now ${host}/t/acme. Old links keep working and lead here.`)).toBeFocused();
   expect(patches).toEqual([{ slug: "acme" }]);
-  // No reload: the address bar moved and the typed name is still in its field.
+  // No reload: the dialog is gone, the address bar moved and the page and the sidebar show the new address.
+  await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL("/t/acme/team");
-  await expect(save).toHaveClass(/btn-secondary/);
+  await expect(general(page)).toContainText(`${host}/t/acme`);
   await expect(page.locator("aside").getByRole("link", { name: "Calendar" })).toHaveAttribute("href", "/t/acme/calendar");
   await page.locator("aside").getByRole("link", { name: "Posts" }).click();
   await expect(page).toHaveURL("/t/acme/posts");
@@ -127,36 +146,100 @@ test("a refused change is said plainly, and the default address clears it", asyn
   all[0].slug = "acme";
   const { patches } = await brain(page, all);
   await page.goto("/t/acme/team");
-  const field = page.getByLabel("Team address");
+  await open(page);
+  const dialog = change(page);
+  const field = dialog.getByLabel("New address");
   await expect(field).toHaveValue("acme");
-  const confirm = async (slug: string) => {
-    await field.fill(slug);
-    await expect(general(page)).toContainText("That address is free.");
-    await page.getByRole("button", { name: "Save address" }).click();
-    await page.getByRole("button", { name: "Change the address" }).click();
-  };
   for (const [slug, text] of [
     ["race", "That address is taken, or another team gave it up lately. Pick a different one."],
     ["busy", "The address was changed 3 times in the last 30 days, the most allowed. Try again later."],
-    ["stale", "needs a fresh sign-in"],
   ]) {
-    await confirm(slug);
-    await expect(general(page).getByRole("alert")).toContainText(text);
+    await field.fill(slug);
+    await expect(dialog).toContainText("That address is free.");
+    await dialog.getByRole("button", { name: "Change the address" }).click();
+    // Said in the dialog, which stays open with what was typed.
+    await expect(dialog.getByRole("alert")).toContainText(text);
     await expect(page).toHaveURL("/t/acme/team");
-    // The question stays open, so a retry after signing in again is one click.
-    await expect(page.getByRole("button", { name: "Change the address" })).toBeVisible();
+    await expect(field).toHaveValue(slug);
   }
-  await field.fill("acme");
-  await expect(page.getByRole("group", { name: "Confirm the address change" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Use the default address" }).click();
-  await expect(page.getByRole("group", { name: "Confirm the address change" })).toContainText(`/t/acme22?`);
-  await page.getByRole("button", { name: "Change the address" }).click();
+  await dialog.getByRole("button", { name: "Use the default address" }).click();
   await expect(page.getByText(`The team is back on its default address, ${new URL(page.url()).host}/t/acme22.`)).toBeFocused();
   expect(patches.at(-1)).toEqual({ slug: null });
   await expect(page).toHaveURL("/t/acme22/team");
+  await open(page);
   await expect(field).toHaveValue("");
-  await expect(page.getByRole("button", { name: "Use the default address" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Use the default address" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await expect(page.locator("aside").getByRole("link", { name: "Posts" })).toHaveAttribute("href", "/t/acme22/posts");
+});
+
+// The bug this guards: brain refused the change until the sign-in was fresh, the passkey check passed, and nothing sent
+// the change again, so the address stayed as it was while the page said "Confirmed".
+test("an address change that needs a fresh sign-in carries on by itself once it is confirmed", { tag: "@cross-browser" }, async ({ page }) => {
+  const { patches, session } = await brain(page);
+  session.fresh = false;
+  let mailed = 0;
+  await page.route("**/auth/link/me", (route) => {
+    mailed += 1;
+    return route.fulfill({ status: 202, json: { status: "sent" } });
+  });
+  await page.goto("/t/acme22/team");
+  const host = new URL(page.url()).host;
+  await open(page);
+  await change(page).getByLabel("New address").fill("acme");
+  await expect(change(page)).toContainText("That address is free.");
+  await change(page).getByRole("button", { name: "Change the address" }).click();
+
+  // One flow: Confirm it's you takes the place of the address dialog, with the reason, and nothing is said on the page under it.
+  const reauth = page.getByRole("dialog", { name: "Confirm it's you" });
+  await expect(reauth).toContainText("Confirm it's you to change the team address.");
+  await expect(reauth.getByRole("button", { name: "Use passkey" })).toBeFocused();
+  await expect(change(page)).toBeHidden();
+  await expect(general(page).getByRole("alert")).toHaveCount(0);
+  expect(patches).toEqual([{ slug: "acme" }]);
+
+  // The emailed link: a waiting state, a resend, and a plain word when this browser is not confirmed yet.
+  await reauth.getByRole("button", { name: "Email me a link" }).click();
+  await expect(reauth.getByRole("status")).toContainText("We emailed you a sign-in link. Open it in this browser, then come back to this tab.");
+  await reauth.getByRole("button", { name: "Send again" }).click();
+  await expect(reauth.getByRole("status")).toContainText("We emailed you another link.");
+  expect(mailed).toBe(2);
+  await reauth.getByRole("button", { name: "I opened the link" }).click();
+  await expect(reauth.getByRole("alert")).toContainText("Not confirmed in this browser yet.");
+  expect(patches).toEqual([{ slug: "acme" }, { slug: "acme" }]);
+  await expect(page).toHaveURL("/t/acme22/team");
+
+  // Confirmed: the same change is sent again, without the form being filled in twice, and the app lands on the new address.
+  session.fresh = true;
+  await reauth.getByRole("button", { name: "I opened the link" }).click();
+  await expect(page.getByText(`The team address is now ${host}/t/acme. Old links keep working and lead here.`)).toBeFocused();
+  expect(patches).toEqual([{ slug: "acme" }, { slug: "acme" }, { slug: "acme" }]);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).toHaveURL("/t/acme/team");
+  await expect(general(page)).toContainText(`${host}/t/acme`);
+  await expect(page.locator("aside").getByRole("link", { name: "Posts" })).toHaveAttribute("href", "/t/acme/posts");
+  // The old address still leads here.
+  await page.goto("/t/acme22/team");
+  await expect(page).toHaveURL("/t/acme/team");
+});
+
+test("closing Confirm it's you changes nothing and says so in the dialog it came from", async ({ page }) => {
+  const { patches, session } = await brain(page);
+  session.fresh = false;
+  await page.goto("/t/acme22/team");
+  await open(page);
+  await change(page).getByLabel("New address").fill("acme");
+  await expect(change(page)).toContainText("That address is free.");
+  await change(page).getByRole("button", { name: "Change the address" }).click();
+  const reauth = page.getByRole("dialog", { name: "Confirm it's you" });
+  await expect(reauth).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(reauth).toHaveCount(0);
+  // Back in the address dialog, with what was typed.
+  await expect(change(page).getByRole("alert")).toContainText("You did not confirm it is you, so nothing changed.");
+  await expect(change(page).getByLabel("New address")).toHaveValue("acme");
+  expect(patches).toEqual([{ slug: "acme" }]);
+  await expect(page).toHaveURL("/t/acme22/team");
 });
 
 test("a member reads the team address and cannot change it", async ({ page }) => {
@@ -196,11 +279,11 @@ test("an admin reads the team address and only an owner changes it", async ({ pa
   all[0].role = "admin";
   await brain(page, all);
   await page.goto("/t/acme22/team");
-  await expect(page.getByRole("heading", { name: "General" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Name and address" })).toBeVisible();
   await expect(general(page)).toContainText(`${new URL(page.url()).host}/t/acme22`);
   await expect(general(page)).toContainText("Only an owner changes the address.");
   await expect(general(page).getByLabel("Name")).toBeVisible();
-  await expect(page.getByLabel("Team address")).toHaveCount(0);
+  await expect(general(page).getByRole("button", { name: "Change address" })).toHaveCount(0);
 });
 
 test("a new team can be made with an address, checked as it is typed, or without one", async ({ page }) => {

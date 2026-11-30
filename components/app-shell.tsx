@@ -55,8 +55,6 @@ const nav: NavGroup[] = [
       { href: "/connections", label: "Accounts", icon: "accounts", set: true },
       { href: "/sets", label: "Sets", icon: "sets" },
       { href: "/team", label: "Team", icon: "team" },
-      // API tokens live here.
-      { href: "/settings", label: "Settings", icon: "settings" },
     ],
   },
   // The pages used less often, kept at their own addresses but out of the way. Always the last thing in the nav,

@@ -68,10 +68,12 @@ describe("team addresses", () => {
     for (const [from, to] of [
       ["/queue", "/t/_/calendar/slots"],
       ["/feeds", "/t/_/library/feeds"],
-      ["/api-tokens", "/t/_/settings"],
+      ["/api-tokens", "/t/_/team/tokens"],
+      ["/settings", "/t/_/team/tokens"],
       ["/feeds/3", "/t/_/library/feeds/3"],
       ["/t/k7q2mf/queue", "/t/k7q2mf/calendar/slots"],
-      ["/t/acme/api-tokens", "/t/acme/settings"],
+      ["/t/acme/api-tokens", "/t/acme/team/tokens"],
+      ["/t/acme/settings", "/t/acme/team/tokens"],
     ])
       expect(legacyRedirect(from), from).toEqual({ to, permanent: false });
     // A page that stayed, and one whose name only starts like a moved one, are left alone.

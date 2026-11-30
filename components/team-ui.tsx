@@ -4,7 +4,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { TeamLink as Link } from "@/components/team-link";
 import { usePathname } from "next/navigation";
-import { api, getMe, signInWithPasskey, type Failure, type Role } from "@/lib/auth";
+import type { Failure, Role } from "@/lib/auth";
+// Loaded for its effect: from here on, a call brain refuses until the sign-in is fresh opens the Confirm it's you dialog.
+import "@/components/reauth";
 
 // Back to this page after signing in (with Google or a passkey; an emailed link always lands on /home).
 function SignInAgain({ text }: { text: string }) {
@@ -17,62 +19,6 @@ function SignInAgain({ text }: { text: string }) {
 }
 
 export const signInLink = (text: string) => <SignInAgain text={text} />;
-
-// A fresh sign-in without leaving the page: a passkey check here, or a link to the user's own email.
-// Either one starts a new session, which is what brain's reauth_required asks for.
-function Reverify() {
-  const [state, setState] = useState<"idle" | "busy" | "verified" | "sent" | "cancelled" | Failure>("idle");
-
-  async function passkey() {
-    setState("busy");
-    const before = await getMe();
-    const r = await signInWithPasskey();
-    if (r !== "ok") return setState(r);
-    const after = await getMe();
-    // A passkey of another account signs that account in: reload so the page shows it.
-    // Unknown (a lookup failed) counts as another account.
-    const same = typeof before === "object" && typeof after === "object" && before.user.id === after.user.id;
-    if (!same) return window.location.reload();
-    setState("verified");
-  }
-
-  async function email() {
-    setState("busy");
-    const r = await api<{ status: string }>("/auth/link/me", "POST");
-    setState(typeof r === "string" ? r : "sent");
-  }
-
-  // The pressed button is gone once the result shows, so the result takes focus.
-  const result = (text: string) => (
-    <span tabIndex={-1} ref={(el) => el?.focus()} className="outline-none">
-      {text}
-    </span>
-  );
-  if (state === "verified") return result("Confirmed, it is you. Now try again.");
-  if (state === "sent") {
-    return result("We emailed you a sign-in link. Open it, then come back to this tab and try again.");
-  }
-  if (state === "signed_out") return <>You are signed out. {signInLink("Sign in again")} to continue.</>;
-  const busy = state === "busy";
-  return (
-    <>
-      For your safety, this needs a fresh sign-in. Confirm it is you with{" "}
-      <button type="button" className={linkButton} disabled={busy} onClick={passkey}>
-        a passkey
-      </button>{" "}
-      or{" "}
-      <button type="button" className={linkButton} disabled={busy} onClick={email}>
-        an emailed link
-      </button>
-      , then try again.
-      {state === "cancelled" && " The passkey check was cancelled."}
-      {state === "rate_limited" && " Too many attempts. Wait a minute, then try again."}
-      {!["idle", "busy", "cancelled", "rate_limited"].includes(state) && " That did not work. Try the other way."}
-    </>
-  );
-}
-
-export const reverify = <Reverify />;
 
 // A plan limit, in plain words with a link to the plan page. Brain's 402 plan_limit and the OAuth callback's `plan_limit` both end here.
 const limitWords: Record<string, string> = {
@@ -123,7 +69,8 @@ const messages: Partial<Record<Failure, ReactNode>> = {
   mail_failed: "The invitation email couldn't be sent, so no invitation was made. Try again later.",
   last_owner: "A team needs at least one owner. Make someone else an owner first.",
   last_team: "This is your only team, so it can't be deleted. Create or join another team first.",
-  reauth_required: reverify,
+  // The dialog (components/reauth.tsx) was closed before it was done.
+  reauth_required: "You did not confirm it is you, so nothing changed. Try again when you are ready.",
   signed_out: <>You are signed out. {signInLink("Sign in again")} to continue.</>,
   rate_limited: "Too many attempts. Wait a while, then try again.",
   timeout: "The server took too long to answer. Try again in a moment.",

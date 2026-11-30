@@ -278,8 +278,8 @@ function Audience({ count, capped, hidden, again }: ReturnType<typeof useAudienc
       ) : (
         <>
           The newsletter sign-up is switched off, so nobody new can sign up. Switch it on in{" "}
-          <Link href="/team" className={linkButton}>
-            Team, Sharing
+          <Link href="/team/public-pages" className={linkButton}>
+            Team, Public pages
           </Link>
           .
         </>
