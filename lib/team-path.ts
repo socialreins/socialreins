@@ -8,7 +8,7 @@
 export const TEAM_PAGES = ["home", "posts", "calendar", "queue", "lists", "library", "feeds", "analytics", "inbox", "comments", "tasks", "testimonials", "contacts", "broadcasts", "newsletters", "automations", "connections", "sets", "team", "settings", "api-tokens", "billing"];
 
 // Pages that folded into another when the sidebar got lean: old first segment to its new place.
-// The rest of the address (/broadcasts/12) and the query follow, so old links and mails still land.
+// The rest of the address (/feeds/3) and the query follow, so old links and mails still land.
 export const MOVED: Record<string, string> = {
   queue: "/calendar/slots",
   feeds: "/library/feeds",
