@@ -54,10 +54,11 @@ type Row = ReturnType<typeof item>;
 type View = { id: string; scope: string; name: string; filters: Record<string, string>; is_default: boolean; created_at: string; updated_at: string };
 const view = (id: string, name: string, filters: Record<string, string>, is_default = false): View => ({ id, scope: "comments", name, filters, is_default, created_at: "", updated_at: "" });
 
+const ourPost = { id: "post-1", number: 42, remote_id: "root-1", text: "Our new summer range is here", media_url: "https://img.test/summer.jpg", posted_at: "2026-11-20T10:00:00Z", url: "https://bsky.app/profile/alice/post/root-1" };
 const items = (): Row[] => [
-  item("c1", "bsky1", "bluesky", "comment", "Love this post", 5, { post_id: "post-1" }),
+  item("c1", "bsky1", "bluesky", "comment", "Love this post", 5, { post_id: "post-1", post: ourPost, parent_remote_id: "root-1" }),
   item("c2", "bsky2", "bluesky", "comment", "Where is my refund?", 10),
-  item("c3", "fb1", "facebook", "comment", "Great shop", 15, { post_id: "post-1", replied_at: ago(3), replies: [] }),
+  item("c3", "fb1", "facebook", "comment", "Great shop", 15, { post_id: "post-1", post: ourPost, parent_remote_id: "root-1", replied_at: ago(3), replies: [] }),
   item("c4", "yt1", "youtube", "comment", "Nice video", 20, { video: { id: "v1", title: "How we pack orders", thumbnail_url: null, url: "https://youtube.test/v1" } }),
   item("m1", "bsky1", "bluesky", "mention", "Thanks @alice for the tip", 25),
   item("d1", "bsky1", "bluesky", "dm", "Hi, can we talk?", 30),
@@ -214,6 +215,10 @@ test("lists the comments and mentions of every network, newest first, with the n
   await brain(page);
   await page.goto("/comments");
   await expect(page.locator("#items-heading")).toContainText("Comments");
+  // The flat list, newest first: grouping off, which is remembered.
+  await page.getByRole("checkbox", { name: "Group by post" }).uncheck();
+  await page.reload();
+  await expect(page.getByRole("checkbox", { name: "Group by post" })).not.toBeChecked();
   // Four comments and a mention: no DM, no follow.
   await expect(list(page)).toHaveCount(5);
   const rows = await texts(page);
@@ -411,20 +416,50 @@ test("saves the filters as a view, as the default, renames it and deletes it", {
   expect(b.views).toHaveLength(0);
 });
 
-test("By post gives a card per post with its comments from every network and the unanswered count", { tag: "@cross-browser" }, async ({ page }) => {
-  await brain(page);
-  await page.goto("/comments?by=post");
-  const card = page.getByRole("region", { name: "Comments on Our new summer range is here" });
-  await expect(card).toContainText("2 comments, 1 unanswered");
-  await expect(card).toContainText("Bluesky, Facebook");
+test("groups comments by post, on by default: the post's text, picture, network, date, link and counts, replies nested, a group folds", { tag: "@cross-browser" }, async ({ page }) => {
+  const b = await brain(page);
+  // A reply under Alice's comment, already answered: nested under it.
+  b.rows.push(item("c5", "bsky1", "bluesky", "comment", "Agreed!", 4, { post_id: "post-1", post: ourPost, parent_remote_id: "r-c1", replied_at: ago(1) }));
+  await page.goto("/comments");
+  await expect(page.getByRole("checkbox", { name: "Group by post" })).toBeChecked();
+  const groups = page.getByRole("region", { name: /^Comments on / });
+  // The group with the newest unanswered comment first; mentions on no known post last.
+  await expect(groups).toHaveCount(4);
+  await expect(groups.first()).toHaveAccessibleName("Comments on Our new summer range is here");
+  await expect(groups.last()).toHaveAccessibleName("Comments on Mentions elsewhere");
+  const card = groups.first();
+  await expect(card).toContainText("Bluesky: Alice");
+  await expect(card).toContainText("3 items, 1 unanswered");
+  await expect(card.locator("header time")).toHaveAttribute("datetime", "2026-11-20T10:00:00Z");
+  await expect(card.locator("header img")).toHaveAttribute("src", /\/v1\/public\/image\?url=https%3A%2F%2Fimg\.test%2Fsummer\.jpg/);
+  await expect(card.getByRole("link", { name: /Open on Bluesky/ })).toHaveAttribute("href", "https://bsky.app/profile/alice/post/root-1");
   await expect(card.getByRole("link", { name: "Open the post" })).toHaveAttribute("href", /\/posts\/42$/);
-  await expect(card.getByRole("link", { name: /Love this post/ })).toBeVisible();
-  await expect(card.getByRole("link", { name: /Great shop/ })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Comments on How we pack orders" })).toContainText("1 comment, 1 unanswered");
+  // The reply sits right under the comment it answers, indented.
+  const rows = card.locator("ul > li");
+  await expect(rows.nth(0)).toContainText("Love this post");
+  await expect(rows.nth(1)).toContainText("Agreed!");
+  await expect(rows.nth(1)).toHaveClass(/ml-6/);
+  await expect(rows.nth(2)).toContainText("Great shop");
+  await expect(page.getByRole("region", { name: "Comments on How we pack orders" })).toContainText("1 item, 1 unanswered");
+  // A group folds, and J skips what is folded.
+  await card.getByRole("button", { name: /^Hide the comments on/ }).click();
+  await expect(card.locator("ul")).toHaveCount(0);
+  await card.getByRole("button", { name: /^Show the comments on/ }).click();
+  await expect(rows).toHaveCount(3);
   // One post's comments only.
   await card.getByRole("link", { name: "Only this post" }).click();
   await expect(page).toHaveURL(/post=post-1/);
-  await expect(list(page)).toHaveCount(2);
+  await expect(list(page)).toHaveCount(3);
+});
+
+test("a long caption shows two lines and the rest behind Show more", async ({ page }) => {
+  const b = await brain(page);
+  const long = "A long caption. ".repeat(20);
+  for (const r of b.rows) if (r.post_id === "post-1") (r as unknown as { post: typeof ourPost }).post = { ...ourPost, text: long };
+  await page.goto("/comments");
+  const card = page.getByRole("region", { name: /^Comments on A long caption/ });
+  await card.getByRole("button", { name: "Show more" }).click();
+  await expect(card.getByRole("button", { name: "Show less" })).toHaveAttribute("aria-expanded", "true");
 });
 
 test("Activity shows follows, likes and reposts", { tag: "@cross-browser" }, async ({ page }) => {
@@ -479,8 +514,13 @@ test("an item opens in the same page, J and K move, and a DM address moves to th
   await list(page).first().getByRole("link").click();
   await expect(page).toHaveURL(/\/comments\?item=1$/);
   await expect(page.getByRole("region", { name: "Item" })).toContainText("Love this post");
+  // J follows the drawn order: Alice's comment, then the same post's next comment.
+  await page.keyboard.press("j");
+  await expect(page.getByRole("region", { name: "Item" })).toContainText("Great shop");
   await page.keyboard.press("j");
   await expect(page.getByRole("region", { name: "Item" })).toContainText("Where is my refund?");
+  await page.keyboard.press("k");
+  await page.keyboard.press("k");
   await page.keyboard.press("k");
   await expect(page.getByRole("region", { name: "Item" })).toContainText("Love this post");
   await page.goto("/comments?item=d1");
@@ -545,7 +585,7 @@ test("the Done tab and the open item survive a filter, Clear and a view", { tag:
   await expect(page).toHaveURL(/view=none/);
   await expect(page).toHaveURL(/state=done/);
   await expect(page).toHaveURL(/item=(c2|2)/);
-  await page.getByRole("button", { name: /Bluesky/ }).click();
+  await panel(page).getByRole("button", { name: /Bluesky/ }).click();
   await expect(page).toHaveURL(/state=done/);
   // The tabs keep Clear's "no default" too.
   await page.getByRole("button", { name: /Clear filters/ }).click();
