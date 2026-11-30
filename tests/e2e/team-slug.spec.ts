@@ -179,8 +179,8 @@ test("two tabs on two teams each act in their own, by slug or code", async ({ co
   await one.goto("/t/acme/posts");
   await two.goto("/t/beta33/posts");
   await expect(two).toHaveURL("/t/beta-co/posts");
-  await expect(one.locator("aside button[popovertarget=team-menu]")).toContainText("Acme");
-  await expect(two.locator("aside button[popovertarget=team-menu]")).toContainText("Beta");
+  await expect(one.locator("header button[popovertarget=team-menu]")).toContainText("Acme");
+  await expect(two.locator("header button[popovertarget=team-menu]")).toContainText("Beta");
   await one.locator("aside").getByRole("link", { name: "Calendar" }).click();
   await two.locator("aside").getByRole("link", { name: "Calendar" }).click();
   await expect(one).toHaveURL("/t/acme/calendar");
@@ -217,7 +217,7 @@ test("a new team can be made with an address, checked as it is typed, or without
     return route.fulfill({ status: 201, json: team });
   });
   await page.goto("/t/acme22/home");
-  await page.locator("aside button[popovertarget=team-menu]").click();
+  await page.locator("header button[popovertarget=team-menu]").click();
   // Each team shows its address in the switcher.
   await expect(page.getByRole("button", { name: /Beta/ })).toContainText("/t/beta-co");
   await page.getByRole("button", { name: "New team" }).click();
