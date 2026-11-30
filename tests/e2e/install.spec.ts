@@ -77,6 +77,35 @@ test("Install app always opens the steps for this system and browser, marked You
   await expect(offer(page)).toBeFocused();
 });
 
+test("inside another app's browser the dialog says it cannot install, offers Copy link, and still shows any other guide", async ({ browser }) => {
+  const context = await browser.newContext({
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 339.0.3.12.91 (iPhone15,2; iOS 17_5_1; en_US; en; scale=3.00; 1179x2556; 619461904)",
+    viewport: { width: 390, height: 844 },
+    permissions: ["clipboard-read", "clipboard-write"],
+    storageState: { cookies: [{ name: "sr_consent", value: "rejected", domain: "localhost", path: "/", expires: 4102444800, httpOnly: false, secure: false, sameSite: "Lax" }], origins: [] },
+  });
+  const page = await context.newPage();
+  await signedIn(page);
+  await page.goto("/profile");
+  await page.getByRole("main").getByRole("button", { name: "Install app" }).click();
+  const dialog = page.getByRole("dialog", { name: "Install SocialReins" });
+  const guide = dialog.getByRole("region");
+  await expect(guide).toHaveAccessibleName("A browser inside another app on an iPhone or iPad");
+  await expect(guide).toContainText("Your device");
+  await expect(guide).toContainText("cannot install apps. Open SocialReins in Safari first.");
+  await expect(dialog.getByRole("group", { name: "Browser" }).getByRole("radio", { name: /your browser/ })).toHaveAccessibleName(/^In-app browser/);
+  await guide.getByRole("button", { name: "Copy link" }).click();
+  await expect(guide.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("http://localhost:3000");
+  // Any other guide is one tap away.
+  await dialog.getByRole("group", { name: "Browser" }).getByRole("radio", { name: /^Safari/ }).check();
+  await expect(guide).toContainText("Add to Home Screen");
+  await dialog.getByRole("group", { name: "System" }).getByRole("radio", { name: /^Android/ }).check();
+  await dialog.getByRole("group", { name: "Browser" }).getByRole("radio", { name: /^In-app browser/ }).check();
+  await expect(guide).toContainText("Open SocialReins in Chrome first.");
+  await context.close();
+});
+
 test("the dialog fits a 360px phone without scrolling sideways", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await signedIn(page);

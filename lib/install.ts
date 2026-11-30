@@ -72,13 +72,14 @@ export function installMode(): InstallMode {
 
 // The device the install steps are written for: a system and a browser on it.
 export type System = "ios" | "android" | "macos" | "windows" | "linux";
-export type Browser = "safari" | "chrome" | "edge" | "firefox" | "chromium" | "samsung";
+export type Browser = "safari" | "chrome" | "edge" | "firefox" | "chromium" | "samsung" | "inapp";
 export type Device = { system: System | null; browser: Browser | null };
 
-// The browsers each system has steps for, the usual one first. `chromium` is Brave and every other Chromium browser.
+// The browsers each system has steps for, the usual one first. `chromium` is Brave and every other Chromium browser;
+// `inapp` is the browser inside another app (Instagram, Facebook, LinkedIn, TikTok, Threads), which cannot install.
 export const browsersFor: Record<System, Browser[]> = {
-  ios: ["safari", "chrome", "edge", "firefox"],
-  android: ["chrome", "samsung", "edge", "firefox", "chromium"],
+  ios: ["safari", "chrome", "edge", "firefox", "inapp"],
+  android: ["chrome", "samsung", "edge", "firefox", "chromium", "inapp"],
   macos: ["safari", "chrome", "edge", "chromium", "firefox"],
   windows: ["chrome", "edge", "chromium", "firefox"],
   linux: ["chrome", "edge", "chromium", "firefox"],
@@ -86,7 +87,10 @@ export const browsersFor: Record<System, Browser[]> = {
 
 // Which system and browser this is, from more than one signal: iPadOS 13 and later says it is a Mac, so a Mac with a
 // touch screen is an iPad; Edge, Samsung Internet, Opera and Vivaldi all carry "Chrome" too, so they are asked first;
-// Brave has no token of its own (`navigator.brave` says so). Null is "do not know": the dialog then marks nothing.
+// Brave has no token of its own (`navigator.brave` says so). An app's own browser looks like Safari on iOS and like
+// Chrome on Android (`; wv)` is Android's WebView), so the apps' tokens are asked before either.
+// Null is "do not know": the dialog then marks nothing.
+const IN_APP = /FBAN|FBAV|FB_IAB|Instagram|LinkedInApp|musical_ly|BytedanceWebview|Barcelona|Snapchat|Pinterest\/|Twitter|Line\/|MicroMessenger/;
 export function detectDevice({ ua, platform = "", touch = 0, brave = false }: { ua: string; platform?: string; touch?: number; brave?: boolean }): Device {
   const mac = /Macintosh|Mac OS X/.test(ua) || /^Mac/.test(platform);
   const system: System | null =
@@ -102,7 +106,9 @@ export function detectDevice({ ua, platform = "", touch = 0, brave = false }: { 
               ? "linux"
               : null;
   const named: Browser | null =
-    system === "ios"
+    (system === "ios" || system === "android") && (IN_APP.test(ua) || /; wv\)/.test(ua))
+      ? "inapp"
+      : system === "ios"
       ? // Every iOS browser is WebKit and names itself beside Safari's tokens.
         /CriOS/.test(ua) ? "chrome" : /EdgiOS/.test(ua) ? "edge" : /FxiOS/.test(ua) ? "firefox" : "safari"
       : /SamsungBrowser/.test(ua)
