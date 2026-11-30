@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { automationHref, commentsHref, inSet, setAccountIds, getCommentCounts, inboxCommentsHref, inboxFromFilters, listArguments, notInInbox, notInRule, pickedAccounts, readFilters, sameFilters, narrows } from "@/lib/comments";
-import { countItems, inboxBadge, listeningSummary, listItems, type Filters, type Inbox } from "@/lib/inbox";
+import { automationHref, commentsHref, groupByPost, inSet, setAccountIds, getCommentCounts, inboxCommentsHref, inboxFromFilters, listArguments, notInInbox, notInRule, pickedAccounts, readFilters, sameFilters, narrows } from "@/lib/comments";
+import { countItems, inboxBadge, listeningSummary, listItems, type Filters, type Inbox, type Item } from "@/lib/inbox";
 import { viewForKey, type View } from "@/lib/views";
 import type { Connection } from "@/lib/connections";
 
@@ -20,8 +20,8 @@ describe("comment filters in the address", () => {
   it("compares a view with the filters on screen without caring about layout order", () => {
     expect(sameFilters({ network: "x", q: "a" }, { q: "a", network: "x" })).toBe(true);
     expect(sameFilters({ network: "x" }, { network: "x", answer: "unanswered" })).toBe(false);
-    expect(narrows({ by: "post" })).toBe(false);
-    expect(narrows({ by: "post", q: "a" })).toBe(true);
+    expect(narrows({})).toBe(false);
+    expect(narrows({ q: "a" })).toBe(true);
   });
 });
 
@@ -201,5 +201,44 @@ describe("opening a comments inbox", () => {
     expect(inboxCommentsHref(box({ kinds: ["dm", "comment"], keywords: [], unanswered: false }))).toBeNull();
     expect(inboxCommentsHref(box({ kinds: [], keywords: [], unanswered: false }))).toBeNull();
     expect(inboxCommentsHref(box({ kinds: ["comment"], keywords: [], unanswered: false }, { is_all: true }))).toBeNull();
+  });
+});
+
+describe("group by post", () => {
+  const at = (m: number) => new Date(Date.UTC(2026, 10, 30, 12, 0) - m * 60_000).toISOString();
+  const it_ = (id: string, m: number, extra: Partial<Item> = {}) =>
+    ({ id, number: 1, social_account_id: "a1", platform: "bluesky", kind: "comment", remote_id: `r-${id}`, remote_url: null, convo_id: null, post_id: null, author: { id: "x", handle: null, name: "X", avatar_url: null }, text: id, received_at: at(m), state: "open", replied_at: null, replies: [], ...extra }) as Item;
+  const ours = { id: "p1", number: 7, remote_id: "root-1", text: "Our post", media_url: "https://img.test/a.jpg", posted_at: at(600), url: "https://bsky.app/x" };
+
+  it("makes one group per post, nests replies under their comment, and keeps a mention elsewhere apart", () => {
+    const list = [
+      it_("reply", 1, { post_id: "p1", post: ours, parent_remote_id: "r-top" }),
+      it_("other", 2, { root_remote_id: "root-9", post: { ...ours, id: null, number: null, remote_id: "root-9", text: "Their post" } }),
+      it_("top", 3, { post_id: "p1", post: ours, parent_remote_id: "root-1", replied_at: at(2) }),
+      it_("loose", 4, { kind: "mention" }),
+      it_("second", 5, { post_id: "p1", post: ours, parent_remote_id: "root-1" }),
+    ];
+    const g = groupByPost(list);
+    expect(g.map((x) => x.key)).toEqual(["post:p1", "root:a1:root-9", "elsewhere"]);
+    expect(g[0]!.rows.map((r) => [r.item.id, r.depth])).toEqual([["top", 0], ["reply", 1], ["second", 0]]);
+    expect(g[0]!.unanswered).toBe(2);
+    expect(g[0]!.post).toEqual({ text: "Our post", media: "https://img.test/a.jpg", url: "https://bsky.app/x", at: at(600), ours: { id: "p1", number: 7 } });
+    expect(g[1]!.post?.ours).toBeNull();
+    expect(g[2]!.elsewhere).toBe(true);
+  });
+
+  it("puts the group with the newest unanswered item first, and answered-only groups after", () => {
+    const g = groupByPost([
+      it_("answered", 1, { root_remote_id: "A", replied_at: at(0) }),
+      it_("old open", 9, { root_remote_id: "B" }),
+      it_("done", 2, { root_remote_id: "C", state: "done" }),
+    ]);
+    expect(g.map((x) => x.key)).toEqual(["root:a1:B", "root:a1:A", "root:a1:C"]);
+  });
+
+  it("titles a YouTube group with its video", () => {
+    const v = { id: "v1", title: "How we pack", thumbnail_url: "https://i.ytimg.com/t.jpg", url: "https://youtube.test/v1" };
+    const [g] = groupByPost([it_("c", 1, { platform: "youtube", video: v, root_remote_id: "v1" })]);
+    expect(g!.post).toEqual({ text: "How we pack", media: "https://i.ytimg.com/t.jpg", url: "https://youtube.test/v1", at: null, ours: null });
   });
 });
