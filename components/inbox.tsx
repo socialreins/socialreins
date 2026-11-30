@@ -201,7 +201,9 @@ const metaMessages: Partial<Record<Failure, ReactNode>> = {
 type Person = { id: string; name: string };
 
 export function AuthorAvatar({ author, size = "size-10" }: { author: Author; size?: string }) {
-  const src = safeAvatar(author.avatar_url);
+  // Meta's signed CDN links expire (403): the initial then, as when there is no picture.
+  const [broken, setBroken] = useState(false);
+  const src = broken ? null : safeAvatar(author.avatar_url);
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element -- a remote avatar, no Next image loader configured
     <img
@@ -213,6 +215,7 @@ export function AuthorAvatar({ author, size = "size-10" }: { author: Author; siz
       loading="lazy"
       decoding="async"
       referrerPolicy="no-referrer"
+      onError={() => setBroken(true)}
       className={`${size} shrink-0 rounded-full`}
     />
   ) : (
