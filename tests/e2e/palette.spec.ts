@@ -10,15 +10,20 @@ async function brain(page: Page) {
 const palette = (page: Page) => page.getByRole("dialog", { name: "Search" });
 const box = (page: Page) => palette(page).getByRole("combobox");
 const tools = (page: Page) => page.getByRole("banner");
+// The key the browser under test takes: Cmd+K where it says it is a Mac, Ctrl+K elsewhere (the same test the app makes).
+const isMac = (page: Page) => page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform));
+const openKey = async (page: Page) => page.keyboard.press((await isMac(page)) ? "Meta+k" : "Control+k");
 
-test("Ctrl+K opens the palette: type to filter, arrows and Enter to go, Escape to close", { tag: "@cross-browser" }, async ({ page }) => {
+test("Cmd+K or Ctrl+K opens the palette: type to filter, arrows and Enter to go, Escape to close", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page);
   await page.goto("/t/acme22/home");
   await expect(tools(page).getByRole("button", { name: "Search" })).toBeVisible();
   await expect(palette(page)).toBeHidden();
-  // The test browsers are not Macs, so the key is Ctrl+K and the hint says so.
-  await expect(tools(page).getByRole("button", { name: "Search" })).toContainText("Ctrl K");
-  await page.keyboard.press("Control+k");
+  // The hint names the key this browser takes, and the other one does nothing.
+  await expect(tools(page).getByRole("button", { name: "Search" })).toContainText((await isMac(page)) ? "⌘K" : "Ctrl K");
+  await page.keyboard.press((await isMac(page)) ? "Control+k" : "Meta+k");
+  await expect(palette(page)).toBeHidden();
+  await openKey(page);
   await expect(box(page)).toBeFocused();
   // Every page of the nav, the ones behind More and the account's, then the actions.
   for (const name of ["Posts", "Calendar", "Tasks", "Newsletters", "Settings", "Profile", "New post", "Connect account", "Add member", "Switch team", "Switch set", "Toggle theme"]) {
@@ -27,7 +32,7 @@ test("Ctrl+K opens the palette: type to filter, arrows and Enter to go, Escape t
   await page.keyboard.press("Escape");
   await expect(palette(page)).toBeHidden();
 
-  await page.keyboard.press("Control+k");
+  await openKey(page);
   await box(page).fill("cal");
   await expect(palette(page).getByRole("option")).toHaveText([/^Calendar/, /^Search posts for "cal"/]);
   await expect(palette(page).getByRole("option", { name: "Calendar" })).toHaveAttribute("aria-selected", "true");
@@ -39,7 +44,7 @@ test("Ctrl+K opens the palette: type to filter, arrows and Enter to go, Escape t
   await expect(palette(page)).toBeHidden();
 
   // Searching posts hands the words to the Posts page's own filter.
-  await page.keyboard.press("Control+k");
+  await openKey(page);
   await box(page).fill("launch day");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
@@ -73,11 +78,11 @@ test("actions: Toggle theme flips the theme, Switch team opens the team menu", a
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/t/acme22/posts");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await page.keyboard.press("Control+k");
+  await openKey(page);
   await box(page).fill("theme");
   await page.keyboard.press("Enter");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await page.keyboard.press("Control+k");
+  await openKey(page);
   await box(page).fill("switch team");
   await page.keyboard.press("Enter");
   await expect(page.locator("#team-menu").getByRole("button", { name: "New team" })).toBeVisible();
