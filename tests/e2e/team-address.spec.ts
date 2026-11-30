@@ -24,8 +24,8 @@ async function brain(page: Page) {
   });
   return sent;
 }
-// The team switcher, at the top of the sidebar.
-const switcher = (page: Page) => page.locator("aside button[popovertarget=team-menu]");
+// The team switcher, first in the top bar.
+const switcher = (page: Page) => page.locator("header button[popovertarget=team-menu]");
 
 test("an old address leads to the current team's, keeping the path and the query", async ({ page }) => {
   await brain(page);
