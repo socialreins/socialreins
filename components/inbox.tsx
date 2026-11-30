@@ -337,8 +337,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   // header's set narrows it, since its own total counts every account.
   const wantsCount = comments ? Boolean(current) : Boolean(current && (!current.is_all || setIds) && narrowed);
   // The current inbox's own count under the filters on screen, keyed like the loaded page so a
-  // late answer for another view is ignored. Null until it comes back; "All" never asks, its
-  // badge being the team's open total.
+  // late answer for another view is ignored. Null until it comes back.
   const [counted, setCounted] = useState<Record<string, number>>({});
   const ownCount = counted[key] ?? null;
   const fetchCount = (id: string) =>
