@@ -10,7 +10,7 @@ export const metadata: Metadata = pageMetadata("/privacy");
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy Policy" updated="26 November 2026">
+    <LegalPage title="Privacy Policy" updated="30 November 2026">
       <p>
         SocialReins is an open-source social media manager. The hosted service at socialreins.com is operated by Binary Labs
         LLC, a company in Wyoming, United States, and built and supported by Bytech, a company in Bangladesh, which controls
@@ -87,18 +87,29 @@ export default function Privacy() {
 
       <h2>AI replies and AI steps</h2>
       <p>
-        SocialReins sends nothing to an AI provider unless a team has set up an automation with an AI step: an AI
-        reply by direct message, an AI public reply, or an AI check of whether a message asks a question. For a
-        reply we send the provider the instructions the team wrote for it, the text of the incoming comment or message
-        (its first 1,000 characters), the sender&apos;s name (the first 64 characters) and the name of the network. For the
-        question check we send only the message text (its first 1,000 characters). We do not send your posts, your other
-        messages, your contacts or your sign-in details.
+        AI is off for a team until an owner or admin turns it on, on the team&apos;s AI page. While it is off, SocialReins
+        sends nothing to an AI provider. Once it is on, we send a provider text only for what the team uses:
       </p>
+      <ul>
+        <li>
+          An automation with an AI step (an AI reply by direct message, an AI public reply, a held AI draft, or a check of
+          whether a message asks a question or of its mood), and automatic comment replies: the instructions or tone the
+          team wrote, the text of the incoming comment or message (its first 1,000 characters), the sender&apos;s name (the
+          first 64 characters) and the name of the network. For the question check, only the message text.
+        </li>
+        <li>
+          Reply suggestions, when a member asks for them on a comment: the same as above, plus the text of the post the
+          comment is under (its first 2,000 characters), the descriptions of its images and how many it has (never the
+          files), and up to 6 earlier comments and replies in the same thread (500 characters each).
+        </li>
+      </ul>
+      <p>We do not send your other messages, your contacts or your sign-in details.</p>
       <p>
-        By default the provider is Anthropic, using our account. A team can instead add its own API key for Anthropic or
-        OpenAI (bring your own key). The key is stored encrypted, and only its last 4 characters are ever shown back. With a team&apos;s own key, the text is
-        sent to the team&apos;s own account with that provider, under the agreement between the team and the provider. Each
-        provider handles what it receives under its own terms and privacy policy, which we do not control.
+        With SocialReins AI, the provider is Anthropic, using our account. A team can instead use its own key for any
+        Anthropic-compatible or OpenAI-compatible service, at the address the team gives. The key is stored encrypted,
+        and only its last 4 characters are ever shown back. With a team&apos;s own key, the text above goes to that service,
+        under the agreement between the team and it. Each provider handles what it receives under its own terms and
+        privacy policy, which we do not control.
       </p>
 
       <h2>Google user data</h2>
@@ -133,7 +144,7 @@ export default function Privacy() {
         <li>Resend sends our emails: sign-in links, invitations, notices, and the newsletters your team sends.</li>
         <li>Stripe takes payments for plans and credits.</li>
         <li>Google Analytics counts visits to our public pages, only if you accept (see Cookies).</li>
-        <li>Anthropic, and OpenAI if a team adds its own key, write and judge AI replies (see AI replies and AI steps).</li>
+        <li>Anthropic writes and judges AI replies and suggestions with SocialReins AI; with a team&apos;s own key, the service the team chose does (see AI replies and AI steps).</li>
         <li>
           The networks you connect. When you publish, or when SocialReins reads your inbox, it talks to the network&apos;s own
           service (such as Bluesky, Facebook, Instagram, Threads, LinkedIn, X, TikTok, YouTube or Pinterest) under that

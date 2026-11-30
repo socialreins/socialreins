@@ -1,20 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Failure } from "@/lib/auth";
 import { useSession } from "@/components/app-shell";
-import { buyCredits, getAiKey, getBilling, getCredits, isLive, openPortal, removeAiKey, setAiKey, startCheckout, type AiKey, type Billing, type Credits, type Interval, type Pack, type Plan, type PlanChoice, type Provider } from "@/lib/billing";
-import { manages } from "@/lib/teams";
+import { buyCredits, getBilling, getCredits, isLive, openPortal, startCheckout, type Billing, type Credits, type Interval, type Pack, type Plan, type PlanChoice } from "@/lib/billing";
+import { TeamLink } from "@/components/team-link";
 import { isFailure, linkButton, Status, useAction } from "@/components/team-ui";
 import { LoadFailed, Skeleton } from "@/components/ui";
 
 const heading = "font-display text-xl font-extrabold tracking-tight";
 const date = (d: string) => new Date(d).toLocaleDateString(undefined, { dateStyle: "medium" });
-const providerName: Record<Provider, string> = { anthropic: "Anthropic", openai: "OpenAI" };
-const overrides = {
-  invalid_key: "That key doesn't look right for the provider. Anthropic keys start with sk-ant-, OpenAI keys with sk-.",
-  forbidden: "Only team owners and admins can change the AI key.",
-};
 const planOverrides = {
   forbidden: "Only the team owner can change the plan.",
   already_subscribed: "This team already has a plan. Use Manage billing to change it.",
@@ -58,18 +53,9 @@ function planDate(p: Plan, owner: boolean) {
   return p.cancel_at_period_end ? `Ends ${date(p.current_period_end)}, at the end of the paid period.` : `Renews ${date(p.current_period_end)}.`;
 }
 
-// A 404 means the key is already gone, which is what Remove wanted.
-const removeGone = async () => {
-  const r = await removeAiKey();
-  return r === "not_found" ? "ok" : r;
-};
-
 const limitText = (used: number, limit: number | null) => (limit === null ? `${used}, unlimited` : `${used} of ${limit}`);
 
 export function BillingPage() {
-  const { user } = useSession();
-  // Whether AI steps are metered: billing is on. Unknown until the plan loads.
-  const [metered, setMetered] = useState<boolean | null>(null);
   // Brain sends the browser back from Stripe to /billing?checkout= (a plan) or ?credits= (a pack), success or canceled; show it once, then clean the address.
   const [returned] = useState(() => {
     const q = new URLSearchParams(window.location.search);
@@ -87,13 +73,19 @@ export function BillingPage() {
           {banners[returned]}
         </p>
       ) : null}
-      <PlanSection polling={returned === "success"} onBilling={setMetered} />
-      {manages(user.current_team.role) ? <AiKeySection metered={metered} /> : <p className="text-ink-soft">Only team owners and admins can set the team&apos;s own AI key.</p>}
+      <PlanSection polling={returned === "success"} />
+      <p className="text-ink-soft">
+        Where AI calls go, SocialReins AI or your own key, is set on the{" "}
+        <TeamLink href="/ai" className={linkButton}>
+          AI
+        </TeamLink>{" "}
+        page.
+      </p>
     </div>
   );
 }
 
-function PlanSection({ polling, onBilling }: { polling: boolean; onBilling: (enabled: boolean) => void }) {
+function PlanSection({ polling }: { polling: boolean }) {
   const { user } = useSession();
   const owner = user.current_team.role === "owner";
   const action = useAction();
@@ -107,9 +99,8 @@ function PlanSection({ polling, onBilling }: { polling: boolean; onBilling: (ena
     setData(null);
     const [billing, credits] = await Promise.all([getBilling(), getCredits()]);
     setData(isFailure(billing) ? billing : { billing, credits });
-    if (!isFailure(billing)) onBilling(billing.enabled);
     return billing;
-  }, [onBilling]);
+  }, []);
   useEffect(() => {
     let stop = false;
     (async () => {
@@ -296,94 +287,5 @@ function PlanSection({ polling, onBilling }: { polling: boolean; onBilling: (ena
         )}
       </section>
     </>
-  );
-}
-
-// Rendered for owners and admins only. The key goes to brain and is never shown again, only its provider and last 4 characters.
-function AiKeySection({ metered }: { metered: boolean | null }) {
-  // undefined: loading; null: none set.
-  const [saved, setSaved] = useState<AiKey | null | Failure | undefined>(undefined);
-  const [provider, setProvider] = useState<Provider>("anthropic");
-  const [key, setKey] = useState("");
-  const action = useAction();
-
-  useEffect(() => {
-    getAiKey().then((r) => setSaved(r === "not_found" ? null : r));
-  }, []);
-
-  function onSave(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    action.run("save", () => setAiKey(provider, key), (r) => {
-      setSaved(r);
-      setKey("");
-      return `Saved your ${providerName[r.provider]} key.`;
-    });
-  }
-
-  const current = saved && !isFailure(saved) ? saved : null;
-  return (
-    <section aria-labelledby="ai-key-heading" className="grid gap-3">
-      <h2 id="ai-key-heading" className={heading}>
-        Bring your own AI key
-      </h2>
-      {metered !== null && (
-        <p className="text-ink-soft">
-          {metered
-            ? "With your own key, AI steps in automations are not metered. Without one, they use credits."
-            : "AI steps in automations use your own key when one is set. Without one, they use the app's key, if it has one. Billing is off, so nothing is metered."}
-        </p>
-      )}
-      {saved === undefined ? (
-        <Skeleton className="h-10 w-full" />
-      ) : isFailure(saved) ? (
-        <p role="alert" className="waitlist-error">
-          The AI key couldn&apos;t be loaded.
-        </p>
-      ) : (
-        <>
-          <p>{current ? `Using your ${providerName[current.provider]} key ending in ${current.last4}.` : "No key set."}</p>
-          <form onSubmit={onSave} className="waitlist">
-            <label htmlFor="ai-provider">Provider</label>
-            <select id="ai-provider" className="field w-auto" value={provider} onChange={(e) => setProvider(e.target.value as Provider)}>
-              <option value="anthropic">Anthropic</option>
-              <option value="openai">OpenAI</option>
-            </select>
-            <label htmlFor="ai-key">API key</label>
-            <div className="waitlist-row">
-              <input
-                id="ai-key"
-                type="password"
-                required
-                autoComplete="off"
-                spellCheck={false}
-                value={key}
-                onChange={(e) => setKey(e.target.value)}
-                aria-invalid={(action.failedKey === "save" && action.problem === "invalid_key") || undefined}
-              />
-              <button type="submit" disabled={action.busy !== null}>
-                {action.busy === "save" ? "Saving..." : "Save"}
-              </button>
-            </div>
-            <p className="waitlist-note">Saving the key needs a sign-in from the last 10 minutes.</p>
-          </form>
-          {current && (
-            <button
-              type="button"
-              className={`justify-self-start ${linkButton}`}
-              disabled={action.busy !== null}
-              onClick={() =>
-                action.run("remove", removeGone, () => {
-                  setSaved(null);
-                  return metered === false ? "Removed the key." : "Removed the key. AI steps use credits again.";
-                })
-              }
-            >
-              {action.busy === "remove" ? "Removing..." : "Remove key"}
-            </button>
-          )}
-        </>
-      )}
-      <Status problem={action.problem} done={action.done} overrides={overrides} />
-    </section>
   );
 }

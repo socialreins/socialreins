@@ -299,7 +299,8 @@ const triggerShort: Record<Trigger, string> = { comment_received: "Comments", dm
 type ListFilter = "all" | "on" | "off" | Trigger;
 
 // One automation on the list: what starts it, what it does, its switch, its numbers and a menu.
-function AutomationCard({ automation: a, canManage, accounts, sets, onChange, onSwitching, onDeleted }: { automation: Automation; canManage: boolean; accounts: Connection[]; sets: SocialSet[]; onChange: (a: Automation) => void; onSwitching: (on: boolean, said?: string) => void; onDeleted: () => void }) {
+function AutomationCard({ automation: a, canManage: manager, accounts, sets, onChange, onSwitching, onDeleted }: { automation: Automation; canManage: boolean; accounts: Connection[]; sets: SocialSet[]; onChange: (a: Automation) => void; onSwitching: (on: boolean, said?: string) => void; onDeleted: () => void }) {
+  const canManage = manager && !a.managed;
   const state = useSwitch(a, onChange, (said) => onSwitching(false, said));
   const del = useAction();
   const [confirming, setConfirming] = useState(false);
@@ -332,6 +333,7 @@ function AutomationCard({ automation: a, canManage, accounts, sets, onChange, on
             )}
           </span>
           <Summary automation={a} accounts={accounts} sets={sets} />
+          {a.managed && <ManagedNote />}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <ActiveSwitch automation={a} canManage={canManage} state={{ ...state, toggle }} />
@@ -403,6 +405,19 @@ function AutomationCard({ automation: a, canManage, accounts, sets, onChange, on
   );
 }
 
+// The automation the AI page owns: switched and changed only there.
+function ManagedNote() {
+  return (
+    <p className="text-sm text-ink-soft">
+      AI comment replies.{" "}
+      <Link href="/ai" className="font-bold underline">
+        Change them on the AI page
+      </Link>
+      .
+    </p>
+  );
+}
+
 // One rule of the Comments page: its name (a link), its switch and what it did last.
 function RuleRow({ a, canManage, replace }: { a: Automation; canManage: boolean; replace: (a: Automation) => void }) {
   const state = useSwitch(a, replace);
@@ -413,7 +428,7 @@ function RuleRow({ a, canManage, replace }: { a: Automation; canManage: boolean;
         <Link href={`/automations/${address(a)}`} className="min-w-0 break-words text-sm font-bold hover:underline">
           {a.name}
         </Link>
-        <ActiveSwitch automation={a} canManage={canManage} state={state} />
+        <ActiveSwitch automation={a} canManage={canManage && !a.managed} state={state} />
       </div>
       <p className="text-xs text-ink-soft">
         {runs ? `${runs.sent} done, ${runs.skipped} skipped, ${runs.failed} failed. ` : ""}
@@ -695,7 +710,7 @@ export function AutomationDetail({ id }: { id: string }) {
   return (
     <div className="enter grid grid-cols-[minmax(0,1fr)] gap-10">
       <PausedNotice />
-      {editing && canManage && canEdit(a) ? (
+      {editing && canManage && !a.managed && canEdit(a) ? (
         <AutomationForm
           automation={a}
           accounts={accounts}
@@ -715,12 +730,15 @@ export function AutomationDetail({ id }: { id: string }) {
       ) : (
         <Overview
           automation={a}
-          canManage={canManage}
+          canManage={canManage && !a.managed}
           accounts={accounts}
           sets={sets}
           onChange={(x) => setA({ ...x, runs: a.runs })}
           actions={
-            canManage &&
+            a.managed ? (
+              <ManagedNote />
+            ) : (
+              canManage &&
             (confirming ? (
               <div className="flex flex-wrap items-center gap-2 rounded-xl bg-canvas p-3">
                 <p id="automation-delete-q" className="text-sm">
@@ -768,6 +786,7 @@ export function AutomationDetail({ id }: { id: string }) {
                 </button>
               </div>
             ))
+            )
           }
         >
           <Status problem={del.problem} done={del.done} overrides={automationMessages} />

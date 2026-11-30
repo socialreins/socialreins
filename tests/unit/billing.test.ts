@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { failure } from "@/lib/auth";
-import { getAiKey, getBilling, openPortal, setAiKey, startCheckout, stripeUrl } from "@/lib/billing";
+import { getBilling, openPortal, startCheckout, stripeUrl } from "@/lib/billing";
 
 const reply = (status: number, body?: unknown) =>
   vi.fn(async () => (body === undefined ? new Response(null, { status }) : Response.json(body, { status })));
@@ -18,22 +18,9 @@ describe("plan limit answers", () => {
 });
 
 describe("billing requests", () => {
-  it("reads the plan and the key's provider and last 4, and none as not_found", async () => {
+  it("reads the plan", async () => {
     vi.stubGlobal("fetch", reply(200, { enabled: false }));
     expect(await getBilling()).toEqual({ enabled: false });
-    vi.stubGlobal("fetch", reply(404, { error: "not_found" }));
-    expect(await getAiKey()).toBe("not_found");
-  });
-  it("sends the provider and key, and maps invalid_key and reauth_required", async () => {
-    const fetch = reply(422, { error: "invalid_key" });
-    vi.stubGlobal("fetch", fetch);
-    expect(await setAiKey("openai", "sk-x")).toBe("invalid_key");
-    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toMatch(/\/v1\/team\/ai-key$/);
-    expect(init.method).toBe("PUT");
-    expect(JSON.parse(init.body as string)).toEqual({ provider: "openai", key: "sk-x" });
-    vi.stubGlobal("fetch", reply(403, { error: "reauth_required" }));
-    expect(await setAiKey("openai", "sk-x")).toBe("reauth_required");
   });
 });
 

@@ -61,6 +61,7 @@ const nav: NavGroup[] = [
       { href: "/connections", label: "Accounts", icon: "accounts", set: true },
       { href: "/sets", label: "Sets", icon: "sets" },
       { href: "/team", label: "Team", icon: "team" },
+      { href: "/ai", label: "AI", icon: "sparkle" },
       { href: "/api-tokens", label: "API tokens", icon: "key" },
     ],
   },

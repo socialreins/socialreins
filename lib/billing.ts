@@ -22,17 +22,9 @@ export type Billing = {
   trial_available?: boolean;
 };
 export type Credits = { x: number; ai: number };
-export type Provider = "anthropic" | "openai";
-export type AiKey = { provider: Provider; last4: string; updated_at: string };
 
 export const getBilling = () => api<Billing>("/v1/team/billing");
 export const getCredits = () => api<Credits>("/v1/team/credits");
-// Owners and admins only. null means no key is set (an older brain answered 404 not_found); the key is never sent
-// back, only its last 4 characters.
-export const getAiKey = () => api<AiKey | null>("/v1/team/ai-key");
-// Needs a sign-in from the last 10 minutes, else brain answers reauth_required; a wrong shape is invalid_key.
-export const setAiKey = (provider: Provider, key: string) => api<AiKey>("/v1/team/ai-key", "PUT", { provider, key });
-export const removeAiKey = () => api("/v1/team/ai-key", "DELETE");
 
 export type PlanChoice = "scheduler" | "automation";
 export type Interval = "year" | "month";

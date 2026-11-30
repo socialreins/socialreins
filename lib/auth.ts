@@ -309,6 +309,18 @@ export const codes = [
   "email_mismatch",
   "owns_shared_team",
   "stripe_failed",
+  "invalid_base_url",
+  "invalid_model",
+  "invalid_source",
+  "invalid_tone",
+  "no_ai_key",
+  "ours_unavailable",
+  "ai_off",
+  "feature_off",
+  "ai_daily_cap",
+  "no_ai_credits",
+  "ai_failed",
+  "managed",
 ] as const;
 export type Failure = (typeof codes)[number] | "rate_limited" | "signed_out" | "timeout" | "error";
 export type Passkey = { id: string; name: string; created_at: string; last_used_at: string | null };
