@@ -310,6 +310,22 @@ test("every page fits a phone and every control is thumb-sized", async ({ page }
   }
 });
 
+test("the composer with an account on every network stays as wide as the phone", async ({ page }) => {
+  await brain(page);
+  // Nine networks give the version tabs and the count row more than fit: each scrolls inside itself. A tab's sr-only
+  // text is absolute, so a scroller that is not positioned lets it escape and widen the page (830 px on a real team).
+  const providers = ["bluesky", "threads", "linkedin", "facebook", "instagram", "youtube", "x", "tiktok", "pinterest"];
+  const many = providers.map((p, i) => account(`n${i}`, p, `Net${i}`));
+  await page.route("**/v1/connections", (r) => r.fulfill({ json: many }));
+  await page.route("**/v1/social-sets", (r) => r.fulfill({ json: [{ ...sets[0], account_ids: many.map((a) => a.id), account_count: many.length }, sets[1]] }));
+  await page.route("**/v1/connections/*/tiktok", (r) => r.fulfill({ json: { nickname: "Net7", username: "net7", privacy_level_options: ["PUBLIC_TO_EVERYONE"], comment_disabled: false, duet_disabled: false, stitch_disabled: false, max_video_post_duration_sec: 600, can_post: true, reason: null } }));
+  await page.goto("/posts/new");
+  await page.getByLabel("Post", { exact: true }).fill("Launch day for the new collection");
+  await expect(page.locator("#post-count li").nth(providers.length - 1)).toBeAttached();
+  const w = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+  expect(w.scroll, "the composer scrolls sideways at 390").toBe(w.client);
+});
+
 test("the phone menu opens without pushing the page sideways, and its controls are thumb-sized", async ({ page }) => {
   await brain(page);
   await page.goto("/home");

@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { getProviders, googleStartUrl, safeNext, signInWithPasskey, type Failure } from "@/lib/auth";
+import { getProviders, googleStartUrl, safeNext, signInWithPasskey, type Failure, type SignupMode } from "@/lib/auth";
 
 const rateLimited = "Too many attempts from this connection. Wait a minute, then try again.";
 const unreachable = "Sign-in couldn't be reached. Try again in a moment.";
@@ -75,13 +75,17 @@ export function LoginForm({
   const router = useRouter();
   const login = mode === "login";
   const [google, setGoogle] = useState(false);
+  const [signup, setSignup] = useState<SignupMode | null>(null);
   const [passkey, setPasskey] = useState<"idle" | "pending" | Failure | "cancelled">("idle");
   // Only known after hydration, so the server HTML never shows a button the browser can't use.
   const passkeys = useSyncExternalStore(noSubscribe, hasWebAuthn, () => false);
   const [tried, setTried] = useState(false);
 
   useEffect(() => {
-    getProviders().then((p) => setGoogle(p.google));
+    getProviders().then((p) => {
+      setGoogle(p.google);
+      setSignup(p.signup);
+    });
   }, []);
 
   async function onPasskey() {
@@ -99,6 +103,17 @@ export function LoginForm({
       {waitlisted && !tried && (
         <p role="status" className="waitlist-done">
           {waitlistedNote}
+        </p>
+      )}
+      {!login && !waitlisted && (signup === "closed" || signup === "domains") && (
+        // Invited and approved waitlist emails pass in every mode, so the form stays for them.
+        <p role="status" className="waitlist-done">
+          {signup === "closed" ? "Sign-up is closed for now." : "Sign-up is open only to some workplaces for now."} Invited, or approved from the
+          waitlist? Sign up below with that email. Everyone else,{" "}
+          <Link href="/#waitlist" className="font-bold underline decoration-signal decoration-2 underline-offset-4">
+            join the waitlist
+          </Link>{" "}
+          and we&apos;ll email you when it opens.
         </p>
       )}
       {linkError !== null && !tried && (
