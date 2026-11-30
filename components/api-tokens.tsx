@@ -75,7 +75,7 @@ function TokensPage() {
         <h2 id="tokens-heading" className="text-base font-semibold">
           Tokens
         </h2>
-        <Status problem={revoking ? null : main.problem} done={main.done} overrides={overrides} />
+        <Status problem={null} done={main.done} overrides={overrides} />
         {revoking && (
           <ConfirmDialog
             title="Revoke token"

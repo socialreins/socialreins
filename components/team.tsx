@@ -221,7 +221,7 @@ function Address({ team, prefix, onChanged }: { team: Team; prefix: string; onCh
         </button>
       </div>
       {changing && <AddressDialog team={team} prefix={prefix} busy={busy !== null} problem={problem} onSave={save} onClose={() => setChanging(false)} />}
-      <Status problem={changing ? null : problem} done={done} />
+      <Status problem={null} done={done} />
     </>
   );
 }
