@@ -101,26 +101,42 @@ test("the mobile menu shows the groups", async ({ page }) => {
   await expect(accountMenu(page)).toBeHidden();
 });
 
-test("the account menu opens on hover and holds the profile pages and sign out", async ({ page }) => {
+test("the account menu opens on a click or a key, never on hover, and holds the profile pages and sign out", async ({ page }) => {
   await brain(page);
   await page.goto("/posts");
   await expect(accountButton(page)).toContainText("Mira");
   await expect(accountMenu(page)).toBeHidden();
-  await accountButton(page).hover();
+  // Hover opens nothing: not this menu, the team switcher or the set picker.
+  for (const button of [accountButton(page), page.locator("header button[popovertarget=team-menu]"), page.locator("header button[popovertarget=set-menu]")]) {
+    await button.hover();
+    await page.waitForTimeout(300);
+    await expect(page.locator(":popover-open")).toHaveCount(0);
+  }
+  await accountButton(page).click();
   await expect(accountMenu(page)).toBeVisible();
   for (const name of ["Profile", "Sign-in and security", "Passkeys", "Sign out"]) await expect(accountMenu(page).getByRole(name === "Sign out" ? "button" : "link", { name, exact: true })).toBeVisible();
   await expect(accountMenu(page)).toContainText("me@example.com");
-  await page.mouse.move(800, 400);
-  await expect(accountMenu(page)).toBeHidden();
-  // A click pins it open; Escape closes it and returns focus.
-  await accountButton(page).click();
+  // It stays open when the pointer leaves; a click outside closes it.
   await expect(accountButton(page)).toHaveAttribute("aria-expanded", "true");
   await page.mouse.move(800, 400);
   await expect(accountMenu(page)).toBeVisible();
+  await page.mouse.click(800, 400);
+  await expect(accountMenu(page)).toBeHidden();
+  // A second click on the button closes it too.
+  await accountButton(page).click();
   await accountButton(page).click();
   await expect(accountMenu(page)).toBeHidden();
-  await accountButton(page).click();
+  // Enter and an arrow key open it; the arrow lands on the first item. Escape closes it and returns focus.
+  await accountButton(page).focus();
+  await page.keyboard.press("Enter");
   await expect(accountMenu(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(accountMenu(page)).toBeHidden();
+  await page.keyboard.press("ArrowUp");
+  await expect(accountMenu(page).getByRole("link", { name: "Profile", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(accountMenu(page)).toBeHidden();
+  await accountButton(page).click();
   await accountMenu(page).getByRole("link", { name: "Profile", exact: true }).focus();
   await page.keyboard.press("Escape");
   await expect(accountMenu(page)).toBeHidden();
@@ -307,20 +323,19 @@ test("the account shows the role in the current team under the name", async ({ p
   await brain(page);
   await page.goto("/posts");
   await expect(accountButton(page)).toContainText("Mira");
-  await expect(accountButton(page)).toContainText("Owner");
+  await expect(accountButton(page)).toContainText("Team owner");
 });
 
-test("the sidebar holds the team switcher with its plan, its menu ends with Upgrade, which opens /billing", async ({ page }) => {
+test("the top bar starts with the team switcher, its menu ends with Upgrade, which opens /billing", async ({ page }) => {
   await brain(page);
   await page.goto("/posts");
   const logo = page.locator("aside").getByRole("link", { name: "SocialReins" });
-  const acme = page.locator("aside button[popovertarget=team-menu]");
-  // Under the logo and above the nav: the team's name with the plan in small text under it. The top bar has no team.
+  const acme = page.locator("header button[popovertarget=team-menu]");
+  // In the top bar, left of the set and the page title. The sidebar has no team.
   await expect(acme).toContainText("Acme");
-  await expect(acme).toContainText("Free plan");
-  expect((await acme.boundingBox())!.y).toBeLessThan((await nav(page).boundingBox())!.y);
-  expect((await acme.boundingBox())!.y).toBeGreaterThan((await logo.boundingBox())!.y);
-  await expect(page.getByRole("banner")).not.toContainText("Acme");
+  await expect(acme).toHaveAccessibleName("Team: Acme");
+  expect((await acme.boundingBox())!.x).toBeLessThan((await page.getByRole("navigation", { name: "Breadcrumb" }).boundingBox())!.x);
+  await expect(page.locator("aside")).not.toContainText("Acme");
   await expect(page.locator("aside").getByRole("link", { name: "Upgrade" })).toBeHidden();
   await expect(logo.getByText("SocialReins")).toBeInViewport();
   await acme.click();
@@ -333,13 +348,12 @@ test("the sidebar holds the team switcher with its plan, its menu ends with Upgr
   await expect(page.getByRole("link", { name: "AI", exact: true })).toHaveAttribute("href", "/t/acme22/ai");
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Plans");
 
-  // The icon rail keeps only the logo mark and the team's avatar (the names stay for screen readers); the menu still opens.
+  // The icon rail keeps only the logo mark (the name stays for screen readers); the team menu opens from the keyboard.
   await page.getByRole("button", { name: "Collapse sidebar" }).click();
   await expect(logo).toBeVisible();
   expect((await logo.boundingBox())!.width).toBeLessThan(64);
-  expect((await acme.boundingBox())!.width).toBeLessThan(64);
-  await expect(acme).toHaveAccessibleName("Team: Acme");
-  await acme.click();
+  await acme.focus();
+  await page.keyboard.press("Enter");
   await expect(menu.getByRole("link", { name: "Manage team" })).toBeVisible();
   await expect(menu.getByRole("link", { name: "Upgrade" })).toHaveAttribute("href", "/t/acme22/billing");
 });
@@ -366,7 +380,7 @@ test("the set switcher shows only on the pages the set filters, with no visible 
   }
 });
 
-test("the top bar fits a phone, and the team switcher is in the menu", async ({ page }) => {
+test("the top bar fits a phone, team switcher included", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await brain(page);
   // A long set name is cut short on a phone, so the page title keeps room next to it.
@@ -382,17 +396,15 @@ test("the top bar fits a phone, and the team switcher is in the menu", async ({ 
     await expect(page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("heading", { level: 1 })).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), path).toBe(true);
   }
-  // The team switcher is the first thing in the phone menu.
-  await expect(page.locator("aside button[popovertarget=team-menu]")).toBeHidden();
-  await page.getByRole("button", { name: "Menu" }).click();
-  await page.locator("aside button[popovertarget=team-menu]").click();
+  // The team switcher is in the top bar on a phone too, not in the phone menu.
+  await expect(page.locator("aside button[popovertarget=team-menu]")).toHaveCount(0);
+  await page.locator("header button[popovertarget=team-menu]").click();
   await expect(page.locator("#team-menu").getByRole("link", { name: "Upgrade" })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  // Escape closes the team menu and leaves the phone menu open.
+  // Escape closes the team menu.
   await page.locator("#team-menu").getByRole("button", { name: "New team" }).click();
   await page.keyboard.press("Escape");
   await expect(page.locator("#team-menu")).toBeHidden();
-  await expect(nav(page).getByRole("link", { name: "Posts", exact: true })).toBeVisible();
 });
 
 test("a page one level down shows its parent as a crumb, and as a link on the page on a phone", async ({ page }) => {
@@ -460,7 +472,11 @@ test("the sidebar is lean, with the pages used less often behind More", { tag: "
   await brain(page);
   await page.goto("/t/acme22/posts");
   await expect(nav(page).getByRole("link", { name: "Settings" })).toBeVisible();
-  expect(await items(page)).toEqual(["Home", "Posts", "Calendar", "Lists", "Library", "Analytics", "Automations", "Comments", "Inbox", "Accounts", "Sets", "Team", "More", "Settings"]);
+  expect(await items(page)).toEqual(["Home", "Posts", "Calendar", "Lists", "Library", "Analytics", "Automations", "Comments", "Inbox", "Accounts", "Sets", "Team", "Settings", "More"]);
+  // More is the last thing in the nav, and closing Workspace does not hide it.
+  await group(page, "Workspace").click();
+  await expect(more(page)).toBeVisible();
+  await group(page, "Workspace").click();
   await expect(moreMenu(page)).toBeHidden();
   await more(page).click();
   await expect(moreMenu(page).getByRole("link")).toHaveText(["Tasks", "Testimonials", "Contacts", "Broadcasts", "Newsletters"]);
@@ -470,9 +486,10 @@ test("the sidebar is lean, with the pages used less often behind More", { tag: "
   await moreMenu(page).getByRole("link", { name: "Tasks" }).click();
   await expect(page).toHaveURL("/t/acme22/tasks");
   await expect(moreMenu(page)).toBeHidden();
-  // More is marked while one of its pages is open, and its group stays open.
+  // More is marked while one of its pages is open, and is still last on the icon rail.
   await expect(more(page)).toHaveAttribute("data-current", "true");
-  await expect(group(page, "Workspace")).toHaveAttribute("aria-disabled", "true");
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await expect(nav(page).locator(":is(a, button).app-nav-link:visible").last()).toHaveText("More");
 });
 
 test("a member's More has no Newsletters", async ({ page }) => {
@@ -507,6 +524,7 @@ test("the lean sidebar and More fit a phone at 390 wide", async ({ page }) => {
   await brain(page);
   await page.goto("/t/acme22/calendar/slots");
   await page.getByRole("button", { name: "Menu" }).click();
+  await expect(nav(page).locator(":is(a, button).app-nav-link:visible").last()).toHaveText("More");
   await more(page).click();
   const contacts = moreMenu(page).getByRole("link", { name: "Contacts" });
   await expect(contacts).toBeInViewport({ ratio: 1 });

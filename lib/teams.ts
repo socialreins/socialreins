@@ -106,3 +106,8 @@ export const mayChange = (mine: Role, theirs: Role) => mine === "owner" || (mine
 // The roles `mine` may hand out.
 export const grantable = (mine: Role): Role[] =>
   mine === "owner" ? ["owner", "admin", "member"] : mine === "admin" ? ["admin", "member"] : [];
+
+// The signed-in user's role as the shell shows it under their name: prefixed, so it reads as their role in the
+// current team and not on the whole site. A value this build does not know reads as a member.
+const teamRoles: Record<string, string> = { owner: "Team owner", admin: "Team admin", member: "Team member" };
+export const teamRole = (role: string) => (Object.hasOwn(teamRoles, role) ? teamRoles[role]! : "Team member");

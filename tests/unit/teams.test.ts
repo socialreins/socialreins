@@ -124,3 +124,11 @@ describe("role rules", () => {
     expect(["owner", "admin", "member"].map((r) => `${roleArticle(r as "owner")} ${r}`)).toEqual(["an owner", "an admin", "a member"]);
   });
 });
+
+describe("teamRole", () => {
+  it("prefixes every role with Team, and reads an unknown value as a member", async () => {
+    const { teamRole } = await import("@/lib/teams");
+    expect(["owner", "admin", "member"].map(teamRole)).toEqual(["Team owner", "Team admin", "Team member"]);
+    expect(["viewer", "", "toString"].map(teamRole)).toEqual(["Team member", "Team member", "Team member"]);
+  });
+});
