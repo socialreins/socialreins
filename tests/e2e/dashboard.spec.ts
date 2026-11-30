@@ -227,7 +227,7 @@ test("today and tomorrow are a timeline, a post on several networks is one row, 
   await expect(launch).toContainText("X:");
   await expect(next).not.toContainText("Far away");
   await expect(next).toContainText("Next queue slot:");
-  await expect(next.getByRole("link", { name: "Thu, Nov 12, 9:00 AM" })).toHaveAttribute("href", "/t/acme22/queue");
+  await expect(next.getByRole("link", { name: "Thu, Nov 12, 9:00 AM" })).toHaveAttribute("href", "/t/acme22/calendar/slots");
 });
 
 test("home has no sideways scroll on a phone", async ({ page }) => {

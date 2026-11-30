@@ -4,7 +4,22 @@
 
 // First path segments of the pages that belong to a team. Profile, security, /admin and the
 // sign-in pages are about the person, so they stay outside /t/.
-export const TEAM_PAGES = ["home", "posts", "calendar", "queue", "lists", "library", "feeds", "analytics", "inbox", "comments", "tasks", "testimonials", "contacts", "broadcasts", "newsletters", "automations", "connections", "sets", "team", "api-tokens", "billing"];
+// The moved ones (MOVED below) stay listed, so their old addresses still count as team pages.
+export const TEAM_PAGES = ["home", "posts", "calendar", "queue", "lists", "library", "feeds", "analytics", "inbox", "comments", "tasks", "testimonials", "contacts", "broadcasts", "newsletters", "automations", "connections", "sets", "team", "settings", "api-tokens", "billing"];
+
+// Pages that folded into another when the sidebar got lean: old first segment to its new place.
+// The rest of the address (/broadcasts/12) and the query follow, so old links and mails still land.
+export const MOVED: Record<string, string> = {
+  queue: "/calendar/slots",
+  feeds: "/library/feeds",
+  "api-tokens": "/settings",
+};
+
+// "/queue/x" gives "/calendar/slots/x"; a page that did not move gives null.
+export function movedPage(page: string): string | null {
+  const m = /^\/([^/]+)(\/.*)?$/.exec(page);
+  return m && Object.hasOwn(MOVED, m[1]) ? MOVED[m[1]] + (m[2] ?? "") : null;
+}
 
 // Stands for "my current team" where the code is not known (old addresses, links in emails,
 // after sign-in). The app shell swaps it for the real code.
@@ -39,8 +54,13 @@ export function legacyRedirect(pathname: string): { to: string; permanent: boole
   if (old) return { to: `/${old[1]}${old[2] ?? ""}`, permanent: true };
   const bare = /^\/t\/([^/]+)$/.exec(pathname);
   if (bare) return { to: `/t/${bare[1]}/home`, permanent: false };
+  const [team, page] = splitTeamPath(pathname);
+  if (team) {
+    const moved = movedPage(page);
+    return moved ? { to: `/t/${team}${moved}`, permanent: false } : null;
+  }
   if (TEAM_PAGES.some((p) => pathname === `/${p}` || pathname.startsWith(`/${p}/`))) {
-    return { to: `/t/${MY_TEAM}${pathname}`, permanent: false };
+    return { to: `/t/${MY_TEAM}${movedPage(pathname) ?? pathname}`, permanent: false };
   }
   return null;
 }

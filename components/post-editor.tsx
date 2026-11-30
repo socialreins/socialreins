@@ -1720,7 +1720,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
                     {queueEmpty ? (
                       <>
                         No queue times for this set.{" "}
-                        <Link href="/queue" className="font-bold underline">
+                        <Link href="/calendar/slots" className="font-bold underline">
                           Set up the queue
                         </Link>
                       </>

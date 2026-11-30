@@ -37,3 +37,42 @@ test("pages and redirects carry a Permissions-Policy that turns off the camera, 
   expect(redirect.headers()["referrer-policy"]).toBe("strict-origin-when-cross-origin");
   expect(redirect.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
 });
+
+// The pages that folded into another when the sidebar got lean: old links, bookmarks and mails still land.
+test("a page that folded into another redirects to its new place, keeping the rest and the query", async ({ request }) => {
+  for (const [from, to] of [
+    ["/queue?set=s1", "/t/_/calendar/slots?set=s1"],
+    ["/feeds", "/t/_/library/feeds"],
+    ["/api-tokens?from=mail", "/t/_/settings?from=mail"],
+    ["/t/acme22/queue?x=1", "/t/acme22/calendar/slots?x=1"],
+    ["/t/acme22/feeds", "/t/acme22/library/feeds"],
+    ["/t/acme22/api-tokens", "/t/acme22/settings"],
+  ]) {
+    const res = await request.get(from, { maxRedirects: 0 });
+    expect(res.status(), from).toBe(307);
+    const url = where(res);
+    expect(url.origin, from).toBe("http://localhost:3000");
+    expect(url.pathname + url.search, from).toBe(to);
+  }
+});
+
+// The pages behind More kept their addresses: the old short ones still reach the team's, query and all,
+// so task reminder mails (/t/<code>/tasks) and the rest land as before.
+test("the pages behind More keep their addresses and their old short ones", async ({ request }) => {
+  for (const [from, to] of [
+    ["/tasks?status=open&assignee=me", "/t/_/tasks?status=open&assignee=me"],
+    ["/testimonials", "/t/_/testimonials"],
+    ["/contacts?tag=vip&contact=k1", "/t/_/contacts?tag=vip&contact=k1"],
+    ["/broadcasts/b-draft?edit=1", "/t/_/broadcasts/b-draft?edit=1"],
+    ["/newsletters/new", "/t/_/newsletters/new"],
+  ]) {
+    const res = await request.get(from, { maxRedirects: 0 });
+    expect(res.status(), from).toBe(307);
+    const url = where(res);
+    expect(url.pathname + url.search, from).toBe(to);
+  }
+  for (const kept of ["/t/acme22/tasks", "/t/acme22/testimonials", "/t/acme22/contacts", "/t/acme22/broadcasts", "/t/acme22/newsletters"]) {
+    const res = await request.get(kept, { maxRedirects: 0 });
+    expect(res.status(), kept).toBe(200);
+  }
+});

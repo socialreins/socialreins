@@ -260,7 +260,7 @@ function Use({ mode }: { mode: Mode }) {
       <h2 id="queue">Set up the queue</h2>
       <p>A queue is a set&apos;s weekly posting times. A queued post takes the next free one, so you never pick a time by hand.</p>
       <ol>
-        <li>Open Queue. It shows the queue of the set picked in the top bar.</li>
+        <li>Open Calendar and its Time slots tab. It shows the queue of the set picked in the top bar.</li>
         <li>Pick the time zone.</li>
         <li>Under Add time, choose a time and tick its days. Weekdays and Every day tick them for you.</li>
         <li>Choose Save queue. Next free slots then lists the times the coming posts will take.</li>
@@ -298,7 +298,7 @@ function Use({ mode }: { mode: Mode }) {
 
       <h2 id="feeds">Post from an RSS or Atom feed</h2>
       <ol>
-        <li>Open Feeds and choose Add feed.</li>
+        <li>Open Library and its Feeds tab, and choose Add feed.</li>
         <li>Paste the feed&apos;s link, and pick the set and its networks. TikTok, YouTube and Pinterest are not offered, and an item needs an image to go to Instagram.</li>
         <li>Choose what a new item becomes: Save a draft, Add to the queue or Post right away.</li>
         <li>
@@ -347,9 +347,9 @@ function Use({ mode }: { mode: Mode }) {
 
       <h2 id="broadcasts">Send a broadcast</h2>
       <ol>
-        <li>Tag the contacts you want to reach, on Contacts or with an automation.</li>
+        <li>Tag the contacts you want to reach, on Contacts (under More in the sidebar) or with an automation.</li>
         <li>
-          Open Broadcasts and choose New broadcast. Give it a name, pick the tag and, if you want, one network, and write the message. <C>{"{name}"}</C> becomes each person&apos;s name.
+          Open More, then Broadcasts, and choose New broadcast. Give it a name, pick the tag and, if you want, one network, and write the message. <C>{"{name}"}</C> becomes each person&apos;s name.
         </li>
         <li>Choose Save draft. Nothing is sent: the review shows how many people will get it, who will not and why.</li>
         <li>Choose Send, then confirm the number once more. Only owners and admins write, review and send a broadcast and see who got it. Members can see the list of broadcasts.</li>
@@ -365,7 +365,7 @@ function Use({ mode }: { mode: Mode }) {
       <p>A newsletter is one email to the people who signed up on your public post pages. Owners and admins write and send it.</p>
       <ol>
         <li>Open Team and, under Sharing, switch on Public pages and tick &quot;Public pages offer a newsletter sign-up&quot;. People who sign up confirm their email through a link.</li>
-        <li>Open Newsletters and fill in Sender details: the sender&apos;s name and postal address, which end every email, and if you like a link to your logo, shown at the top instead of the name.</li>
+        <li>Open More, then Newsletters, and fill in Sender details: the sender&apos;s name and postal address, which end every email, and if you like a link to your logo, shown at the top instead of the name.</li>
         <li>Choose New newsletter, write the subject and the body, and choose Save draft. The preview shows the email as it will arrive.</li>
         <li>Send a test to your own email. A newsletter cannot be sent before a test of the saved text.</li>
         <li>Review who it goes to, choose Send, then confirm the number once more.</li>
@@ -686,7 +686,7 @@ function Ai({ mode }: { mode: Mode }) {
       </p>
       <h2>1. Create an API token</h2>
       <p>
-        In the app at <C>{web}</C>, open API tokens and create one. Choose the whole team or a single set, and tick Read only if the assistant should only look. The token is shown once, so copy it then. Creating a token needs a sign-in from the last 10 minutes.
+        In the app at <C>{web}</C>, open Settings and create an API token. Choose the whole team or a single set, and tick Read only if the assistant should only look. The token is shown once, so copy it then. Creating a token needs a sign-in from the last 10 minutes.
       </p>
       <h2>2. Add the server to your assistant</h2>
       <p>
