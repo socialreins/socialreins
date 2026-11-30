@@ -143,7 +143,7 @@ export function CommandPalette({ pages, admin }: { pages: NavItem[]; admin: bool
               onClick={() => go(c)}
             >
               <span className="min-w-0 truncate">{c.label}</span>
-              <span className="shrink-0 text-xs text-[var(--faint)]">{c.group}</span>
+              <span aria-hidden="true" className="shrink-0 text-xs text-[var(--faint)]">{c.group}</span>
             </li>
           ))}
         </ul>
