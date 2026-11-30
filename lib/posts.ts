@@ -26,6 +26,8 @@ export type Target = {
   cover_error?: string | null;
   // Why a network did not get the images' alt text; the post went out without it.
   alt_error?: string | null;
+  // When the network kept the published post more private than the post asked (YouTube private, TikTok only me).
+  visibility_note?: string | null;
   // Sent again once by brain, about 5 minutes after an error that posted nothing.
   retried?: boolean;
   // When that retry runs; set only while the target waits for it, null once it has run.

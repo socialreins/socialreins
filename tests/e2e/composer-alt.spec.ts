@@ -201,3 +201,19 @@ test("a network that refused the alt text is said on the published post", async 
   await page.goto("/posts/p1");
   await expect(page.locator("[data-alt-error]")).toContainText("Alt text of image 1 was not added");
 });
+
+test("a network that kept the post more private than asked is said on the published post", async ({ page }) => {
+  await brain(page);
+  const note = "TikTok kept it visible to only you: it allows other visibility once it has reviewed SocialReins.";
+  await page.route("**/v1/posts/p1", (route) =>
+    route.fulfill({
+      json: post("p1", {
+        status: "published",
+        published_at: "2026-11-03T08:00:00Z",
+        targets: [{ id: "tg1", social_account_id: "c1", status: "published", remote_id: "r1", remote_url: null, error: null, published_at: "2026-11-03T08:00:00Z", parts: [], visibility_note: note }],
+      }),
+    }),
+  );
+  await page.goto("/posts/p1");
+  await expect(page.locator("[data-visibility-note]")).toHaveText(`Visibility: ${note}`);
+});
