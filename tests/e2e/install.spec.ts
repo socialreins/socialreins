@@ -8,9 +8,9 @@ const signedIn = async (page: import("@playwright/test").Page) => {
   await page.route("**/v1/teams", (route) => route.fulfill({ json: [team] }));
   await page.route(/\/v1\/(posts|social-sets|lists|connections)(\?.*)?$/, (route) => route.fulfill({ json: [] }));
 };
-const offer = (page: import("@playwright/test").Page) => page.locator("aside").getByRole("region", { name: "Install app" });
+const offer = (page: import("@playwright/test").Page) => page.locator("aside").getByRole("button", { name: "Install app" });
 
-test("Install app always opens the steps for this browser first, with the others below, and stays open until closed", { tag: "@cross-browser" }, async ({ page, browserName }) => {
+test("Install app always opens the steps for this system and browser, marked Your device, and any other can be picked", { tag: "@cross-browser" }, async ({ page, browserName }) => {
   await signedIn(page);
   await page.goto("/posts");
   // Not in the account menu.
@@ -18,36 +18,78 @@ test("Install app always opens the steps for this browser first, with the others
   await expect(page.locator(".account-menu").getByRole("button", { name: "Install app" })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
-  await offer(page).getByRole("button", { name: "Install app" }).click();
+  await offer(page).click();
   const dialog = page.getByRole("dialog", { name: "Install SocialReins" });
   await expect(dialog).toBeVisible();
-  const first = dialog.getByRole("region").first();
-  if (browserName === "webkit") {
-    // Playwright's WebKit says it is Safari on a Mac.
-    await expect(first).toHaveAccessibleName("In Safari on a Mac");
-    await expect(first).toContainText("File, then Add to Dock");
-  } else if (browserName === "firefox") {
-    await expect(first).toContainText("Firefox cannot install web apps");
-  } else {
-    await expect(first).toHaveAccessibleName("In Chrome");
-    await expect(first).toContainText("install icon at the right end of the address bar");
-  }
-  await expect(dialog.getByRole("button", { name: "Install now" })).toHaveCount(0);
   await expect(dialog).toContainText("opens in its own window");
-  // Every other browser is there too, under Other browsers.
-  await dialog.getByText("Other browsers").click();
-  for (const name of ["iPhone and iPad", "Edge", "Chrome on Android", "Samsung Internet", "Firefox"]) {
-    if (!(browserName === "firefox" && name === "Firefox")) await expect(dialog.getByRole("region", { name })).toBeVisible();
-  }
+  const guide = dialog.getByRole("region");
+  const systems = dialog.getByRole("group", { name: "System" });
+  const browsers = dialog.getByRole("group", { name: "Browser" });
+  // The steps are for this device: its browser is known in every engine, its system is whatever runs the test.
+  await expect(guide).toContainText("Your device");
+  await expect(systems.getByRole("radio", { name: /your device/ })).toBeChecked();
+  await expect(browsers.getByRole("radio", { name: /your browser/ })).toBeChecked();
+  await expect(browsers.getByRole("radio", { name: /your browser/ })).toHaveAccessibleName(new RegExp(browserName === "webkit" ? "Safari" : browserName === "firefox" ? "Firefox" : "Chrome"));
+  await expect(dialog.getByRole("button", { name: "Install now" })).toHaveCount(0);
+
+  // Any other system and browser: the picker offers only the browsers that system has.
+  await systems.getByRole("radio", { name: /^Mac/ }).check();
+  await expect(browsers.locator("label")).toHaveText(["Safari", "Chrome", "Edge", "Brave or other", "Firefox"].map((n) => new RegExp(`^${n}`)));
+  await browsers.getByRole("radio", { name: /^Safari/ }).check();
+  await expect(guide).toHaveAccessibleName("Safari on a Mac");
+  await expect(guide.getByRole("listitem")).toHaveCount(2);
+  await expect(guide).toContainText("In the menu bar, choose File, then Add to Dock");
+  await browsers.getByRole("radio", { name: /^Firefox/ }).check();
+  await expect(guide).toContainText("Firefox cannot install web apps on a Mac");
+  await expect(guide.getByRole("listitem")).toHaveCount(0);
+
+  await systems.getByRole("radio", { name: /^iPhone or iPad/ }).check();
+  // Firefox is on an iPhone too, so the browser stays picked.
+  await expect(guide).toHaveAccessibleName("Firefox on an iPhone or iPad");
+  await expect(guide).toContainText("Add to Home Screen");
+  await browsers.getByRole("radio", { name: /^Safari/ }).check();
+  await expect(guide).toContainText("Open as Web App");
+
+  // The pickers work from the keyboard: an arrow moves to the next system, and a browser Android has is picked.
+  await systems.getByRole("radio", { name: /^iPhone or iPad/ }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(systems.getByRole("radio", { name: /^Android/ })).toBeChecked();
+  await expect(guide).toHaveAccessibleName("Chrome on Android");
+  await expect(guide).toContainText("Install and create shortcut");
+  await expect(browsers.getByRole("radio", { name: /^Samsung Internet/ })).toBeVisible();
+  await systems.getByRole("radio", { name: /^Windows/ }).check();
+  await browsers.getByRole("radio", { name: /^Edge/ }).check();
+  await expect(guide).toContainText("App available");
+  await systems.getByRole("radio", { name: /^Linux or ChromeOS/ }).check();
+  await browsers.getByRole("radio", { name: /^Chrome/ }).check();
+  await expect(guide).toContainText("Install page as app");
+
+  // Back to this device in one step.
+  await dialog.getByRole("button", { name: "Back to your device" }).click();
+  await expect(guide).toContainText("Your device");
+  await expect(dialog.getByRole("button", { name: "Back to your device" })).toHaveCount(0);
+
   // A click on the page behind does not close it; Done does, and the focus goes back.
   await page.mouse.click(5, 5);
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(dialog).toBeHidden();
-  await expect(offer(page).getByRole("button", { name: "Install app" })).toBeFocused();
+  await expect(offer(page)).toBeFocused();
 });
 
-test("when Chrome offers its prompt, the dialog runs it with Install now", async ({ page }) => {
+test("the dialog fits a 360px phone without scrolling sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await signedIn(page);
+  await page.goto("/profile");
+  await page.getByRole("main").getByRole("button", { name: "Install app" }).click();
+  const dialog = page.getByRole("dialog", { name: "Install SocialReins" });
+  for (const system of ["Android", "Windows", "iPhone or iPad"]) {
+    await dialog.getByRole("group", { name: "System" }).getByRole("radio", { name: new RegExp(`^${system}`) }).check();
+    expect(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth && d.getBoundingClientRect().right <= innerWidth), system).toBe(true);
+  }
+});
+
+test("when Chrome offers its prompt, Install now is on this device's steps only and runs it", async ({ page }) => {
   await signedIn(page);
   await page.goto("/posts");
   await page.evaluate(() => {
@@ -55,27 +97,45 @@ test("when Chrome offers its prompt, the dialog runs it with Install now", async
     Object.assign(e, { prompt: async () => ((window as unknown as { prompted: boolean }).prompted = true) });
     dispatchEvent(e);
   });
-  await offer(page).getByRole("button", { name: "Install app" }).click();
+  await offer(page).click();
   const dialog = page.getByRole("dialog", { name: "Install SocialReins" });
-  await expect(dialog.getByRole("region").first()).toHaveAccessibleName("Or by hand in Chrome");
-  await dialog.getByRole("button", { name: "Install now" }).click();
+  const install = dialog.getByRole("button", { name: "Install now" });
+  await expect(install).toBeVisible();
+  await expect(dialog.getByRole("region")).toContainText("Or by hand");
+  // Another device's steps cannot use this browser's prompt.
+  await dialog.getByRole("group", { name: "System" }).getByRole("radio", { name: /^iPhone or iPad/ }).check();
+  await expect(install).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Back to your device" }).click();
+  await install.click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { prompted?: boolean }).prompted)).toBe(true);
   await expect(dialog).toBeHidden();
 });
 
-test("Not now hides the sidebar offer on this device; Profile keeps it", { tag: "@cross-browser" }, async ({ page }) => {
+test("the sidebar offer is one small button, the icon alone on the collapsed rail; Profile has it too", { tag: "@cross-browser" }, async ({ page }) => {
   await signedIn(page);
   await page.goto("/posts");
-  await offer(page).getByRole("button", { name: "Not now" }).click();
-  await expect(offer(page)).toHaveCount(0);
-  await page.reload();
-  await expect(page.locator("aside button[data-account]:visible")).toBeVisible();
-  await expect(offer(page)).toHaveCount(0);
+  // One button: no card, no extra words, nothing to dismiss.
+  await expect(offer(page)).toHaveText("Install app");
+  await expect(page.locator("aside")).not.toContainText("with its own window");
+  await expect(page.locator("aside").getByRole("button", { name: "Not now" })).toHaveCount(0);
+  expect((await offer(page).boundingBox())!.height).toBeLessThanOrEqual(44);
+  // Collapsed: the icon with its name as a tip, and it still opens the dialog.
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await expect(offer(page)).toHaveAttribute("data-tip", "Install app");
+  expect((await offer(page).boundingBox())!.width).toBeLessThanOrEqual(48);
+  await offer(page).click();
+  const dialog = page.getByRole("dialog", { name: "Install SocialReins" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(offer(page)).toBeFocused();
+
+  // The team address has settled, so the next navigation is not cut short.
+  await page.waitForURL(/\/t\/acme22\/posts/);
   await page.goto("/profile");
   const install = page.getByRole("main").getByRole("region", { name: "Install app" }).getByRole("button", { name: "Install app" });
   await install.click();
-  const dialog = page.getByRole("dialog", { name: "Install SocialReins" });
-  await expect(dialog.getByText("Other browsers")).toBeVisible();
+  await expect(dialog.getByRole("group", { name: "Browser" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(install).toBeFocused();
