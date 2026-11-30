@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/seo";
 
 // Makes the app installable (Chrome, Edge, Safari "Add to Dock", Android and iOS home screens). public/sw.js gives it an offline page.
 // The icons are the brand mark (brand/logo-square.svg); the maskable one keeps the mark inside the central safe circle.
@@ -15,6 +16,8 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: "#faf8f6",
     theme_color: "#121212",
     categories: ["business", "productivity", "social"],
+    // Lets a normal tab ask getInstalledRelatedApps whether this app is installed, so it can stop offering Install.
+    related_applications: [{ platform: "webapp", url: `${SITE_URL}/manifest.webmanifest` }],
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },

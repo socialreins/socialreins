@@ -379,7 +379,7 @@ function Use({ mode }: { mode: Mode }) {
 
       <h2 id="install-app">Install the app</h2>
       <p>
-        SocialReins installs like an app. In Chrome or Edge, choose Install app in the small offer above your name at the foot of the sidebar, or on your Profile page; it shows when the browser offers it (the site must be on https). In Safari on a Mac, choose File, then Add to Dock. On an iPhone or iPad, tap Share, then Add to Home Screen. On Android, use Install app in the Chrome menu. The app opens in its own window. It does not work offline: without a connection you see a short notice.
+        SocialReins installs like an app. Choose Install app in the small offer above your name at the foot of the sidebar, or on your Profile page: it shows the steps for your browser first and every other browser below, with Install now when Chrome or Edge can install it in one click. The offer is gone inside the installed app. The app opens in its own window. It does not work offline: without a connection you see a short notice.
       </p>
 
       <h2 id="team-address">Give your team its own address</h2>
