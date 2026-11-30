@@ -38,7 +38,7 @@ test("an owner switches public pages on for the team", async ({ page }) => {
     sent = route.request().postDataJSON();
     return route.fulfill({ json: { ...team, public_pages: true } });
   });
-  await page.goto("/t/acme22/team");
+  await page.goto("/t/acme22/team/public-pages");
   const box = page.getByRole("checkbox", { name: "Posts can have a public page" });
   await expect(box).not.toBeChecked();
   // The box follows the saved setting, so it ticks once brain answers.

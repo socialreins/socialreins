@@ -96,7 +96,13 @@ test("a refused delete says why and keeps the dialog open", async ({ page }) => 
 
   state.remove = { status: 403, json: { error: "reauth_required" } };
   await confirm.click();
-  await expect(dialog.getByRole("alert")).toContainText("a passkey");
+  // brain wants a fresh sign-in: the Confirm it's you dialog asks, and closing it changes nothing.
+  const confirmYou = page.getByRole("dialog", { name: "Confirm it's you" });
+  await expect(confirmYou.getByRole("button", { name: "Use passkey" })).toBeVisible();
+  await expect(confirmYou.getByRole("button", { name: "Email me a link" })).toBeVisible();
+  await confirmYou.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirmYou).toHaveCount(0);
+  await expect(dialog.getByRole("alert")).toContainText("You did not confirm it is you");
   await expect(dialog.getByRole("listitem").filter({ hasText: "Acme Co" })).toHaveCount(0);
 
   state.remove = { status: 502, json: { error: "stripe_failed" } };

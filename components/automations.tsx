@@ -581,8 +581,8 @@ function PausedNotice() {
     <p className="card border-signal-deep p-4 text-sm">
       <strong>All automations are paused.</strong> Nothing is sent, whatever each switch says.{" "}
       {manages(user.current_team.role) && (
-        <Link href="/team" className="underline">
-          Switch it off on the Team page
+        <Link href="/team/automations" className="underline">
+          Switch it off in Team, Pause automations
         </Link>
       )}
     </p>

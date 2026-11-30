@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { flushSync } from "react-dom";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { MY_TEAM, teamPath, teamSegment } from "@/lib/team-path";
 import { getProviders, type Failure, type Role, type Team, type User } from "@/lib/auth";
@@ -35,12 +34,13 @@ import { reachable, subscribersCsv } from "@/lib/newsletter";
 import { TeamLink as Link } from "@/components/team-link";
 import { SlugField, slugOk, useSlugCheck } from "@/components/slug-field";
 import { isFailure, linkButton, problemText, roleName, Status, useAction } from "@/components/team-ui";
-import { cappedLine, LoadFailed, SkeletonRows } from "@/components/ui";
+import { cappedLine, Icon, LoadFailed, SkeletonRows } from "@/components/ui";
+import { closeDialog, ConfirmDialog, Dialog } from "@/components/dialog";
+import { managersOnly, TabIntro } from "@/components/team-tabs";
 
 const date = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
 
 const row = "flex flex-wrap items-center gap-x-4 gap-y-2 py-3";
-const confirmRow = "flex basis-full flex-wrap items-center gap-2";
 
 // One card per area: a title, one short line of help, then its controls.
 function Card({ id, title, help, danger, children }: { id: string; title: string; help: ReactNode; danger?: boolean; children: ReactNode }) {
@@ -63,35 +63,80 @@ const Initial = ({ text }: { text: string }) => (
   </span>
 );
 
-export function TeamSettings() {
-  return <TeamPage user={useSession().user} />;
-}
-
-function TeamPage({ user }: { user: User }) {
-  const { setTeam } = useSession();
+// One export per Team tab (components/team-tabs.tsx): each holds one topic.
+export function TeamGeneral() {
+  const { user, setTeam } = useSession();
   const team = user.current_team;
-  // brain drops the invitations a member sent once they are removed or can no longer invite.
-  const [version, setVersion] = useState(0);
-  const mine = team.role;
   return (
     <>
-      <p className="text-ink-soft">
-        You are {roleArticle(mine)} {roleName[mine].toLowerCase()} of <strong className="text-ink">{team.name}</strong>.
-      </p>
+      <TabIntro>
+        You are {roleArticle(team.role)} {roleName[team.role].toLowerCase()} of <strong className="text-ink">{team.name}</strong>.
+      </TabIntro>
       <Rename team={team} onRenamed={setTeam} />
-      <Members me={user} mine={mine} onChanged={() => setVersion((v) => v + 1)} />
-      {manages(mine) && <Invitations version={version} />}
-      {manages(mine) && (
-        <Card id="sharing-heading" title="Sharing" help="Public pages for posts, and a newsletter sign-up on them.">
-          <PublicPages team={team} onChanged={setTeam} />
-          {team.public_pages && <Newsletter team={team} onChanged={setTeam} />}
-        </Card>
-      )}
-      {manages(mine) && <Approvals team={team} onChanged={setTeam} />}
-      {manages(mine) && <PauseAutomations team={team} onChanged={setTeam} />}
-      {mine === "owner" && <DeleteTeam team={team} />}
     </>
   );
+}
+
+export function TeamMembers() {
+  const { user } = useSession();
+  const mine = user.current_team.role;
+  // brain drops the invitations a member sent once they are removed or can no longer invite.
+  const [version, setVersion] = useState(0);
+  const [inviting, setInviting] = useState(false);
+  return (
+    <>
+      <TabIntro
+        action={
+          manages(mine) && (
+            <button type="button" className="btn btn-primary" onClick={() => setInviting(true)}>
+              <Icon name="plus" className="size-4" />
+              Add member
+            </button>
+          )
+        }
+      >
+        {manages(mine) ? "Everyone in the team. Add someone, change a role or remove someone." : "Everyone in the team."}
+      </TabIntro>
+      <Members me={user} mine={mine} onChanged={() => setVersion((v) => v + 1)} />
+      {manages(mine) && <Invitations version={version} inviting={inviting} onClose={() => setInviting(false)} />}
+    </>
+  );
+}
+
+// A tab only owners and admins change: its intro and cards, or a line saying who can.
+function ManagedTab({ intro, children }: { intro: string; children: (team: Team, onChanged: (t: Team) => void) => ReactNode }) {
+  const { user, setTeam } = useSession();
+  if (!manages(user.current_team.role)) return managersOnly;
+  return (
+    <>
+      <TabIntro>{intro}</TabIntro>
+      {children(user.current_team, setTeam)}
+    </>
+  );
+}
+
+export const TeamApprovals = () => (
+  <ManagedTab intro="Have an owner or admin look at members' posts before they are published.">{(team, set) => <Approvals team={team} onChanged={set} />}</ManagedTab>
+);
+
+export const TeamPublicPages = () => (
+  <ManagedTab intro="Public pages for posts, and a newsletter sign-up on them.">
+    {(team, set) => (
+      <>
+        <PublicPages team={team} onChanged={set} />
+        {team.public_pages && <Newsletter team={team} onChanged={set} />}
+      </>
+    )}
+  </ManagedTab>
+);
+
+export const TeamPauseAutomations = () => (
+  <ManagedTab intro="Stop every automation of this team at once.">{(team, set) => <PauseAutomations team={team} onChanged={set} />}</ManagedTab>
+);
+
+export function TeamDanger() {
+  const team = useSession().user.current_team;
+  return team.role === "owner" ? <DeleteTeam team={team} /> : <p className="text-ink-soft">Only a team owner can delete the team.</p>;
 }
 
 function Rename({ team, onRenamed }: { team: Team; onRenamed: (t: Team) => void }) {
@@ -102,14 +147,14 @@ function Rename({ team, onRenamed }: { team: Team; onRenamed: (t: Team) => void 
   // Members read the address; owners and admins change the name; only owners change the address.
   if (!manages(team.role))
     return (
-      <Card id="rename-heading" title="General" help="The team's address, the start of every link to it.">
+      <Card id="rename-heading" title="Name and address" help="The team's address, the start of every link to it.">
         <p>
           <span className="label">Team address</span> <code>{address + teamSegment(team)}</code>
         </p>
       </Card>
     );
   return (
-    <Card id="rename-heading" title="General" help={team.role === "owner" ? "The name everyone in the team sees, and the team's address." : "The name everyone in the team sees. Only an owner changes the address."}>
+    <Card id="rename-heading" title="Name and address" help={team.role === "owner" ? "The name everyone in the team sees, and the team's address." : "The name everyone in the team sees. Only an owner changes the address."}>
       <form
         className="grid gap-1.5"
         onSubmit={(e) => {
@@ -150,96 +195,108 @@ function Rename({ team, onRenamed }: { team: Team; onRenamed: (t: Team) => void 
   );
 }
 
-// Owners change the address, with a sign-in from the last 10 minutes (brain says reauth_required). Changing it is asked about
-// first, since every link to the team changes; the old address keeps leading to the team for a year.
+// Owners change the address, in a dialog: every link to the team changes, so it says what happens to the old ones.
+// brain asks for a sign-in from the last 10 minutes; the Confirm it's you dialog (components/reauth.tsx) takes this one's
+// place and the change carries on by itself.
 function Address({ team, prefix, onChanged }: { team: Team; prefix: string; onChanged: (t: Team) => void }) {
-  const [slug, setSlugText] = useState(team.slug ?? "");
-  const [asking, setAsking] = useState<"set" | "default" | null>(null);
+  const [changing, setChanging] = useState(false);
   const { busy, problem, done, run } = useAction();
-  const state = useSlugCheck(slug, team.code);
-  const confirmRef = useRef<HTMLDivElement>(null);
-  // The question takes focus, so a screen reader reads it.
-  useEffect(() => {
-    if (asking) confirmRef.current?.focus();
-  }, [asking]);
-  const changed = slug !== (team.slug ?? "");
   const save = (to: string | null) =>
     run("slug", () => setSlug(to), (t) => {
       onChanged(t);
-      setSlugText(t.slug ?? "");
-      setAsking(null);
+      // The app shell moves the address bar to the new address (setTeam).
+      setChanging(false);
       return t.slug
         ? `The team address is now ${prefix}${t.slug}. Old links keep working and lead here.`
         : `The team is back on its default address, ${prefix}${t.code}.`;
     });
-  const target = asking === "set" ? slug : team.code;
   return (
     <>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p className="min-w-0 flex-[1_1_14rem]">
+          <span className="label">Team address</span> <code className="break-all">{prefix + teamSegment(team)}</code>
+        </p>
+        <button type="button" className="btn btn-secondary" onClick={() => setChanging(true)}>
+          Change address
+        </button>
+      </div>
+      {changing && <AddressDialog team={team} prefix={prefix} busy={busy !== null} problem={problem} onSave={save} onClose={() => setChanging(false)} />}
+      <Status problem={changing ? null : problem} done={done} />
+    </>
+  );
+}
+
+function AddressDialog({
+  team,
+  prefix,
+  busy,
+  problem,
+  onSave,
+  onClose,
+}: {
+  team: Team;
+  prefix: string;
+  busy: boolean;
+  problem: Failure | null;
+  onSave: (slug: string | null) => void;
+  onClose: () => void;
+}) {
+  const [slug, setSlugText] = useState(team.slug ?? "");
+  const state = useSlugCheck(slug, team.code);
+  const changed = slug !== (team.slug ?? "");
+  const ready = changed && !!slug && slugOk(state);
+  return (
+    <Dialog title="Change team address" onClose={onClose}>
       <form
-        className="grid gap-1.5"
+        className="grid grid-cols-1 gap-4"
         onSubmit={(e) => {
           e.preventDefault();
-          if (changed && slug && slugOk(state)) setAsking("set");
+          if (ready) onSave(slug);
         }}
       >
-        <div className="flex flex-wrap items-start gap-2">
-          <div className="min-w-0 flex-[1_1_14rem]">
-            <SlugField
-              id="team-slug"
-              label="Team address"
-              value={slug}
-              onChange={(v) => {
-                setSlugText(v);
-                setAsking(null);
-              }}
-              state={state}
-              prefix={prefix}
-              placeholder={team.code}
-              help={`3 to 32 lowercase letters, digits or dashes. Short is best: it is in every link. Links with the team's code (${team.code}) always keep working.`}
-            />
-          </div>
-          <button
-            type="submit"
-            className={`btn mt-6 h-9 ${changed && slug ? "btn-primary" : "btn-secondary"}`}
-            disabled={busy !== null || !changed || !slug || !slugOk(state)}
-          >
-            Save address
+        <p>
+          <span className="label">Current address</span> <code className="break-all">{prefix + teamSegment(team)}</code>
+        </p>
+        <SlugField
+          id="team-slug"
+          label="New address"
+          value={slug}
+          onChange={setSlugText}
+          state={state}
+          prefix={prefix}
+          placeholder={team.code}
+          help="3 to 32 lowercase letters, digits or dashes. Short is best: it is in every link."
+        />
+        <div className="grid gap-1 rounded-md border border-[var(--line)] p-3 text-sm">
+          <p className="font-semibold">Every link to the team changes.</p>
+          <p>
+            Links with the old address keep working for a year and lead to the new one. Links with the team&apos;s code (<code>{team.code}</code>) always
+            keep working. You can change the address 3 times in 30 days.
+          </p>
+        </div>
+        <Status problem={problem} done={null} />
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !ready}>
+            {busy ? "Changing..." : "Change the address"}
           </button>
           {team.slug && (
-            <button type="button" className="btn btn-secondary mt-6 h-9" disabled={busy !== null} onClick={() => setAsking("default")}>
+            <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => onSave(null)}>
               Use the default address
             </button>
           )}
+          <button type="button" className="btn btn-quiet btn-sm" disabled={busy} onClick={closeDialog}>
+            Cancel
+          </button>
         </div>
       </form>
-      {asking && (
-        <div ref={confirmRef} tabIndex={-1} role="group" aria-label="Confirm the address change" className="grid gap-2 rounded-md border border-[var(--line)] p-3">
-          <p>
-            Change the team address to <code>{prefix + target}</code>? Every link to the team changes. Links with the old address keep
-            working for a year and lead to the new one. You can change it 3 times in 30 days, and it needs a sign-in from the last 10 minutes.
-          </p>
-          <div className={confirmRow}>
-            <button type="button" className="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => save(asking === "set" ? slug : null)}>
-              {busy ? "Saving..." : "Change the address"}
-            </button>
-            <button type="button" className="btn btn-quiet btn-sm" disabled={busy !== null} onClick={() => setAsking(null)}>
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
-      <Status problem={problem} done={done} />
-    </>
+    </Dialog>
   );
 }
 
 function PublicPages({ team, onChanged }: { team: Team; onChanged: (t: Team) => void }) {
   const { busy, problem, done, run } = useAction();
   return (
-    <section aria-labelledby="pages-heading" className="grid min-w-0 grid-cols-1 gap-2">
-      <h3 id="pages-heading" className="text-sm font-semibold">
-        Public pages
-      </h3>
+    <Card id="pages-heading" title="Public pages" help="A public page shows a published post with extra details and links to anyone who has its link.">
       <label className="flex cursor-pointer items-center gap-2 font-medium">
         <input
           type="checkbox"
@@ -254,16 +311,16 @@ function PublicPages({ team, onChanged }: { team: Team; onChanged: (t: Team) => 
         />
         Posts can have a public page
       </label>
-      <p className="hint pl-6">A public page shows a published post with extra details and links to anyone who has its link. Each post is switched on by itself.</p>
+      <p className="hint pl-6">Each post is switched on by itself, from its page.</p>
       <Status problem={problem} done={done} />
-    </section>
+    </Card>
   );
 }
 
 function Approvals({ team, onChanged }: { team: Team; onChanged: (t: Team) => void }) {
   const { busy, problem, done, run } = useAction();
   return (
-    <Card id="approvals-heading" title="Approvals" help="Have an owner or admin look at members' posts before they are published.">
+    <Card id="approvals-heading" title="Approvals" help="Posts by owners and admins go out as before.">
       <label className="flex cursor-pointer items-center gap-2 font-medium">
         <input
           type="checkbox"
@@ -278,7 +335,7 @@ function Approvals({ team, onChanged }: { team: Team; onChanged: (t: Team) => vo
         />
         Members&apos; posts need an owner or admin to approve them before they go out
       </label>
-      <p className="hint pl-6">A member&apos;s scheduled post shows as Needs approval on the Posts page. Approve it or ask for changes there or on the post. Posts by owners and admins go out as before.</p>
+      <p className="hint pl-6">A member&apos;s scheduled post shows as Needs approval on the Posts page. Approve it or ask for changes there or on the post.</p>
       <Status problem={problem} done={done} />
     </Card>
   );
@@ -287,7 +344,7 @@ function Approvals({ team, onChanged }: { team: Team; onChanged: (t: Team) => vo
 function PauseAutomations({ team, onChanged }: { team: Team; onChanged: (t: Team) => void }) {
   const { busy, problem, done, run } = useAction();
   return (
-    <Card id="pause-heading" title="Automations" help="Stop every automation of this team at once.">
+    <Card id="pause-heading" title="Pause automations" help="Nothing is sent while this is on, and nothing is answered later.">
       <label className="flex cursor-pointer items-center gap-2 font-medium">
         <input
           type="checkbox"
@@ -310,8 +367,9 @@ function PauseAutomations({ team, onChanged }: { team: Team; onChanged: (t: Team
 
 function Newsletter({ team, onChanged }: { team: Team; onChanged: (t: Team) => void }) {
   const [list, setList] = useState<Subscribers | Failure | null>(null);
-  const [confirming, setConfirming] = useState<string | null>(null);
-  const { busy, problem, done, run } = useAction();
+  const [confirming, setConfirming] = useState<{ id: string; email: string } | null>(null);
+  const { busy, problem, failedKey, done, run } = useAction();
+  const removeFailed = failedKey === "remove";
 
   useEffect(() => {
     listSubscribers().then(setList);
@@ -330,11 +388,8 @@ function Newsletter({ team, onChanged }: { team: Team; onChanged: (t: Team) => v
   }
 
   return (
-    // Nested under public pages: the sign-up only shows on them.
-    <section aria-labelledby="newsletter-heading" className="ml-2 grid min-w-0 grid-cols-1 gap-2 border-l-2 border-[var(--line)] pl-4 sm:ml-6">
-      <h3 id="newsletter-heading" className="text-sm font-semibold">
-        Newsletter
-      </h3>
+    // Only while public pages are on: the sign-up shows on them.
+    <Card id="newsletter-heading" title="Newsletter" help="A sign-up on the team's public pages, and the people who signed up.">
       <label className="flex cursor-pointer items-center gap-2 font-medium">
         <input
           type="checkbox"
@@ -355,7 +410,29 @@ function Newsletter({ team, onChanged }: { team: Team; onChanged: (t: Team) => v
         </Link>
         , or download the list for your own mailing tool.
       </p>
-      <Status problem={problem} done={done} />
+      <Status problem={removeFailed ? null : problem} done={done} />
+      {confirming && (
+        <ConfirmDialog
+          title="Remove subscriber"
+          action={["Yes, remove", "Removing..."]}
+          busy={busy !== null}
+          problem={removeFailed ? problem : null}
+          onClose={() => setConfirming(null)}
+          onConfirm={() =>
+            run("remove", () => removeSubscriber(confirming.id), () => {
+              setConfirming(null);
+              setList((l) =>
+                l && !isFailure(l)
+                  ? { ...l, subscribers: l.subscribers.filter((x) => x.id !== confirming.id), total: l.total === undefined ? undefined : l.total - 1 }
+                  : l,
+              );
+              return `${confirming.email} was removed.`;
+            })
+          }
+        >
+          Remove {confirming.email}? They can sign up again.
+        </ConfirmDialog>
+      )}
       {list === null ? (
         <SkeletonRows label="Loading subscribers..." rows={2} className="" />
       ) : isFailure(list) ? (
@@ -395,48 +472,16 @@ function Newsletter({ team, onChanged }: { team: Team; onChanged: (t: Team) => v
                   <span className="badge tone" data-status={reachable(s) ? "verified" : undefined}>
                     {s.unsubscribed_at ? "Unsubscribed" : s.confirmed ? "Confirmed" : "Not confirmed yet"}
                   </span>
-                  {confirming !== s.id && (
-                    <button type="button" className="btn btn-quiet btn-danger btn-sm" disabled={busy !== null} aria-label={`Remove ${s.email}`} onClick={() => setConfirming(s.id)}>
-                      Remove
-                    </button>
-                  )}
+                  <button type="button" className="btn btn-quiet btn-danger btn-sm" disabled={busy !== null} aria-label={`Remove ${s.email}`} onClick={() => setConfirming(s)}>
+                    Remove
+                  </button>
                 </div>
-                {confirming === s.id && (
-                  <div className={confirmRow}>
-                    <span>Remove {s.email}? They can sign up again.</span>
-                    <button
-                      type="button"
-                      className="btn btn-danger-solid btn-sm"
-                      disabled={busy !== null}
-                      onClick={() =>
-                        run(`remove:${s.id}`, () => removeSubscriber(s.id), () => {
-                          setConfirming(null);
-                          setList((l) =>
-                            l && !isFailure(l)
-                              ? {
-                                  ...l,
-                                  subscribers: l.subscribers.filter((x) => x.id !== s.id),
-                                  total: l.total === undefined ? undefined : l.total - 1,
-                                }
-                              : l,
-                          );
-                          return `${s.email} was removed.`;
-                        })
-                      }
-                    >
-                      {busy === `remove:${s.id}` ? "Removing..." : "Yes, remove"}
-                    </button>
-                    <button type="button" className="btn btn-quiet btn-sm" disabled={busy !== null} onClick={() => setConfirming(null)}>
-                      Cancel
-                    </button>
-                  </div>
-                )}
               </li>
             ))}
           </ul>
         </>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -445,36 +490,25 @@ function Members({ me, mine, onChanged }: { me: User; mine: Role; onChanged: () 
 
   const [members, setMembers] = useState<Member[] | Failure | null>(null);
   const [roles, setRoles] = useState<Record<string, Role>>({});
-  const [confirming, setConfirming] = useState<string | null>(null);
-  const { busy, problem, done, run } = useAction();
-  const removeRefs = useRef(new Map<string, HTMLButtonElement>());
-  const confirmRef = useRef<HTMLButtonElement>(null);
+  const [confirming, setConfirming] = useState<Member | null>(null);
+  const { busy, problem, failedKey, done, run } = useAction();
+  const removeFailed = failedKey === "remove";
+  const leaving = confirming?.id === me.id;
 
   useEffect(() => {
     listMembers().then(setMembers);
   }, []);
 
-  useEffect(() => {
-    if (confirming) confirmRef.current?.focus();
-  }, [confirming]);
-
-  function cancel(id: string) {
-    flushSync(() => setConfirming(null));
-    removeRefs.current.get(id)?.focus();
-  }
-
   async function remove(m: Member) {
-    const leaving = m.id === me.id;
     const ok = await run("remove", () => removeMember(m.id), () => {
-      if (leaving) return;
+      setConfirming(null);
+      if (m.id === me.id) return;
       setMembers((list) => (Array.isArray(list) ? list.filter((x) => x.id !== m.id) : list));
       onChanged();
       return `${m.name} was removed from the team.`;
     });
     // Leaving changes the current team; the address of "my team" makes the shell load the new one.
-    if (ok && leaving) return router.push(teamPath(MY_TEAM, "/home"));
-    flushSync(() => setConfirming(null));
-    if (!ok) removeRefs.current.get(m.id)?.focus();
+    if (ok && m.id === me.id) router.push(teamPath(MY_TEAM, "/home"));
   }
 
   function changeRole(e: FormEvent<HTMLFormElement>, m: Member) {
@@ -488,8 +522,20 @@ function Members({ me, mine, onChanged }: { me: User; mine: Role; onChanged: () 
   }
 
   return (
-    <Card id="members-heading" title="Members" help={manages(mine) ? "Everyone in the team. Change a role or remove someone." : "Everyone in the team."}>
-      <Status problem={problem} done={done} />
+    <Card id="members-heading" title="Members" help="Joined people and their roles.">
+      <Status problem={removeFailed ? null : problem} done={done} />
+      {confirming && (
+        <ConfirmDialog
+          title={leaving ? "Leave team" : "Remove member"}
+          action={leaving ? ["Yes, leave", "Leaving..."] : ["Yes, remove", "Removing..."]}
+          busy={busy !== null}
+          problem={removeFailed ? problem : null}
+          onConfirm={() => remove(confirming)}
+          onClose={() => setConfirming(null)}
+        >
+          {leaving ? "Leave this team? You will lose access to it." : `Remove ${confirming.name} from the team?`}
+        </ConfirmDialog>
+      )}
       {members === null ? (
         <SkeletonRows label="Loading members..." rows={3} tall className="" />
       ) : isFailure(members) ? (
@@ -552,40 +598,18 @@ function Members({ me, mine, onChanged }: { me: User; mine: Role; onChanged: () 
                   ) : (
                     <span className="badge tone">{roleName[m.role]}</span>
                   )}
-                  {(editable || self) && confirming !== m.id && (
+                  {(editable || self) && (
                     <button
-                      ref={(el) => {
-                        if (el) removeRefs.current.set(m.id, el);
-                        else removeRefs.current.delete(m.id);
-                      }}
                       type="button"
                       className="btn btn-quiet btn-danger btn-sm"
                       disabled={busy !== null}
                       aria-label={self ? undefined : `Remove ${m.name}`}
-                      onClick={() => setConfirming(m.id)}
+                      onClick={() => setConfirming(m)}
                     >
                       {self ? "Leave team" : "Remove"}
                     </button>
                   )}
                 </div>
-                {(editable || self) && confirming === m.id && (
-                  <div className={confirmRow}>
-                    <p id={`confirm-${m.id}`}>{self ? "Leave this team? You will lose access to it." : `Remove ${m.name} from the team?`}</p>
-                    <button
-                      ref={confirmRef}
-                      type="button"
-                      className="btn btn-danger-solid btn-sm"
-                      aria-describedby={`confirm-${m.id}`}
-                      disabled={busy !== null}
-                      onClick={() => remove(m)}
-                    >
-                      {busy === "remove" ? (self ? "Leaving..." : "Removing...") : self ? "Yes, leave" : "Yes, remove"}
-                    </button>
-                    <button type="button" className="btn btn-quiet btn-sm" disabled={busy !== null} onClick={() => cancel(m.id)}>
-                      Cancel
-                    </button>
-                  </div>
-                )}
               </li>
             );
           })}
@@ -595,68 +619,53 @@ function Members({ me, mine, onChanged }: { me: User; mine: Role; onChanged: () 
   );
 }
 
-function Invitations({ version }: { version: number }) {
+function Invitations({ version, inviting, onClose }: { version: number; inviting: boolean; onClose: () => void }) {
   const [list, setList] = useState<Invitation[] | Failure | null>(null);
-  const [email, setEmail] = useState("");
-  const [role, setInviteRole] = useState<Invitation["role"]>("member");
-  const { busy, problem, done, run } = useAction();
-  const [siteKey, setSiteKey] = useState<string | null>();
-  const turnstile = useTurnstile(siteKey, "invite");
+  const [revoking, setRevoking] = useState<Invitation | null>(null);
+  const { busy, problem, failedKey, done, run } = useAction();
+  // What failed inside a dialog is said there, not on the page under it.
+  const inDialog = failedKey === "invite" || failedKey === "revoke";
 
   useEffect(() => {
     listInvitations().then(setList);
   }, [version]);
-  useEffect(() => {
-    getProviders().then((p) => setSiteKey(p.turnstileSiteKey));
-  }, []);
-
-  function onInvite(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    run("invite", async () => {
-      const sent = await invite(email.trim(), role, turnstile.token);
-      turnstile.reset();
-      return sent;
-    }, (inv) => {
-      // A new invitation for a pending email replaces the old one.
-      setList((l) => [...(Array.isArray(l) ? l.filter((x) => x.email !== inv.email) : []), inv]);
-      setEmail("");
-      return `Invitation sent to ${inv.email}.`;
-    });
-  }
 
   return (
-    <Card id="invitations-heading" title="Invitations" help="The link works for 7 days and only for that email.">
-      <form onSubmit={onInvite} className="flex flex-wrap items-end gap-2">
-        <div className="grid min-w-0 flex-[1_1_14rem] gap-1.5">
-          <label htmlFor="invite-email" className="label">
-            Email
-          </label>
-          <input
-            id="invite-email"
-            className="field"
-            type="email"
-            required
-            autoComplete="off"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            aria-invalid={problem === "invalid_email" || problem === "already_member" || undefined}
-          />
-        </div>
-        <div className="grid gap-1.5">
-          <label htmlFor="invite-role" className="label">
-            Role
-          </label>
-          <select id="invite-role" className="field w-auto" value={role} onChange={(e) => setInviteRole(e.target.value as Invitation["role"])}>
-            <option value="member">Member</option>
-            <option value="admin">Admin</option>
-          </select>
-        </div>
-        {turnstile.widget}
-        <button type="submit" className="btn btn-primary h-9" disabled={busy !== null || siteKey === undefined || turnstile.missing}>
-          {busy === "invite" ? "Sending..." : "Send invitation"}
-        </button>
-      </form>
-      <Status problem={problem} done={done} />
+    <Card id="invitations-heading" title="Pending invitations" help="The link works for 7 days and only for that email.">
+      {inviting && (
+        <InviteDialog
+          busy={busy === "invite"}
+          problem={failedKey === "invite" ? problem : null}
+          onClose={onClose}
+          onInvite={(send) =>
+            run("invite", send, (inv) => {
+              // A new invitation for a pending email replaces the old one.
+              setList((l) => [...(Array.isArray(l) ? l.filter((x) => x.email !== inv.email) : []), inv]);
+              onClose();
+              return `Invitation sent to ${inv.email}.`;
+            })
+          }
+        />
+      )}
+      {revoking && (
+        <ConfirmDialog
+          title="Revoke invitation"
+          action={["Yes, revoke", "Revoking..."]}
+          busy={busy !== null}
+          problem={failedKey === "revoke" ? problem : null}
+          onClose={() => setRevoking(null)}
+          onConfirm={() =>
+            run("revoke", () => revokeInvitation(revoking.id), () => {
+              setRevoking(null);
+              setList((l) => (Array.isArray(l) ? l.filter((x) => x.id !== revoking.id) : l));
+              return `The invitation for ${revoking.email} was revoked.`;
+            })
+          }
+        >
+          Revoke the invitation for {revoking.email}? The link in their email stops working.
+        </ConfirmDialog>
+      )}
+      <Status problem={inDialog ? null : problem} done={done} />
       {list === null ? (
         <SkeletonRows label="Loading invitations..." rows={1} className="" />
       ) : isFailure(list) ? (
@@ -673,10 +682,8 @@ function Invitations({ version }: { version: number }) {
       ) : list.length === 0 ? (
         <p className="hint">No pending invitations.</p>
       ) : (
-        <div className="grid min-w-0 grid-cols-1 gap-1">
-          <h3 className="text-sm font-semibold">Pending</h3>
-          <ul className="divide-y divide-[var(--line)]">
-            {list.map((inv) => (
+        <ul className="-my-3 divide-y divide-[var(--line)]">
+          {list.map((inv) => (
               <li key={inv.id} className={row}>
                 <div className="flex min-w-0 flex-[1_1_14rem] items-center gap-3">
                   <Initial text={inv.email} />
@@ -692,29 +699,97 @@ function Invitations({ version }: { version: number }) {
                     className="btn btn-quiet btn-danger btn-sm"
                     disabled={busy !== null}
                     aria-label={`Revoke the invitation for ${inv.email}`}
-                    onClick={() =>
-                      run(`revoke:${inv.id}`, () => revokeInvitation(inv.id), () => {
-                        setList((l) => (Array.isArray(l) ? l.filter((x) => x.id !== inv.id) : l));
-                        return `The invitation for ${inv.email} was revoked.`;
-                      })
-                    }
+                    onClick={() => setRevoking(inv)}
                   >
-                    {busy === `revoke:${inv.id}` ? "Revoking..." : "Revoke"}
+                    Revoke
                   </button>
                 </div>
               </li>
             ))}
-            </ul>
-        </div>
+          </ul>
       )}
     </Card>
   );
 }
 
+// Add member: an email and a role. The form lives only while the dialog is open.
+function InviteDialog({
+  busy,
+  problem,
+  onClose,
+  onInvite,
+}: {
+  busy: boolean;
+  problem: Failure | null;
+  onClose: () => void;
+  onInvite: (send: () => Promise<Invitation | Failure>) => void;
+}) {
+  const [email, setEmail] = useState("");
+  const [role, setInviteRole] = useState<Invitation["role"]>("member");
+  const [siteKey, setSiteKey] = useState<string | null>();
+  const turnstile = useTurnstile(siteKey, "invite");
+  useEffect(() => {
+    getProviders().then((p) => setSiteKey(p.turnstileSiteKey));
+  }, []);
+
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    onInvite(async () => {
+      const sent = await invite(email.trim(), role, turnstile.token);
+      turnstile.reset();
+      return sent;
+    });
+  }
+
+  return (
+    <Dialog title="Add member" onClose={onClose}>
+      <form onSubmit={onSubmit} className="grid grid-cols-1 gap-4">
+        <p className="hint">We email them a link to join. It works for 7 days and only for that email.</p>
+        <div className="grid gap-1.5">
+          <label htmlFor="invite-email" className="label">
+            Email
+          </label>
+          <input
+            id="invite-email"
+            className="field"
+            type="email"
+            required
+            autoFocus
+            autoComplete="off"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            aria-invalid={problem === "invalid_email" || problem === "already_member" || undefined}
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <label htmlFor="invite-role" className="label">
+            Role
+          </label>
+          <select id="invite-role" className="field" value={role} onChange={(e) => setInviteRole(e.target.value as Invitation["role"])}>
+            <option value="member">Member</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+        {turnstile.widget}
+        <Status problem={problem} done={null} />
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" className="btn btn-primary btn-sm" disabled={busy || siteKey === undefined || turnstile.missing}>
+            {busy ? "Sending..." : "Send invitation"}
+          </button>
+          <button type="button" className="btn btn-quiet btn-sm" onClick={closeDialog}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 function DeleteTeam({ team }: { team: Team }) {
   const router = useRouter();
+  const [asking, setAsking] = useState(false);
   const [typed, setTyped] = useState("");
-  const { busy, problem, done, run } = useAction();
+  const { busy, problem, run } = useAction();
 
   async function onDelete(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -723,28 +798,40 @@ function DeleteTeam({ team }: { team: Team }) {
   }
 
   return (
-    <Card id="danger-heading" title="Danger zone" help="These actions can't be undone." danger>
-      <section aria-labelledby="delete-heading" className="grid gap-2">
-        <h3 id="delete-heading" className="text-sm font-semibold">
-          Delete team
-        </h3>
-        <p className="hint">
-          This removes the team, its members and its invitations. For your safety it needs a sign-in from the last 10 minutes.
-        </p>
-        <form onSubmit={onDelete} className="grid gap-1.5">
-          <label htmlFor="delete-confirm" className="label">
-            Type {team.name} to confirm
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <input id="delete-confirm" className="field min-w-0 flex-[1_1_14rem]" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
-            {/* Solid only once the name is typed: that is the final confirm. */}
-            <button type="submit" className={`btn h-9 ${typed.trim() === team.name ? "btn-danger-solid" : "btn-danger-outline"}`} disabled={busy !== null || typed.trim() !== team.name}>
-              {busy ? "Deleting..." : "Delete team"}
-            </button>
-          </div>
-        </form>
-        <Status problem={problem} done={done} />
-      </section>
+    <Card id="danger-heading" title="Delete team" help="This removes the team, its members and its invitations. It can't be undone." danger>
+      <button
+        type="button"
+        className="btn btn-danger-outline justify-self-start"
+        onClick={() => {
+          setTyped("");
+          setAsking(true);
+        }}
+      >
+        Delete team
+      </button>
+      {asking && (
+        <Dialog title={`Delete ${team.name}`} onClose={() => setAsking(false)}>
+          <form onSubmit={onDelete} className="grid grid-cols-1 gap-4">
+            <p>This removes the team, its members and its invitations, for good. It needs a sign-in from the last 10 minutes.</p>
+            <div className="grid gap-1.5">
+              <label htmlFor="delete-confirm" className="label">
+                Type {team.name} to confirm
+              </label>
+              <input id="delete-confirm" className="field" autoFocus autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
+            </div>
+            <Status problem={problem} done={null} />
+            <div className="flex flex-wrap gap-2">
+              {/* Solid only once the name is typed: that is the final confirm. */}
+              <button type="submit" className={`btn btn-sm ${typed.trim() === team.name ? "btn-danger-solid" : "btn-danger-outline"}`} disabled={busy !== null || typed.trim() !== team.name}>
+                {busy ? "Deleting..." : "Delete team"}
+              </button>
+              <button type="button" className="btn btn-quiet btn-sm" disabled={busy !== null} onClick={closeDialog}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        </Dialog>
+      )}
     </Card>
   );
 }

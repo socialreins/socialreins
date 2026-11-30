@@ -138,12 +138,13 @@ test("adding a passkey without a recent sign-in asks to sign in again, then relo
   await page.goto("/security");
   await expect(page.getByText("Your passkeys couldn't be loaded.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Add a passkey" }).click();
-  const alert = page.getByRole("alert").filter({ hasText: "needs a fresh sign-in" });
-  await expect(alert).toBeVisible();
-  await expect(alert.getByRole("button", { name: "an emailed link" })).toBeVisible();
-  await expect(alert.getByRole("link", { name: "Sign in again" })).toHaveCount(0);
+  // brain wants a fresh sign-in: the Confirm it's you dialog asks, and the same call goes again by itself once confirmed.
+  await page.route("**/auth/link/me", (route) => route.fulfill({ status: 202, json: { status: "sent" } }));
+  const confirmYou = page.getByRole("dialog", { name: "Confirm it's you" });
+  await confirmYou.getByRole("button", { name: "Email me a link" }).click();
+  await expect(confirmYou.getByRole("status")).toContainText("We emailed you a sign-in link.");
   await expect(page.locator('input[type="password"]')).toHaveCount(0);
-  await page.getByRole("button", { name: "Add a passkey" }).click();
+  await confirmYou.getByRole("button", { name: "I opened the link" }).click();
   await expect(page.getByText('Passkey "Work laptop" added.')).toBeFocused();
   expect(starts).toEqual([{}, {}]);
   await expect(page.getByText("Old phone")).toBeVisible();

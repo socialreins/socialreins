@@ -12,7 +12,9 @@ export const TEAM_PAGES = ["home", "posts", "calendar", "queue", "lists", "libra
 export const MOVED: Record<string, string> = {
   queue: "/calendar/slots",
   feeds: "/library/feeds",
-  "api-tokens": "/settings",
+  // Settings held the API tokens and the webhook until Team got tabs (components/team-tabs.tsx).
+  settings: "/team/tokens",
+  "api-tokens": "/team/tokens",
 };
 
 // "/queue/x" gives "/calendar/slots/x"; a page that did not move gives null.

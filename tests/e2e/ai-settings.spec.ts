@@ -143,7 +143,13 @@ test("an old sign-in gets a plain message when saving a key", async ({ page }) =
   const keys = page.getByRole("region", { name: "Your own key" });
   await keys.getByLabel("API key").fill("sk-ant-abcd1234abcd1234");
   await keys.getByRole("button", { name: "Save key" }).click();
-  await expect(keys.getByRole("alert")).toContainText("needs a fresh sign-in");
+  // brain wants a fresh sign-in: the Confirm it's you dialog asks, and closing it changes nothing.
+  const confirmYou = page.getByRole("dialog", { name: "Confirm it's you" });
+  await expect(confirmYou.getByRole("button", { name: "Use passkey" })).toBeVisible();
+  await expect(confirmYou.getByRole("button", { name: "Email me a link" })).toBeVisible();
+  await confirmYou.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirmYou).toHaveCount(0);
+  await expect(keys.getByRole("alert")).toContainText("You did not confirm it is you");
 });
 
 test("a member reads the settings and gets no form or key", async ({ page }) => {

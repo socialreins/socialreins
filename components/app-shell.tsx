@@ -68,8 +68,6 @@ const nav: NavGroup[] = [
           { href: "/newsletters", label: "Newsletters", icon: "mention", manage: true },
         ],
       },
-      // API tokens live here.
-      { href: "/settings", label: "Settings", icon: "settings" },
     ],
   },
 ];
