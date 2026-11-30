@@ -33,7 +33,7 @@ export function CommandPalette({ pages, admin }: { pages: NavItem[]; admin: bool
   const router = useTeamRouter();
   const [query, setQuery] = useState("");
   const [at, setAt] = useState(0);
-  // False on the server, so hydration matches; the hint is hidden from screen readers either way.
+  // False on the server, so hydration matches.
   const mac = useSyncExternalStore(never, () => /Mac|iPhone|iPad/.test(navigator.platform), () => false);
 
   const all: Command[] = [
@@ -91,14 +91,15 @@ export function CommandPalette({ pages, admin }: { pages: NavItem[]; admin: bool
     <>
       <button
         type="button"
-        aria-label="Search"
         aria-haspopup="dialog"
         title="Search"
         className="flex h-8 items-center gap-2 rounded-md px-2 text-ink-soft hover:bg-ink/[0.045] hover:text-ink max-md:size-11 max-md:justify-center"
         onClick={open}
       >
         <Icon name="search" className="size-4" />
-        <kbd aria-hidden="true" className="hidden rounded border border-[var(--line)] px-1 font-sans text-[0.6875rem] font-medium text-[var(--faint)] md:inline">
+        {/* Named by its own text ("Search" and the key), so the name read out holds what is on screen. */}
+        <span className="sr-only">Search</span>
+        <kbd className="hidden rounded border border-[var(--line)] px-1 font-sans text-[0.6875rem] font-medium text-[var(--faint)] md:inline">
           {mac ? "⌘K" : "Ctrl K"}
         </kbd>
       </button>
