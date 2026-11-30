@@ -11,7 +11,7 @@ const systems: { id: System; name: string; on: string; icon: IconName }[] = [
   { id: "windows", name: "Windows", on: "on Windows", icon: "panes" },
   { id: "linux", name: "Linux or ChromeOS", on: "on Linux or ChromeOS", icon: "terminal" },
 ];
-const browserNames: Record<Browser, string> = { safari: "Safari", chrome: "Chrome", edge: "Edge", firefox: "Firefox", chromium: "Brave or other", samsung: "Samsung Internet" };
+const browserNames: Record<Browser, string> = { safari: "Safari", chrome: "Chrome", edge: "Edge", firefox: "Firefox", chromium: "Brave or other", samsung: "Samsung Internet", inapp: "In-app browser" };
 
 // A menu item or button, written the way the browser writes it.
 const M = ({ children }: { children: ReactNode }) => (
@@ -19,11 +19,23 @@ const M = ({ children }: { children: ReactNode }) => (
 );
 
 type Step = { icon: IconName; text: ReactNode };
-type Guide = { steps: Step[]; note?: string } | { cannot: string };
+type Guide = { steps: Step[]; note?: string; cannot?: string; copy?: boolean };
 
 // How each system and browser installs the app, in the browser's own words (Apple, Google and Microsoft's help pages).
 // Where a vendor documents no wording (Brave, Firefox and Edge on Android), the steps say what to look for instead.
 function guideFor(system: System, browser: Browser): Guide {
+  if (browser === "inapp") {
+    const real = system === "ios" ? "Safari" : "Chrome";
+    return {
+      cannot: `The browser inside another app, such as Instagram, Facebook, LinkedIn or TikTok, cannot install apps. Open SocialReins in ${real} first.`,
+      copy: true,
+      steps: [
+        { icon: "copy", text: <>Tap <M>Copy link</M> above.</> },
+        { icon: "external", text: <>Open {real} and paste the link in the address bar.</> },
+        { icon: "download", text: <>Sign in, choose <M>Install app</M> again and follow the {real} steps.</> },
+      ],
+    };
+  }
   if (system === "ios") {
     if (browser === "safari")
       return {
@@ -90,6 +102,7 @@ function guideFor(system: System, browser: Browser): Guide {
     };
   if (browser === "firefox")
     return {
+      steps: [],
       cannot:
         system === "windows"
           ? "Firefox does not install SocialReins the way Chrome and Edge do. Version 143 and later on Windows can pin a site to the taskbar as a web app (not the Microsoft Store version of Firefox). Otherwise open SocialReins in Chrome or Edge and install it there."
@@ -171,7 +184,8 @@ function InstallSteps({ canPrompt, onClose }: { canPrompt: boolean; onClose: () 
   const away = Boolean(mine.system) && (system !== mine.system || (mine.browser !== null && browser !== mine.browser));
   const guide = guideFor(system, browser);
   const s = systems.find((x) => x.id === system)!;
-  const title = `${browser === "chromium" ? "Brave and other Chromium browsers" : browserNames[browser]} ${s.on}`;
+  const title = `${browser === "chromium" ? "Brave and other Chromium browsers" : browser === "inapp" ? "A browser inside another app" : browserNames[browser]} ${s.on}`;
+  const [copied, setCopied] = useState(false);
   // The browser's own prompt belongs to this browser, so it shows on its steps (or on any, when the device is unknown).
   const prompt = canPrompt && (here || !mine.system || !mine.browser);
   // The radio itself covers its label, unseen, so a tap, a screen reader and the keyboard all reach the real control.
@@ -254,30 +268,46 @@ function InstallSteps({ canPrompt, onClose }: { canPrompt: boolean; onClose: () 
               </button>
             </div>
           )}
-          {"cannot" in guide ? (
+          {guide.cannot && (
             <p className="flex gap-3 rounded-xl bg-ink/[0.05] p-3.5">
               <Icon name="warning" className="mt-0.5 size-5 text-signal-deep" />
               <span>{guide.cannot}</span>
             </p>
-          ) : (
-            <>
-              {prompt && <p className="text-xs font-semibold text-[var(--faint)]">Or by hand</p>}
-              <ol className="grid">
-                {guide.steps.map((step, i) => (
-                  <li key={i} className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-3 border-t border-[var(--line)] py-3 first:border-t-0 first:pt-0">
-                    <span aria-hidden="true" className="text-xl leading-7 font-bold text-signal-deep tabular-nums">
-                      {i + 1}
-                    </span>
-                    <span className="leading-7">{step.text}</span>
-                    <span aria-hidden="true" className="grid size-9 place-items-center rounded-lg bg-ink/[0.05] text-ink-soft">
-                      <Icon name={step.icon} className="size-[1.125rem]" />
-                    </span>
-                  </li>
-                ))}
-              </ol>
-              {guide.note && <p className="text-xs text-[var(--faint)]">{guide.note}</p>}
-            </>
           )}
+          {guide.copy && (
+            <button
+              type="button"
+              className="btn btn-primary justify-self-start"
+              onClick={() =>
+                navigator.clipboard
+                  .writeText(location.origin)
+                  .then(() => setCopied(true))
+                  // Some in-app browsers refuse the clipboard: the address is on the page to copy by hand.
+                  .catch(() => {})
+              }
+            >
+              <Icon name="copy" />
+              <span aria-live="polite">{copied ? "Copied" : "Copy link"}</span>
+            </button>
+          )}
+          {guide.copy && <p className="text-xs break-all text-[var(--faint)] select-all">{location.origin}</p>}
+          {prompt && guide.steps.length > 0 && <p className="text-xs font-semibold text-[var(--faint)]">Or by hand</p>}
+          {guide.steps.length > 0 && (
+            <ol className="grid">
+              {guide.steps.map((step, i) => (
+                <li key={i} className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-3 border-t border-[var(--line)] py-3 first:border-t-0 first:pt-0">
+                  <span aria-hidden="true" className="text-xl leading-7 font-bold text-signal-deep tabular-nums">
+                    {i + 1}
+                  </span>
+                  <span className="leading-7">{step.text}</span>
+                  <span aria-hidden="true" className="grid size-9 place-items-center rounded-lg bg-ink/[0.05] text-ink-soft">
+                    <Icon name={step.icon} className="size-[1.125rem]" />
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+          {guide.note && <p className="text-xs text-[var(--faint)]">{guide.note}</p>}
         </section>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] pt-4">
