@@ -24,6 +24,7 @@ export function InstallApp({ dismissible = false }: { dismissible?: boolean }) {
   const mode = useSyncExternalStore<InstallMode>(subscribeInstall, installMode, () => "none");
   const dismissed = useStored("install-dismissed") === "1";
   const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
   if (mode === "none" || (dismissible && dismissed)) return null;
   return (
     <section aria-label="Install app" className={dismissible ? "grid gap-1.5 rounded-lg border border-[var(--line)] p-2 text-sm" : "card grid gap-2 p-4"}>
@@ -36,25 +37,28 @@ export function InstallApp({ dismissible = false }: { dismissible?: boolean }) {
           </button>
         )}
       </p>
-      <button type="button" className="btn btn-secondary btn-sm justify-self-start" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <button ref={button} type="button" className="btn btn-secondary btn-sm justify-self-start" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         Install app
       </button>
-      {open && <InstallSteps canPrompt={mode === "prompt"} onClose={() => setOpen(false)} />}
+      {open && (
+        <InstallSteps
+          canPrompt={mode === "prompt"}
+          onClose={() => {
+            setOpen(false);
+            // Safari does not focus a button on click, so the focus goes back by hand.
+            button.current?.focus();
+          }}
+        />
+      )}
     </section>
   );
 }
 
-// A native modal dialog: it stays until Escape, Close or Done, and the focus goes back to Install app.
+// A native modal dialog: it stays until Escape, Close or Done.
 function InstallSteps({ canPrompt, onClose }: { canPrompt: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [current] = useState(() => browserOf(navigator.userAgent, navigator.maxTouchPoints));
-  useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    ref.current?.showModal?.();
-    return () => {
-      if (opener?.isConnected) opener.focus();
-    };
-  }, []);
+  useEffect(() => ref.current?.showModal?.(), []);
   const mine = guides.find((g) => g.browser === current);
   const others = guides.filter((g) => g !== mine);
   const close = () => ref.current?.close();
