@@ -202,6 +202,7 @@ const main = (page: Page) => page.locator("#main");
 
 // A deliberate sideways scroller, with the reason the page keeps it. Each must also be named and reachable.
 const scrollAllowlist = [
+  { selector: 'nav[aria-label="Team"]', reason: "the Team tabs stay on one line and scroll sideways on a phone; each tab is a link, and the current one is brought into view" },
   { selector: 'ul[aria-label="Status"]', reason: "the Posts status chips stay on one line and scroll sideways on a phone; each chip is a focusable button" },
   { selector: "div.card.overflow-x-auto", reason: "a wide table keeps its columns and scrolls sideways inside its card, which is named and holds focusable links" },
 ];

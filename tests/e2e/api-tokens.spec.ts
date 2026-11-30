@@ -67,6 +67,7 @@ test("API tokens are a tab of Team, and the old Settings address leads there", a
   await brain(page, "owner");
   await page.goto("/home");
   await page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Team", exact: true }).click();
+  await expect(page).toHaveURL("/t/acme22/team");
   await page.getByRole("navigation", { name: "Team" }).getByRole("link", { name: "API tokens" }).click();
   await expect(page).toHaveURL("/t/acme22/team/tokens");
   await expect(page.getByRole("heading", { name: "Tokens", exact: true })).toBeVisible();

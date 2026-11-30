@@ -330,7 +330,9 @@ test("the sidebar holds the team switcher with its plan, its menu ends with Upgr
   await expect(page).toHaveURL("/t/acme22/billing");
   await expect(menu).toBeHidden();
   await expect(page.getByRole("heading", { name: "Plans", level: 1 })).toBeVisible();
-  await expect(page.getByRole("link", { name: "AI", exact: true })).toHaveAttribute("href", "/t/acme22/ai");
+  // Plans is a tab of Team, beside AI; the page's own line links to AI too.
+  await expect(page.getByRole("navigation", { name: "Team" }).getByRole("link", { name: "Plans" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "AI", exact: true }).last()).toHaveAttribute("href", "/t/acme22/ai");
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Plans");
 
   // The icon rail keeps only the logo mark and the team's avatar (the names stay for screen readers); the menu still opens.

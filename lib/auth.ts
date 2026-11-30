@@ -437,7 +437,7 @@ export async function request(path: string, method = "GET", body?: unknown, ms =
 type Reauth = <R>(call: string, retry: () => Promise<R>) => Promise<R>;
 let reauth: Reauth | undefined;
 export const setReauth = (fn: Reauth) => void (reauth = fn);
-async function fresh<R>(call: string, send: () => Promise<R>): Promise<R> {
+export async function fresh<R>(call: string, send: () => Promise<R>): Promise<R> {
   const r = await send();
   return r === "reauth_required" && reauth ? reauth(call, send) : r;
 }

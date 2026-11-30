@@ -43,7 +43,7 @@ const groups: { label: string; tabs: Tab[] }[] = [
 export function TeamArea({ wide, children }: { wide?: boolean; children: ReactNode }) {
   const role = useSession().user.current_team.role;
   return (
-    <div className="lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:items-start lg:gap-10">
+    <div className="lg:grid lg:grid-cols-[10rem_minmax(0,1fr)] lg:items-start lg:gap-8">
       <Suspense fallback={<Tabs role={role} path="" />}>
         <CurrentTabs role={role} />
       </Suspense>
