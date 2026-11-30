@@ -320,7 +320,7 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
               {/* minmax(0,1fr): a long name or email truncates instead of widening the sidebar. */}
               {/* Sticky: the install offer and the account stay in reach when the nav is taller than a phone's screen. */}
               <div className="sticky bottom-0 -mb-3 mt-auto grid grid-cols-[minmax(0,1fr)] gap-2 bg-[var(--side)] pt-2 pb-3">
-                {!collapsed && <InstallApp dismissible />}
+                <InstallApp collapsed={collapsed} />
                 {session ? <Account collapsed={collapsed} /> : <div className="h-10 rounded-md bg-ink/5 motion-safe:animate-pulse" />}
               </div>
             </div>
