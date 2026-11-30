@@ -157,7 +157,6 @@ function TeamMenu() {
   return (
     <Menu
       id="team-menu"
-      label={`Team: ${current.name}`}
       className="flex min-w-16 shrink-[99] items-center gap-1.5 rounded-md px-2 py-1 font-bold hover:bg-ink/[0.045]"
       onOpen={() => listTeams().then(setTeams)}
       trigger={
@@ -165,7 +164,9 @@ function TeamMenu() {
           <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-md bg-signal-deep text-xs font-bold text-paper">
             {current.name.charAt(0).toUpperCase()}
           </span>
+          {/* Named "Team: Acme" by its own text, so the name read out starts with what is on screen. */}
           <span className="max-w-40 min-w-0 truncate" title={current.name}>
+            <span className="sr-only">Team: </span>
             {current.name}
           </span>
         </>
