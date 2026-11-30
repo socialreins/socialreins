@@ -1,17 +1,17 @@
 "use client";
 
-import { useId, useRef, useState, type PointerEvent } from "react";
+import { useId, useRef, useState } from "react";
 import { TeamLink as Link } from "@/components/team-link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "@/lib/auth";
 import { useSession } from "@/components/app-shell";
-import { roleName } from "@/components/team-ui";
+import { teamRole } from "@/lib/teams";
 import { Icon, type IconName } from "@/components/ui";
 import { ThemeSwitch } from "@/components/theme";
 
 const item = "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-ink/[0.045]";
 
-// The signed-in user at the foot of the sidebar: avatar, name and role in the current team. Hover or click opens the menu
+// The signed-in user at the foot of the sidebar: avatar, name and role in the current team. A click (or Enter, Space or an arrow key) opens the menu
 // with the profile pages, the admin console, the theme and Sign out (a native popover: Escape and clicking outside close it).
 export function Account({ collapsed }: { collapsed: boolean }) {
   const router = useRouter();
@@ -21,28 +21,10 @@ export function Account({ collapsed }: { collapsed: boolean }) {
   const [signingOut, setSigningOut] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const byHover = useRef(false);
-  // Clicking the button light-dismisses an open menu before the click lands, so pointerdown notes it was open.
-  const wasOpen = useRef(false);
   const [open, setOpen] = useState(false);
   // Next keeps a left layout mounted but hidden, so the admin and app shells can both be in the page.
   const id = useId();
   const name = user.name || user.email;
-
-  const isOpen = () => panel.current?.matches(":popover-open") ?? false;
-  function show(hover: boolean) {
-    clearTimeout(leaving.current);
-    if (isOpen()) return;
-    byHover.current = hover;
-    panel.current?.showPopover();
-  }
-  // A short delay lets the pointer cross the gap between the button and the menu.
-  const hoverEnter = (e: PointerEvent) => e.pointerType === "mouse" && show(true);
-  const hoverLeave = (e: PointerEvent) => {
-    if (e.pointerType !== "mouse" || !byHover.current) return;
-    leaving.current = setTimeout(() => panel.current?.hidePopover(), 200);
-  };
 
   const links: { href: string; label: string; icon: IconName }[] = [
     { href: "/profile", label: "Profile", icon: "user" },
@@ -55,8 +37,6 @@ export function Account({ collapsed }: { collapsed: boolean }) {
   return (
     <div
       className="border-t border-[var(--line)] pt-2"
-      onPointerEnter={hoverEnter}
-      onPointerLeave={hoverLeave}
       // Escape closes only this menu, not the mobile menu around it.
       onKeyDown={(e) => open && e.key === "Escape" && e.stopPropagation()}
     >
@@ -69,15 +49,13 @@ export function Account({ collapsed }: { collapsed: boolean }) {
         aria-label={collapsed ? `Account: ${name}` : undefined}
         title={collapsed ? name : undefined}
         className={`flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-ink/[0.045] ${collapsed ? "md:justify-center md:px-0" : ""}`}
-        // A click pins a menu that hover opened, and otherwise toggles it.
-        onPointerDown={() => (wasOpen.current = isOpen() && !byHover.current)}
-        onClick={(e) => {
-          // A mouse click arrives with the menu already dismissed; a key press with it still open.
-          const pinned = e.detail ? wasOpen.current : isOpen() && !byHover.current;
-          wasOpen.current = false;
-          if (pinned) return panel.current?.hidePopover();
-          show(false);
-          byHover.current = false;
+        // The browser toggles the menu on a click, Enter or Space, never on hover. An arrow key opens it on the first item.
+        popoverTarget={id}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+          e.preventDefault();
+          panel.current?.showPopover();
+          panel.current?.querySelector("a")?.focus();
         }}
       >
         <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-signal-deep text-xs font-semibold text-paper">
@@ -85,7 +63,7 @@ export function Account({ collapsed }: { collapsed: boolean }) {
         </span>
         <span className={`grid min-w-0 flex-1 leading-tight ${collapsed ? "md:sr-only" : ""}`}>
           <span className="truncate font-medium">{name}</span>
-          <span className="truncate text-xs text-[var(--faint)]">{roleName[user.current_team.role]}</span>
+          <span className="truncate text-xs text-[var(--faint)]">{teamRole(user.current_team.role)}</span>
         </span>
         <Icon name="down" className={`size-3.5 rotate-180 text-[var(--faint)] ${collapsed ? "md:hidden" : ""}`} />
       </button>

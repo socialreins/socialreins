@@ -11,7 +11,7 @@ import { LogoMark } from "@/components/logo";
 import { TitleSlot } from "@/components/page-title";
 import { PasskeyPrompt } from "@/components/passkey-prompt";
 import { InstallApp } from "@/components/install-item";
-import { TeamMenu, TopBar } from "@/components/top-bar";
+import { TopBar } from "@/components/top-bar";
 import { Icon, type IconName } from "@/components/ui";
 
 type Session = { user: User; setUser: (u: User) => void; setTeam: (t: Team) => void; refresh: () => Promise<void> };
@@ -55,7 +55,15 @@ const nav: NavGroup[] = [
       { href: "/connections", label: "Accounts", icon: "accounts", set: true },
       { href: "/sets", label: "Sets", icon: "sets" },
       { href: "/team", label: "Team", icon: "team" },
-      // The pages used less often, kept at their own addresses but out of the way.
+      // API tokens live here.
+      { href: "/settings", label: "Settings", icon: "settings" },
+    ],
+  },
+  // The pages used less often, kept at their own addresses but out of the way. Always the last thing in the nav,
+  // in a group of its own with no heading, so closing a group never hides it.
+  {
+    label: "",
+    items: [
       {
         href: "#more",
         label: "More",
@@ -68,8 +76,6 @@ const nav: NavGroup[] = [
           { href: "/newsletters", label: "Newsletters", icon: "mention", manage: true },
         ],
       },
-      // API tokens live here.
-      { href: "/settings", label: "Settings", icon: "settings" },
     ],
   },
 ];
@@ -278,7 +284,7 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
             <div
               className={`flex items-center justify-between gap-3 px-2.5 py-2 md:min-h-12 md:pt-3 md:pb-1 ${collapsed ? "md:justify-center md:px-0" : ""}`}
             >
-              {/* The logo: mark and name, or only the mark on the icon rail. The team switcher is the first thing in the menu below. */}
+              {/* The logo: mark and name, or only the mark on the icon rail. The team switcher is in the top bar. */}
               <Link
                 href={admin ? "/admin" : "/home"}
                 className="flex items-center gap-2 px-1.5 font-display text-base font-bold tracking-tight"
@@ -306,15 +312,6 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
               onClick={(e) => (e.target as Element).closest("a") && setOpen(false)}
               className={`${open ? "flex" : "hidden"} min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-2.5 pb-3 md:pt-3 md:flex`}
             >
-              {!admin &&
-                (session ? (
-                  // Escape closes only the open team menu, not the mobile menu around it.
-                  <div onKeyDown={(e) => e.key === "Escape" && e.currentTarget.querySelector(":popover-open") && e.stopPropagation()}>
-                    <TeamMenu collapsed={collapsed} />
-                  </div>
-                ) : (
-                  <div className="h-11 rounded-md bg-ink/5 motion-safe:animate-pulse" />
-                ))}
               <nav aria-label="App">
                 <Suspense fallback={<NavGroups path="" groups={groups} collapsed={collapsed} />}>
                   <CurrentNavGroups groups={groups} collapsed={collapsed} />
@@ -323,7 +320,7 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
               {/* minmax(0,1fr): a long name or email truncates instead of widening the sidebar. */}
               {/* Sticky: the install offer and the account stay in reach when the nav is taller than a phone's screen. */}
               <div className="sticky bottom-0 -mb-3 mt-auto grid grid-cols-[minmax(0,1fr)] gap-2 bg-[var(--side)] pt-2 pb-3">
-                {!collapsed && <InstallApp dismissible />}
+                <InstallApp collapsed={collapsed} />
                 {session ? <Account collapsed={collapsed} /> : <div className="h-10 rounded-md bg-ink/5 motion-safe:animate-pulse" />}
               </div>
             </div>
@@ -376,7 +373,7 @@ function NavGroups({ path, groups, collapsed }: { path: string; groups: NavGroup
   return (
     <div className={`grid gap-4 ${collapsed ? "md:gap-2" : ""}`}>
       {groups.map((group, i) => (
-        <NavSection key={group.label || "home"} path={path} group={group} collapsed={collapsed} first={i === 0} />
+        <NavSection key={group.label || group.items[0].label} path={path} group={group} collapsed={collapsed} first={i === 0} />
       ))}
     </div>
   );
@@ -392,9 +389,9 @@ function NavSection({ path, group, collapsed, first }: { path: string; group: Na
   const closed = useStored(key) === "closed";
   // The group holding the current page always stays open.
   const holdsPage = group.items.some((item) => current(path, item));
-  // A group without a label (Home) has no heading and is always open.
+  // A group without a label (Home, More) has no heading and is always open; it is named after its first item.
   const open = holdsPage || !closed || !group.label;
-  const id = `nav-${group.label.toLowerCase().replaceAll(" ", "-") || "home"}`;
+  const id = `nav-${(group.label || group.items[0].label).toLowerCase().replaceAll(" ", "-")}`;
 
   return (
     <div className={collapsed && !first ? "md:border-t md:border-[var(--line)] md:pt-2" : ""}>

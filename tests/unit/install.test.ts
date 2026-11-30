@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { browserOf, installMode, promptInstall, runsInstalled, watchInstall } from "@/lib/install";
+import { browsersFor, detectDevice, installMode, promptInstall, runsInstalled, watchInstall } from "@/lib/install";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
 const MAC_SAFARI = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15";
@@ -18,19 +18,73 @@ const env = (o: { modes?: string[]; standalone?: boolean; stored?: string } = {}
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("browserOf", () => {
-  it("names the browser the steps are written for", () => {
-    expect(browserOf(MAC_SAFARI)).toBe("safari");
-    expect(browserOf(MAC_SAFARI, 5)).toBe("ios");
-    expect(browserOf(IPHONE)).toBe("ios");
-    expect(browserOf(IPHONE + " FxiOS/127.0")).toBe("ios");
-    expect(browserOf(MAC_CHROME)).toBe("chrome");
-    expect(browserOf(EDGE)).toBe("edge");
-    expect(browserOf(FIREFOX)).toBe("firefox");
-    expect(browserOf(ANDROID)).toBe("android-chrome");
-    expect(browserOf(SAMSUNG)).toBe("samsung");
-    expect(browserOf("Mozilla/5.0 (Android 14; Mobile; rv:127.0) Gecko/127.0 Firefox/127.0")).toBe("android-chrome");
-    expect(browserOf("curl/8")).toBeNull();
+const WIN_CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
+const LINUX_CHROME = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
+
+describe("detectDevice", () => {
+  const of = (ua: string, o: { platform?: string; touch?: number; brave?: boolean } = {}) => {
+    const d = detectDevice({ ua, ...o });
+    return `${d.system} ${d.browser}`;
+  };
+
+  it("names the system and the browser", () => {
+    expect(of(MAC_SAFARI)).toBe("macos safari");
+    expect(of(MAC_CHROME)).toBe("macos chrome");
+    expect(of(FIREFOX)).toBe("macos firefox");
+    expect(of(WIN_CHROME)).toBe("windows chrome");
+    expect(of("Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:143.0) Gecko/20100101 Firefox/143.0")).toBe("windows firefox");
+    expect(of(LINUX_CHROME)).toBe("linux chrome");
+    expect(of("Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")).toBe("linux chrome");
+    expect(of(ANDROID)).toBe("android chrome");
+    expect(of("Mozilla/5.0 (Android 14; Mobile; rv:127.0) Gecko/127.0 Firefox/127.0")).toBe("android firefox");
+    expect(of(IPHONE)).toBe("ios safari");
+  });
+
+  it("takes a Mac with a touch screen for an iPad, by the user agent or the platform", () => {
+    expect(of(MAC_SAFARI, { touch: 5 })).toBe("ios safari");
+    expect(of(MAC_SAFARI, { platform: "MacIntel", touch: 5 })).toBe("ios safari");
+    expect(of("Mozilla/5.0 AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15", { platform: "MacIntel", touch: 5 })).toBe("ios safari");
+    expect(of(MAC_SAFARI, { platform: "MacIntel", touch: 0 })).toBe("macos safari");
+  });
+
+  it("tells the browsers that call themselves Chrome apart", () => {
+    expect(of(EDGE)).toBe("macos edge");
+    expect(of(WIN_CHROME + " Edg/126.0.0.0")).toBe("windows edge");
+    expect(of(ANDROID + " EdgA/126.0.0.0")).toBe("android edge");
+    expect(of(SAMSUNG)).toBe("android samsung");
+    expect(of(WIN_CHROME, { brave: true })).toBe("windows chromium");
+    expect(of(ANDROID, { brave: true })).toBe("android chromium");
+    expect(of(WIN_CHROME + " OPR/112.0.0.0")).toBe("windows chromium");
+    expect(of(LINUX_CHROME + " Vivaldi/6.8")).toBe("linux chromium");
+  });
+
+  it("names the iOS browsers, which all carry Safari's tokens", () => {
+    expect(of(IPHONE.replace("Version/17.5", "CriOS/126.0.0.0"))).toBe("ios chrome");
+    expect(of(IPHONE + " EdgiOS/126.0.0.0")).toBe("ios edge");
+    expect(of(IPHONE + " FxiOS/127.0")).toBe("ios firefox");
+  });
+
+  it("falls back to the platform, and to nothing when it cannot tell", () => {
+    expect(of("Mozilla/5.0 Chrome/126.0.0.0", { platform: "Win32" })).toBe("windows chrome");
+    expect(of("Mozilla/5.0", { platform: "Linux x86_64" })).toBe("linux null");
+    expect(of("curl/8")).toBe("null null");
+    // A browser the system has no steps for is not named: Samsung Internet in desktop mode says Linux.
+    expect(of(LINUX_CHROME.replace("Chrome/", "SamsungBrowser/25.0 Chrome/"))).toBe("linux null");
+  });
+});
+
+describe("browsersFor", () => {
+  it("offers each system the browsers that run on it, the usual one first", () => {
+    expect(browsersFor).toEqual({
+      ios: ["safari", "chrome", "edge", "firefox"],
+      android: ["chrome", "samsung", "edge", "firefox", "chromium"],
+      macos: ["safari", "chrome", "edge", "chromium", "firefox"],
+      windows: ["chrome", "edge", "chromium", "firefox"],
+      linux: ["chrome", "edge", "chromium", "firefox"],
+    });
+    // Safari is on Apple systems only, Samsung Internet on Android only.
+    for (const s of ["android", "windows", "linux"] as const) expect(browsersFor[s]).not.toContain("safari");
+    for (const s of ["ios", "macos", "windows", "linux"] as const) expect(browsersFor[s]).not.toContain("samsung");
   });
 });
 

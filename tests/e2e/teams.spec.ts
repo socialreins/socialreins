@@ -58,12 +58,11 @@ test("app shows the team switcher, switches and creates a team", async ({ page }
     return route.fulfill({ json: { id: "t2", name: "Beta", code: "beta33", role: "member" } });
   });
   await page.goto("/home");
-  // The team switcher is at the top of the sidebar, under the logo, with the plan under the team's name; the top bar has neither.
-  const side = page.locator("aside button[popovertarget=team-menu]");
-  await expect(page.getByRole("banner").getByText("Acme")).toHaveCount(0);
+  // The team switcher is in the top bar; the sidebar has none. The plan is in its menu.
+  const side = page.locator("header button[popovertarget=team-menu]");
+  await expect(page.locator("aside button[popovertarget=team-menu]")).toHaveCount(0);
   await expect(page.locator("aside").getByRole("link", { name: "SocialReins" })).toHaveAttribute("href", "/t/acme22/home");
   await expect(side).toContainText("Acme");
-  await expect(side).toContainText("Free plan");
   await side.click();
   const team = page.locator("#team-menu");
   await expect(team.getByText("Free plan")).toBeVisible();
@@ -84,7 +83,7 @@ test("app shows the team switcher, switches and creates a team", async ({ page }
   await expect(team).toBeHidden();
 });
 
-test("long team names and long emails stay inside the sidebar", async ({ page }) => {
+test("a long team name is cut short in the top bar, a long email stays inside the sidebar", async ({ page }) => {
   const long = "Bytech Social Media Marketing Agency International";
   await page.route("**/auth/me", (route) =>
     route.fulfill({ json: me("owner", { email: "someone.with.a.really.long.address@example-company.com", current_team: { id: "t1", name: long, code: "acme22", role: "owner" } }) }),
@@ -93,14 +92,15 @@ test("long team names and long emails stay inside the sidebar", async ({ page })
     route.fulfill({ json: [{ id: "t1", name: long, code: "acme22", role: "owner" }, { id: "t2", name: `${long} Second Office`, code: "beta33", role: "member" }] }),
   );
   await page.goto("/home");
-  const button = page.locator("aside button[popovertarget=team-menu]");
+  const button = page.locator("header button[popovertarget=team-menu]");
   await expect(button).toContainText(long);
   await button.click();
   const panel = await page.locator("#team-menu").boundingBox();
   expect(panel!.x + panel!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
-  // Both names are cut short, so neither block is wider than the sidebar.
+  // Both names are cut short: the team's fits the page, the account's fits the sidebar.
   const [team, account, aside] = await Promise.all([button.boundingBox(), page.locator("aside button[data-account]:visible").boundingBox(), page.locator("aside").boundingBox()]);
-  expect(team!.x + team!.width).toBeLessThanOrEqual(aside!.x + aside!.width);
+  expect(team!.x + team!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(account!.x + account!.width).toBeLessThanOrEqual(aside!.x + aside!.width);
 });
 
