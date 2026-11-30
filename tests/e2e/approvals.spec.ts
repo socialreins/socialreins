@@ -259,6 +259,6 @@ test("home has one row for the posts waiting for approval for an owner, none for
 
   await page.route("**/auth/me", (r) => r.fulfill({ json: me("member") }));
   await page.reload();
-  await expect(page.getByRole("region", { name: "Today and next" }).getByRole("link", { name: /Launch day/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Going out next" }).getByRole("link", { name: /Launch day/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "Needs attention" })).toHaveCount(0);
 });
