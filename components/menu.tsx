@@ -3,7 +3,7 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 
 // Escape and a click elsewhere close an open <details>, which opens and closes by keyboard on its own.
-function useDismiss(ref: RefObject<HTMLDetailsElement | null>) {
+export function useDismiss(ref: RefObject<HTMLDetailsElement | null>) {
   useEffect(() => {
     const close = (e: Event) => {
       const el = ref.current;
@@ -12,7 +12,8 @@ function useDismiss(ref: RefObject<HTMLDetailsElement | null>) {
         if (e.key !== "Escape") return;
         // Focus inside the panel would be lost when it closes, so hand it back to the button.
         if (el.contains(document.activeElement)) el.querySelector("summary")?.focus();
-      } else if (el.contains(e.target as Node)) return;
+        // The path, not `contains`: a click that re-renders its own button (Rename) has left the DOM by now.
+      } else if (e.composedPath().includes(el)) return;
       el.open = false;
     };
     document.addEventListener("click", close);
