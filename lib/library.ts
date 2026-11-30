@@ -1,6 +1,6 @@
 import { failure, request, type Failure } from "@/lib/auth";
 
-// The team's media library: links to files kept for reuse, nothing uploaded. `created_by` is a user id.
+// The team's media library: links to files kept for reuse, an upload of the team's own included (brain keeps it while it is here). `created_by` is a user id.
 export type MediaItem = { id: string; url: string; name: string; created_at: string; created_by: string };
 export type MediaPage = { items: MediaItem[]; next_cursor: string | null };
 // A reply is a saved reply, used in the inbox.

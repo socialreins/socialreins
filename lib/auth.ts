@@ -309,6 +309,11 @@ export const codes = [
   "email_mismatch",
   "owns_shared_team",
   "stripe_failed",
+  // POST /v1/ai/compose (the composer's writing help).
+  "no_ai_key",
+  "no_ai_credits",
+  "ai_daily_cap",
+  "ai_failed",
 ] as const;
 export type Failure = (typeof codes)[number] | "rate_limited" | "signed_out" | "timeout" | "error";
 export type Passkey = { id: string; name: string; created_at: string; last_used_at: string | null };
