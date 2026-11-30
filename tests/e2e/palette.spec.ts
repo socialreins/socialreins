@@ -26,7 +26,7 @@ test("Cmd+K or Ctrl+K opens the palette: type to filter, arrows and Enter to go,
   await openKey(page);
   await expect(box(page)).toBeFocused();
   // Every page of the nav, the ones behind More and the account's, then the actions.
-  for (const name of ["Posts", "Calendar", "Tasks", "Newsletters", "Settings", "Profile", "New post", "Connect account", "Add member", "Switch team", "Switch set", "Toggle theme"]) {
+  for (const name of ["Posts", "Calendar", "Tasks", "Newsletters", "Team", "API tokens", "Webhooks", "Profile", "New post", "Connect account", "Add member", "Switch team", "Switch set", "Toggle theme"]) {
     await expect(palette(page).getByRole("option", { name, exact: true })).toBeAttached();
   }
   await page.keyboard.press("Escape");
@@ -108,4 +108,33 @@ test("Docs and Help are in the top bar with names, System status only when confi
   await page.getByRole("button", { name: "Menu" }).click();
   await page.locator("aside button[data-account]:visible").click();
   for (const name of ["Docs", "Help", "System status"]) await expect(page.locator(".account-menu").getByRole("link", { name, exact: true })).toBeVisible();
+});
+
+test("Add member opens the dialog on Team, Members, and a member is offered neither it nor the managers' tabs", async ({ page }) => {
+  await brain(page);
+  await page.goto("/t/acme22/home");
+  await expect(tools(page).getByRole("button", { name: "Search" })).toBeVisible();
+  await openKey(page);
+  await box(page).fill("add member");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/t/acme22/team/members?add=1");
+  await expect(page.getByRole("dialog", { name: "Add member" }).getByLabel("Email")).toBeFocused();
+  // Closing it takes the mark out of the address, so a reload does not open it again.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Add member" })).toHaveCount(0);
+  await expect(page).toHaveURL("/t/acme22/team/members");
+  // "settings" still finds what the Settings page held, each at its own tab.
+  await openKey(page);
+  await box(page).fill("settings");
+  await expect(palette(page).getByRole("option")).toHaveText([/^API tokens/, /^Webhooks/, /^Search posts/]);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/t/acme22/team/tokens");
+
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { ...user, current_team: { ...user.current_team, role: "member" } } }));
+  await page.goto("/t/acme22/home");
+  await expect(tools(page).getByRole("button", { name: "Search" })).toBeVisible();
+  await openKey(page);
+  await expect(box(page)).toBeFocused();
+  await expect(palette(page).getByRole("option", { name: "Team", exact: true })).toBeAttached();
+  for (const name of ["Add member", "API tokens", "Webhooks"]) await expect(palette(page).getByRole("option", { name, exact: true })).toHaveCount(0);
 });

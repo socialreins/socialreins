@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { MY_TEAM, teamPath, teamSegment } from "@/lib/team-path";
 import { getProviders, type Failure, type Role, type Team, type User } from "@/lib/auth";
 import { useSession } from "@/components/app-shell";
@@ -31,7 +31,7 @@ import {
   type Subscribers,
 } from "@/lib/teams";
 import { reachable, subscribersCsv } from "@/lib/newsletter";
-import { TeamLink as Link } from "@/components/team-link";
+import { TeamLink as Link, useTeamRouter } from "@/components/team-link";
 import { SlugField, slugOk, useSlugCheck } from "@/components/slug-field";
 import { isFailure, linkButton, problemText, roleName, Status, useAction } from "@/components/team-ui";
 import { cappedLine, Icon, LoadFailed, SkeletonRows } from "@/components/ui";
@@ -82,7 +82,15 @@ export function TeamMembers() {
   const mine = user.current_team.role;
   // brain drops the invitations a member sent once they are removed or can no longer invite.
   const [version, setVersion] = useState(0);
-  const [inviting, setInviting] = useState(false);
+  // ?add=1 (the search palette's Add member) opens the dialog; closing it takes the mark out of the address.
+  const inTeam = useTeamRouter();
+  const asked = useSearchParams().get("add") === "1";
+  const [opened, setInviting] = useState(false);
+  const inviting = opened || asked;
+  const close = () => {
+    setInviting(false);
+    if (asked) inTeam.replace("/team/members");
+  };
   return (
     <>
       <TabIntro
@@ -98,7 +106,7 @@ export function TeamMembers() {
         {manages(mine) ? "Everyone in the team. Add someone, change a role or remove someone." : "Everyone in the team."}
       </TabIntro>
       <Members me={user} mine={mine} onChanged={() => setVersion((v) => v + 1)} />
-      {manages(mine) && <Invitations version={version} inviting={inviting} onClose={() => setInviting(false)} />}
+      {manages(mine) && <Invitations version={version} inviting={inviting} onClose={close} />}
     </>
   );
 }

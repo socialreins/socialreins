@@ -1,5 +1,5 @@
 // The command palette of the app's top bar (components/command-palette.tsx): what it lists and which keys open it.
-export type Command = { id: string; group: "Pages" | "Actions" | "Posts"; label: string; href?: string; run?: "team" | "set" | "theme"; keywords?: string };
+export type Command = { id: string; group: "Pages" | "Actions" | "Posts"; label: string; href?: string; run?: "team" | "set" | "theme"; keywords?: string; manage?: true };
 
 // Every word typed must be in the label or the keywords, in any order and any case. Nothing typed lists everything.
 export function matchCommands(all: Command[], query: string): Command[] {
