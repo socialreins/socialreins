@@ -8,12 +8,27 @@ export type PostList = {
   // null for a team-wide list.
   social_set_id: string | null;
   name: string;
+  // Of the list's playlists. Absent from a brain older than playlists.
+  description?: string;
+  privacy?: Privacy;
   created_at: string;
   updated_at: string;
 };
 // position is 1-based: the post is "Part N" of the list.
 export type ListItem = { post_id: string; position: number; post: Post };
-export type ListDetail = PostList & { items: ListItem[] };
+export type Privacy = "public" | "unlisted" | "private";
+// The list's playlist on one account. `pending`: made when the first post of the list publishes there.
+export type Playlist = {
+  social_account_id: string;
+  platform: string;
+  handle: string | null;
+  display_name: string | null;
+  status: "created" | "pending" | "failed" | "unsupported";
+  url: string | null;
+  error: string | null;
+  videos: number;
+};
+export type ListDetail = PostList & { items: ListItem[]; playlists?: Playlist[] };
 
 const enc = encodeURIComponent;
 
@@ -22,6 +37,11 @@ export const getList = (id: string) => api<ListDetail>(`/v1/lists/${enc(id)}`);
 export const createList = (name: string, socialSetId: string | null) =>
   api<ListDetail>("/v1/lists", "POST", { name, social_set_id: socialSetId });
 export const renameList = (id: string, name: string) => api<ListDetail>(`/v1/lists/${enc(id)}`, "PATCH", { name });
+export const editList = (id: string, changes: { description?: string; privacy?: Privacy }) =>
+  api<ListDetail>(`/v1/lists/${enc(id)}`, "PATCH", changes);
+// Brain tries the failed playlist before it answers, for up to 10 seconds.
+export const retryPlaylist = (id: string, accountId: string) =>
+  api<ListDetail>(`/v1/lists/${enc(id)}/playlists/${enc(accountId)}/retry`, "POST", {}, 20_000);
 export const deleteList = (id: string) => api(`/v1/lists/${enc(id)}`, "DELETE");
 // Appends; a post already in the list moves to the end.
 export const addToList = (id: string, postId: string) => api<ListDetail>(`/v1/lists/${enc(id)}/posts`, "POST", { post_id: postId });

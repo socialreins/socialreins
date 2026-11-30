@@ -235,6 +235,17 @@ export function PostDetail({ statusRef, ...d }: DetailProps) {
                       <Icon name="lists" className="size-4" />
                       Part {l.position} · {l.name}
                     </Link>
+                    {(l.playlists ?? []).map((pl) =>
+                      pl.status === "failed" ? (
+                        <p key={pl.social_account_id} className="text-sm">
+                          Not in the {platformName(pl.platform)} playlist: {pl.error}
+                        </p>
+                      ) : pl.url && pl.status === "added" ? (
+                        <a key={pl.social_account_id} href={pl.url} target="_blank" rel="noreferrer" className="block text-sm underline">
+                          In the {platformName(pl.platform)} playlist
+                        </a>
+                      ) : null,
+                    )}
                   </li>
                 ))}
               </ul>

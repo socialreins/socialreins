@@ -152,7 +152,14 @@ export type Post = {
   updated_at: string;
   targets: Target[];
   // The lists the post is in, with its 1-based position ("Part N") in each.
-  lists: { id: string; number: number; name: string; position: number }[];
+  // `playlists`: where the post stands in the list's playlist on each account it is published on.
+  lists: {
+    id: string;
+    number: number;
+    name: string;
+    position: number;
+    playlists?: { social_account_id: string; platform: string; status: "added" | "pending" | "failed"; url: string | null; error: string | null }[];
+  }[];
   // Ties the posts of one POST /v1/post-groups call; null for a single post.
   group_id: string | null;
   // Set when the team requires approval and a member scheduled the post: it goes out only once approved.
