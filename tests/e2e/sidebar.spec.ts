@@ -259,31 +259,48 @@ test("Calendar in the Publish group opens the month grid; Posts stays its own pa
   await expect(page.getByRole("table", { name: /^Posts in / })).toBeVisible();
 });
 
-test("the theme switch sets data-theme and survives a reload", async ({ page }) => {
+test("the theme is chosen in the account menu, sets data-theme and survives a reload", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await brain(page);
   await page.goto("/posts");
   const html = page.locator("html");
-  const theme = page.getByRole("group", { name: "Theme" });
+  // Not in the sidebar itself any more: only in the account menu.
+  await expect(page.locator("aside").getByRole("group", { name: "Theme" })).toBeHidden();
+  await accountButton(page).click();
+  const theme = page.locator(".account-menu").getByRole("group", { name: "Theme" });
   await expect(theme.getByRole("button", { name: "System" })).toHaveAttribute("aria-pressed", "true");
   await expect(html).toHaveAttribute("data-theme", "light");
-  // System follows the OS, live.
+  // System follows the OS, live, with the menu shut too.
+  await page.keyboard.press("Escape");
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(html).toHaveAttribute("data-theme", "dark");
   await page.emulateMedia({ colorScheme: "light" });
+  await accountButton(page).click();
   await theme.getByRole("button", { name: "Dark" }).click();
+  // Picking one keeps the menu open, so the change can be seen and undone.
   await expect(theme.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
   await expect(html).toHaveAttribute("data-theme", "dark");
   await page.reload();
   await expect(html).toHaveAttribute("data-theme", "dark");
-  await expect(page.getByRole("group", { name: "Theme" }).getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
 
-  // The icon rail has one button that steps Light, Dark, System.
+  // On the icon rail the account menu holds it too.
   await page.getByRole("button", { name: "Collapse sidebar" }).click();
-  await page.getByRole("button", { name: "Theme: Dark. Switch to System" }).click();
-  await page.getByRole("button", { name: "Theme: System. Switch to Light" }).click();
+  await accountButton(page).click();
+  await theme.getByRole("button", { name: "Light" }).click();
   await expect(html).toHaveAttribute("data-theme", "light");
   expect(await page.evaluate(() => localStorage.getItem("theme"))).toBe("light");
+});
+
+test("on a phone the theme is in the account menu inside the menu", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await brain(page);
+  await page.goto("/posts");
+  await page.getByRole("button", { name: "Menu" }).click();
+  await accountButton(page).click();
+  const theme = page.locator(".account-menu").getByRole("group", { name: "Theme" });
+  await expect(theme).toBeInViewport();
+  await theme.getByRole("button", { name: "Dark" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
 test("the account shows the role in the current team under the name", async ({ page }) => {
@@ -336,13 +353,13 @@ test("the set switcher shows only on the pages the set filters, with no visible 
   await page.route(/\/v1\/social-sets(\?.*)?$/, (route) => route.fulfill({ json: sets }));
   const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
   const picker = crumbs.getByRole("button", { name: "Set: Everything", exact: true });
-  for (const path of ["/home", "/posts", "/posts/new", "/calendar", "/lists", "/connections"]) {
+  for (const path of ["/home", "/posts", "/posts/new", "/calendar", "/lists", "/connections", "/inbox", "/inbox/all", "/comments"]) {
     await page.goto(path);
     await expect(picker, path).toBeVisible();
   }
   // The button shows the set's own name and nothing else.
   await expect(picker).toHaveText("Everything");
-  for (const path of ["/inbox", "/inbox/all", "/automations", "/sets", "/team", "/api-tokens", "/profile", "/security", "/billing"]) {
+  for (const path of ["/automations", "/sets", "/team", "/api-tokens", "/profile", "/security", "/billing"]) {
     await page.goto(path);
     await expect(crumbs.getByRole("heading", { level: 1 }), path).toBeVisible();
     await expect(crumbs.getByRole("button"), path).toHaveCount(0);

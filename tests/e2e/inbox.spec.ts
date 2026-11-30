@@ -107,7 +107,9 @@ async function brain(page: Page, role: Role, opts: { accounts?: unknown[]; items
     const search = q.get("q")?.toLowerCase();
     const account = q.get("account_id");
     const platform = q.get("platform");
+    const accountIds = q.get("account_ids")?.split(",");
     return (i: Row) =>
+      (!accountIds || accountIds.includes(i.social_account_id)) &&
       (kind === "activity" ? quiet(i) : kind === "comments" ? ["comment", "mention"].includes(i.kind) : kind ? i.kind === kind : !quiet(i)) &&
       (!search || i.text.toLowerCase().includes(search)) &&
       (!account || i.social_account_id === account) &&
@@ -1702,4 +1704,35 @@ test("a Meta DM says how long it can be answered, and blocks a send Meta would r
     else await expect(send).toBeEnabled();
     await page.unrouteAll({ behavior: "ignoreErrors" });
   }
+});
+
+test("the Inbox follows the set picked in the header: its list and the All badge", { tag: "@cross-browser" }, async ({ page }) => {
+  const fbInSet = { ...fbPage, set_ids: ["d", "b"] };
+  const state = await brain(page, "owner", {
+    accounts: [alice, fbInSet],
+    items: [item("p1", "dm", "From Alice's account", { convo_id: "ca" }), item("p2", "dm", "From the Page", { social_account_id: "f1", platform: "facebook", convo_id: "cf", author: { id: "psid-1", handle: null, name: "Pat", avatar_url: null } })],
+  });
+  await page.route(/\/v1\/social-sets$/, (route) =>
+    route.fulfill({
+      json: [
+        { id: "d", name: "Default", is_default: true, account_ids: ["c1", "f1"], account_count: 2, created_at: "", deleted_at: null },
+        { id: "b", name: "Brand", is_default: false, account_ids: ["f1"], account_count: 1, created_at: "", deleted_at: null },
+      ],
+    }),
+  );
+  await page.goto("/inbox");
+  const rows = page.getByRole("region", { name: "All" }).getByRole("list", { name: "Items" }).getByRole("listitem");
+  // The Default set holds every account: nothing is narrowed.
+  await expect(page.getByRole("button", { name: "Set: Default" })).toBeVisible();
+  await expect(rows).toHaveCount(2);
+  expect(state.asked.every((q) => !q.has("account_ids"))).toBe(true);
+  await page.getByRole("button", { name: "Set: Default" }).click();
+  await page.locator("#set-menu").getByRole("button", { name: "Brand" }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("From the Page");
+  expect(state.asked.at(-1)?.get("account_ids")).toBe("f1");
+  // The All badge counts what the set holds, not the team's total.
+  await expect(page.getByRole("navigation", { name: "Inboxes" }).getByText("1 open in All inboxes")).toBeAttached();
+  await expect(page.getByRole("navigation", { name: "Inboxes" }).getByText("DMs from every account in this set")).toBeVisible();
+  await expect(page).toHaveURL(/\/inbox$/);
 });

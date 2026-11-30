@@ -268,7 +268,8 @@ export function countItems(inboxId: string, state: ItemState | "all", kind?: Lis
 // narrowed count has come back (never "All", whose badge stays the team's open total), else the
 // inbox's own open count. `word` says what the number is, for the badge's screen-reader text.
 export function inboxBadge(i: Pick<Inbox, "id" | "is_all" | "open_count" | "open_dm_count">, currentId: string | undefined, own: { n: number; word: string } | null) {
-  const narrowed = own !== null && i.id === currentId && !i.is_all ? own : null;
+  // The page passes `own` for "All inboxes" only when the header's set narrows it.
+  const narrowed = own !== null && i.id === currentId ? own : null;
   // "All inboxes" lists DMs only, so its badge counts open DMs; a custom inbox holds what it holds.
   const open = i.is_all ? (i.open_dm_count ?? i.open_count ?? 0) : (i.open_count ?? 0);
   return narrowed ? { n: narrowed.n, word: narrowed.word } : { n: open, word: "open" };

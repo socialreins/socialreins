@@ -128,7 +128,7 @@ export const features: Feature[] = [
     name: "Inboxes",
     short: "DMs in the inbox, comments and mentions on their own page",
     description: "Inbox and Comments in SocialReins: DMs as conversations, comments and mentions on their own page with filters you can save, assigning and saved replies.",
-    intro: "DMs from your connected accounts arrive in the Inbox, and comments and mentions arrive on the Comments page, and you answer them both there. Comments has filters by set, network and account that you can save and open in one click. Make custom inboxes, each showing only what you choose, comments only if you like: 1 on Scheduler, 10 on Scheduler and Automation, as many as you like when you self-host.",
+    intro: "DMs from your connected accounts arrive in the Inbox, and comments and mentions arrive on the Comments page, and you answer them both there. Comments follows the set picked at the top and has filters by network and account that you can save and open in one click. Make custom inboxes, each showing only what you choose, comments only if you like: 1 on Scheduler, 10 on Scheduler and Automation, as many as you like when you self-host.",
     docs: [
       { name: "Comments", href: "/docs/self-hosted/comments" },
       { name: "Inbox", href: "/docs/self-hosted/inbox" },
@@ -149,7 +149,7 @@ export const features: Feature[] = [
       ],
       [
         "Can I save my filters?",
-        "Yes. On the Comments page, filter by set, network, account, answered or not, assignee, keyword, post, dates, or hidden comments, then save the filters as a view. A view opens in one click or with the keys 1 to 9, 0 or Esc clears every filter, and one view can open by default. Views are yours: a teammate does not see them.",
+        "Yes. On the Comments page, pick a set at the top, then filter by network, account, answered or not, assignee, keyword, post, dates, or hidden comments, then save the filters as a view. A view opens in one click or with the keys 1 to 9, 0 or Esc clears every filter, and one view can open by default. Views are yours: a teammate does not see them.",
       ],
       [
         "Can my team share an inbox?",
@@ -165,7 +165,7 @@ export const features: Feature[] = [
         heading: "Comments",
         bullets: [
           "Comments and mentions of every connected account in one list, newest first, each with its network, its account and the post it is on. A card per post shows its comments from every network and how many are unanswered.",
-          "Filter by set, network and account (several of each), by answered or not, by assignee, by keyword, by one post, by dates, and by hidden or held comments. Every filter is in the address, so a link shares them.",
+          "Pick a set at the top, then filter by network and account (several of each), by answered or not, by assignee, by keyword, by one post, by dates, and by hidden or held comments. Every filter is in the address, so a link shares them.",
           "Save the filters as a view, open one with a click or with the keys 1 to 9, clear every filter with 0 or Esc, and pick one view to open by default. Clearing never deletes a view.",
           "Save the filters as a custom inbox in one click, or open the comment automation builder with the same accounts and keyword filled in.",
           "Facebook and Instagram comments can be hidden, liked and deleted from there, YouTube comments held and rejected. Follows, likes and reposts are under an Activity filter.",

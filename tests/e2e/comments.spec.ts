@@ -267,21 +267,52 @@ test("the filters carry the list's numbers, from one call, and marking one done 
   expect(b.countsAsked.length).toBeGreaterThan(before);
 });
 
-test("filters by set (several), network, account and replies, all in the address, and the count follows", { tag: "@cross-browser" }, async ({ page }) => {
+test("follows the set picked in the header: the list, the counts and the address", { tag: "@cross-browser" }, async ({ page }) => {
   const b = await brain(page);
   await page.goto("/comments");
   await expect(list(page)).toHaveCount(5);
+  // Nothing to clear yet, so Clear filters says so instead of doing nothing.
+  await expect(panel(page).getByRole("button", { name: /Clear filters/ })).toBeDisabled();
+  // The page's own Sets filter is gone: the header's set is the one set.
+  await expect(panel(page).getByText("Sets", { exact: true })).toHaveCount(0);
   // Set A is Alice and the Page.
-  await panel(page).getByText("Sets", { exact: true }).click();
-  await page.getByRole("checkbox", { name: /Acme\b/ }).click();
-  await expect(page).toHaveURL(/set=sA/);
+  await page.getByRole("button", { name: /^Set: / }).click();
+  await page.locator("#set-menu").getByRole("button", { name: "Acme" }).click();
+  await expect(page.getByRole("button", { name: "Set: Acme" })).toBeVisible();
   await expect(list(page)).toHaveCount(3);
   await expect(page.getByTestId("comments-count")).toContainText("3");
-  // Brand B too: the union of both sets' accounts.
-  await page.getByRole("checkbox", { name: /Brand B/ }).click();
-  await expect(page).toHaveURL(/set=sA%2CsB/);
+  await expect(page).toHaveURL(/\/comments$/);
+  expect(b.asked.filter((q) => q.get("kind") === "comments").at(-1)!.get("account_ids")).toBe("bsky1,fb1");
+  await expect.poll(() => b.countsAsked.at(-1)?.get("account_ids")).toBe("bsky1,fb1");
+  // Only the set's networks and accounts are offered as filters.
+  await panel(page).getByText("Accounts", { exact: true }).click();
+  await expect(panel(page).getByRole("checkbox", { name: /Bob Brand/ })).toHaveCount(0);
+  // Another set refreshes the list, and a reload keeps it.
+  await page.getByRole("button", { name: "Set: Acme" }).click();
+  await page.locator("#set-menu").getByRole("button", { name: "Brand B" }).click();
+  await expect(list(page)).toHaveCount(3);
+  expect((await texts(page)).join(" ")).toContain("Where is my refund?");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Set: Brand B" })).toBeVisible();
+  await expect(list(page)).toHaveCount(3);
+});
+
+test("an old address or view with its own set moves that set to the header", { tag: "@cross-browser" }, async ({ page }) => {
+  const b = await brain(page);
+  await page.goto("/comments?set=sB&answer=unanswered");
+  await expect(page.getByRole("button", { name: "Set: Brand B" })).toBeVisible();
+  await expect(page).toHaveURL(/\/comments\?answer=unanswered$/);
+  // Brand B's unanswered: the refund and the video (the Page's comment is answered).
+  await expect(list(page)).toHaveCount(2);
+  // Nothing was listed before the header had the set.
+  expect(b.asked.filter((q) => q.get("kind") === "comments").every((q) => q.get("account_ids") === "bsky2,fb1,yt1")).toBe(true);
+});
+
+test("filters by network, account and replies inside the header's set, all in the address", { tag: "@cross-browser" }, async ({ page }) => {
+  const b = await brain(page);
+  await page.goto("/comments");
   await expect(list(page)).toHaveCount(5);
-  // A network on top of the sets: Bluesky has two accounts, both in a set picked.
+  // Bluesky has two accounts.
   await panel(page).getByText("Networks", { exact: true }).click();
   await page.getByRole("checkbox", { name: "Bluesky" }).click();
   await expect(list(page)).toHaveCount(3);

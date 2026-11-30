@@ -10,11 +10,10 @@ import { CommentRules } from "@/components/automations";
 import { SavedViews, useViews } from "@/components/saved-views";
 import { Icon } from "@/components/ui";
 import type { Connection } from "@/lib/connections";
-import { automationHref, commentCapable, commentsHref, inboxFromFilters, listOf, narrows, notInInbox, notInRule, pickedAccounts, sameFilters, setLabel, type CommentCounts, type FilterKey, type Filters } from "@/lib/comments";
+import { automationHref, commentCapable, commentsHref, inboxFromFilters, listOf, narrows, notInInbox, notInRule, pickedAccounts, sameFilters, type CommentCounts, type FilterKey, type Filters } from "@/lib/comments";
 import { createInbox, inboxCapable } from "@/lib/inbox";
 import { getPost } from "@/lib/posts";
 import { address } from "@/lib/ref";
-import type { SocialSet } from "@/lib/sets";
 
 const inboxMessages: Partial<Record<Failure, ReactNode>> = {
   plan_limit_inboxes: planLimit("inboxes"),
@@ -93,7 +92,7 @@ const networkNote: Record<string, string> = {
 export function CommentsPanel({
   filters,
   accounts,
-  sets,
+  setId,
   members,
   views,
   canManage,
@@ -103,8 +102,9 @@ export function CommentsPanel({
   counts,
 }: {
   filters: Filters;
+  // The accounts of the set picked in the header, which every filter here sits inside.
   accounts: Connection[];
-  sets: SocialSet[];
+  setId?: string;
   members: { id: string; name: string }[];
   views: ReturnType<typeof useViews>;
   canManage: boolean;
@@ -127,7 +127,7 @@ export function CommentsPanel({
     }
     go(commentsHref(next));
   };
-  const toggle = (key: "set" | "network" | "account", value: string, on: boolean) => {
+  const toggle = (key: "network" | "account", value: string, on: boolean) => {
     const now = listOf(filters[key]);
     change({ [key]: (on ? [...now, value] : now.filter((x) => x !== value)).join(",") });
   };
@@ -165,9 +165,8 @@ export function CommentsPanel({
   }
 
   const sticky = canManage && capable.length > 0;
-  const automateTo = automationHref(filters, accounts);
-  const liveSets = sets.filter((s) => !s.deleted_at);
-  const picked = (key: "set" | "network" | "account") => listOf(filters[key]);
+  const automateTo = automationHref(filters, accounts, setId);
+  const picked = (key: "network" | "account") => listOf(filters[key]);
 
   return (
     // One column that may shrink: a long view or account name truncates instead of widening the panel past its pane.
@@ -198,13 +197,6 @@ export function CommentsPanel({
         Filters
       </h2>
       <div className="grid gap-1.5">
-        {liveSets.length > 1 && (
-          <Group title="Sets" open={picked("set").length > 0} count={picked("set").length}>
-            {liveSets.map((s) => (
-              <Check key={s.id} label={s.is_default ? "All accounts (default set)" : s.name} checked={picked("set").includes(s.id)} onChange={(on) => toggle("set", s.id, on)} hint={`${s.account_count} ${s.account_count === 1 ? "account" : "accounts"}`} />
-            ))}
-          </Group>
-        )}
         <Group title="Networks" open={picked("network").length > 0} count={picked("network").length}>
           {networks.map((n) => (
             <Check
@@ -268,7 +260,7 @@ export function CommentsPanel({
           <Check label="Activity instead of comments" hint="Follows, likes and reposts." checked={filters.show === "activity"} onChange={(on) => change({ show: on ? "activity" : "" })} />
         </Group>
       </div>
-      {(pickedAccounts(filters, accounts)?.length ?? 0) > 100 && <p className="text-sm text-ink-soft">These filters reach more than 100 accounts, so only the first 100 are listed. Narrow them to see the rest.</p>}
+      {(pickedAccounts(setId ? { ...filters, set: setId } : filters, accounts)?.length ?? 0) > 100 && <p className="text-sm text-ink-soft">These filters reach more than 100 accounts, so only the first 100 are listed. Narrow them to see the rest.</p>}
       {filters.post && (
         <p className="badge tone gap-1 pr-1 text-ink">
           Post: {excerpt(posts.get(filters.post)?.text) || "one post"}
@@ -276,9 +268,6 @@ export function CommentsPanel({
             <Icon name="close" className="size-3" />
           </button>
         </p>
-      )}
-      {filters.set && listOf(filters.set).some((id) => !liveSets.some((s) => s.id === id)) && (
-        <p className="text-sm text-ink-soft">{listOf(filters.set).filter((id) => !liveSets.some((s) => s.id === id)).map((id) => setLabel(id, sets)).join(", ")} is not a set any more, so it matches no account.</p>
       )}
 
       <div className="grid gap-2">

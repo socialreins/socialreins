@@ -3,7 +3,6 @@ import type { Connection } from "@/lib/connections";
 import { api } from "@/lib/auth";
 import { browserZone } from "@/lib/queue";
 import { address } from "@/lib/ref";
-import type { SocialSet } from "@/lib/sets";
 
 // The Comments page keeps every filter in its address, so a link or a saved view is the same thing: a map of short strings.
 // `set`, `network` and `account` hold comma lists; `answer` is "unanswered" or "answered"; `from` and `to` are days (YYYY-MM-DD,
@@ -61,6 +60,16 @@ export function pickedAccounts(f: Filters, accounts: Connection[]): Connection[]
 // An account id no account has: a pick that matches no account lists nothing instead of everything.
 const NOBODY = "00000000-0000-0000-0000-000000000000";
 const MAX_ACCOUNTS = 100;
+
+// The set picked in the header narrows Comments and the Inbox like it narrows Posts. Comments sends it as its
+// `set` filter; this is the Inbox's narrowing: the set's account ids, or undefined when the set holds every
+// account (nothing to narrow, so the badges stay the inbox's own totals).
+export const inSet = <A extends { set_ids: string[] }>(accounts: A[], setId: string | undefined) => (setId ? accounts.filter((a) => a.set_ids.includes(setId)) : accounts);
+export function setAccountIds(accounts: Connection[], setId: string | undefined): string[] | undefined {
+  const held = inSet(accounts, setId);
+  if (held.length === accounts.length) return undefined;
+  return held.length ? held.slice(0, MAX_ACCOUNTS).map((a) => a.id) : [NOBODY];
+}
 const startOfDay = (day: string) => new Date(`${day}T00:00:00`);
 const validDay = (day?: string) => Boolean(day && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(startOfDay(day).getTime()));
 // `to` is the end of its day: brain takes the first moment after it.
@@ -158,10 +167,11 @@ export function notInInbox(f: Filters): string[] {
 // "Automate comments like this": the rule builder on the AI draft template (nothing is sent without a person), filled with the
 // accounts the filters reach and the keyword. A set alone goes as the set; any other pick goes as the accounts it names.
 // `null` when the pick reaches no account: a rule with no scope would answer every account, which is wider than the filters.
-export function automationHref(f: Filters, accounts: Connection[]) {
+// `setId` is the set picked in the header, which the filters sit inside.
+export function automationHref(f: Filters, accounts: Connection[], setId?: string) {
   const q = new URLSearchParams({ template: "comment-ai-draft" });
-  const pick = pickedAccounts(f, accounts);
-  const sets = list(f.set);
+  const pick = pickedAccounts(setId ? { ...f, set: setId } : f, accounts);
+  const sets = setId ? [setId] : list(f.set);
   if (sets.length === 1 && !list(f.network).length && !list(f.account).length) q.set("set", sets[0]!);
   else if (pick) {
     if (!pick.length) return null;
@@ -181,6 +191,3 @@ export function notInRule(f: Filters): string[] {
   if (f.show === "activity") out.push("activity");
   return out;
 }
-
-// The names the page shows for a filter that points at a set or account, or the plain word when it is gone.
-export const setLabel = (id: string, sets: SocialSet[]) => sets.find((s) => s.id === id)?.name ?? "A deleted set";
