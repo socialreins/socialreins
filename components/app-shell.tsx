@@ -10,7 +10,7 @@ import { Account } from "@/components/account";
 import { LogoMark } from "@/components/logo";
 import { TitleSlot } from "@/components/page-title";
 import { PasskeyPrompt } from "@/components/passkey-prompt";
-import { ThemeSwitch } from "@/components/theme";
+import { InstallApp } from "@/components/install-item";
 import { TeamMenu, TopBar } from "@/components/top-bar";
 import { Icon, type IconName } from "@/components/ui";
 
@@ -25,8 +25,8 @@ export function useSession() {
 }
 
 // set: the set picked in the top bar changes what this page shows, so the top bar offers the switcher there.
-// manage: only owners and admins see the link.
-export type NavItem = { href: string; label: string; icon: IconName; set?: true; manage?: true };
+// manage: only owners and admins see the link. menu: a button that opens these links instead (More).
+export type NavItem = { href: string; label: string; icon: IconName; set?: true; manage?: true; menu?: NavItem[] };
 type NavGroup = { label: string; items: NavItem[] };
 const nav: NavGroup[] = [
   { label: "", items: [{ href: "/home", label: "Home", icon: "home", set: true }] },
@@ -34,25 +34,19 @@ const nav: NavGroup[] = [
     label: "Publish",
     items: [
       { href: "/posts", label: "Posts", icon: "compose", set: true },
+      // Time slots (the queue) is a tab of Calendar, Feeds one of Library (components/page-tabs.tsx).
       { href: "/calendar", label: "Calendar", icon: "posts", set: true },
-      { href: "/queue", label: "Queue", icon: "clock", set: true },
       { href: "/lists", label: "Lists", icon: "lists", set: true },
       { href: "/library", label: "Library", icon: "library" },
-      { href: "/feeds", label: "Feeds", icon: "rss" },
       { href: "/analytics", label: "Analytics", icon: "chart", set: true },
     ],
   },
   {
     label: "Engage",
     items: [
-      { href: "/inbox", label: "Inbox", icon: "inbox" },
-      { href: "/comments", label: "Comments", icon: "comment" },
-      { href: "/tasks", label: "Tasks", icon: "check" },
-      { href: "/testimonials", label: "Testimonials", icon: "quote" },
-      { href: "/contacts", label: "Contacts", icon: "user" },
-      { href: "/broadcasts", label: "Broadcasts", icon: "send" },
-      { href: "/newsletters", label: "Newsletters", icon: "mention", manage: true },
       { href: "/automations", label: "Automations", icon: "automations" },
+      { href: "/comments", label: "Comments", icon: "comment", set: true },
+      { href: "/inbox", label: "Inbox", icon: "inbox", set: true },
     ],
   },
   {
@@ -61,7 +55,21 @@ const nav: NavGroup[] = [
       { href: "/connections", label: "Accounts", icon: "accounts", set: true },
       { href: "/sets", label: "Sets", icon: "sets" },
       { href: "/team", label: "Team", icon: "team" },
-      { href: "/api-tokens", label: "API tokens", icon: "key" },
+      // The pages used less often, kept at their own addresses but out of the way.
+      {
+        href: "#more",
+        label: "More",
+        icon: "more",
+        menu: [
+          { href: "/tasks", label: "Tasks", icon: "check" },
+          { href: "/testimonials", label: "Testimonials", icon: "quote" },
+          { href: "/contacts", label: "Contacts", icon: "user" },
+          { href: "/broadcasts", label: "Broadcasts", icon: "send" },
+          { href: "/newsletters", label: "Newsletters", icon: "mention", manage: true },
+        ],
+      },
+      // API tokens live here.
+      { href: "/settings", label: "Settings", icon: "settings" },
     ],
   },
 ];
@@ -186,7 +194,8 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
 
   const user = typeof me === "object" && me ? me.user : null;
   const member = !user || user.current_team.role === "member";
-  const groups = admin ? adminNav : nav.map((g) => ({ ...g, items: g.items.filter((i) => !i.manage || !member) }));
+  const allowed = (i: NavItem) => !i.manage || !member;
+  const groups = admin ? adminNav : nav.map((g) => ({ ...g, items: g.items.filter(allowed).map((i) => (i.menu ? { ...i, menu: i.menu.filter(allowed) } : i)) }));
   const session: Session | null = user && {
     user,
     setUser: (u) => setMe({ user: u }),
@@ -312,9 +321,9 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
                 </Suspense>
               </nav>
               {/* minmax(0,1fr): a long name or email truncates instead of widening the sidebar. */}
-              {/* Sticky: the theme and account rows stay in reach when the nav is taller than a phone's screen. */}
+              {/* Sticky: the install offer and the account stay in reach when the nav is taller than a phone's screen. */}
               <div className="sticky bottom-0 -mb-3 mt-auto grid grid-cols-[minmax(0,1fr)] gap-2 bg-[var(--side)] pt-2 pb-3">
-                <ThemeSwitch collapsed={collapsed} />
+                {!collapsed && <InstallApp dismissible />}
                 {session ? <Account collapsed={collapsed} /> : <div className="h-10 rounded-md bg-ink/5 motion-safe:animate-pulse" />}
               </div>
             </div>
@@ -330,7 +339,7 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
           <TopBar
             session={session !== null}
             admin={admin}
-            pages={groups.flatMap((g) => g.items)}
+            pages={groups.flatMap((g) => g.items.flatMap((i) => i.menu ?? i))}
             collapsed={collapsed}
             onToggle={() => store("sidebar-collapsed", collapsed ? "0" : "1")}
             titleRef={setTitleSlot}
@@ -382,7 +391,7 @@ function NavSection({ path, group, collapsed, first }: { path: string; group: Na
   const key = `sidebar-group:${group.label}`;
   const closed = useStored(key) === "closed";
   // The group holding the current page always stays open.
-  const holdsPage = group.items.some((item) => isActive(path, item.href));
+  const holdsPage = group.items.some((item) => current(path, item));
   // A group without a label (Home) has no heading and is always open.
   const open = holdsPage || !closed || !group.label;
   const id = `nav-${group.label.toLowerCase().replaceAll(" ", "-") || "home"}`;
@@ -407,7 +416,8 @@ function NavSection({ path, group, collapsed, first }: { path: string; group: Na
       {/* The rail shows every group, since its headings are hidden. */}
       <ul id={id} className={`mt-1 gap-0.5 ${open ? "grid" : "hidden"} ${collapsed ? "md:mt-0 md:grid" : ""}`}>
         {group.items.map((item) => {
-          const active = isActive(path, item.href);
+          const active = current(path, item);
+          if (item.menu) return <MoreMenu key={item.href} item={item} menu={item.menu} path={path} active={active} collapsed={collapsed} />;
           return (
             <li key={item.href}>
               <Link
@@ -426,5 +436,69 @@ function NavSection({ path, group, collapsed, first }: { path: string; group: Na
         })}
       </ul>
     </div>
+  );
+}
+
+// A sidebar item is current when its page is, or for More when one of the pages in its menu is.
+const current = (path: string, item: NavItem) => (item.menu ? item.menu.some((i) => isActive(path, i.href)) : isActive(path, item.href));
+
+// More: a button in the sidebar that opens a small menu of the pages used less often (a native popover:
+// Escape and clicking outside close it). It opens beside the sidebar, or under the button on a phone.
+function MoreMenu({ item, menu, path, active, collapsed }: { item: NavItem; menu: NavItem[]; path: string; active: boolean; collapsed: boolean }) {
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const id = "more-menu";
+  return (
+    <li>
+      <button
+        ref={button}
+        type="button"
+        popoverTarget={id}
+        data-tip={collapsed ? item.label : undefined}
+        className={`app-nav-link flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 font-medium ${collapsed ? "md:justify-center" : ""} ${
+          active ? "" : "text-[var(--nav)] hover:bg-ink/[0.05] hover:text-ink"
+        }`}
+        // Marked like a current link while one of its pages is open.
+        data-current={active || undefined}
+      >
+        <Icon name={item.icon} className={`size-[1.125rem] ${active ? "" : "text-[var(--faint)]"}`} />
+        <span className={collapsed ? "md:sr-only" : ""}>{item.label}</span>
+      </button>
+      <div
+        ref={panel}
+        id={id}
+        popover="auto"
+        onToggle={(e) => {
+          if ((e.nativeEvent as ToggleEvent).newState !== "open") return;
+          const r = button.current!.getBoundingClientRect();
+          const p = panel.current!;
+          const wide = innerWidth >= 768;
+          // Beside the sidebar from md up, kept on screen; under the button on a phone.
+          p.style.left = `${wide ? r.right + 6 : Math.max(8, r.left)}px`;
+          p.style.top = `${Math.max(8, Math.min(wide ? r.top : r.bottom + 4, innerHeight - p.offsetHeight - 8))}px`;
+        }}
+        // Following a link closes the menu.
+        onClick={(e) => (e.target as Element).closest("a") && panel.current?.hidePopover()}
+        className="app-root fixed m-0 w-56 max-w-[calc(100vw-1rem)] rounded-lg bg-paper p-1.5 text-sm shadow-[0_0_0_1px_var(--line),0_10px_30px_rgb(0_0_0/0.12)] [inset:auto]"
+      >
+        <ul aria-label={item.label} className="grid gap-0.5">
+          {menu.map((m) => {
+            const on = isActive(path, m.href);
+            return (
+              <li key={m.href}>
+                <Link
+                  href={m.href}
+                  aria-current={on ? "page" : undefined}
+                  className={`flex h-9 items-center gap-2.5 rounded-md px-2.5 font-medium hover:bg-ink/[0.05] ${on ? "text-ink" : "text-[var(--nav)]"}`}
+                >
+                  <Icon name={m.icon} className="size-4 text-[var(--faint)]" />
+                  {m.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </li>
   );
 }

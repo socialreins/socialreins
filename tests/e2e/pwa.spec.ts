@@ -72,29 +72,42 @@ test("the worker and the offline page keep the site's security headers", async (
   expect((await request.get("/sw.js")).headers()["content-type"]).toMatch(/javascript/);
 });
 
-test("the account menu offers Install app only once the browser offers it, and runs the browser's prompt", async ({ page }) => {
+test("Install app is a small sidebar offer once the browser offers it, Not now hides it, and Profile keeps it", async ({ page }) => {
   const team = { id: "t1", name: "Acme", code: "acme22", role: "owner" };
   await page.route("**/auth/me", (route) => route.fulfill({ json: { id: "u1", email: "me@example.com", name: "Mira", username: null, current_team: team } }));
   await page.route("**/auth/passkeys", (route) => route.fulfill({ json: [{ id: "k1", name: "Phone", created_at: "2026-10-01T10:00:00Z", last_used_at: null }] }));
   await page.route("**/v1/teams", (route) => route.fulfill({ json: [team] }));
   await page.route(/\/v1\/(posts|social-sets|lists|connections)(\?.*)?$/, (route) => route.fulfill({ json: [] }));
   await page.goto("/posts");
-  const account = page.locator("aside button[data-account]:visible");
-  await account.click();
-  const menu = page.locator(".account-menu");
-  await expect(menu.getByRole("link", { name: "Profile" })).toBeVisible();
-  await expect(menu.getByRole("button", { name: "Install app" })).toHaveCount(0);
-  await account.click();
+  const offer = page.locator("aside").getByRole("region", { name: "Install app" });
+  await expect(offer).toHaveCount(0);
+  // Not in the account menu any more.
+  await page.locator("aside button[data-account]:visible").click();
+  await expect(page.locator(".account-menu").getByRole("link", { name: "Profile" })).toBeVisible();
+  await expect(page.locator(".account-menu").getByRole("button", { name: "Install app" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   // Chrome and Edge fire this event when the app can be installed.
-  await page.evaluate(() => {
-    const e = new Event("beforeinstallprompt", { cancelable: true });
-    Object.assign(e, { prompt: async () => ((window as unknown as { prompted: boolean }).prompted = true) });
-    dispatchEvent(e);
-  });
-  await account.click();
-  await menu.getByRole("button", { name: "Install app" }).click();
+  const fire = () =>
+    page.evaluate(() => {
+      const e = new Event("beforeinstallprompt", { cancelable: true });
+      Object.assign(e, { prompt: async () => ((window as unknown as { prompted: boolean }).prompted = true) });
+      dispatchEvent(e);
+    });
+  await fire();
+  await offer.getByRole("button", { name: "Install app" }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { prompted?: boolean }).prompted)).toBe(true);
-  // The offer works once, so the item goes away.
-  await expect(menu.getByRole("button", { name: "Install app" })).toHaveCount(0);
+  // The offer works once, so it goes away.
+  await expect(offer).toHaveCount(0);
+
+  // Not now hides it on this device, across a reload; the Profile page still offers it.
+  await fire();
+  await offer.getByRole("button", { name: "Not now" }).click();
+  await expect(offer).toHaveCount(0);
+  await page.reload();
+  await fire();
+  await expect(offer).toHaveCount(0);
+  await page.goto("/profile");
+  await fire();
+  await expect(page.getByRole("main").getByRole("region", { name: "Install app" }).getByRole("button", { name: "Install app" })).toBeVisible();
 });

@@ -6,7 +6,7 @@ const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((f) => f());
 
 // Called once from components/pwa.tsx. The browser fires `beforeinstallprompt` at most once per page load, so it is kept here
-// until the user picks "Install app" in the account menu.
+// until the user picks "Install app" in the sidebar or on the Profile page.
 let watching = false;
 export function watchInstall() {
   if (watching) return;

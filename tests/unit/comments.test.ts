@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { automationHref, commentsHref, getCommentCounts, inboxCommentsHref, inboxFromFilters, listArguments, notInInbox, notInRule, pickedAccounts, readFilters, sameFilters, narrows } from "@/lib/comments";
-import { countItems, inboxBadge, listeningSummary, listItems, type Filters, type Inbox } from "@/lib/inbox";
+import { automationHref, commentsHref, groupByPost, inSet, setAccountIds, getCommentCounts, inboxCommentsHref, inboxFromFilters, listArguments, notInInbox, notInRule, pickedAccounts, readFilters, sameFilters, narrows } from "@/lib/comments";
+import { countItems, inboxBadge, listeningSummary, listItems, type Filters, type Inbox, type Item } from "@/lib/inbox";
 import { viewForKey, type View } from "@/lib/views";
 import type { Connection } from "@/lib/connections";
 
@@ -20,8 +20,8 @@ describe("comment filters in the address", () => {
   it("compares a view with the filters on screen without caring about layout order", () => {
     expect(sameFilters({ network: "x", q: "a" }, { q: "a", network: "x" })).toBe(true);
     expect(sameFilters({ network: "x" }, { network: "x", answer: "unanswered" })).toBe(false);
-    expect(narrows({ by: "post" })).toBe(false);
-    expect(narrows({ by: "post", q: "a" })).toBe(true);
+    expect(narrows({})).toBe(false);
+    expect(narrows({ q: "a" })).toBe(true);
   });
 });
 
@@ -100,6 +100,26 @@ describe("what the list and count are asked", () => {
   });
 });
 
+describe("the set picked in the header", () => {
+  it("narrows the Inbox to the set's accounts, nothing when the set holds them all, and nobody when it holds none", () => {
+    expect(inSet(accounts, "s2").map((a) => a.id)).toEqual(["b2", "f1"]);
+    expect(inSet(accounts, undefined)).toBe(accounts);
+    expect(setAccountIds(accounts, "s2")).toEqual(["b2", "f1"]);
+    expect(setAccountIds(accounts.slice(0, 1), "s1")).toBeUndefined();
+    expect(setAccountIds(accounts, "gone")).toEqual(["00000000-0000-0000-0000-000000000000"]);
+  });
+  it("narrows the Comments list as its set filter, inside the other picks", () => {
+    expect(listArguments({ set: "s2" }, accounts).more.accountIds).toEqual(["b2", "f1"]);
+    expect(listArguments({ set: "s2", network: "facebook" }, accounts).more.accountIds).toEqual(["f1"]);
+  });
+  it("scopes a rule to the header's set, or to the accounts the picks reach inside it", () => {
+    const s2 = inSet(accounts, "s2");
+    expect(automationHref({}, s2, "s2")).toBe("/automations/new?template=comment-ai-draft&set=s2");
+    expect(automationHref({ network: "bluesky" }, s2, "s2")).toBe("/automations/new?template=comment-ai-draft&accounts=b2");
+    expect(inboxFromFilters("S2", {}, s2).account_ids).toEqual(["b2", "f1"]);
+  });
+});
+
 describe("save as inbox and automate", () => {
   it("makes an inbox of comments and mentions for the accounts picked, and says what an inbox cannot hold", () => {
     const i = inboxFromFilters("X", { network: "bluesky", q: "price", answer: "unanswered", post: "p", hidden: "1" }, accounts);
@@ -135,8 +155,9 @@ describe("saved views", () => {
 
 describe("inbox badges", () => {
   it("counts DMs for All inboxes and everything for a custom inbox", () => {
-    expect(inboxBadge({ id: "a", is_all: true, open_count: 9, open_dm_count: 2 }, undefined, null)).toEqual({ n: 2, word: "open" });
+    expect(inboxBadge({ id: "a", is_all: true, open_count: 9, open_dm_count: 2 }, undefined, null)).toEqual({ n: 2, word: "open DMs" });
     expect(inboxBadge({ id: "a", is_all: true, open_count: 9 }, undefined, null)).toEqual({ n: 9, word: "open" });
+    expect(inboxBadge({ id: "a", is_all: true, open_count: 9, open_dm_count: 1 }, undefined, null)).toEqual({ n: 1, word: "open DM" });
     expect(inboxBadge({ id: "c", is_all: false, open_count: 5, open_dm_count: 1 }, undefined, null)).toEqual({ n: 5, word: "open" });
   });
 });
@@ -153,11 +174,14 @@ describe("what an inbox listens to", () => {
     expect(listeningSummary({ kinds: ["dm"], accountIds: ["i1", "i2", "b1"], accounts: held })).toBe("DMs from 3 accounts");
     expect(listeningSummary({ kinds: ["comment", "dm"], accountIds: ["i1", "i2"], accounts: held })).toBe("DMs and comments from 2 accounts on Instagram");
   });
-  it("says everything for no kind and for all three, and nothing for no account", () => {
-    expect(listeningSummary({ kinds: [], accountIds: ["i1"], accounts: held })).toBe("Everything from 1 account on Instagram");
-    expect(listeningSummary({ kinds: ["comment", "mention", "dm"], accountIds: ["b1"], accounts: held })).toBe("Everything from 1 account on Bluesky");
+  it("names every kind for no kind and for all three, and nothing for no account", () => {
+    expect(listeningSummary({ kinds: [], accountIds: ["i1"], accounts: held })).toBe("DMs, comments and mentions from 1 account on Instagram");
+    expect(listeningSummary({ kinds: ["comment", "mention", "dm"], accountIds: ["b1"], accounts: held })).toBe("DMs, comments and mentions from 1 account on Bluesky");
     expect(listeningSummary({ kinds: ["dm"], accountIds: [], accounts: held })).toBe("No accounts picked, so it would hold nothing.");
-    expect(listeningSummary({ kinds: [], accountIds: [], accounts: held, all: true })).toBe("DMs from every account");
+    // "All inboxes" says how many accounts that is, so it is never read as fewer than a custom inbox's.
+    expect(listeningSummary({ kinds: [], accountIds: [], accounts: held, all: true })).toBe("DMs from all 3 accounts");
+    expect(listeningSummary({ kinds: [], accountIds: [], accounts: [held[0]!], all: true })).toBe("DMs from your 1 account");
+    expect(listeningSummary({ kinds: [], accountIds: [], accounts: [], all: true })).toBe("DMs from every account");
   });
 });
 
@@ -174,12 +198,51 @@ describe("opening a comments inbox", () => {
     ...extra,
   });
   it("takes a comments-only inbox to Comments with its own filter and keeps its number in the address", () => {
-    expect(inboxCommentsHref(box({ kinds: ["comment", "mention"], keywords: ["refund"], unanswered: true }))).toBe("/comments?account=b1%2Cf1&answer=unanswered&q=refund&inbox=22");
+    expect(inboxCommentsHref(box({ kinds: ["comment", "mention"], keywords: ["refund"], unanswered: true }))).toBe("/comments?inbox=22");
   });
   it("keeps a DM, a mixed or an every-kind inbox in the Inbox", () => {
     expect(inboxCommentsHref(box({ kinds: ["dm"], keywords: [], unanswered: false }))).toBeNull();
     expect(inboxCommentsHref(box({ kinds: ["dm", "comment"], keywords: [], unanswered: false }))).toBeNull();
     expect(inboxCommentsHref(box({ kinds: [], keywords: [], unanswered: false }))).toBeNull();
     expect(inboxCommentsHref(box({ kinds: ["comment"], keywords: [], unanswered: false }, { is_all: true }))).toBeNull();
+  });
+});
+
+describe("group by post", () => {
+  const at = (m: number) => new Date(Date.UTC(2026, 10, 30, 12, 0) - m * 60_000).toISOString();
+  const it_ = (id: string, m: number, extra: Partial<Item> = {}) =>
+    ({ id, number: 1, social_account_id: "a1", platform: "bluesky", kind: "comment", remote_id: `r-${id}`, remote_url: null, convo_id: null, post_id: null, author: { id: "x", handle: null, name: "X", avatar_url: null }, text: id, received_at: at(m), state: "open", replied_at: null, replies: [], ...extra }) as Item;
+  const ours = { id: "p1", number: 7, remote_id: "root-1", text: "Our post", media_url: "https://img.test/a.jpg", posted_at: at(600), url: "https://bsky.app/x" };
+
+  it("makes one group per post, nests replies under their comment, and keeps a mention elsewhere apart", () => {
+    const list = [
+      it_("reply", 1, { post_id: "p1", post: ours, parent_remote_id: "r-top" }),
+      it_("other", 2, { root_remote_id: "root-9", post: { ...ours, id: null, number: null, remote_id: "root-9", text: "Their post" } }),
+      it_("top", 3, { post_id: "p1", post: ours, parent_remote_id: "root-1", replied_at: at(2) }),
+      it_("loose", 4, { kind: "mention" }),
+      it_("second", 5, { post_id: "p1", post: ours, parent_remote_id: "root-1" }),
+    ];
+    const g = groupByPost(list);
+    expect(g.map((x) => x.key)).toEqual(["post:p1", "root:a1:root-9", "elsewhere"]);
+    expect(g[0]!.rows.map((r) => [r.item.id, r.depth])).toEqual([["top", 0], ["reply", 1], ["second", 0]]);
+    expect(g[0]!.unanswered).toBe(2);
+    expect(g[0]!.post).toEqual({ text: "Our post", media: "https://img.test/a.jpg", url: "https://bsky.app/x", at: at(600), ours: { id: "p1", number: 7 } });
+    expect(g[1]!.post?.ours).toBeNull();
+    expect(g[2]!.elsewhere).toBe(true);
+  });
+
+  it("puts the group with the newest unanswered item first, and answered-only groups after", () => {
+    const g = groupByPost([
+      it_("answered", 1, { root_remote_id: "A", replied_at: at(0) }),
+      it_("old open", 9, { root_remote_id: "B" }),
+      it_("done", 2, { root_remote_id: "C", state: "done" }),
+    ]);
+    expect(g.map((x) => x.key)).toEqual(["root:a1:B", "root:a1:A", "root:a1:C"]);
+  });
+
+  it("titles a YouTube group with its video", () => {
+    const v = { id: "v1", title: "How we pack", thumbnail_url: "https://i.ytimg.com/t.jpg", url: "https://youtube.test/v1" };
+    const [g] = groupByPost([it_("c", 1, { platform: "youtube", video: v, root_remote_id: "v1" })]);
+    expect(g!.post).toEqual({ text: "How we pack", media: "https://i.ytimg.com/t.jpg", url: "https://youtube.test/v1", at: null, ours: null });
   });
 });

@@ -14,7 +14,8 @@ const valid = (v: string | null): Theme => (v === "light" || v === "dark" ? v : 
 
 // Light, Dark or System (the default) in localStorage `theme`, set as data-theme on <html>.
 // The inline script in app/layout.tsx sets it before paint; this keeps it in step with the choice and, on System, the OS.
-export function ThemeSwitch({ collapsed }: { collapsed: boolean }) {
+// It sits in the account menu, which stays in the page while closed, so the OS is followed with the menu shut too.
+export function ThemeSwitch() {
   const theme = valid(useStored("theme"));
 
   useEffect(() => {
@@ -29,11 +30,8 @@ export function ThemeSwitch({ collapsed }: { collapsed: boolean }) {
     return () => mq.removeEventListener("change", apply);
   }, [theme]);
 
-  const current = themes.find((t) => t.id === theme)!;
-  const next = themes[(themes.indexOf(current) + 1) % themes.length];
   return (
-    <>
-      <div role="group" aria-label="Theme" className={`flex gap-0.5 justify-self-start rounded-md bg-ink/[0.05] p-0.5 ${collapsed ? "md:hidden" : ""}`}>
+    <div role="group" aria-label="Theme" className="flex gap-0.5 rounded-md bg-ink/[0.05] p-0.5">
         {themes.map((t) => (
           <button
             key={t.id}
@@ -49,18 +47,6 @@ export function ThemeSwitch({ collapsed }: { collapsed: boolean }) {
             <Icon name={t.icon} className="size-3.5" />
           </button>
         ))}
-      </div>
-      {collapsed && (
-        <button
-          type="button"
-          aria-label={`Theme: ${current.label}. Switch to ${next.label}`}
-          data-tip={`Theme: ${current.label}`}
-          onClick={() => store("theme", next.id)}
-          className="hidden h-8 w-full place-items-center rounded-md text-[var(--faint)] hover:bg-ink/[0.05] hover:text-ink md:grid"
-        >
-          <Icon name={current.icon} className="size-4" />
-        </button>
-      )}
-    </>
+    </div>
   );
 }

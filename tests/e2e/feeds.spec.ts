@@ -75,14 +75,14 @@ async function brain(page: Page, role: Role = "owner", answer?: (method: string,
 const card = (page: Page, url: string) => page.getByRole("listitem", { name: url });
 const form = (page: Page) => page.getByRole("dialog");
 
-test("the sidebar links to Feeds after Library", async ({ page }) => {
+test("Feeds is a tab of Library, after Media", async ({ page }) => {
   await brain(page);
   await page.goto("/library");
-  const links = page.getByRole("navigation", { name: "App" }).getByRole("link");
-  await expect(links.nth(5)).toHaveText("Library");
-  await expect(links.nth(6)).toHaveText("Feeds");
-  await links.nth(6).click();
-  await expect(page).toHaveURL("/t/acme22/feeds");
+  const links = page.getByRole("navigation", { name: "Library" }).getByRole("link");
+  await expect(links).toHaveText(["Media", "Feeds"]);
+  await links.nth(1).click();
+  await expect(page).toHaveURL("/t/acme22/library/feeds");
+  await expect(links.nth(1)).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "Feeds", level: 1 })).toBeVisible();
 });
 

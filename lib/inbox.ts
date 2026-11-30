@@ -24,8 +24,9 @@ export const INBOX_PLATFORMS = ["bluesky", "facebook", "instagram", "threads", "
 export const inboxCapable = <A extends { provider: string }>(accounts: A[]) => accounts.filter((a) => INBOX_PLATFORMS.includes(a.provider));
 export const inboxName = (i: Inbox) => (i.is_all ? "All inboxes" : i.name);
 // What an inbox listens to, in one plain line, so a DM inbox and a comments inbox are told apart:
-// "Comments and mentions from 2 accounts on Instagram", "DMs from 3 accounts", "Everything from
-// these accounts". No kind ticked means every kind, and so does all three. The network is named
+// "Comments and mentions from 2 accounts on Instagram", "DMs from 3 accounts", "DMs, comments and
+// mentions from these accounts". No kind ticked means every kind, and so does all three: named in
+// full, so a badge beside it that counts comments too is not read as DMs only (decision 0021). The network is named
 // only when every account is on one; accounts not in the list (gone or still loading) are left out
 // of the network count but still counted.
 export type Listening = { kinds: Kind[]; accountIds: string[]; accounts: { id: string; provider: string }[]; all?: boolean };
@@ -35,13 +36,16 @@ const listeningKinds = (kinds: Kind[]) => {
   if (has("dm")) {
     if (!post) return "DMs";
     // All three is every kind.
-    return has("comment") && has("mention") ? "Everything" : has("comment") ? "DMs and comments" : "DMs and mentions";
+    return has("comment") && has("mention") ? "DMs, comments and mentions" : has("comment") ? "DMs and comments" : "DMs and mentions";
   }
-  return post || "Everything";
+  return post || "DMs, comments and mentions";
 };
 export function listeningSummary({ kinds, accountIds, accounts, all }: Listening): string {
-  // "All inboxes" holds the DMs of every account.
-  if (all) return "DMs from every account";
+  // "All inboxes" holds the DMs of every account with an inbox; the number says how many that is.
+  if (all) {
+    const n = inboxCapable(accounts).length;
+    return n === 0 ? "DMs from every account" : n === 1 ? "DMs from your 1 account" : `DMs from all ${n} accounts`;
+  }
   if (accountIds.length === 0) return "No accounts picked, so it would hold nothing.";
   const held = accounts.filter((a) => accountIds.includes(a.id));
   const networks = [...new Set(held.map((a) => a.provider))];
@@ -69,6 +73,8 @@ export type Reply = {
   sent_by: string | null;
   automation_id: string | null;
   created_at: string;
+  // Written on the network itself, outside SocialReins; brain found it under the comment. Missing from an older brain.
+  elsewhere?: boolean;
 };
 export type Item = {
   id: string;
@@ -83,6 +89,8 @@ export type Item = {
   convo_id: string | null;
   // The thread's first post, as the network names it; By post groups comments by it when no post of ours is known.
   root_remote_id?: string | null;
+  // The post or comment it answers: a reply nests under its comment when grouped by post.
+  parent_remote_id?: string | null;
   post_id: string | null;
   author: Author;
   text: string;
@@ -110,7 +118,10 @@ export type Item = {
   // YouTube comments: the video it is on (as last read), and for a reply the comment it answers. Missing for anything else.
   video?: { id: string; title: string; thumbnail_url: string | null; url: string } | null;
   reply_to?: { author_name: string | null; text: string } | null;
+  // Comments and mentions: the post they sit under (ours when `id` is set, else as the network gave it when first read). Missing when unknown.
+  post?: PostSummary | null;
 };
+export type PostSummary = { id: string | null; number: number | null; remote_id: string | null; text: string; media_url: string | null; posted_at: string | null; url: string | null };
 // Facebook and Instagram: hide, unhide, delete, like, unlike. YouTube: hold (for review), publish again, reject (for good), ban the author too.
 export type ModerationAction = "hide" | "unhide" | "delete" | "like" | "unlike" | "hold" | "publish" | "reject" | "ban";
 export type Moderation = { hidden: boolean; liked: boolean; deleted: boolean; can: ModerationAction[] };
@@ -268,10 +279,11 @@ export function countItems(inboxId: string, state: ItemState | "all", kind?: Lis
 // narrowed count has come back (never "All", whose badge stays the team's open total), else the
 // inbox's own open count. `word` says what the number is, for the badge's screen-reader text.
 export function inboxBadge(i: Pick<Inbox, "id" | "is_all" | "open_count" | "open_dm_count">, currentId: string | undefined, own: { n: number; word: string } | null) {
-  const narrowed = own !== null && i.id === currentId && !i.is_all ? own : null;
+  // The page passes `own` for "All inboxes" only when the header's set narrows it.
+  const narrowed = own !== null && i.id === currentId ? own : null;
   // "All inboxes" lists DMs only, so its badge counts open DMs; a custom inbox holds what it holds.
   const open = i.is_all ? (i.open_dm_count ?? i.open_count ?? 0) : (i.open_count ?? 0);
-  return narrowed ? { n: narrowed.n, word: narrowed.word } : { n: open, word: "open" };
+  return narrowed ? { n: narrowed.n, word: narrowed.word } : { n: open, word: i.is_all && i.open_dm_count !== undefined ? (open === 1 ? "open DM" : "open DMs") : "open" };
 }
 
 // What the account menu offers: the inbox's own accounts, grouped by network, a network row above
@@ -280,7 +292,7 @@ export type FilterAccount = { id: string; provider: string; handle?: string | nu
 export type AccountGroup = { network: string; label: string; accounts: { value: string; label: string }[] };
 // The value of a network row in the menu; the account rows hold the account's id.
 export const NETWORK_PREFIX = "network:";
-const accountLabel = (a: FilterAccount) => {
+export const accountLabel = (a: FilterAccount) => {
   const handle = a.handle ? `@${a.handle}` : "";
   if (a.display_name && handle) return `${a.display_name} (${handle})`;
   return a.display_name || handle || a.external_id || a.id;

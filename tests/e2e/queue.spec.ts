@@ -44,14 +44,14 @@ async function brain(page: Page, queue: Queue = fresh, put?: (body: Queue) => { 
   return state;
 }
 
-test("the sidebar links to the queue, which shows the set switcher", async ({ page }) => {
+test("the queue is the Time slots tab of Calendar, which shows the set switcher", async ({ page }) => {
   await brain(page);
   await page.goto("/calendar");
   const nav = page.getByRole("navigation", { name: "App" });
-  await nav.getByRole("link", { name: "Queue", exact: true }).click();
-  await expect(page).toHaveURL("/t/acme22/queue");
-  await expect(nav.getByRole("link", { name: "Queue", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("heading", { name: "Queue", level: 1 })).toBeVisible();
+  await page.getByRole("navigation", { name: "Calendar" }).getByRole("link", { name: "Time slots", exact: true }).click();
+  await expect(page).toHaveURL("/t/acme22/calendar/slots");
+  await expect(nav.getByRole("link", { name: "Calendar", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("heading", { name: "Time slots", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Set: All sets" })).toBeVisible();
 });
 
@@ -145,7 +145,7 @@ test("add to queue is off with a link to the queue page when the set has no time
   await expect(button).toBeDisabled();
   await expect(button).toHaveAccessibleDescription(/No queue times for this set/);
   await page.getByRole("link", { name: "Set up the queue" }).click();
-  await expect(page).toHaveURL("/t/acme22/queue");
+  await expect(page).toHaveURL("/t/acme22/calendar/slots");
 });
 
 test("brain's queue_empty is explained", async ({ page }) => {

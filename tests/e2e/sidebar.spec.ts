@@ -259,31 +259,48 @@ test("Calendar in the Publish group opens the month grid; Posts stays its own pa
   await expect(page.getByRole("table", { name: /^Posts in / })).toBeVisible();
 });
 
-test("the theme switch sets data-theme and survives a reload", async ({ page }) => {
+test("the theme is chosen in the account menu, sets data-theme and survives a reload", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await brain(page);
   await page.goto("/posts");
   const html = page.locator("html");
-  const theme = page.getByRole("group", { name: "Theme" });
+  // Not in the sidebar itself any more: only in the account menu.
+  await expect(page.locator("aside").getByRole("group", { name: "Theme" })).toBeHidden();
+  await accountButton(page).click();
+  const theme = page.locator(".account-menu").getByRole("group", { name: "Theme" });
   await expect(theme.getByRole("button", { name: "System" })).toHaveAttribute("aria-pressed", "true");
   await expect(html).toHaveAttribute("data-theme", "light");
-  // System follows the OS, live.
+  // System follows the OS, live, with the menu shut too.
+  await page.keyboard.press("Escape");
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(html).toHaveAttribute("data-theme", "dark");
   await page.emulateMedia({ colorScheme: "light" });
+  await accountButton(page).click();
   await theme.getByRole("button", { name: "Dark" }).click();
+  // Picking one keeps the menu open, so the change can be seen and undone.
   await expect(theme.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
   await expect(html).toHaveAttribute("data-theme", "dark");
   await page.reload();
   await expect(html).toHaveAttribute("data-theme", "dark");
-  await expect(page.getByRole("group", { name: "Theme" }).getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
 
-  // The icon rail has one button that steps Light, Dark, System.
+  // On the icon rail the account menu holds it too.
   await page.getByRole("button", { name: "Collapse sidebar" }).click();
-  await page.getByRole("button", { name: "Theme: Dark. Switch to System" }).click();
-  await page.getByRole("button", { name: "Theme: System. Switch to Light" }).click();
+  await accountButton(page).click();
+  await theme.getByRole("button", { name: "Light" }).click();
   await expect(html).toHaveAttribute("data-theme", "light");
   expect(await page.evaluate(() => localStorage.getItem("theme"))).toBe("light");
+});
+
+test("on a phone the theme is in the account menu inside the menu", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await brain(page);
+  await page.goto("/posts");
+  await page.getByRole("button", { name: "Menu" }).click();
+  await accountButton(page).click();
+  const theme = page.locator(".account-menu").getByRole("group", { name: "Theme" });
+  await expect(theme).toBeInViewport();
+  await theme.getByRole("button", { name: "Dark" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
 test("the account shows the role in the current team under the name", async ({ page }) => {
@@ -336,13 +353,13 @@ test("the set switcher shows only on the pages the set filters, with no visible 
   await page.route(/\/v1\/social-sets(\?.*)?$/, (route) => route.fulfill({ json: sets }));
   const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
   const picker = crumbs.getByRole("button", { name: "Set: Everything", exact: true });
-  for (const path of ["/home", "/posts", "/posts/new", "/calendar", "/lists", "/connections"]) {
+  for (const path of ["/home", "/posts", "/posts/new", "/calendar", "/lists", "/connections", "/inbox", "/inbox/all", "/comments"]) {
     await page.goto(path);
     await expect(picker, path).toBeVisible();
   }
   // The button shows the set's own name and nothing else.
   await expect(picker).toHaveText("Everything");
-  for (const path of ["/inbox", "/inbox/all", "/automations", "/sets", "/team", "/api-tokens", "/profile", "/security", "/billing"]) {
+  for (const path of ["/automations", "/sets", "/team", "/api-tokens", "/profile", "/security", "/billing"]) {
     await page.goto(path);
     await expect(crumbs.getByRole("heading", { level: 1 }), path).toBeVisible();
     await expect(crumbs.getByRole("button"), path).toHaveCount(0);
@@ -433,4 +450,69 @@ test("the open mobile menu fits the screen with the account row visible", async 
   const aside = (await page.locator("aside").boundingBox())!;
   expect(aside.y + aside.height).toBeLessThanOrEqual(844);
   await page.screenshot({ path: test.info().outputPath("mobile-menu.png") });
+});
+
+const items = async (page: Page) => (await nav(page).locator(":is(a, button).app-nav-link:visible").allInnerTexts()).map((t) => t.trim());
+const more = (page: Page) => nav(page).getByRole("button", { name: "More", exact: true });
+const moreMenu = (page: Page) => page.locator("#more-menu");
+
+test("the sidebar is lean, with the pages used less often behind More", { tag: "@cross-browser" }, async ({ page }) => {
+  await brain(page);
+  await page.goto("/t/acme22/posts");
+  await expect(nav(page).getByRole("link", { name: "Settings" })).toBeVisible();
+  expect(await items(page)).toEqual(["Home", "Posts", "Calendar", "Lists", "Library", "Analytics", "Automations", "Comments", "Inbox", "Accounts", "Sets", "Team", "More", "Settings"]);
+  await expect(moreMenu(page)).toBeHidden();
+  await more(page).click();
+  await expect(moreMenu(page).getByRole("link")).toHaveText(["Tasks", "Testimonials", "Contacts", "Broadcasts", "Newsletters"]);
+  await page.keyboard.press("Escape");
+  await expect(moreMenu(page)).toBeHidden();
+  await more(page).click();
+  await moreMenu(page).getByRole("link", { name: "Tasks" }).click();
+  await expect(page).toHaveURL("/t/acme22/tasks");
+  await expect(moreMenu(page)).toBeHidden();
+  // More is marked while one of its pages is open, and its group stays open.
+  await expect(more(page)).toHaveAttribute("data-current", "true");
+  await expect(group(page, "Workspace")).toHaveAttribute("aria-disabled", "true");
+});
+
+test("a member's More has no Newsletters", async ({ page }) => {
+  await brain(page);
+  // Added last, so it answers before brain's.
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { ...user, current_team: { ...user.current_team, role: "member" } } }));
+  await page.goto("/t/acme22/posts");
+  await more(page).click();
+  await expect(moreMenu(page).getByRole("link")).toHaveText(["Tasks", "Testimonials", "Contacts", "Broadcasts"]);
+});
+
+test("a folded page keeps its sidebar item current and names itself in a tab", async ({ page }) => {
+  await brain(page);
+  await page.route(/\/v1\/feeds(\?.*)?$/, (route) => route.fulfill({ json: [] }));
+  await page.route(/\/v1\/api-tokens$/, (route) => route.fulfill({ json: [] }));
+  for (const [url, item, tabs, current] of [
+    ["/queue", "Calendar", "Calendar", "Time slots"],
+    ["/feeds", "Library", "Library", "Feeds"],
+  ]) {
+    await page.goto(url);
+    const tab = page.getByRole("navigation", { name: tabs }).getByRole("link", { name: current, exact: true });
+    await expect(tab, url).toHaveAttribute("aria-current", "page");
+    await expect(nav(page).getByRole("link", { name: item, exact: true }), url).toHaveAttribute("aria-current", "page");
+  }
+  await page.goto("/api-tokens");
+  await expect(page).toHaveURL("/t/acme22/settings");
+  await expect(nav(page).getByRole("link", { name: "Settings", exact: true })).toHaveAttribute("aria-current", "page");
+});
+
+test("the lean sidebar and More fit a phone at 390 wide", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await brain(page);
+  await page.goto("/t/acme22/calendar/slots");
+  await page.getByRole("button", { name: "Menu" }).click();
+  await more(page).click();
+  const contacts = moreMenu(page).getByRole("link", { name: "Contacts" });
+  await expect(contacts).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await contacts.click();
+  await expect(page).toHaveURL("/t/acme22/contacts");
+  // Following a link closes the phone menu too.
+  await expect(group(page, "Publish")).toBeHidden();
 });

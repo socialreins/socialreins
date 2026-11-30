@@ -309,6 +309,12 @@ export const codes = [
   "email_mismatch",
   "owns_shared_team",
   "stripe_failed",
+  // POST /v1/ai/compose (the composer's writing help).
+  "no_ai_key",
+  "no_ai_credits",
+  "ai_daily_cap",
+  "ai_failed",
+  "invalid_platforms",
 ] as const;
 export type Failure = (typeof codes)[number] | "rate_limited" | "signed_out" | "timeout" | "error";
 export type Passkey = { id: string; name: string; created_at: string; last_used_at: string | null };
@@ -423,10 +429,12 @@ export async function api<T = "ok">(path: string, method = "GET", body?: unknown
   }
 }
 
-export type Providers = { google: boolean; turnstileSiteKey: string | null };
+export type SignupMode = "open" | "closed" | "domains";
+export type Providers = { google: boolean; turnstileSiteKey: string | null; signup: SignupMode | null };
 
 // Sign-in methods this brain offers besides email links and passkeys; self-hosters may skip Google.
 // turnstileSiteKey is null when brain has Turnstile off, so forms submit without a token.
+// signup is the admin's sign-up setting, null when brain is older or can't say (the page then says nothing about it).
 // A network failure is retried once after `retryMs`; any answer from brain, even an error, is final.
 export async function getProviders(retryMs = 2000): Promise<Providers> {
   let res = await request("/auth/providers");
@@ -434,10 +442,15 @@ export async function getProviders(retryMs = 2000): Promise<Providers> {
     await new Promise((done) => setTimeout(done, retryMs));
     res = await request("/auth/providers");
   }
-  if (typeof res === "string" || !res.ok) return { google: false, turnstileSiteKey: null };
+  if (typeof res === "string" || !res.ok) return { google: false, turnstileSiteKey: null, signup: null };
   const body = await res.json().catch(() => null);
   const key: unknown = body?.turnstile_site_key;
-  return { google: body?.google === true, turnstileSiteKey: typeof key === "string" && key ? key : null };
+  const signup: unknown = body?.signup;
+  return {
+    google: body?.google === true,
+    turnstileSiteKey: typeof key === "string" && key ? key : null,
+    signup: signup === "open" || signup === "closed" || signup === "domains" ? signup : null,
+  };
 }
 
 // A path on this site to return to after sign-in, else the current team's home. Mirrors brain's oauth::safe_next, and

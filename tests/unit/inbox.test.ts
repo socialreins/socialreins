@@ -57,8 +57,9 @@ describe("inboxBadge", () => {
     // Another inbox keeps its open total, and so does the viewed one before its count comes back.
     expect(inboxBadge(box("sales", 9), "support", { n: 4, word: "open" })).toEqual({ n: 9, word: "open" });
     expect(inboxBadge(box("sales", 9), "sales", null)).toEqual({ n: 9, word: "open" });
-    // "All inboxes" keeps the team's open total whichever filters are on screen.
-    expect(inboxBadge(box("all", 7), "all", { n: 1, word: "open" })).toEqual({ n: 7, word: "open" });
+    // "All inboxes" keeps the team's open total unless the page counts it, which it does only for the header's set.
+    expect(inboxBadge(box("all", 7), "all", null)).toEqual({ n: 7, word: "open" });
+    expect(inboxBadge(box("all", 7), "all", { n: 1, word: "open" })).toEqual({ n: 1, word: "open" });
     // Nothing open and nothing counted: no badge at all.
     expect(inboxBadge(box("sales"), "sales", null).n).toBe(0);
     expect(inboxBadge(box("sales"), "sales", { n: 0, word: "open" }).n).toBe(0);

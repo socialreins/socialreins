@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { InstallApp } from "@/components/install-item";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useSession } from "@/components/app-shell";
@@ -51,6 +52,7 @@ export function Profile() {
           </li>
         ))}
       </ul>
+      <InstallApp />
       <YourData />
     </div>
   );

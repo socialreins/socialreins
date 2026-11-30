@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { isTeamSegment, legacyRedirect, MY_TEAM, splitTeamPath, TEAM_PAGES, teamPath, teamSegment } from "@/lib/team-path";
+import { isTeamSegment, legacyRedirect, MOVED, MY_TEAM, splitTeamPath, TEAM_PAGES, teamPath, teamSegment } from "@/lib/team-path";
 import { slugProblem } from "@/lib/teams";
 
 describe("team addresses", () => {
@@ -61,7 +61,25 @@ describe("team addresses", () => {
   });
 
   it("has a page folder for every team page, and no other", () => {
-    expect(readdirSync("app/(app)/t/[team]").sort()).toEqual([...TEAM_PAGES].sort());
+    expect(readdirSync("app/(app)/t/[team]").sort()).toEqual(TEAM_PAGES.filter((p) => !(p in MOVED)).sort());
+  });
+
+  it("sends a page that folded into another to its new place, keeping the rest", () => {
+    for (const [from, to] of [
+      ["/queue", "/t/_/calendar/slots"],
+      ["/feeds", "/t/_/library/feeds"],
+      ["/api-tokens", "/t/_/settings"],
+      ["/feeds/3", "/t/_/library/feeds/3"],
+      ["/t/k7q2mf/queue", "/t/k7q2mf/calendar/slots"],
+      ["/t/acme/api-tokens", "/t/acme/settings"],
+    ])
+      expect(legacyRedirect(from), from).toEqual({ to, permanent: false });
+    // A page that stayed, and one whose name only starts like a moved one, are left alone.
+    expect(legacyRedirect("/t/k7q2mf/calendar")).toBeNull();
+    expect(legacyRedirect("/t/k7q2mf/queues")).toBeNull();
+    expect(legacyRedirect("/t/k7q2mf/constructor")).toBeNull();
+    // The pages behind More kept their addresses.
+    for (const kept of ["/t/k7q2mf/tasks", "/t/k7q2mf/testimonials", "/t/k7q2mf/contacts", "/t/k7q2mf/broadcasts/5", "/t/k7q2mf/newsletters"]) expect(legacyRedirect(kept), kept).toBeNull();
   });
 
   // A bare <Link href="/posts"> or router.push("/posts") still works through the redirect, but lands on the

@@ -107,7 +107,9 @@ async function brain(page: Page, role: Role, opts: { accounts?: unknown[]; items
     const search = q.get("q")?.toLowerCase();
     const account = q.get("account_id");
     const platform = q.get("platform");
+    const accountIds = q.get("account_ids")?.split(",");
     return (i: Row) =>
+      (!accountIds || accountIds.includes(i.social_account_id)) &&
       (kind === "activity" ? quiet(i) : kind === "comments" ? ["comment", "mention"].includes(i.kind) : kind ? i.kind === kind : !quiet(i)) &&
       (!search || i.text.toLowerCase().includes(search)) &&
       (!account || i.social_account_id === account) &&
@@ -255,26 +257,11 @@ async function brain(page: Page, role: Role, opts: { accounts?: unknown[]; items
   return state;
 }
 
-test("sidebar lists Home, Posts, Calendar, Queue, Lists, Library, Feeds and Analytics, then Inbox, Comments, Tasks, Testimonials, Contacts, Broadcasts, Newsletters and Automations", { tag: "@cross-browser" }, async ({ page }) => {
+test("sidebar lists Home, Posts, Calendar, Lists, Library and Analytics, then Automations, Comments and Inbox, then Accounts, Sets, Team and Settings", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner");
   await page.goto("/posts");
   const links = page.getByRole("navigation", { name: "App" }).getByRole("link");
-  await expect(links.nth(0)).toHaveText("Home");
-  await expect(links.nth(1)).toHaveText("Posts");
-  await expect(links.nth(2)).toHaveText("Calendar");
-  await expect(links.nth(3)).toHaveText("Queue");
-  await expect(links.nth(4)).toHaveText("Lists");
-  await expect(links.nth(5)).toHaveText("Library");
-  await expect(links.nth(6)).toHaveText("Feeds");
-  await expect(links.nth(7)).toHaveText("Analytics");
-  await expect(links.nth(8)).toHaveText("Inbox");
-  await expect(links.nth(9)).toHaveText("Comments");
-  await expect(links.nth(10)).toHaveText("Tasks");
-  await expect(links.nth(11)).toHaveText("Testimonials");
-  await expect(links.nth(12)).toHaveText("Contacts");
-  await expect(links.nth(13)).toHaveText("Broadcasts");
-  await expect(links.nth(14)).toHaveText("Newsletters");
-  await expect(links.nth(15)).toHaveText("Automations");
+  await expect(links).toHaveText(["Home", "Posts", "Calendar", "Lists", "Library", "Analytics", "Automations", "Comments", "Inbox", "Accounts", "Sets", "Team", "Settings"]);
 });
 
 test("All inboxes lists DMs only, a custom inbox lists what it holds and filters by kind, and either opens an item by URL", { tag: "@cross-browser" }, async ({ page }) => {
@@ -674,7 +661,7 @@ test("every inbox says what it listens to: in the switcher, on the open inbox an
   await brain(page, "owner", { accounts: [alice, fbPage], inboxes: [inbox("all", "All"), dmsOnly()] });
   await page.goto("/inbox/i4");
   const nav = page.getByRole("navigation", { name: "Inboxes" });
-  await expect(nav.getByRole("link", { name: /^All inboxes/ })).toContainText("DMs from every account");
+  await expect(nav.getByRole("link", { name: /^All inboxes/ })).toContainText("DMs from all 2 accounts");
   await expect(nav.getByRole("link", { name: /^DMs / })).toContainText("DMs from 1 account on Bluesky");
   // The open inbox says the same line under its name.
   await expect(page.getByTestId("inbox-summary")).toHaveText("DMs from 1 account on Bluesky");
@@ -682,7 +669,7 @@ test("every inbox says what it listens to: in the switcher, on the open inbox an
   const dialog = page.getByRole("dialog", { name: "New inbox" });
   const listens = dialog.getByTestId("inbox-listening");
   // Every account with an inbox starts picked: two networks, so no network named.
-  await expect(listens).toHaveText("Listens to Everything from 2 accounts");
+  await expect(listens).toHaveText("Listens to DMs, comments and mentions from 2 accounts");
   await dialog.getByRole("checkbox", { name: "DMs" }).check();
   await expect(listens).toHaveText("Listens to DMs from 2 accounts");
   await dialog.getByRole("checkbox", { name: "Acme Page, Facebook" }).uncheck();
@@ -696,13 +683,15 @@ test("a comments-only inbox opens Comments with its filter, saying so before it 
   const link = nav.getByRole("link", { name: /^Comments / });
   await expect(link).toContainText("Opens Comments.");
   await link.click();
-  await expect(page).toHaveURL(/\/comments\?account=c1&q=price&inbox=i5$/);
+  // Comments filtered by the inbox itself, so its accounts and filters hold.
+  await expect(page).toHaveURL(/\/comments\?inbox=i5$/);
   // The page keeps the inbox's name and its line.
-  await expect(page.locator('[data-testid="inbox-summary"]:visible')).toHaveText('From the inbox "Comments": Comments and mentions from 1 account on Bluesky');
+  await expect(page.locator('[data-testid="inbox-summary"]:visible')).toHaveText('In the inbox "Comments": Comments and mentions from 1 account on Bluesky');
   // The same inbox opened by its own address says so, then moves.
   await page.goto("/inbox/i5");
   await expect(page.getByText("This inbox listens to comments, so it opens on the Comments page with its filter.")).toBeVisible();
-  await expect(page).toHaveURL(/\/comments\?account=c1&q=price&inbox=i5$/);
+  // Comments filtered by the inbox itself, so its accounts and filters hold.
+  await expect(page).toHaveURL(/\/comments\?inbox=i5$/);
   // A DM inbox stays in the Inbox.
   await page.goto("/inbox");
   await nav.getByRole("link", { name: /^DMs / }).click();
@@ -901,17 +890,17 @@ test("each inbox shows its open count, kept fresh by the poll and by Mark done",
   const all = nav.getByRole("listitem").filter({ hasText: "All" });
   const questions = nav.getByRole("listitem").filter({ hasText: "Questions" });
   // All inboxes badges its DMs only (one of the three items); a custom inbox badges what it holds.
-  await expect(all.getByText("1 open in All")).toBeAttached();
+  await expect(all.getByText("1 open DM in All")).toBeAttached();
   await expect(questions.getByText("1 open in Questions")).toBeAttached();
 
   state.items.unshift(item("p7", "comment", "Is the price the same?"));
   // The counts refresh after 2.5 minutes. A new comment is not a DM, so All inboxes stays at 1.
   await page.clock.runFor(151_000);
-  await expect(all.getByText("1 open in All")).toBeAttached();
+  await expect(all.getByText("1 open DM in All")).toBeAttached();
   await expect(questions.getByText("2 open in Questions")).toBeAttached();
 
   await page.getByRole("region", { name: "Item" }).getByRole("button", { name: "Mark done" }).click();
-  await expect(all.getByText("1 open in All")).toBeAttached();
+  await expect(all.getByText("1 open DM in All")).toBeAttached();
   await expect(questions.getByText("1 open in Questions")).toBeAttached();
   // An inbox with nothing open shows no badge.
   state.items.forEach((i) => (i.state = "done"));
@@ -1464,11 +1453,11 @@ test("the switcher puts All inboxes first, one custom inbox puts no chips on row
   const nav = page.getByRole("navigation", { name: "Inboxes" });
   const entries = nav.getByRole("listitem");
   await expect(entries.first()).toContainText("All inboxes");
-  await expect(entries.first().getByText("2 open in All inboxes")).toBeAttached();
+  await expect(entries.first().getByText("2 open DMs in All inboxes")).toBeAttached();
   await expect(entries.nth(1).getByText("1 open in Questions")).toBeAttached();
   // The inbox shows its accounts' avatars; the Page is in no inbox, and says so.
   await expect(entries.nth(1).getByRole("link").locator("[aria-hidden=true] > span")).toHaveCount(1);
-  await expect(nav.getByText("1 account is in no inbox, so its messages show only in All inboxes.")).toBeVisible();
+  await expect(nav.getByText("1 account is in no inbox: Acme Page on Facebook. Its DMs show only in All inboxes, and comments are on the Comments page.")).toBeVisible();
   const rows = page.getByRole("region", { name: "All inboxes" }).getByRole("list", { name: "Items" }).getByRole("listitem");
   // With one custom inbox every row would carry the same chip, so none does.
   await expect(rows.first()).toContainText("What is the price?");
@@ -1702,4 +1691,35 @@ test("a Meta DM says how long it can be answered, and blocks a send Meta would r
     else await expect(send).toBeEnabled();
     await page.unrouteAll({ behavior: "ignoreErrors" });
   }
+});
+
+test("the Inbox follows the set picked in the header: its list and the All badge", { tag: "@cross-browser" }, async ({ page }) => {
+  const fbInSet = { ...fbPage, set_ids: ["d", "b"] };
+  const state = await brain(page, "owner", {
+    accounts: [alice, fbInSet],
+    items: [item("p1", "dm", "From Alice's account", { convo_id: "ca" }), item("p2", "dm", "From the Page", { social_account_id: "f1", platform: "facebook", convo_id: "cf", author: { id: "psid-1", handle: null, name: "Pat", avatar_url: null } })],
+  });
+  await page.route(/\/v1\/social-sets$/, (route) =>
+    route.fulfill({
+      json: [
+        { id: "d", name: "Default", is_default: true, account_ids: ["c1", "f1"], account_count: 2, created_at: "", deleted_at: null },
+        { id: "b", name: "Brand", is_default: false, account_ids: ["f1"], account_count: 1, created_at: "", deleted_at: null },
+      ],
+    }),
+  );
+  await page.goto("/inbox");
+  const rows = page.getByRole("region", { name: "All" }).getByRole("list", { name: "Items" }).getByRole("listitem");
+  // The Default set holds every account: nothing is narrowed.
+  await expect(page.getByRole("button", { name: "Set: Default" })).toBeVisible();
+  await expect(rows).toHaveCount(2);
+  expect(state.asked.every((q) => !q.has("account_ids"))).toBe(true);
+  await page.getByRole("button", { name: "Set: Default" }).click();
+  await page.locator("#set-menu").getByRole("button", { name: "Brand" }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("From the Page");
+  expect(state.asked.at(-1)?.get("account_ids")).toBe("f1");
+  // The All badge counts what the set holds, not the team's total.
+  await expect(page.getByRole("navigation", { name: "Inboxes" }).getByText("1 open in All inboxes")).toBeAttached();
+  await expect(page.getByRole("navigation", { name: "Inboxes" }).getByText("DMs from every account in this set")).toBeVisible();
+  await expect(page).toHaveURL(/\/inbox$/);
 });

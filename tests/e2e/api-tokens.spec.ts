@@ -63,11 +63,12 @@ async function brain(page: Page, role: Role) {
   return state;
 }
 
-test("the sidebar links to API tokens", async ({ page }) => {
+test("API tokens are in Settings in the sidebar", async ({ page }) => {
   await brain(page, "owner");
   await page.goto("/home");
-  await page.getByRole("link", { name: "API tokens", exact: true }).click();
-  await expect(page).toHaveURL("/t/acme22/api-tokens");
+  await page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(page).toHaveURL("/t/acme22/settings");
+  await expect(page.getByRole("heading", { name: "Tokens" })).toBeVisible();
 });
 
 test("lists tokens with scope, prefix and dates", async ({ page }) => {
@@ -112,7 +113,7 @@ test("create asks for a fresh sign-in, then shows the secret once", { tag: "@cro
   await reauth.getByRole("button", { name: "an emailed link" }).click();
   await expect(page.getByText("We emailed you a sign-in link")).toBeFocused();
   expect(asked).toBe(1);
-  await expect(page).toHaveURL(/\/api-tokens$/);
+  await expect(page).toHaveURL(/\/settings$/);
 
   state.reauth = false;
   await page.getByRole("button", { name: "Create token" }).click();
