@@ -698,13 +698,15 @@ test("a comments-only inbox opens Comments with its filter, saying so before it 
   const link = nav.getByRole("link", { name: /^Comments / });
   await expect(link).toContainText("Opens Comments.");
   await link.click();
-  await expect(page).toHaveURL(/\/comments\?account=c1&q=price&inbox=i5$/);
+  // Comments filtered by the inbox itself, so its accounts and filters hold.
+  await expect(page).toHaveURL(/\/comments\?inbox=i5$/);
   // The page keeps the inbox's name and its line.
-  await expect(page.locator('[data-testid="inbox-summary"]:visible')).toHaveText('From the inbox "Comments": Comments and mentions from 1 account on Bluesky');
+  await expect(page.locator('[data-testid="inbox-summary"]:visible')).toHaveText('In the inbox "Comments": Comments and mentions from 1 account on Bluesky');
   // The same inbox opened by its own address says so, then moves.
   await page.goto("/inbox/i5");
   await expect(page.getByText("This inbox listens to comments, so it opens on the Comments page with its filter.")).toBeVisible();
-  await expect(page).toHaveURL(/\/comments\?account=c1&q=price&inbox=i5$/);
+  // Comments filtered by the inbox itself, so its accounts and filters hold.
+  await expect(page).toHaveURL(/\/comments\?inbox=i5$/);
   // A DM inbox stays in the Inbox.
   await page.goto("/inbox");
   await nav.getByRole("link", { name: /^DMs / }).click();

@@ -149,7 +149,7 @@ export const features: Feature[] = [
       ],
       [
         "Can I save my filters?",
-        "Yes. On the Comments page, pick a set at the top, then filter by network, account, answered or not, assignee, keyword, post, dates, or hidden comments, then save the filters as a view. A view opens in one click or with the keys 1 to 9, 0 or Esc clears every filter, and one view can open by default. Views are yours: a teammate does not see them.",
+        "Yes. On the Comments page, pick a set at the top, then filter by network, account, answered or not, assignee, keyword, post, dates, or hidden comments, then save them as a saved filter. A saved filter opens in one click or with the keys 1 to 9, 0 or Esc clears every filter, and one can open by default. Saved filters are yours: a teammate does not see them.",
       ],
       [
         "Can my team share an inbox?",
@@ -166,7 +166,7 @@ export const features: Feature[] = [
         bullets: [
           "Comments and mentions of every connected account in one list, newest first, each with its network, its account and the post it is on. A card per post shows its comments from every network and how many are unanswered.",
           "Pick a set at the top, then filter by network and account (several of each), by answered or not, by assignee, by keyword, by one post, by dates, and by hidden or held comments. Every filter is in the address, so a link shares them.",
-          "Save the filters as a view, open one with a click or with the keys 1 to 9, clear every filter with 0 or Esc, and pick one view to open by default. Clearing never deletes a view.",
+          "Save the filters as a saved filter, open one with a click or with the keys 1 to 9, clear every filter with 0 or Esc, and pick one to open by default. Clearing never deletes one. Filter by one custom inbox to see only what it holds.",
           "Save the filters as a custom inbox in one click, or open the comment automation builder with the same accounts and keyword filled in.",
           "Facebook and Instagram comments can be hidden, liked and deleted from there, YouTube comments held and rejected. Follows, likes and reposts are under an Activity filter.",
           "A network with no comments to read says so on the page: LinkedIn needs LinkedIn's approval, and X charges for reading.",

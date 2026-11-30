@@ -80,7 +80,7 @@ function Group({ title, count, wide, children }: { title: ReactNode; count?: num
         <Icon name="down" className="size-3.5 text-ink-soft transition-transform group-open/f:rotate-180" />
       </summary>
       <div
-        className={`z-30 grid content-start gap-1 overflow-y-auto rounded-xl bg-paper p-2 shadow-[0_0_0_1px_var(--line),0_10px_30px_rgb(0_0_0/0.12)] max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:max-h-[75dvh] sm:absolute sm:left-0 sm:mt-1 sm:max-h-[70vh] ${wide ? "sm:w-96" : "sm:w-72"}`}
+        className={`z-30 grid grid-cols-[minmax(0,1fr)] content-start gap-1 overflow-x-hidden overflow-y-auto rounded-xl bg-paper p-2 shadow-[0_0_0_1px_var(--line),0_10px_30px_rgb(0_0_0/0.12)] max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:max-h-[75dvh] sm:absolute sm:left-0 sm:mt-1 sm:max-h-[70vh] ${wide ? "sm:w-96" : "sm:w-72"}`}
       >
         {children}
       </div>
