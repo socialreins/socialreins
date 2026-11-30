@@ -202,6 +202,8 @@ export const codes = [
   "invalid_post",
   "invalid_order",
   "invalid_position",
+  "invalid_description",
+  "invalid_privacy",
   "invalid_url",
   "invalid_pick",
   "nothing_picked",

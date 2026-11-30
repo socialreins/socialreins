@@ -216,3 +216,63 @@ test("a move refused as stale reloads the list", async ({ page }) => {
   const items = page.getByRole("list", { name: "Posts in Series" }).getByRole("listitem");
   await expect(items.nth(0)).toContainText("Second video");
 });
+
+test("a list shows its playlist on each account, retries a failed one and saves the playlist settings", async ({ page }) => {
+  await brain(page);
+  await page.route(/\/v1\/posts(\?.*)?$/, (route) => route.fulfill({ json: [] }));
+  const pl = (id: string, platform: string, status: string, extra: Record<string, unknown> = {}) => ({
+    social_account_id: id,
+    platform,
+    handle: id,
+    display_name: `Acme ${id}`,
+    status,
+    url: null,
+    error: null,
+    videos: 0,
+    ...extra,
+  });
+  const playlists = [
+    pl("b1", "bluesky", "unsupported"),
+    pl("y1", "youtube", "created", { url: "https://www.youtube.com/playlist?list=PL1", videos: 2 }),
+    pl("y2", "youtube", "pending"),
+    pl("y3", "youtube", "failed", { error: "YouTube's daily quota for this app is used up." }),
+  ];
+  const detail = (extra: Record<string, unknown> = {}) => ({ ...list({ description: "", privacy: "public" }), items: [], playlists, ...extra });
+  let saved: unknown = null;
+  await page.route(/\/v1\/lists\/l1$/, (route) => {
+    if (route.request().method() !== "PATCH") return route.fulfill({ json: detail() });
+    saved = route.request().postDataJSON();
+    return route.fulfill({ json: detail({ description: "All parts", privacy: "unlisted" }) });
+  });
+  await page.route(/\/v1\/lists\/l1\/playlists\/y3\/retry$/, (route) =>
+    route.fulfill({ json: detail({ playlists: [pl("y3", "youtube", "created", { url: "https://www.youtube.com/playlist?list=PL3", videos: 1 })] }) }),
+  );
+  await page.goto("/lists/l1");
+  const rows = page.getByRole("list", { name: "Playlist on each account" }).getByRole("listitem");
+  await expect(rows).toHaveCount(4);
+  await expect(rows.nth(0)).toContainText("Playlists are not available on Bluesky.");
+  await expect(rows.nth(1)).toContainText("2 videos in the playlist.");
+  await expect(rows.nth(1).getByRole("link", { name: "Open the playlist of Acme y1" })).toHaveAttribute("href", "https://www.youtube.com/playlist?list=PL1");
+  await expect(rows.nth(2)).toContainText("It is made when the first post of this list publishes here.");
+  await expect(rows.nth(3)).toContainText("Failed: YouTube's daily quota for this app is used up.");
+
+  await page.getByLabel("Playlist description").fill("All parts");
+  await page.getByLabel("Playlist privacy").selectOption("unlisted");
+  await page.getByRole("button", { name: "Save playlist settings" }).click();
+  await expect(page.getByText("Saved. Playlists that exist follow within a minute.")).toBeVisible();
+  expect(saved).toEqual({ description: "All parts", privacy: "unlisted" });
+
+  await page.getByRole("button", { name: "Retry the playlist of Acme y3" }).click();
+  await expect(page.getByText("The playlist is up to date.")).toBeVisible();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("1 video in the playlist.");
+});
+
+test("a list from a brain without playlists shows no playlist section", async ({ page }) => {
+  await brain(page);
+  await page.route(/\/v1\/posts(\?.*)?$/, (route) => route.fulfill({ json: [] }));
+  await page.route(/\/v1\/lists\/l1$/, (route) => route.fulfill({ json: { ...list(), items: [] } }));
+  await page.goto("/lists/l1");
+  await expect(page.getByRole("heading", { name: "Series" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Playlists" })).toHaveCount(0);
+});

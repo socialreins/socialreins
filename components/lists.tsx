@@ -8,6 +8,7 @@ import {
   addToList,
   createList,
   deleteList,
+  editList,
   fitsList,
   getList,
   listLists,
@@ -15,9 +16,13 @@ import {
   removeFromList,
   renameList,
   reorderList,
+  retryPlaylist,
   type ListDetail,
+  type Playlist,
   type PostList,
+  type Privacy,
 } from "@/lib/lists";
+import { platformName } from "@/components/platform-icons";
 import { listPosts, postRef, type Post } from "@/lib/posts";
 import { address, moveToNumber } from "@/lib/ref";
 import { listSets, type SocialSet } from "@/lib/sets";
@@ -33,6 +38,8 @@ export const listMessages: Partial<Record<Failure, ReactNode>> = {
   invalid_set: "That set no longer exists, or the post is in another set than the list.",
   invalid_post: "That post can't go in a list. Reload to see the latest.",
   invalid_order: "The list changed elsewhere, so it was reloaded. Try the move again.",
+  invalid_name: "A list name is 1 to 60 characters, without < or >.",
+  invalid_description: "A description is at most 1000 characters, without < or >.",
   not_found: "That list is no longer there. Reload the page to see the latest.",
 };
 
@@ -137,7 +144,7 @@ export function Lists() {
       <h2 id="lists-heading" className="sr-only">
         Your lists
       </h2>
-      <p className="text-ink-soft">A list puts posts in order, such as a series. Each post shows as Part 1, Part 2 and so on.</p>
+      <p className="text-ink-soft">A list puts posts in order, such as a series. Each post shows as Part 1, Part 2 and so on. On YouTube a list also becomes a playlist of the channel, made when its first video publishes.</p>
       <form onSubmit={onCreate} className="card flex flex-wrap items-end gap-3 p-5">
         <label className="grid min-w-0 flex-1 basis-56 gap-1.5">
           <span className="label">New list name</span>
@@ -265,6 +272,103 @@ export function Lists() {
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+const privacyNames: Record<Privacy, string> = { public: "Public", unlisted: "Unlisted", private: "Private" };
+
+const playlistState = (pl: Playlist) =>
+  pl.status === "unsupported"
+    ? `Playlists are not available on ${platformName(pl.platform)}.`
+    : pl.status === "pending"
+      ? "Not made yet. It is made when the first post of this list publishes here."
+      : pl.status === "failed"
+        ? `Failed: ${pl.error ?? "no reason given."}`
+        : `${pl.videos} ${pl.videos === 1 ? "video" : "videos"} in the playlist.`;
+
+// The list's playlist on each account, and the description and privacy they are made with.
+function Playlists({ list, onChange }: { list: ListDetail; onChange: (l: ListDetail) => void }) {
+  const [description, setDescription] = useState(list.description ?? "");
+  const [privacy, setPrivacy] = useState<Privacy>(list.privacy ?? "public");
+  const { busy, problem, done, run } = useAction();
+  const playlists = list.playlists ?? [];
+  const changed = description !== (list.description ?? "") || privacy !== (list.privacy ?? "public");
+
+  function onSave(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    run("save", () => editList(list.id, { description, privacy }), (r) => {
+      onChange(r);
+      return "Saved. Playlists that exist follow within a minute.";
+    });
+  }
+
+  const retry = (pl: Playlist) =>
+    run(`retry:${pl.social_account_id}`, () => retryPlaylist(list.id, pl.social_account_id), (r) => {
+      onChange(r);
+      const now = r.playlists?.find((x) => x.social_account_id === pl.social_account_id);
+      return now?.status === "failed" ? "It failed again. The reason is below." : "The playlist is up to date.";
+    });
+
+  return (
+    <section aria-labelledby="playlists-heading" className="grid gap-4">
+      <div>
+        <h2 id="playlists-heading" className={heading}>
+          Playlists
+        </h2>
+        <p className="text-sm text-ink-soft">
+          On a network with playlists, this list becomes a playlist of each account its posts publish on, with the videos in list order. Deleting the list
+          here keeps the playlists.
+        </p>
+      </div>
+      <Status problem={problem} done={done} overrides={listMessages} />
+      {playlists.length === 0 ? (
+        <p className="text-ink-soft">No accounts in this set yet.</p>
+      ) : (
+        <ul aria-label="Playlist on each account" className="card divide-y divide-ink/10">
+          {playlists.map((pl) => (
+            <li key={pl.social_account_id} className="flex flex-wrap items-center gap-3 p-4">
+              <div className="grid min-w-0 flex-1 basis-48 gap-1">
+                <strong className="truncate">
+                  {pl.display_name ?? pl.handle ?? "Account"} <span className="font-normal text-ink-soft">· {platformName(pl.platform)}</span>
+                </strong>
+                <p className={`text-sm ${pl.status === "failed" ? "text-ink" : "text-ink-soft"}`}>{playlistState(pl)}</p>
+              </div>
+              {pl.url && pl.status !== "failed" && (
+                <a href={pl.url} target="_blank" rel="noreferrer" className="btn btn-quiet btn-sm" aria-label={`Open the playlist of ${pl.display_name ?? pl.handle ?? "the account"}`}>
+                  Open playlist
+                </a>
+              )}
+              {pl.status === "failed" && (
+                <button type="button" className="btn btn-secondary btn-sm" disabled={busy !== null} onClick={() => retry(pl)} aria-label={`Retry the playlist of ${pl.display_name ?? pl.handle ?? "the account"}`}>
+                  {busy === `retry:${pl.social_account_id}` ? "Retrying..." : "Retry"}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <form onSubmit={onSave} className="card grid gap-3 p-5">
+        <label className="grid gap-1.5">
+          <span className="label">Playlist description</span>
+          <textarea className="field resize-y" rows={3} maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} />
+        </label>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="grid gap-1.5">
+            <span className="label">Playlist privacy</span>
+            <select className="field w-auto" value={privacy} onChange={(e) => setPrivacy(e.target.value as Privacy)}>
+              {(Object.keys(privacyNames) as Privacy[]).map((p) => (
+                <option key={p} value={p}>
+                  {privacyNames[p]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="btn btn-primary" disabled={busy !== null || !changed}>
+            {busy === "save" ? "Saving..." : "Save playlist settings"}
+          </button>
+        </div>
+      </form>
     </section>
   );
 }
@@ -435,6 +539,8 @@ export function ListView({ id }: { id: string }) {
           {busy === "add" ? "Adding..." : "Add to list"}
         </button>
       </form>
+      {/* A brain older than playlists sends none: the section is left out. */}
+      {l.playlists && <Playlists list={l} onChange={setList} />}
     </div>
   );
 }
