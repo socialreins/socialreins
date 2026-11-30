@@ -314,6 +314,7 @@ export const codes = [
   "no_ai_credits",
   "ai_daily_cap",
   "ai_failed",
+  "invalid_platforms",
 ] as const;
 export type Failure = (typeof codes)[number] | "rate_limited" | "signed_out" | "timeout" | "error";
 export type Passkey = { id: string; name: string; created_at: string; last_used_at: string | null };
