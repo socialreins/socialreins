@@ -211,12 +211,13 @@ const open = async (page: Page, title: string) => {
 };
 const texts = async (page: Page) => (await list(page).allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
 
-test("the sidebar has Comments after Inbox", { tag: "@cross-browser" }, async ({ page }) => {
+test("the sidebar has Comments between Automations and Inbox", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page);
   await page.goto("/posts");
   const links = page.getByRole("navigation", { name: "App" }).getByRole("link");
   const names = await links.allInnerTexts();
-  expect(names.indexOf("Comments")).toBe(names.indexOf("Inbox") + 1);
+  expect(names.indexOf("Comments")).toBe(names.indexOf("Automations") + 1);
+  expect(names.indexOf("Inbox")).toBe(names.indexOf("Comments") + 1);
 });
 
 test("lists the comments and mentions of every network, newest first, with the network, the account and the post", { tag: "@cross-browser" }, async ({ page }) => {

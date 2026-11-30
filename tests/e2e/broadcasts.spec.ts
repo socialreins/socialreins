@@ -183,14 +183,17 @@ const cards = (page: Page) => page.getByRole("list", { name: "Broadcasts" }).get
 const reach = (page: Page) => page.getByTestId("reach");
 const rows = (page: Page) => page.getByRole("region", { name: "Recipients" }).locator("tbody tr");
 
-test("the sidebar links to Broadcasts, after Contacts", async ({ page }) => {
+test("More in the sidebar links to Broadcasts, after Contacts", async ({ page }) => {
   await brain(page);
   await page.goto("/contacts");
+  await nav(page).getByRole("button", { name: "More", exact: true }).click();
   const links = nav(page).getByRole("link");
-  await expect(links.filter({ hasText: /^(Inbox|Contacts|Broadcasts|Automations)$/ })).toHaveText(["Inbox", "Contacts", "Broadcasts", "Automations"]);
+  await expect(links.filter({ hasText: /^(Contacts|Broadcasts)$/ })).toHaveText(["Contacts", "Broadcasts"]);
   await nav(page).getByRole("link", { name: "Broadcasts", exact: true }).click();
   await expect(page).toHaveURL(/\/t\/acme22\/broadcasts$/);
+  await nav(page).getByRole("button", { name: "More", exact: true }).click();
   await expect(nav(page).getByRole("link", { name: "Broadcasts", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Escape");
   await expect(cards(page)).toHaveCount(4);
 });
 
