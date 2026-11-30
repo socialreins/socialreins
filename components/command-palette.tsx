@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { useTeamRouter } from "@/components/team-link";
-import { store, type NavItem } from "@/components/app-shell";
+import { store, useSession, type NavItem } from "@/components/app-shell";
+import { manages } from "@/lib/teams";
 import { Icon } from "@/components/ui";
 import { matchCommands, opensPalette, type Command } from "@/lib/palette";
 import { splitTeamPath } from "@/lib/team-path";
@@ -17,10 +18,16 @@ const account: Command[] = [
   { id: "p-security", group: "Pages", label: "Sign-in and security", href: "/security", keywords: "password passkeys" },
   { id: "p-billing", group: "Pages", label: "Plans", href: "/billing", keywords: "billing upgrade" },
 ];
+// manage: owners and admins only, like the Team tabs these open (components/team-tabs.tsx).
+// The tabs people look for by name; "settings" finds them, as the old Settings page did.
+const team: Command[] = [
+  { id: "p-tokens", group: "Pages", label: "API tokens", href: "/team/tokens", keywords: "settings developers key", manage: true },
+  { id: "p-webhooks", group: "Pages", label: "Webhooks", href: "/team/webhooks", keywords: "settings developers events", manage: true },
+];
 const actions: Command[] = [
   { id: "a-post", group: "Actions", label: "New post", href: "/posts/new", keywords: "write compose create" },
   { id: "a-connect", group: "Actions", label: "Connect account", href: "/connections", keywords: "add network" },
-  { id: "a-member", group: "Actions", label: "Add member", href: "/team", keywords: "invite" },
+  { id: "a-member", group: "Actions", label: "Add member", href: "/team/members?add=1", keywords: "invite", manage: true },
   { id: "a-team", group: "Actions", label: "Switch team", run: "team" },
   { id: "a-set", group: "Actions", label: "Switch set", run: "set" },
   { id: "a-theme", group: "Actions", label: "Toggle theme", run: "theme", keywords: "dark light" },
@@ -40,10 +47,11 @@ export function CommandPalette({ pages, admin }: { pages: NavItem[]; admin: bool
   // False on the server, so hydration matches.
   const mac = useSyncExternalStore(never, () => /Mac|iPhone|iPad/.test(navigator.platform), () => false);
 
+  const manager = manages(useSession().user.current_team.role);
   const all: Command[] = [
     ...pages.filter((p) => !p.href.includes("#")).map((p): Command => ({ id: `p-${p.href}`, group: "Pages", label: p.label, href: p.href })),
     ...account,
-    ...(admin ? [] : actions),
+    ...(admin ? [] : [...team, ...actions].filter((c) => !c.manage || manager)),
   ];
   const typed = query.trim();
   const found = [
