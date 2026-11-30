@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "@/lib/auth";
 import { useSession } from "@/components/app-shell";
 import { teamRole } from "@/lib/teams";
+import { useStatusUrl } from "@/components/command-palette";
 import { Icon, type IconName } from "@/components/ui";
 import { ThemeSwitch } from "@/components/theme";
 
@@ -25,6 +26,7 @@ export function Account({ collapsed }: { collapsed: boolean }) {
   // Next keeps a left layout mounted but hidden, so the admin and app shells can both be in the page.
   const id = useId();
   const name = user.name || user.email;
+  const status = useStatusUrl();
 
   const links: { href: string; label: string; icon: IconName }[] = [
     { href: "/profile", label: "Profile", icon: "user" },
@@ -99,6 +101,21 @@ export function Account({ collapsed }: { collapsed: boolean }) {
                 <Icon name={l.icon} className="size-4 text-[var(--faint)]" />
                 {l.label}
               </Link>
+            </li>
+          ))}
+        </ul>
+        {/* On a phone the top bar has no room for these three, so they are here. */}
+        <ul className="grid sm:hidden">
+          {[
+            { href: "/docs", label: "Docs", icon: "book" as const },
+            { href: "/contact", label: "Help", icon: "help" as const },
+            ...(status ? [{ href: status, label: "System status", icon: "pulse" as const }] : []),
+          ].map((l) => (
+            <li key={l.label}>
+              <a href={l.href} target="_blank" rel="noopener" className={item}>
+                <Icon name={l.icon} className="size-4 text-[var(--faint)]" />
+                {l.label}
+              </a>
             </li>
           ))}
         </ul>

@@ -11,13 +11,17 @@ import { Icon } from "@/components/ui";
 import { isFailure, problemText, roleName, Status, useAction } from "@/components/team-ui";
 import { SlugField, slugOk, useSlugCheck } from "@/components/slug-field";
 import { teamSegment } from "@/lib/team-path";
+import { CommandPalette, useStatusUrl } from "@/components/command-palette";
 
 const crumb = "flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 font-bold hover:bg-ink/[0.045]";
+const tool = "hidden size-8 place-items-center rounded-md text-ink-soft hover:bg-ink/[0.045] hover:text-ink sm:grid";
 const item = "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-ink/[0.045]";
 
-// Above every app page: the sidebar toggle, the team switcher, then where you are as Set / page.
+// Above every app page: the sidebar toggle, the team switcher, then where you are as Set / page. On the right: Search,
+// then Docs, Help and (when STATUS_URL is set) System status, which on a phone are in the account menu instead.
 // The set is a filter, so it shows only on the pages it filters.
 export function TopBar({ session, admin, pages, collapsed, onToggle, titleRef }: { session: boolean; admin: boolean; pages: NavItem[]; collapsed: boolean; onToggle: () => void; titleRef: (el: HTMLElement | null) => void }) {
+  const status = useStatusUrl();
   return (
     <header className="flex h-12 items-center gap-1 border-b border-[var(--line)] bg-paper px-3 text-sm sm:px-6 md:sticky md:top-0 md:z-[5]">
       <button
@@ -58,6 +62,22 @@ export function TopBar({ session, admin, pages, collapsed, onToggle, titleRef }:
             <li ref={titleRef} className="flex min-w-0 items-center gap-0.5" />
           </ol>
         </nav>
+      )}
+      {session && (
+        <div className="ml-auto flex shrink-0 items-center gap-0.5 pl-1">
+          <CommandPalette pages={pages} admin={admin} />
+          <a href="/docs" target="_blank" rel="noopener" aria-label="Docs" title="Docs" className={tool}>
+            <Icon name="book" className="size-4" />
+          </a>
+          <a href="/contact" target="_blank" rel="noopener" aria-label="Help" title="Help" className={tool}>
+            <Icon name="help" className="size-4" />
+          </a>
+          {status && (
+            <a href={status} target="_blank" rel="noopener" aria-label="System status" title="System status" className={tool}>
+              <Icon name="pulse" className="size-4" />
+            </a>
+          )}
+        </div>
       )}
     </header>
   );

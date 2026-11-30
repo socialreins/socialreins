@@ -1,0 +1,153 @@
+"use client";
+
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useTeamRouter } from "@/components/team-link";
+import { store, type NavItem } from "@/components/app-shell";
+import { Icon } from "@/components/ui";
+import { matchCommands, opensPalette, type Command } from "@/lib/palette";
+import { splitTeamPath } from "@/lib/team-path";
+import type {} from "@/lib/status";
+
+const never = () => () => {};
+// The status page /config.js handed over (lib/status.ts), or null. Null on the server, so hydration matches.
+export const useStatusUrl = () => useSyncExternalStore(never, () => window.__STATUS_URL ?? null, () => null);
+const account: Command[] = [
+  { id: "p-profile", group: "Pages", label: "Profile", href: "/profile", keywords: "account name" },
+  { id: "p-security", group: "Pages", label: "Sign-in and security", href: "/security", keywords: "password passkeys" },
+  { id: "p-billing", group: "Pages", label: "Plans", href: "/billing", keywords: "billing upgrade" },
+];
+const actions: Command[] = [
+  { id: "a-post", group: "Actions", label: "New post", href: "/posts/new", keywords: "write compose create" },
+  { id: "a-connect", group: "Actions", label: "Connect account", href: "/connections", keywords: "add network" },
+  { id: "a-member", group: "Actions", label: "Add member", href: "/team", keywords: "invite" },
+  { id: "a-team", group: "Actions", label: "Switch team", run: "team" },
+  { id: "a-set", group: "Actions", label: "Switch set", run: "set" },
+  { id: "a-theme", group: "Actions", label: "Toggle theme", run: "theme", keywords: "dark light" },
+];
+
+// Search in the top bar: a button, Cmd+K or Ctrl+K, or "/" opens a native modal dialog that lists every page and a
+// few actions. Type to filter, the arrow keys and Enter to go, Escape to close (the dialog's own).
+// Posts are searched by the Posts page's own filter (/posts?q=), so nothing new is asked of brain.
+export function CommandPalette({ pages, admin }: { pages: NavItem[]; admin: boolean }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const router = useTeamRouter();
+  const [query, setQuery] = useState("");
+  const [at, setAt] = useState(0);
+  // False on the server, so hydration matches; the hint is hidden from screen readers either way.
+  const mac = useSyncExternalStore(never, () => /Mac|iPhone|iPad/.test(navigator.platform), () => false);
+
+  const all: Command[] = [
+    ...pages.filter((p) => !p.href.includes("#")).map((p): Command => ({ id: `p-${p.href}`, group: "Pages", label: p.label, href: p.href })),
+    ...account,
+    ...(admin ? [] : actions),
+  ];
+  const typed = query.trim();
+  const found = [
+    ...matchCommands(all, query),
+    ...(typed && !admin ? [{ id: "posts", group: "Posts", label: `Search posts for "${typed}"`, href: `/posts?q=${encodeURIComponent(typed)}` } satisfies Command] : []),
+  ];
+  const picked = Math.min(at, found.length - 1);
+
+  function open() {
+    if (dialog.current?.open) return;
+    setQuery("");
+    setAt(0);
+    dialog.current?.showModal();
+  }
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (!opensPalette(e, mac, splitTeamPath(location.pathname)[1])) return;
+      e.preventDefault();
+      open();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mac]);
+
+  function go(c: Command) {
+    dialog.current?.close();
+    if (c.href) return router.push(c.href);
+    if (c.run === "theme") return store("theme", document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+    // The team and the set have their menus in the top bar: open the one asked for. The set picker is hidden on
+    // pages no set filters, so there the Sets page opens instead.
+    const button = document.querySelector<HTMLElement>(`header button[popovertarget=${c.run}-menu]`);
+    if (button?.offsetParent) button.click();
+    else router.push(c.run === "set" ? "/sets" : "/team");
+  }
+  function onKeyDown(e: KeyboardEvent) {
+    const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    if (step && found.length) {
+      e.preventDefault();
+      const next = (picked + step + found.length) % found.length;
+      setAt(next);
+      document.getElementById(`palette-${next}`)?.scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Enter" && found[picked]) {
+      e.preventDefault();
+      go(found[picked]);
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Search"
+        aria-haspopup="dialog"
+        title="Search"
+        className="flex h-8 items-center gap-2 rounded-md px-2 text-ink-soft hover:bg-ink/[0.045] hover:text-ink max-md:size-11 max-md:justify-center"
+        onClick={open}
+      >
+        <Icon name="search" className="size-4" />
+        <kbd aria-hidden="true" className="hidden rounded border border-[var(--line)] px-1 font-sans text-[0.6875rem] font-medium text-[var(--faint)] md:inline">
+          {mac ? "⌘K" : "Ctrl K"}
+        </kbd>
+      </button>
+      <dialog
+        ref={dialog}
+        aria-label="Search"
+        // A click on the backdrop lands on the dialog itself.
+        onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}
+        className="app-root mx-auto mt-[12vh] mb-auto w-[min(34rem,calc(100vw-2rem))] rounded-xl bg-paper p-0 text-sm text-ink shadow-2xl backdrop:bg-ink/40"
+      >
+        <div className="flex items-center gap-2 border-b border-[var(--line)] px-3">
+          <Icon name="search" className="size-4 text-[var(--faint)]" />
+          <input
+            role="combobox"
+            aria-label="Search pages and actions"
+            aria-expanded="true"
+            aria-controls="palette-list"
+            aria-activedescendant={found.length ? `palette-${picked}` : undefined}
+            aria-autocomplete="list"
+            autoComplete="off"
+            placeholder="Search pages and actions"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setAt(0);
+            }}
+            onKeyDown={onKeyDown}
+            className="h-12 min-w-0 flex-1 bg-transparent outline-none placeholder:text-[var(--faint)]"
+          />
+          <kbd aria-hidden="true" className="rounded border border-[var(--line)] px-1 font-sans text-[0.6875rem] text-[var(--faint)]">Esc</kbd>
+        </div>
+        <ul id="palette-list" role="listbox" aria-label="Results" className="max-h-[min(22rem,60dvh)] overflow-y-auto overscroll-contain p-1.5">
+          {found.map((c, i) => (
+            <li
+              key={c.id}
+              id={`palette-${i}`}
+              role="option"
+              aria-selected={i === picked}
+              className={`flex min-h-9 cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 py-1.5 ${i === picked ? "bg-ink/[0.07]" : ""}`}
+              onPointerMove={() => i !== picked && setAt(i)}
+              onClick={() => go(c)}
+            >
+              <span className="min-w-0 truncate">{c.label}</span>
+              <span className="shrink-0 text-xs text-[var(--faint)]">{c.group}</span>
+            </li>
+          ))}
+        </ul>
+        {!found.length && <p className="px-4 pb-4 text-ink-soft">Nothing matches.</p>}
+      </dialog>
+    </>
+  );
+}
