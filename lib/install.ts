@@ -26,6 +26,10 @@ export function watchInstall() {
   addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
     offer = e as Offer;
+    // Only offered while the app is not installed, so an earlier install was removed.
+    try {
+      localStorage.removeItem(INSTALLED_KEY);
+    } catch {}
     changed();
   });
   addEventListener("appinstalled", () => {
@@ -72,9 +76,10 @@ export type Browser = "safari" | "ios" | "chrome" | "edge" | "firefox" | "androi
 export function browserOf(ua: string, touch = 0): Browser | null {
   if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touch > 1)) return "ios";
   if (/SamsungBrowser/.test(ua)) return "samsung";
-  if (/Firefox|FxiOS/.test(ua)) return "firefox";
+  // Every Android browser that installs does it from its menu, like Chrome.
+  if (/Android/.test(ua)) return "android-chrome";
+  if (/Firefox/.test(ua)) return "firefox";
   if (/Edg\//.test(ua)) return "edge";
-  if (/Android/.test(ua) && /Chrome\//.test(ua)) return "android-chrome";
   if (/Chrome\//.test(ua)) return "chrome";
   if (/Macintosh/.test(ua) && /Version\/\d+.*Safari\//.test(ua)) return "safari";
   return null;

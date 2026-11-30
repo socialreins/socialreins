@@ -72,7 +72,13 @@ test("Not now hides the sidebar offer on this device; Profile keeps it", { tag: 
   await expect(page.locator("aside button[data-account]:visible")).toBeVisible();
   await expect(offer(page)).toHaveCount(0);
   await page.goto("/profile");
-  await expect(page.getByRole("main").getByRole("region", { name: "Install app" }).getByRole("button", { name: "Install app" })).toBeVisible();
+  const install = page.getByRole("main").getByRole("region", { name: "Install app" }).getByRole("button", { name: "Install app" });
+  await install.click();
+  const dialog = page.getByRole("dialog", { name: "Install SocialReins" });
+  await expect(dialog.getByText("Other browsers")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(install).toBeFocused();
 });
 
 for (const mode of ["standalone", "window-controls-overlay", "minimal-ui"]) {

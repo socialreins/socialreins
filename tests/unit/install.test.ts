@@ -29,6 +29,7 @@ describe("browserOf", () => {
     expect(browserOf(FIREFOX)).toBe("firefox");
     expect(browserOf(ANDROID)).toBe("android-chrome");
     expect(browserOf(SAMSUNG)).toBe("samsung");
+    expect(browserOf("Mozilla/5.0 (Android 14; Mobile; rv:127.0) Gecko/127.0 Firefox/127.0")).toBe("android-chrome");
     expect(browserOf("curl/8")).toBeNull();
   });
 });
@@ -58,8 +59,11 @@ describe("installMode", () => {
     watchInstall();
     const prompt = vi.fn().mockResolvedValue(undefined);
     const preventDefault = vi.fn();
+    const removeItem = vi.fn();
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: vi.fn(), removeItem });
     handlers.beforeinstallprompt({ prompt, preventDefault } as unknown as Event);
     expect(preventDefault).toHaveBeenCalled();
+    expect(removeItem).toHaveBeenCalledWith("app-installed");
     expect(installMode()).toBe("prompt");
     await promptInstall();
     expect(prompt).toHaveBeenCalledOnce();
