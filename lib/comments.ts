@@ -1,4 +1,4 @@
-import { INBOX_PLATFORMS, type Inbox, type InboxInput, type Narrowing } from "@/lib/inbox";
+import { INBOX_PLATFORMS, type Inbox, type InboxInput, type Item, type Narrowing } from "@/lib/inbox";
 import type { Connection } from "@/lib/connections";
 import { api } from "@/lib/auth";
 import { browserZone } from "@/lib/queue";
@@ -6,8 +6,10 @@ import { address } from "@/lib/ref";
 
 // The Comments page keeps every filter in its address, so a link or a saved view is the same thing: a map of short strings.
 // `set`, `network` and `account` hold comma lists; `answer` is "unanswered" or "answered"; `from` and `to` are days (YYYY-MM-DD,
-// the browser's time zone); `hidden` is "1"; `show` is "activity" (follows, likes, reposts); `by` is "post" (one card per post).
-export const FILTER_KEYS = ["set", "network", "account", "answer", "assigned", "q", "post", "from", "to", "hidden", "show", "by"] as const;
+// the browser's time zone); `hidden` is "1"; `show` is "activity" (follows, likes, reposts); `inbox` is a custom inbox's number,
+// whose own accounts and filters then narrow the list (brain lists through that inbox). Grouping by post is a per-person
+// setting, not a filter.
+export const FILTER_KEYS = ["set", "inbox", "network", "account", "answer", "assigned", "q", "post", "from", "to", "hidden", "show"] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 export type Filters = Partial<Record<FilterKey, string>>;
 
@@ -31,17 +33,14 @@ export function readFilters(p: URLSearchParams): Filters {
 // A view's key order is fixed, so two equal filters compare equal as text.
 export const sameFilters = (a: Filters, b: Record<string, string>) => FILTER_KEYS.every((k) => (a[k] ?? "") === (b[k] ?? ""));
 export const hasFilters = (f: Filters) => Object.keys(f).length > 0;
-// `by=post` only changes how the list is laid out, not what it holds.
-export const narrows = (f: Filters) => FILTER_KEYS.some((k) => k !== "by" && f[k]);
+export const narrows = (f: Filters) => FILTER_KEYS.some((k) => f[k]);
 
-// The address: the filters, then what is not a filter (the open item, the Done tab, and the inbox a
-// comments-only inbox sent the reader here from, so the page can name it).
-export function commentsHref(f: Filters, extra: { item?: string | null; state?: "open" | "done"; view?: "none"; inbox?: string } = {}) {
+// The address: the filters, then what is not a filter (the open item and the Done tab).
+export function commentsHref(f: Filters, extra: { item?: string | null; state?: "open" | "done"; view?: "none" } = {}) {
   const q = new URLSearchParams();
   for (const k of FILTER_KEYS) if (f[k]) q.set(k, f[k]!);
   if (extra.state === "done") q.set("state", "done");
   if (extra.item) q.set("item", extra.item);
-  if (extra.inbox) q.set("inbox", extra.inbox);
   if (extra.view) q.set("view", extra.view);
   return q.size ? `/comments?${q}` : "/comments";
 }
@@ -139,17 +138,12 @@ export function inboxFromFilters(name: string, f: Filters, accounts: Connection[
   return { name, account_ids: ids, filters: { kinds: ["comment", "mention"], keywords: f.q ? [f.q] : [], unanswered: f.answer === "unanswered" } };
 }
 
-// What the Comments page asks for when an inbox that only listens to comments is opened: its
-// accounts, its keyword and unanswered-only, the filters a custom inbox holds. An inbox with no
+// Where an inbox that only listens to comments opens: Comments, filtered by that inbox. An inbox with no
 // kind ticked (every kind), or one that holds DMs, stays in the Inbox, so this is null for it.
 export function inboxCommentsHref(i: Inbox): string | null {
   const kinds = i.filters.kinds;
   if (i.is_all || kinds.length === 0 || kinds.includes("dm")) return null;
-  const f: Filters = {};
-  if (i.account_ids.length) f.account = i.account_ids.slice(0, MAX_ACCOUNTS).join(",");
-  if (i.filters.keywords[0]) f.q = i.filters.keywords[0];
-  if (i.filters.unanswered) f.answer = "unanswered";
-  return commentsHref(f, { inbox: address(i) });
+  return commentsHref({ inbox: address(i) });
 }
 
 // What the filters leave of a custom inbox when it cannot hold them all: the parts that were not carried over.
@@ -190,4 +184,72 @@ export function notInRule(f: Filters): string[] {
   if (f.assigned) out.push("who it is assigned to");
   if (f.show === "activity") out.push("activity");
   return out;
+}
+
+// Group by post: one group per post a comment or mention sits under, the replies nested under the comment they answer.
+export type PostGroup = {
+  key: string;
+  // What the header shows: the post's text, first picture, link and time, when known.
+  post: { text: string; media: string | null; url: string | null; at: string | null; ours: { id: string; number: number | null } | null } | null;
+  // Mentions not on a post anyone knows: the "Mentions elsewhere" group.
+  elsewhere: boolean;
+  platform: string;
+  accountId: string;
+  // In the order they are drawn; depth 1 is a reply under the comment above it.
+  rows: { item: Item; depth: 0 | 1 }[];
+  unanswered: number;
+};
+
+const unanswered = (i: Item) => i.state === "open" && !i.replied_at;
+function groupKey(i: Item) {
+  if (i.post_id) return `post:${i.post_id}`;
+  if (i.video) return `video:${i.social_account_id}:${i.video.id}`;
+  const root = i.post?.remote_id ?? i.root_remote_id;
+  if (root) return `root:${i.social_account_id}:${root}`;
+  return i.kind === "mention" ? "elsewhere" : `account:${i.social_account_id}`;
+}
+
+// `items` newest first, as the list comes. Groups go by their newest unanswered item, then the ones with nothing to answer
+// by their newest item. Inside a group the top comments stay newest first and each one's replies follow it, oldest first.
+export function groupByPost(items: Item[]): PostGroup[] {
+  const byKey = new Map<string, Item[]>();
+  for (const i of items) byKey.set(groupKey(i), [...(byKey.get(groupKey(i)) ?? []), i]);
+  const sortAt = new Map<string, [number, string]>();
+  const groups = [...byKey.entries()].map(([key, list]): PostGroup => {
+    const first = list[0]!;
+    const withPost = list.find((i) => i.post) ?? list.find((i) => i.video);
+    const post = withPost?.post
+      ? { text: withPost.post.text, media: withPost.post.media_url, url: withPost.post.url, at: withPost.post.posted_at, ours: withPost.post.id ? { id: withPost.post.id, number: withPost.post.number } : null }
+      : withPost?.video
+        ? { text: withPost.video.title, media: withPost.video.thumbnail_url, url: withPost.video.url, at: null, ours: null }
+        : null;
+    // A reply nests under the comment it answers when that comment is in the group too.
+    const remote = new Set(list.map((i) => i.remote_id));
+    const isReply = (i: Item) => Boolean(i.parent_remote_id && i.parent_remote_id !== i.remote_id && remote.has(i.parent_remote_id));
+    const rows: PostGroup["rows"] = [];
+    const placed = new Set<string>();
+    const place = (i: Item, depth: 0 | 1) => {
+      if (placed.has(i.id)) return;
+      placed.add(i.id);
+      rows.push({ item: i, depth });
+      const replies = list.filter((r) => r.parent_remote_id === i.remote_id && r.id !== i.id).reverse();
+      for (const r of replies) place(r, 1);
+    };
+    for (const i of list) if (!isReply(i)) place(i, 0);
+    // A loop of replies (never expected) still shows every row.
+    for (const i of list) place(i, 0);
+    const open = list.filter(unanswered);
+    sortAt.set(key, open.length ? [1, open[0]!.received_at] : [0, first.received_at]);
+    return {
+      key,
+      post,
+      elsewhere: key === "elsewhere",
+      platform: first.platform,
+      accountId: first.social_account_id,
+      rows,
+      unanswered: open.length,
+    };
+  });
+  const at = (g: PostGroup) => sortAt.get(g.key)!;
+  return groups.sort((a, b) => at(b)[0] - at(a)[0] || at(b)[1].localeCompare(at(a)[1]));
 }

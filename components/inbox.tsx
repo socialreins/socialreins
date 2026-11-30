@@ -7,7 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { useTeamRouter as useRouter } from "@/components/team-link";
 import type { Failure } from "@/lib/auth";
 import { attention, endDate, listConnections, safeAvatar, type Connection } from "@/lib/connections";
-import { commentCapable, commentsHref, getCommentCounts, inboxCommentsHref, inSet, listArguments, listOf, narrows, readFilters, setAccountIds, type CommentCounts, type Filters as CommentFilters } from "@/lib/comments";
+import { commentCapable, commentsHref, getCommentCounts, groupByPost, type PostGroup, inboxCommentsHref, inSet, listArguments, listOf, narrows, readFilters, setAccountIds, type CommentCounts, type Filters as CommentFilters } from "@/lib/comments";
 import { listContactTags, updateContact } from "@/lib/contacts";
 import {
   accountGroups,
@@ -68,7 +68,7 @@ import { listSets, type SocialSet } from "@/lib/sets";
 import { address, addressOf, isUuid, moveParam, moveToNumber } from "@/lib/ref";
 import { getBilling, type Billing } from "@/lib/billing";
 import { listMembers, manages } from "@/lib/teams";
-import { useCurrentSet, useSession } from "@/components/app-shell";
+import { store, useCurrentSet, useSession, useStored } from "@/components/app-shell";
 import { accountName, Avatar } from "@/components/connections";
 import { CommentsPanel, excerpt, usePosts } from "@/components/comments-panel";
 import { SavedViews, useViews } from "@/components/saved-views";
@@ -293,17 +293,17 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const legacySet = comments && Boolean(cf.set);
   const scoped: CommentFilters = setId ? { ...cf, set: setId } : cf;
   const list = Array.isArray(inboxes) ? inboxes : [];
-  // A comments-only inbox that sent the reader here from the Inbox: its name and line stay on the page.
-  const askedInbox = comments ? params.get("inbox") : null;
-  const fromInbox = askedInbox ? list.find((i) => i.id === askedInbox || String(i.number) === askedInbox) : undefined;
+  // Filter by inbox: a custom inbox picked on Comments lists through that inbox, so its accounts and filters hold.
+  const fromInbox = comments && cf.inbox ? list.find((i) => !i.is_all && (i.id === cf.inbox || String(i.number) === cf.inbox)) : undefined;
+  const goneInbox = Boolean(comments && cf.inbox && Array.isArray(inboxes) && !fromInbox);
   // The address holds the inbox's number; an old one holds its UUID, and a number waits for the list to say which inbox it is.
-  const current = comments ? list.find((i) => i.is_all) : inboxId ? list.find((i) => i.id === inboxId || String(i.number) === inboxId) : list[0];
+  const current = comments ? (fromInbox ?? (cf.inbox && !goneInbox ? undefined : list.find((i) => i.is_all))) : inboxId ? list.find((i) => i.id === inboxId || String(i.number) === inboxId) : list[0];
   // A number the list does not know goes to brain as it is, which answers not found; only a list still loading waits.
   const currentId = current?.id ?? (inboxId && (isUuid(inboxId) || inboxes !== null) ? inboxId : undefined);
   const base = inboxId ? `/inbox/${current ? address(current) : encodeURIComponent(inboxId)}` : "/inbox";
   const href = (to: { item?: string | null; state?: ItemState; kind?: string; assigned?: string; tag?: string; account?: string; network?: string }) => {
     // Comments keeps its filters in the address, the typed keyword included.
-    if (comments) return commentsHref({ ...cf, ...(search.trim() ? { q: search.trim() } : {}) }, { item: to.item, state: to.state ?? state, view: params.get("view") === "none" ? "none" : undefined, inbox: params.get("inbox") ?? undefined });
+    if (comments) return commentsHref({ ...cf, ...(search.trim() ? { q: search.trim() } : {}) }, { item: to.item, state: to.state ?? state, view: params.get("view") === "none" ? "none" : undefined });
     const s = new URLSearchParams();
     if ((to.state ?? state) === "done") s.set("state", "done");
     if (to.item) s.set("item", to.item);
@@ -352,7 +352,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const [chipCounts, setChipCounts] = useState<{ key: string; counts: CommentCounts } | null>(null);
   const chips = comments && chipCounts?.key === commentsKey ? chipCounts.counts : null;
   const fetchChipCounts = () =>
-    getCommentCounts(scoped, Array.isArray(accounts) ? accounts : [], state, spec?.search ?? "").then((r) => {
+    // Through an inbox the chips count its accounts; its keywords and unanswered rule are brain's to apply in the list only.
+    getCommentCounts(scoped, Array.isArray(accounts) ? accounts.filter((a) => !fromInbox || fromInbox.account_ids.includes(a.id)) : [], state, spec?.search ?? "").then((r) => {
       if (!isFailure(r) && Number.isFinite(r.all) && r.by_network && typeof r.by_network === "object") setChipCounts({ key: commentsKey, counts: r });
     });
   const page = loaded?.key === key ? loaded.page : null;
@@ -364,16 +365,14 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       return next ? { key, page: next } : l;
     });
   const items = page && !isFailure(page) ? page.items : [];
-  // By post: the loaded comments of one post (ours, a video, or the thread's own post), in the order they came.
-  const groupKey = (i: Item) => (i.post_id ? `post:${i.post_id}` : i.video ? `video:${i.video.id}` : i.root_remote_id ? `${i.platform}:${i.root_remote_id}` : `other:${i.platform}`);
-  const postGroups = comments && cf.by === "post" ? items.reduce<[string, Item[]][]>((all, i) => {
-    const at = all.find(([k]) => k === groupKey(i));
-    if (at) at[1].push(i);
-    else all.push([groupKey(i), [i]]);
-    return all;
-  }, []) : [];
-  // J and K walk the rows in the order they are drawn, which By post changes.
-  const ordered = postGroups.length ? postGroups.flatMap(([, rows]) => rows) : items;
+  // Group by post: on unless this person turned it off (kept per person on this device). Activity is never grouped.
+  const groupPref = `comments-by-post:${user.id}`;
+  const groupOff = useStored(groupPref) === "0";
+  const byPost = comments && cf.show !== "activity" && !groupOff;
+  const postGroups = byPost ? groupByPost(items) : [];
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  // J and K walk the rows in the order they are drawn, skipping folded groups.
+  const ordered = byPost ? postGroups.flatMap((g) => (folded.has(g.key) ? [] : g.rows.map((r) => r.item))) : items;
   // Until the item itself answers, its list row stands in, so a row opens at once.
   const detail = !asked ? null : shown && (shown.asked === asked || (!isFailure(shown.item) && isItem(shown.item, asked))) ? shown.item : (items.find((i) => isItem(i, asked)) ?? null);
   // The rest of this page goes by the item's id.
@@ -753,13 +752,13 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     next.focus();
   };
   // One row of the list; Comments adds the network, the account and the post the comment is on.
-  const renderRow = (i: Item) => {
+  const renderRow = (i: Item, depth: 0 | 1 = 0) => {
     const selected = i.id === itemId || threadKey(i) === openKey;
     // A conversation row: its latest DM, with the count and whether anything in it is still open.
     const c = i.conversation;
     const dot = c ? (c.open_count > 0 ? "Unread" : null) : i.replied_at ? null : "Unanswered";
     return (
-      <li key={i.id} id={`row-${i.id}`} className="relative">
+      <li key={i.id} id={`row-${i.id}`} className={`relative ${depth ? "ml-6 border-l-2 border-ink/10" : ""}`}>
         <Link
           href={href({ item: address(i) })}
           scroll={false}
@@ -784,7 +783,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               </time>
             </span>
             <span className="line-clamp-2 text-sm text-ink-soft">{itemSummary(i)}</span>
-            {comments && postLine(i) && <span className="truncate text-xs text-ink-soft">On: {postLine(i)}</span>}
+            {comments && !byPost && postLine(i) && <span className="truncate text-xs text-ink-soft">On: {postLine(i)}</span>}
             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
               <KindBadge kind={i.kind} />
               {comments && (
@@ -814,11 +813,71 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     );
   };
 
+  const renderGroup = (g: PostGroup) => {
+    const shut = folded.has(g.key);
+    const acct = accountById.get(g.accountId);
+    const title = g.elsewhere ? "Mentions elsewhere" : g.post?.text || (g.post?.ours ? "A post of yours" : `A ${platformName(g.platform)} post`);
+    const n = g.rows.length;
+    const link = "font-bold underline decoration-signal decoration-2 underline-offset-4";
+    return (
+      <section key={g.key} aria-label={`Comments on ${excerpt(title) || title}`} className="card overflow-hidden">
+        <header className={`flex items-start gap-3 bg-ink/[0.03] px-3 py-2 ${shut ? "" : "border-b border-ink/10"}`}>
+          {g.post?.media && (
+            // eslint-disable-next-line @next/next/no-img-element -- fetched by brain, never from the network's host
+            <img src={proxiedImage(g.post.media)} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-12 shrink-0 rounded-md bg-ink/5 object-cover" />
+          )}
+          <div className="grid min-w-0 flex-1 gap-1">
+            {g.elsewhere ? <strong>Mentions elsewhere</strong> : <Caption text={title} />}
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
+              {!g.elsewhere && (
+                <span>
+                  {platformName(g.platform)}
+                  {acct ? `: ${accountName(acct)}` : ""}
+                </span>
+              )}
+              {g.post?.at && <time dateTime={g.post.at}>{new Date(g.post.at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</time>}
+              <span>
+                {n} {n === 1 ? "item" : "items"}, {g.unanswered} unanswered
+              </span>
+              {g.post?.url && (
+                <a href={g.post.url} target="_blank" rel="noreferrer" className={link}>
+                  Open on {platformName(g.platform)}
+                  <span className="sr-only"> (opens a new tab)</span>
+                </a>
+              )}
+              {g.post?.ours?.number && (
+                <Link href={`/posts/${g.post.ours.number}`} className={link}>
+                  Open the post
+                </Link>
+              )}
+              {g.post?.ours && cf.post !== g.post.ours.id && (
+                <Link href={commentsHref({ ...cf, post: g.post.ours.id })} scroll={false} className={link}>
+                  Only this post
+                </Link>
+              )}
+            </span>
+          </div>
+          <button
+            type="button"
+            aria-expanded={!shut}
+            aria-label={`${shut ? "Show" : "Hide"} the comments on ${excerpt(title) || title}`}
+            className="grid size-8 shrink-0 place-items-center rounded-lg text-ink-soft hover:bg-ink/5 hover:text-ink"
+            onClick={() => setFolded((f) => (f.has(g.key) ? new Set([...f].filter((k) => k !== g.key)) : new Set([...f, g.key])))}
+          >
+            <Icon name="down" className={`size-4 transition-transform ${shut ? "-rotate-90" : ""}`} />
+          </button>
+        </header>
+        {!shut && <ul aria-label="Comments" className="divide-y divide-ink/10">{g.rows.map((r) => renderRow(r.item, r.depth))}</ul>}
+      </section>
+    );
+  };
+
   return (
     // From lg up the inbox fills the window under the top bar (3rem) and main's padding (2rem twice); each pane scrolls on its own.
-    <div className={`grid grid-cols-[minmax(0,1fr)] gap-6 lg:h-[calc(100dvh-7rem)] lg:grid-rows-[minmax(0,1fr)] lg:gap-4 xl:gap-6 ${comments ? "lg:grid-cols-[15rem_minmax(0,1fr)_minmax(0,1.25fr)] xl:grid-cols-[16rem_minmax(0,1fr)_minmax(0,1.25fr)]" : "lg:grid-cols-[14rem_minmax(0,1fr)_minmax(0,1.25fr)] xl:grid-cols-[15rem_minmax(0,1fr)_minmax(0,1.25fr)]"}`}>
+    // Comments: the filter bar across the top, then the list and the reader side by side.
+    <div className={`grid grid-cols-[minmax(0,1fr)] gap-6 lg:h-[calc(100dvh-7rem)] lg:gap-4 xl:gap-6 ${comments ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:grid-rows-[auto_minmax(0,1fr)]" : "lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[14rem_minmax(0,1fr)_minmax(0,1.25fr)] xl:grid-cols-[15rem_minmax(0,1fr)_minmax(0,1.25fr)]"}`}>
       {comments ? (
-        <aside aria-label="Views and filters" className={`${asked ? "hidden" : "block"} lg:block lg:overflow-y-auto lg:overflow-x-hidden lg:overscroll-contain lg:p-px`}>
+        <aside aria-label="Views and filters" className={`${asked ? "hidden" : "block"} lg:col-span-2 lg:block`}>
           <CommentsPanel
             filters={cf}
             accounts={inSet(accountList, setId)}
@@ -830,6 +889,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             go={views.move}
             posts={posts}
             counts={chips}
+            inboxes={list}
           />
         </aside>
       ) : (
@@ -964,9 +1024,14 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
           </p>
         )}
         {comments && fromInbox && (
-          // The inbox this page opened from keeps its name and its line here.
+          // The inbox the list is filtered by keeps its name and its line here.
           <p className="-mt-2 text-sm text-ink-soft lg:mb-3" data-testid="inbox-summary">
-            From the inbox &quot;{inboxName(fromInbox)}&quot;: {listeningSummary({ kinds: fromInbox.filters.kinds, accountIds: fromInbox.account_ids, accounts: accountList })}
+            In the inbox &quot;{inboxName(fromInbox)}&quot;: {listeningSummary({ kinds: fromInbox.filters.kinds, accountIds: fromInbox.account_ids, accounts: accountList })}
+          </p>
+        )}
+        {goneInbox && (
+          <p role="status" className="card p-3 text-sm">
+            The inbox in this filter was deleted, so every comment is listed.
           </p>
         )}
         {commentsTo && (
@@ -1009,6 +1074,12 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               <span className="hidden sm:inline">Keyboard</span>
             </button>
           </div>
+          {comments && cf.show !== "activity" && (
+            <label className="flex items-center gap-2 justify-self-start text-sm font-bold">
+              <input type="checkbox" className="size-4" checked={!groupOff} onChange={(e) => store(groupPref, e.target.checked ? "1" : "0")} />
+              Group by post
+            </label>
+          )}
           {!comments && (
           <div className="flex flex-wrap items-center gap-1.5">
             {!current?.is_all && <FilterMenu label="Kind" value={kind} options={kindOptions} onChange={(v) => router.replace(href({ kind: v, item: asked }), { scroll: false })} />}
@@ -1153,55 +1224,19 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             )}
             {loadMoreButton}
             </>
-          ) : comments && cf.by === "post" ? (
+          ) : byPost ? (
             <>
-              <p className="text-sm text-ink-soft">One card per post. Counts are of the comments loaded so far{page?.next ? ": Load more for the rest" : ""}.</p>
-              {/* A card per post, the comments of every network under it. Up and Down move between rows, across cards. */}
+              {/* A card per post, the comments of every account under it. Up and Down move between rows, across cards. */}
               <div className="grid gap-3" onKeyDown={rowKeys}>
-                {postGroups.map(([k, rows]) => {
-                  const first = rows[0]!;
-                  const ours = first.post_id ? posts.get(first.post_id) : undefined;
-                  const unanswered = rows.filter((r) => !r.replied_at).length;
-                  const networks = [...new Set(rows.map((r) => platformName(r.platform)))].join(", ");
-                  return (
-                    <section key={k} aria-label={`Comments on ${postLine(first) || "a post"}`} className="card overflow-hidden">
-                      <header className="grid gap-1 border-b border-ink/10 bg-ink/[0.03] px-3 py-2">
-                        <strong className="line-clamp-2">{postLine(first) || (first.post_id ? "A post of yours" : `A ${platformName(first.platform)} post not published here`)}</strong>
-                        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
-                          <span>{networks}</span>
-                          <span>
-                            {rows.length} {rows.length === 1 ? "comment" : "comments"}, {unanswered} unanswered
-                          </span>
-                          {ours && (
-                            <Link href={`/posts/${ours.number}`} className="font-bold underline decoration-signal decoration-2 underline-offset-4">
-                              Open the post
-                            </Link>
-                          )}
-                          {first.video && (
-                            <a href={first.video.url} target="_blank" rel="noreferrer" className="font-bold underline decoration-signal decoration-2 underline-offset-4">
-                              Watch the video<span className="sr-only"> (opens a new tab)</span>
-                            </a>
-                          )}
-                          {first.post_id && cf.post !== first.post_id && (
-                            <Link href={commentsHref({ ...cf, post: first.post_id, by: "" })} scroll={false} className="font-bold underline decoration-signal decoration-2 underline-offset-4">
-                              Only this post
-                            </Link>
-                          )}
-                        </span>
-                      </header>
-                      <ul aria-label="Comments" className="divide-y divide-ink/10">
-                        {rows.map(renderRow)}
-                      </ul>
-                    </section>
-                  );
-                })}
+                {postGroups.map(renderGroup)}
               </div>
+              {page?.next && <p className="text-xs text-ink-soft">Counts are of the comments loaded so far: Load more for the rest.</p>}
               {loadMoreButton}
             </>
           ) : (
             <>
               <ul aria-label="Items" className="card divide-y divide-ink/10 overflow-hidden" onKeyDown={rowKeys}>
-                {items.map(renderRow)}
+                {items.map((i) => renderRow(i))}
               </ul>
               {loadMoreButton}
             </>
@@ -1716,7 +1751,7 @@ function Detail({
               <p className="max-w-[90%] whitespace-pre-wrap break-words rounded-2xl rounded-tr-md bg-ink px-4 py-3 text-paper">{r.text}</p>
               <p className="flex flex-wrap items-center justify-end gap-x-3 text-xs text-ink-soft">
                 <span>
-                  {r.reply.automation_id ? "Automation" : "Team"}, {r.reply.kind === "dm" ? "DM" : "public reply"}
+                  {r.reply.elsewhere ? `Answered on ${platformName(item.platform)}` : r.reply.automation_id ? "Automation" : "Team"}, {r.reply.kind === "dm" ? "DM" : "public reply"}
                 </span>
                 <time dateTime={r.at}>{when(r.at)}</time>
                 {r.reply.remote_url && (
@@ -1923,5 +1958,21 @@ function Detail({
       </div>
       <Status problem={action.problem} done={action.done} overrides={inboxMessages} />
     </article>
+  );
+}
+
+// A post's text in a group's header: two lines, and the rest behind Show more.
+function Caption({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 140 || text.split("\n").length > 2;
+  return (
+    <span className="grid gap-0.5">
+      <strong className={`min-w-0 whitespace-pre-line break-words ${open ? "" : "line-clamp-2"}`}>{text}</strong>
+      {long && (
+        <button type="button" aria-expanded={open} className="justify-self-start text-xs font-bold text-ink-soft underline underline-offset-4 hover:text-ink" onClick={() => setOpen(!open)}>
+          {open ? "Show less" : "Show more"}
+        </button>
+      )}
+    </span>
   );
 }

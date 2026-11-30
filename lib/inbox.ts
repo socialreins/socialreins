@@ -73,6 +73,8 @@ export type Reply = {
   sent_by: string | null;
   automation_id: string | null;
   created_at: string;
+  // Written on the network itself, outside SocialReins; brain found it under the comment. Missing from an older brain.
+  elsewhere?: boolean;
 };
 export type Item = {
   id: string;
@@ -87,6 +89,8 @@ export type Item = {
   convo_id: string | null;
   // The thread's first post, as the network names it; By post groups comments by it when no post of ours is known.
   root_remote_id?: string | null;
+  // The post or comment it answers: a reply nests under its comment when grouped by post.
+  parent_remote_id?: string | null;
   post_id: string | null;
   author: Author;
   text: string;
@@ -114,7 +118,10 @@ export type Item = {
   // YouTube comments: the video it is on (as last read), and for a reply the comment it answers. Missing for anything else.
   video?: { id: string; title: string; thumbnail_url: string | null; url: string } | null;
   reply_to?: { author_name: string | null; text: string } | null;
+  // Comments and mentions: the post they sit under (ours when `id` is set, else as the network gave it when first read). Missing when unknown.
+  post?: PostSummary | null;
 };
+export type PostSummary = { id: string | null; number: number | null; remote_id: string | null; text: string; media_url: string | null; posted_at: string | null; url: string | null };
 // Facebook and Instagram: hide, unhide, delete, like, unlike. YouTube: hold (for review), publish again, reject (for good), ban the author too.
 export type ModerationAction = "hide" | "unhide" | "delete" | "like" | "unlike" | "hold" | "publish" | "reject" | "ban";
 export type Moderation = { hidden: boolean; liked: boolean; deleted: boolean; can: ModerationAction[] };

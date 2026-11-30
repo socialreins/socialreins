@@ -83,6 +83,7 @@ export function SavedViews({
   messages,
   showActive = false,
   confirmDelete = false,
+  word = "view",
 }: {
   id: string;
   scope: ViewScope;
@@ -100,7 +101,13 @@ export function SavedViews({
   showActive?: boolean;
   // Asks before deleting (the browser's own question).
   confirmDelete?: boolean;
+  // What a view is called on the page: Comments calls them saved filters.
+  word?: "view" | "saved filter";
 }) {
+  // In a sentence: "the view", "the filter".
+  const thing = word === "view" ? "view" : "filter";
+  const words = `${word}s`;
+  const Words = words.charAt(0).toUpperCase() + words.slice(1);
   const { list, fallback } = views;
   const [name, setName] = useState("");
   const [asDefault, setAsDefault] = useState(false);
@@ -125,7 +132,7 @@ export function SavedViews({
     views.setViews((l) => sortViews([...(Array.isArray(l) ? l : []).map((v) => (asDefault ? { ...v, is_default: false } : v)), r]));
     setName("");
     setAsDefault(false);
-    say(`Saved the view "${r.name}"${r.is_default ? ", now your default" : ""}.`);
+    say(`Saved the ${thing} "${r.name}"${r.is_default ? ", now your default" : ""}.`);
   }
   async function change1(v: View, change: { name?: string; is_default?: boolean; filters?: Record<string, string> }, said: string) {
     setBusy(true);
@@ -138,21 +145,21 @@ export function SavedViews({
     say(said);
   }
   async function remove(v: View) {
-    if (confirmDelete && !window.confirm(`Delete the view "${v.name}"?`)) return;
+    if (confirmDelete && !window.confirm(`Delete the ${thing} "${v.name}"?`)) return;
     setBusy(true);
     setProblem(null);
     const r = await deleteView(v.id);
     setBusy(false);
     if (isFailure(r)) return setProblem(r);
     views.setViews((l) => (Array.isArray(l) ? l.filter((x) => x.id !== v.id) : l));
-    say(`Deleted the view "${v.name}".`);
+    say(`Deleted the ${thing} "${v.name}".`);
   }
 
   return (
     // One column that may shrink: a long view or account name truncates instead of widening the panel.
     <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-3">
       <h2 id={id} className={heading}>
-        Views
+        {Words}
       </h2>
       {showActive && current && (
         <p className="text-sm text-ink-soft" data-testid="active-view">
@@ -161,16 +168,16 @@ export function SavedViews({
       )}
       {views.views === null ? (
         <div role="status" className="h-10 rounded-xl bg-ink/5 motion-safe:animate-pulse">
-          <span className="sr-only">Loading your views...</span>
+          <span className="sr-only">Loading your {words}...</span>
         </div>
       ) : isFailure(views.views) ? (
         <p role="alert" className="waitlist-error">
-          Your views couldn&apos;t be loaded. {problemText(views.views)}
+          Your {words} couldn&apos;t be loaded. {problemText(views.views)}
         </p>
       ) : list.length === 0 ? (
-        <p className="text-sm text-ink-soft">Pick filters, then save them as a view to bring them back in one click or with the keys 1 to 9.</p>
+        <p className="text-sm text-ink-soft">Pick filters, then save them as a {thing} to bring them back in one click or with the keys 1 to 9.</p>
       ) : (
-        <ul aria-label="Saved views" className="grid gap-1">
+        <ul aria-label={`Saved ${thing}s`} className="grid gap-1">
           {list.slice(0, 20).map((v, n) => (
             <li key={v.id} className="group flex min-w-0 items-center gap-1">
               {editing?.id === v.id ? (
@@ -178,11 +185,11 @@ export function SavedViews({
                   className="flex min-w-0 flex-1 gap-1"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (editing.name.trim()) void change1(v, { name: editing.name.trim() }, `Renamed the view to "${editing.name.trim()}".`);
+                    if (editing.name.trim()) void change1(v, { name: editing.name.trim() }, `Renamed the ${thing} to "${editing.name.trim()}".`);
                   }}
                 >
                   <label className="min-w-0 flex-1">
-                    <span className="sr-only">New name of the view {v.name}</span>
+                    <span className="sr-only">New name of the {thing} {v.name}</span>
                     <input className="field w-full py-1" maxLength={60} value={editing.name} autoFocus onChange={(e) => setEditing({ id: v.id, name: e.target.value })} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), setEditing(null))} />
                   </label>
                   <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
@@ -207,7 +214,7 @@ export function SavedViews({
                     {n < 9 && <span className="sr-only"> (key {n + 1})</span>}
                   </button>
                   <details data-menu="" className="relative" onKeyDown={(e) => e.key === "Escape" && (e.preventDefault(), e.nativeEvent.stopImmediatePropagation(), e.currentTarget.removeAttribute("open"))}>
-                    <summary className="grid size-8 cursor-pointer list-none place-items-center rounded-lg text-ink-soft hover:bg-ink/5 hover:text-ink focus-visible:outline-offset-[-3px]" aria-label={`Manage the view ${v.name}`}>
+                    <summary className="grid size-8 cursor-pointer list-none place-items-center rounded-lg text-ink-soft hover:bg-ink/5 hover:text-ink focus-visible:outline-offset-[-3px]" aria-label={`Manage the ${thing} ${v.name}`}>
                       <Icon name="edit" className="size-4" />
                     </summary>
                     <div className="absolute right-0 z-20 mt-1 grid w-48 gap-0.5 rounded-xl border border-ink/10 bg-paper p-1 shadow-lg">
@@ -239,7 +246,7 @@ export function SavedViews({
             Default: <strong className="text-ink">{fallback.name}</strong>. It is applied when you open {noun} with no filters.
           </>
         ) : list.length > 0 ? (
-          "No default view. Use one by default from its menu."
+          `No default ${thing}. Use one by default from its menu.`
         ) : null}
       </p>
       <div className="flex flex-wrap items-center gap-2">
@@ -248,22 +255,22 @@ export function SavedViews({
           <Icon name="close" className="size-4" />
           Clear filters <kbd aria-hidden="true" className="ml-1 rounded border border-ink/20 px-1 font-mono text-[0.7rem]">0</kbd>
         </button>
-        {fallback && <span className="text-xs text-ink-soft">Clearing does not delete a view.</span>}
+        {fallback && <span className="text-xs text-ink-soft">Clearing does not delete a {thing}.</span>}
       </div>
       {active && (
         <form onSubmit={saveView} className="card grid gap-2 p-3">
           <label className="grid gap-1 text-sm font-bold">
-            Save these filters as a view
+            {word === "view" ? "Save these filters as a view" : "Name these filters"}
             <input className="field w-full font-normal" maxLength={60} placeholder={example} value={name} onChange={(e) => setName(e.target.value)} />
           </label>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={asDefault} onChange={(e) => setAsDefault(e.target.checked)} />
-            Open {noun} with this view
+            Open {noun} with this {thing}
           </label>
           <button type="submit" className="btn btn-primary btn-sm justify-self-start" disabled={busy || !name.trim() || list.length >= MAX_VIEWS}>
-            Save view
+            {word === "view" ? "Save view" : "Save filter"}
           </button>
-          {list.length >= MAX_VIEWS && <p className="text-sm text-ink-soft">You have {MAX_VIEWS} views, the most you can keep. Delete one to save another.</p>}
+          {list.length >= MAX_VIEWS && <p className="text-sm text-ink-soft">You have {MAX_VIEWS} {words}, the most you can keep. Delete one to save another.</p>}
         </form>
       )}
       {note && (
