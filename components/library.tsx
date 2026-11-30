@@ -3,9 +3,10 @@
 import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { TeamLink as Link } from "@/components/team-link";
-import { problemText } from "@/components/team-ui";
+import { isFailure, problemText } from "@/components/team-ui";
 import { EmptyState, Icon, LoadFailed, Skeleton } from "@/components/ui";
 import { pageMedia } from "@/lib/posts";
+import { isStorageFull, storageFullText, UPLOAD_ACCEPT, uploadFile, uploadRefusal } from "@/lib/uploads";
 import {
   addMedia,
   createSnippet,
@@ -187,6 +188,37 @@ function MediaPanel() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const noteRef = useRef<HTMLParagraphElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  // The file on its way up, then one line per file that did not make it.
+  const [uploading, setUploading] = useState<string | null>(null);
+  const [upErrors, setUpErrors] = useState<string[]>([]);
+
+  // Each file goes up as the composer sends it (the same storage budget), then into the library
+  // under its file name, one at a time so the list and the messages keep their order.
+  async function onUpload(files: File[]) {
+    setAdded(null);
+    setAddProblem(null);
+    setUpErrors([]);
+    const done: string[] = [];
+    for (const file of files) {
+      setUploading(file.name);
+      const up = await uploadFile(file);
+      if (isFailure(up) || isStorageFull(up)) {
+        const why = isStorageFull(up) ? storageFullText(up) : (uploadRefusal(up) ?? problemText(up));
+        setUpErrors((l) => [...l, `${file.name} was not uploaded: ${why}`]);
+        continue;
+      }
+      const r = await addMedia(up.url, [...file.name].slice(0, 100).join(""));
+      if (isProblem(r)) {
+        setUpErrors((l) => [...l, `${file.name} was uploaded but not added: ${say(r)}`]);
+        continue;
+      }
+      lib.setItems((list) => [r, ...list]);
+      done.push(mediaLabel(r));
+    }
+    setUploading(null);
+    if (done.length) setAdded(`Added ${done.join(", ")}.`);
+  }
 
   async function onAdd(e: FormEvent) {
     e.preventDefault();
@@ -217,7 +249,43 @@ function MediaPanel() {
         <h2 id="library-add" className="text-base font-semibold">
           Add media
         </h2>
-        <p className="hint">A public https link, or a Google Drive or Dropbox share link. Nothing is uploaded: the composer posts from the link.</p>
+        <p className="hint">
+          Upload a file from your device, or add a public https link or a Google Drive or Dropbox share link. An upload counts toward the team&apos;s upload storage and is kept while it is in the library.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={fileRef}
+            type="file"
+            multiple
+            accept={UPLOAD_ACCEPT}
+            className="sr-only"
+            tabIndex={-1}
+            aria-label="Upload files to the library"
+            onChange={(e) => {
+              const files = [...(e.target.files ?? [])];
+              e.target.value = "";
+              void onUpload(files);
+            }}
+          />
+          <button type="button" className="btn btn-secondary" disabled={uploading !== null} onClick={() => fileRef.current?.click()}>
+            <Icon name="image" className="size-4" />
+            {uploading !== null ? "Uploading..." : "Upload from device"}
+          </button>
+          {uploading !== null && (
+            <p role="status" className="hint">
+              Uploading {uploading}...
+            </p>
+          )}
+        </div>
+        {upErrors.length > 0 && (
+          <ul role="alert" className="grid gap-1">
+            {upErrors.map((t) => (
+              <li key={t} className="waitlist-error">
+                {t}
+              </li>
+            ))}
+          </ul>
+        )}
         <form onSubmit={onAdd} className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end">
           <div className="grid gap-1.5">
             <label htmlFor="library-url" className="label">
