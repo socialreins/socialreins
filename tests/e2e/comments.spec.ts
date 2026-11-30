@@ -711,6 +711,46 @@ test("an AI draft is shown as not sent: use it to fill the reply box, or throw i
   await expect(page.getByText("Reply sent.")).toHaveCount(0);
 });
 
+test("reply suggestions fill the box in one click, Respin asks for new ones, and nothing is sent", async ({ page }) => {
+  await brain(page);
+  const asked: unknown[] = [];
+  let sent = 0;
+  await page.route(/\/v1\/team\/ai$/, (route) =>
+    route.fulfill({ json: { source: "ours", tone: null, features: { comment_replies: { mode: "suggest", skip_handled: true } }, ours_available: true, metered: false, usage: null, key: null, auto_automation: null } }),
+  );
+  await page.route(/\/v1\/inbox-items\/[^/]+\/suggestions$/, (route) => {
+    asked.push(route.request().postDataJSON());
+    const fresh = asked.length === 1 ? ["Thanks so much!", "Glad you like it", "It ships Friday"] : ["New one here", "Another fresh one", "A third take"];
+    return route.fulfill({ json: { suggestions: fresh, model: "m" } });
+  });
+  await page.route(/\/v1\/inbox-items\/[^/]+\/replies?$/, (route) => {
+    sent += 1;
+    return route.fulfill({ status: 500, json: { error: "error" } });
+  });
+  await page.goto("/comments?item=c2");
+  const box = page.getByRole("region", { name: "Reply suggestions" });
+  await box.getByRole("button", { name: "Suggest replies" }).click();
+  await expect(box.getByText("It ships Friday")).toBeVisible();
+  await box.getByRole("button", { name: "Use: Glad you like it" }).click();
+  await expect(page.getByLabel("Reply publicly")).toHaveValue("Glad you like it");
+  await expect(page.getByLabel("Reply publicly")).toBeFocused();
+  await box.getByRole("button", { name: "Respin" }).click();
+  await expect(box.getByText("New one here")).toBeVisible();
+  await expect(box.getByText("It ships Friday")).toHaveCount(0);
+  expect(asked).toEqual([{ previous: [] }, { previous: ["Thanks so much!", "Glad you like it", "It ships Friday"] }]);
+  expect(sent).toBe(0);
+});
+
+test("reply suggestions are not offered while the team's Comment replies are off", async ({ page }) => {
+  await brain(page);
+  await page.route(/\/v1\/team\/ai$/, (route) =>
+    route.fulfill({ json: { source: "ours", tone: null, features: { comment_replies: { mode: "off", skip_handled: true } }, ours_available: true, metered: false, usage: null, key: null, auto_automation: null } }),
+  );
+  await page.goto("/comments?item=c2");
+  await expect(page.getByLabel("Reply publicly")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Reply suggestions" })).toHaveCount(0);
+});
+
 // The states a real person runs into: the account behind an item is gone, its sign-in expired, a search finds
 // nothing, and another tab moved the item while this one had it open.
 

@@ -81,6 +81,7 @@ import { platformName } from "@/components/platform-icons";
 import { ShortcutsDialog } from "@/components/shortcuts-dialog";
 import { TagEditor } from "@/components/tag-editor";
 import { AddAsTestimonial } from "@/components/testimonials";
+import { ReplySuggestions } from "@/components/reply-suggestions";
 import { CreateTask } from "@/components/tasks";
 import { isFailure, linkButton, planLimit, problemText, Status, useAction, useSearchInUrl } from "@/components/team-ui";
 import { Icon } from "@/components/ui";
@@ -1850,6 +1851,16 @@ function Detail({
               </button>
             </div>
           </div>
+        )}
+        {(item.kind === "comment" || item.kind === "mention") && (
+          <ReplySuggestions
+            key={item.id}
+            item={item.id}
+            onUse={(t) => {
+              setText(t);
+              boxRef.current?.focus();
+            }}
+          />
         )}
         <div className="flex flex-wrap items-end justify-between gap-2">
           <label htmlFor="reply-text" className="label">
