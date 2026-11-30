@@ -135,8 +135,9 @@ describe("saved views", () => {
 
 describe("inbox badges", () => {
   it("counts DMs for All inboxes and everything for a custom inbox", () => {
-    expect(inboxBadge({ id: "a", is_all: true, open_count: 9, open_dm_count: 2 }, undefined, null)).toEqual({ n: 2, word: "open" });
+    expect(inboxBadge({ id: "a", is_all: true, open_count: 9, open_dm_count: 2 }, undefined, null)).toEqual({ n: 2, word: "open DMs" });
     expect(inboxBadge({ id: "a", is_all: true, open_count: 9 }, undefined, null)).toEqual({ n: 9, word: "open" });
+    expect(inboxBadge({ id: "a", is_all: true, open_count: 9, open_dm_count: 1 }, undefined, null)).toEqual({ n: 1, word: "open DM" });
     expect(inboxBadge({ id: "c", is_all: false, open_count: 5, open_dm_count: 1 }, undefined, null)).toEqual({ n: 5, word: "open" });
   });
 });
@@ -153,11 +154,14 @@ describe("what an inbox listens to", () => {
     expect(listeningSummary({ kinds: ["dm"], accountIds: ["i1", "i2", "b1"], accounts: held })).toBe("DMs from 3 accounts");
     expect(listeningSummary({ kinds: ["comment", "dm"], accountIds: ["i1", "i2"], accounts: held })).toBe("DMs and comments from 2 accounts on Instagram");
   });
-  it("says everything for no kind and for all three, and nothing for no account", () => {
-    expect(listeningSummary({ kinds: [], accountIds: ["i1"], accounts: held })).toBe("Everything from 1 account on Instagram");
-    expect(listeningSummary({ kinds: ["comment", "mention", "dm"], accountIds: ["b1"], accounts: held })).toBe("Everything from 1 account on Bluesky");
+  it("names every kind for no kind and for all three, and nothing for no account", () => {
+    expect(listeningSummary({ kinds: [], accountIds: ["i1"], accounts: held })).toBe("DMs, comments and mentions from 1 account on Instagram");
+    expect(listeningSummary({ kinds: ["comment", "mention", "dm"], accountIds: ["b1"], accounts: held })).toBe("DMs, comments and mentions from 1 account on Bluesky");
     expect(listeningSummary({ kinds: ["dm"], accountIds: [], accounts: held })).toBe("No accounts picked, so it would hold nothing.");
-    expect(listeningSummary({ kinds: [], accountIds: [], accounts: held, all: true })).toBe("DMs from every account");
+    // "All inboxes" says how many accounts that is, so it is never read as fewer than a custom inbox's.
+    expect(listeningSummary({ kinds: [], accountIds: [], accounts: held, all: true })).toBe("DMs from all 3 accounts");
+    expect(listeningSummary({ kinds: [], accountIds: [], accounts: [held[0]!], all: true })).toBe("DMs from your 1 account");
+    expect(listeningSummary({ kinds: [], accountIds: [], accounts: [], all: true })).toBe("DMs from every account");
   });
 });
 

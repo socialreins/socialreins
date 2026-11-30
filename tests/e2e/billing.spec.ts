@@ -32,7 +32,7 @@ async function brain(page: Page, role: Role, billing: object, key: { provider: s
       return route.fulfill({ status: 204 });
     }
     if (req.method() === "GET")
-      return state.key ? route.fulfill({ json: { ...state.key, updated_at: "2026-11-01T10:00:00Z" } }) : route.fulfill({ status: 404, json: { error: "not_found" } });
+      return state.key ? route.fulfill({ json: { ...state.key, updated_at: "2026-11-01T10:00:00Z" } }) : route.fulfill({ json: null });
     const body = req.postDataJSON() as { provider: string; key: string };
     state.bodies.push(body);
     if (state.reauth) return route.fulfill({ status: 403, json: { error: "reauth_required" } });

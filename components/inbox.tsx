@@ -20,6 +20,7 @@ import {
   getItem,
   getThread,
   hasThread,
+  accountLabel,
   inboxBadge,
   inboxCapable,
   inboxFilters,
@@ -902,7 +903,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
         )}
         {left.length > 0 && custom.length > 0 && (
           <p className="mt-3 text-sm text-ink-soft">
-            {left.length === 1 ? "1 account is" : `${left.length} accounts are`} in no inbox, so {left.length === 1 ? "its" : "their"} messages show only in All inboxes.
+            {left.length === 1 ? "1 account is" : `${left.length} accounts are`} in no inbox: {left.map((a) => `${accountLabel(a)} on ${platformName(a.provider)}`).join(", ")}.{" "}
+            {left.length === 1 ? "Its" : "Their"} DMs show only in All inboxes, and comments are on the Comments page.
           </p>
         )}
         {canManage &&

@@ -155,3 +155,31 @@ test("Continue with Google appears after one retry when the first providers call
   await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible({ timeout: 6000 });
   expect(calls).toBe(2);
 });
+
+test("sign up says plainly when sign-up is closed and points to the waitlist, and says nothing when it is open", async ({ page }) => {
+  await page.route("**/auth/providers", (route) => route.fulfill({ json: { google: true, signup: "closed" } }));
+  await page.goto("/signup");
+  const note = page.getByRole("status").filter({ hasText: "Sign-up is closed for now." });
+  await expect(note).toBeVisible();
+  await expect(note.getByRole("link", { name: "join the waitlist" })).toHaveAttribute("href", "/#waitlist");
+  // Invited and approved emails still sign up, so the ways in stay.
+  await expect(page.getByRole("link", { name: "Sign up with Email" })).toBeVisible();
+
+  await page.unrouteAll();
+  await page.route("**/auth/providers", (route) => route.fulfill({ json: { google: true, signup: "domains" } }));
+  await page.reload();
+  await expect(page.getByRole("status").filter({ hasText: "open only to some workplaces" })).toBeVisible();
+
+  await page.unrouteAll();
+  await page.route("**/auth/providers", (route) => route.fulfill({ json: { google: true, signup: "open" } }));
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible();
+  await expect(page.getByText("join the waitlist")).toHaveCount(0);
+
+  // The login page never says it.
+  await page.unrouteAll();
+  await page.route("**/auth/providers", (route) => route.fulfill({ json: { google: true, signup: "closed" } }));
+  await page.goto("/login");
+  await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible();
+  await expect(page.getByText("Sign-up is closed")).toHaveCount(0);
+});

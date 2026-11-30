@@ -1597,7 +1597,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
             {tabbed && (
               // The strip keeps its paper while the list inside fades at the edge it scrolls past.
               <div className="sticky top-[3.0625rem] z-[4] rounded-t-lg border-b border-[var(--line)] bg-paper p-2 md:top-12">
-              <div role="tablist" aria-label="Post versions" onKeyDown={onTabKey} className="scroll-fade flex gap-1 overflow-x-auto">
+              <div role="tablist" aria-label="Post versions" onKeyDown={onTabKey} className="scroll-fade relative flex gap-1 overflow-x-auto">
                 {(["all", ...selected] as Tab[]).map((k) => {
                   const bad = k === "all" ? 0 : issues.filter((i) => i.platform === k).length;
                   return (
@@ -1804,7 +1804,7 @@ function Counts({ id, text, platforms, xLong = false, alerts }: { id: string; te
 // One scrolling line of small count chips, e.g. "Bluesky 9/300", those near or over a limit first so they always show.
 function CountChips({ id, counts }: { id: string; counts: { key: string; name: string; n: number; max: number; unit: string }[] }) {
   return (
-    <ul id={id} className="scroll-fade flex gap-1 overflow-x-auto text-xs whitespace-nowrap tabular-nums">
+    <ul id={id} className="scroll-fade relative flex gap-1 overflow-x-auto text-xs whitespace-nowrap tabular-nums">
       {[...counts].sort((a, b) => Number(b.n > b.max - 20) - Number(a.n > a.max - 20) || Number(b.n > b.max) - Number(a.n > a.max)).map(({ key, name, n, max, unit }) => (
         <li
           key={key}

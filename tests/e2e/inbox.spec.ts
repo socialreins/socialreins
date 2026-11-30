@@ -674,7 +674,7 @@ test("every inbox says what it listens to: in the switcher, on the open inbox an
   await brain(page, "owner", { accounts: [alice, fbPage], inboxes: [inbox("all", "All"), dmsOnly()] });
   await page.goto("/inbox/i4");
   const nav = page.getByRole("navigation", { name: "Inboxes" });
-  await expect(nav.getByRole("link", { name: /^All inboxes/ })).toContainText("DMs from every account");
+  await expect(nav.getByRole("link", { name: /^All inboxes/ })).toContainText("DMs from all 2 accounts");
   await expect(nav.getByRole("link", { name: /^DMs / })).toContainText("DMs from 1 account on Bluesky");
   // The open inbox says the same line under its name.
   await expect(page.getByTestId("inbox-summary")).toHaveText("DMs from 1 account on Bluesky");
@@ -682,7 +682,7 @@ test("every inbox says what it listens to: in the switcher, on the open inbox an
   const dialog = page.getByRole("dialog", { name: "New inbox" });
   const listens = dialog.getByTestId("inbox-listening");
   // Every account with an inbox starts picked: two networks, so no network named.
-  await expect(listens).toHaveText("Listens to Everything from 2 accounts");
+  await expect(listens).toHaveText("Listens to DMs, comments and mentions from 2 accounts");
   await dialog.getByRole("checkbox", { name: "DMs" }).check();
   await expect(listens).toHaveText("Listens to DMs from 2 accounts");
   await dialog.getByRole("checkbox", { name: "Acme Page, Facebook" }).uncheck();
@@ -901,17 +901,17 @@ test("each inbox shows its open count, kept fresh by the poll and by Mark done",
   const all = nav.getByRole("listitem").filter({ hasText: "All" });
   const questions = nav.getByRole("listitem").filter({ hasText: "Questions" });
   // All inboxes badges its DMs only (one of the three items); a custom inbox badges what it holds.
-  await expect(all.getByText("1 open in All")).toBeAttached();
+  await expect(all.getByText("1 open DM in All")).toBeAttached();
   await expect(questions.getByText("1 open in Questions")).toBeAttached();
 
   state.items.unshift(item("p7", "comment", "Is the price the same?"));
   // The counts refresh after 2.5 minutes. A new comment is not a DM, so All inboxes stays at 1.
   await page.clock.runFor(151_000);
-  await expect(all.getByText("1 open in All")).toBeAttached();
+  await expect(all.getByText("1 open DM in All")).toBeAttached();
   await expect(questions.getByText("2 open in Questions")).toBeAttached();
 
   await page.getByRole("region", { name: "Item" }).getByRole("button", { name: "Mark done" }).click();
-  await expect(all.getByText("1 open in All")).toBeAttached();
+  await expect(all.getByText("1 open DM in All")).toBeAttached();
   await expect(questions.getByText("1 open in Questions")).toBeAttached();
   // An inbox with nothing open shows no badge.
   state.items.forEach((i) => (i.state = "done"));
@@ -1464,11 +1464,11 @@ test("the switcher puts All inboxes first, one custom inbox puts no chips on row
   const nav = page.getByRole("navigation", { name: "Inboxes" });
   const entries = nav.getByRole("listitem");
   await expect(entries.first()).toContainText("All inboxes");
-  await expect(entries.first().getByText("2 open in All inboxes")).toBeAttached();
+  await expect(entries.first().getByText("2 open DMs in All inboxes")).toBeAttached();
   await expect(entries.nth(1).getByText("1 open in Questions")).toBeAttached();
   // The inbox shows its accounts' avatars; the Page is in no inbox, and says so.
   await expect(entries.nth(1).getByRole("link").locator("[aria-hidden=true] > span")).toHaveCount(1);
-  await expect(nav.getByText("1 account is in no inbox, so its messages show only in All inboxes.")).toBeVisible();
+  await expect(nav.getByText("1 account is in no inbox: Acme Page on Facebook. Its DMs show only in All inboxes, and comments are on the Comments page.")).toBeVisible();
   const rows = page.getByRole("region", { name: "All inboxes" }).getByRole("list", { name: "Items" }).getByRole("listitem");
   // With one custom inbox every row would carry the same chip, so none does.
   await expect(rows.first()).toContainText("What is the price?");

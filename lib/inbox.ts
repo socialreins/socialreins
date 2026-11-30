@@ -24,8 +24,9 @@ export const INBOX_PLATFORMS = ["bluesky", "facebook", "instagram", "threads", "
 export const inboxCapable = <A extends { provider: string }>(accounts: A[]) => accounts.filter((a) => INBOX_PLATFORMS.includes(a.provider));
 export const inboxName = (i: Inbox) => (i.is_all ? "All inboxes" : i.name);
 // What an inbox listens to, in one plain line, so a DM inbox and a comments inbox are told apart:
-// "Comments and mentions from 2 accounts on Instagram", "DMs from 3 accounts", "Everything from
-// these accounts". No kind ticked means every kind, and so does all three. The network is named
+// "Comments and mentions from 2 accounts on Instagram", "DMs from 3 accounts", "DMs, comments and
+// mentions from these accounts". No kind ticked means every kind, and so does all three: named in
+// full, so a badge beside it that counts comments too is not read as DMs only (decision 0021). The network is named
 // only when every account is on one; accounts not in the list (gone or still loading) are left out
 // of the network count but still counted.
 export type Listening = { kinds: Kind[]; accountIds: string[]; accounts: { id: string; provider: string }[]; all?: boolean };
@@ -35,13 +36,16 @@ const listeningKinds = (kinds: Kind[]) => {
   if (has("dm")) {
     if (!post) return "DMs";
     // All three is every kind.
-    return has("comment") && has("mention") ? "Everything" : has("comment") ? "DMs and comments" : "DMs and mentions";
+    return has("comment") && has("mention") ? "DMs, comments and mentions" : has("comment") ? "DMs and comments" : "DMs and mentions";
   }
-  return post || "Everything";
+  return post || "DMs, comments and mentions";
 };
 export function listeningSummary({ kinds, accountIds, accounts, all }: Listening): string {
-  // "All inboxes" holds the DMs of every account.
-  if (all) return "DMs from every account";
+  // "All inboxes" holds the DMs of every account with an inbox; the number says how many that is.
+  if (all) {
+    const n = inboxCapable(accounts).length;
+    return n === 0 ? "DMs from every account" : n === 1 ? "DMs from your 1 account" : `DMs from all ${n} accounts`;
+  }
   if (accountIds.length === 0) return "No accounts picked, so it would hold nothing.";
   const held = accounts.filter((a) => accountIds.includes(a.id));
   const networks = [...new Set(held.map((a) => a.provider))];
@@ -271,7 +275,7 @@ export function inboxBadge(i: Pick<Inbox, "id" | "is_all" | "open_count" | "open
   const narrowed = own !== null && i.id === currentId && !i.is_all ? own : null;
   // "All inboxes" lists DMs only, so its badge counts open DMs; a custom inbox holds what it holds.
   const open = i.is_all ? (i.open_dm_count ?? i.open_count ?? 0) : (i.open_count ?? 0);
-  return narrowed ? { n: narrowed.n, word: narrowed.word } : { n: open, word: "open" };
+  return narrowed ? { n: narrowed.n, word: narrowed.word } : { n: open, word: i.is_all && i.open_dm_count !== undefined ? (open === 1 ? "open DM" : "open DMs") : "open" };
 }
 
 // What the account menu offers: the inbox's own accounts, grouped by network, a network row above
@@ -280,7 +284,7 @@ export type FilterAccount = { id: string; provider: string; handle?: string | nu
 export type AccountGroup = { network: string; label: string; accounts: { value: string; label: string }[] };
 // The value of a network row in the menu; the account rows hold the account's id.
 export const NETWORK_PREFIX = "network:";
-const accountLabel = (a: FilterAccount) => {
+export const accountLabel = (a: FilterAccount) => {
   const handle = a.handle ? `@${a.handle}` : "";
   if (a.display_name && handle) return `${a.display_name} (${handle})`;
   return a.display_name || handle || a.external_id || a.id;
