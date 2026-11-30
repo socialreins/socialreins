@@ -7,7 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { useTeamRouter as useRouter } from "@/components/team-link";
 import type { Failure } from "@/lib/auth";
 import { attention, endDate, listConnections, safeAvatar, type Connection } from "@/lib/connections";
-import { commentCapable, commentsHref, getCommentCounts, inboxCommentsHref, listArguments, narrows, readFilters, type CommentCounts, type Filters as CommentFilters } from "@/lib/comments";
+import { commentCapable, commentsHref, getCommentCounts, inboxCommentsHref, inSet, listArguments, listOf, narrows, readFilters, setAccountIds, type CommentCounts, type Filters as CommentFilters } from "@/lib/comments";
 import { listContactTags, updateContact } from "@/lib/contacts";
 import {
   accountGroups,
@@ -67,7 +67,7 @@ import { listSets, type SocialSet } from "@/lib/sets";
 import { address, addressOf, isUuid, moveParam, moveToNumber } from "@/lib/ref";
 import { getBilling, type Billing } from "@/lib/billing";
 import { listMembers, manages } from "@/lib/teams";
-import { useSession } from "@/components/app-shell";
+import { useCurrentSet, useSession } from "@/components/app-shell";
 import { accountName, Avatar } from "@/components/connections";
 import { CommentsPanel, excerpt, usePosts } from "@/components/comments-panel";
 import { SavedViews, useViews } from "@/components/saved-views";
@@ -256,7 +256,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
 
   const [inboxes, setInboxes] = useState<InboxT[] | Failure | null>(null);
   const [accounts, setAccounts] = useState<Connection[] | Failure | null>(null);
-  const [sets, setSets] = useState<SocialSet[]>([]);
+  const [sets, setSets] = useState<SocialSet[] | null>(null);
   const [billing, setBilling] = useState<Billing | null>(null);
   // Loaded data remembers what it was loaded for, so a new inbox, tab or item shows loading, not stale rows.
   const [loaded, setLoaded] = useState<{ key: string; page: Page | Failure } | null>(null);
@@ -279,10 +279,18 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     getBilling().then((r) => !isFailure(r) && setBilling(r));
     listMembers().then((r) => Array.isArray(r) && setMembers(r));
     listContactTags().then((r) => Array.isArray(r) && setTagOptions(r.map((t) => t.tag)));
-    if (comments) listSets().then((r) => Array.isArray(r) && setSets(r));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once; the page is Inbox or Comments for as long as it lives
+    // Failed sets narrow nothing rather than hold the list back.
+    listSets().then((r) => setSets(Array.isArray(r) ? r : []));
   }, []);
 
+  // The set picked in the header narrows this page as it narrows Posts, once the sets say it is a live one: until
+  // they load, or while the header swaps a deleted set for the Default one, nothing is fetched.
+  const [headerSet, setHeaderSet] = useCurrentSet();
+  const setId = sets?.some((s) => s.id === headerSet) ? headerSet : undefined;
+  const setWaits = sets === null || (!setId && sets.some((s) => s.is_default));
+  // A link or saved view from before the set moved to the header holds its own `set`; it waits for the effect below.
+  const legacySet = comments && Boolean(cf.set);
+  const scoped: CommentFilters = setId ? { ...cf, set: setId } : cf;
   const list = Array.isArray(inboxes) ? inboxes : [];
   // A comments-only inbox that sent the reader here from the Inbox: its name and line stay on the page.
   const askedInbox = comments ? params.get("inbox") : null;
@@ -311,27 +319,29 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   };
 
   // Comments waits for the accounts, which its set, network and account picks turn into account ids.
-  const spec = comments && accounts !== null ? listArguments(cf, Array.isArray(accounts) ? accounts : []) : null;
+  const spec = comments && accounts !== null && !setWaits && !legacySet ? listArguments(scoped, Array.isArray(accounts) ? accounts : []) : null;
+  // The Inbox sends the set's accounts with every list and count call; it waits for the accounts to know them.
+  const setIds = !comments && Array.isArray(accounts) && !setWaits ? setAccountIds(accounts, setId) : undefined;
   // "All inboxes" holds DMs only: comments and mentions are on the Comments page. A custom inbox holds what it was made to hold.
   const kindQ = comments ? (spec?.kind ?? null) : current?.is_all ? "dm" : kind === "all" ? null : kind;
-  const key = JSON.stringify([currentId, state, kindQ, q, assigned, tag, account, network, comments ? cf : null, spec !== null]);
+  const key = JSON.stringify([currentId, state, kindQ, q, assigned, tag, account, network, comments ? cf : null, spec !== null, setId, setIds ?? null]);
   // Every list call, the poll and Load more included, carries the same filters.
   const fetchItems = (id: string, cursor?: string | null) =>
-    spec ? listItems(id, state, cursor, spec.kind, spec.search, spec.more) : listItems(id, state, cursor, kindQ, q, { assigned, tag, account, network, conversations: true });
-  const ready = Boolean(currentId) && (!comments || spec !== null);
+    spec ? listItems(id, state, cursor, spec.kind, spec.search, spec.more) : listItems(id, state, cursor, kindQ, q, { assigned, tag, account, network, accountIds: setIds, conversations: true });
+  const ready = Boolean(currentId) && (comments ? spec !== null : accounts !== null && !setWaits);
   // The view is narrowed past the inbox's own open list (the Done tab, a kind, a search, an
   // assignee, a tag, an account or a network), so the badge of the inbox being viewed follows
   // the filters instead of resting on the open total.
-  const narrowed = state === "done" || kindQ !== null || q !== "" || Boolean(assigned || tag || account || network);
-  // Comments badges its list under every filter; a custom inbox badges itself when narrowed; "All" never asks.
-  const wantsCount = comments ? Boolean(current) : Boolean(current && !current.is_all && narrowed);
+  const narrowed = state === "done" || kindQ !== null || q !== "" || Boolean(assigned || tag || account || network || setIds);
+  // Comments badges its list under every filter; a custom inbox badges itself when narrowed; "All" asks only when the
+  // header's set narrows it, since its own total counts every account.
+  const wantsCount = comments ? Boolean(current) : Boolean(current && (!current.is_all || setIds) && narrowed);
   // The current inbox's own count under the filters on screen, keyed like the loaded page so a
-  // late answer for another view is ignored. Null until it comes back; "All" never asks, its
-  // badge being the team's open total.
+  // late answer for another view is ignored. Null until it comes back.
   const [counted, setCounted] = useState<Record<string, number>>({});
   const ownCount = counted[key] ?? null;
   const fetchCount = (id: string) =>
-    countItems(id, state, kindQ, q, spec ? spec.more : { assigned, tag, account, network }).then((r) => {
+    countItems(id, state, kindQ, q, spec ? spec.more : { assigned, tag, account, network, accountIds: setIds }).then((r) => {
       // Kept by the view it answers, so a late answer for another view never takes this one's place.
       if (!isFailure(r)) setCounted((c) => ({ ...Object.fromEntries(Object.entries(c).slice(-7)), [key]: r.count }));
     });
@@ -341,7 +351,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const [chipCounts, setChipCounts] = useState<{ key: string; counts: CommentCounts } | null>(null);
   const chips = comments && chipCounts?.key === commentsKey ? chipCounts.counts : null;
   const fetchChipCounts = () =>
-    getCommentCounts(cf, Array.isArray(accounts) ? accounts : [], state, spec?.search ?? "").then((r) => {
+    getCommentCounts(scoped, Array.isArray(accounts) ? accounts : [], state, spec?.search ?? "").then((r) => {
       if (!isFailure(r) && Number.isFinite(r.all) && r.by_network && typeof r.by_network === "object") setChipCounts({ key: commentsKey, counts: r });
     });
   const page = loaded?.key === key ? loaded.page : null;
@@ -384,6 +394,16 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     const path = to.split("?")[0] || base;
     router.replace(next.size ? `${path}?${next}` : path, { scroll: false });
   };
+  // The header takes an old address's set (the first live one), and the address drops it, so the list waits only a moment.
+  useEffect(() => {
+    if (!legacySet || sets === null) return;
+    const live = listOf(cf.set).find((id) => sets.some((s) => s.id === id));
+    if (live) setHeaderSet(live);
+    const next = new URLSearchParams(params);
+    next.delete("set");
+    router.replace(next.size ? `/comments?${next}` : "/comments", { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per old address, when the sets are in
+  }, [legacySet, sets]);
   const views = useViews(
     comments ? "comments" : "inbox",
     params,
@@ -704,7 +724,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   // work on the Open tab, done work on the Done tab, and for activity (stored done, counted
   // whatever the tab) no word at all.
   const ownWord = state === "done" ? "done" : kindQ === "activity" ? "" : "open";
-  const own = current && !current.is_all && ownCount !== null ? { n: ownCount, word: ownWord } : null;
+  const own = current && (!current.is_all || setIds) && ownCount !== null ? { n: ownCount, word: ownWord } : null;
 
   const emptyComments =
     state === "done"
@@ -715,7 +735,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
           ? search.trim()
             ? `No comments match "${search.trim()}".`
             : "No comments match these filters."
-          : commentCapable(accountList).length === 0
+          : commentCapable(accountList).length > 0 && commentCapable(inSet(accountList, setId)).length === 0
+            ? "No account in this set has comments to read. Pick another set at the top, or add accounts to this set on the Sets page."
+            : commentCapable(accountList).length === 0
             ? "None of your accounts has comments to read yet. Connect Bluesky, Facebook, Instagram, Threads, X or YouTube under Accounts."
             : "No comments yet. New comments and mentions show up here within a minute.";
   // What a comment is on: the text of our post, or the video's title on YouTube.
@@ -798,8 +820,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
         <aside aria-label="Views and filters" className={`${asked ? "hidden" : "block"} lg:block lg:overflow-y-auto lg:overflow-x-hidden lg:overscroll-contain lg:p-px`}>
           <CommentsPanel
             filters={cf}
-            accounts={Array.isArray(accounts) ? accounts : []}
-            sets={sets}
+            accounts={inSet(accountList, setId)}
+            setId={setId}
             members={members}
             views={views}
             canManage={canManage}
@@ -844,7 +866,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               // A comments-only inbox opens on Comments; the line under its name says what it
               // listens to and where it opens.
               const toComments = inboxCommentsHref(i);
-              const listens = `${listeningSummary({ kinds: i.filters.kinds, accountIds: i.account_ids, accounts: accountList, all: i.is_all })}${toComments ? " Opens Comments." : ""}`;
+              const listens = `${i.is_all && setIds ? "DMs from every account in this set" : listeningSummary({ kinds: i.filters.kinds, accountIds: i.account_ids, accounts: accountList, all: i.is_all })}${toComments ? " Opens Comments." : ""}`;
               return (
                 <li key={i.id} className="group flex items-center gap-1">
                   <Link
@@ -955,7 +977,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             <label className="relative block min-w-0 flex-1">
               <span className="sr-only">Search {comments ? "comments" : current ? inboxName(current) : "this inbox"}</span>
               <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-soft" />
-              <input id="inbox-search" type="search" maxLength={100} className="field w-full py-1.5 pl-9" placeholder="Search text or author" value={search} onChange={(e) => setSearch(e.target.value)} />
+              <input id="inbox-search" type="search" maxLength={100} className="field w-full py-1.5 pl-9" placeholder={comments ? "Search comments" : "Search text or author"} value={search} onChange={(e) => setSearch(e.target.value)} />
             </label>
             <nav aria-label="State" className="flex shrink-0 gap-0.5 rounded-full bg-ink/5 p-1">
               {(["open", "done"] as const).map((s) => (

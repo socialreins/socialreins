@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { automationHref, commentsHref, getCommentCounts, inboxCommentsHref, inboxFromFilters, listArguments, notInInbox, notInRule, pickedAccounts, readFilters, sameFilters, narrows } from "@/lib/comments";
+import { automationHref, commentsHref, inSet, setAccountIds, getCommentCounts, inboxCommentsHref, inboxFromFilters, listArguments, notInInbox, notInRule, pickedAccounts, readFilters, sameFilters, narrows } from "@/lib/comments";
 import { countItems, inboxBadge, listeningSummary, listItems, type Filters, type Inbox } from "@/lib/inbox";
 import { viewForKey, type View } from "@/lib/views";
 import type { Connection } from "@/lib/connections";
@@ -97,6 +97,26 @@ describe("what the list and count are asked", () => {
     // The chip filters themselves are the numbers, never the question.
     for (const k of ["answer", "assigned", "hidden", "platforms"]) expect(p.has(k), k).toBe(false);
     expect(got).toMatchObject({ all: 5, unanswered: 2, assigned_to_me: 1, hidden: 1, by_network: { bluesky: 3 } });
+  });
+});
+
+describe("the set picked in the header", () => {
+  it("narrows the Inbox to the set's accounts, nothing when the set holds them all, and nobody when it holds none", () => {
+    expect(inSet(accounts, "s2").map((a) => a.id)).toEqual(["b2", "f1"]);
+    expect(inSet(accounts, undefined)).toBe(accounts);
+    expect(setAccountIds(accounts, "s2")).toEqual(["b2", "f1"]);
+    expect(setAccountIds(accounts.slice(0, 1), "s1")).toBeUndefined();
+    expect(setAccountIds(accounts, "gone")).toEqual(["00000000-0000-0000-0000-000000000000"]);
+  });
+  it("narrows the Comments list as its set filter, inside the other picks", () => {
+    expect(listArguments({ set: "s2" }, accounts).more.accountIds).toEqual(["b2", "f1"]);
+    expect(listArguments({ set: "s2", network: "facebook" }, accounts).more.accountIds).toEqual(["f1"]);
+  });
+  it("scopes a rule to the header's set, or to the accounts the picks reach inside it", () => {
+    const s2 = inSet(accounts, "s2");
+    expect(automationHref({}, s2, "s2")).toBe("/automations/new?template=comment-ai-draft&set=s2");
+    expect(automationHref({ network: "bluesky" }, s2, "s2")).toBe("/automations/new?template=comment-ai-draft&accounts=b2");
+    expect(inboxFromFilters("S2", {}, s2).account_ids).toEqual(["b2", "f1"]);
   });
 });
 

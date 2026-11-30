@@ -7,12 +7,12 @@ import { signOut } from "@/lib/auth";
 import { useSession } from "@/components/app-shell";
 import { roleName } from "@/components/team-ui";
 import { Icon, type IconName } from "@/components/ui";
-import { InstallItem } from "@/components/install-item";
+import { ThemeSwitch } from "@/components/theme";
 
 const item = "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-ink/[0.045]";
 
 // The signed-in user at the foot of the sidebar: avatar, name and role in the current team. Hover or click opens the menu
-// with the profile pages, the admin console and Sign out (a native popover: Escape and clicking outside close it).
+// with the profile pages, the admin console, the theme and Sign out (a native popover: Escape and clicking outside close it).
 export function Account({ collapsed }: { collapsed: boolean }) {
   const router = useRouter();
   const { user } = useSession();
@@ -123,8 +123,14 @@ export function Account({ collapsed }: { collapsed: boolean }) {
               </Link>
             </li>
           ))}
-          <InstallItem className={item} />
         </ul>
+        <div className="flex items-center justify-between gap-2 px-2 py-1">
+          <span className="flex items-center gap-2.5">
+            <Icon name="sun" className="size-4 text-[var(--faint)]" />
+            Theme
+          </span>
+          <ThemeSwitch />
+        </div>
         <div className="my-1.5 border-t border-[var(--line)]" />
         <button
           type="button"

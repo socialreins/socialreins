@@ -243,7 +243,8 @@ export function SavedViews({
         ) : null}
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn btn-secondary btn-sm" onClick={views.clear} aria-keyshortcuts="0 Escape">
+        {/* Nothing on screen to clear: the button says so instead of doing nothing. */}
+        <button type="button" className="btn btn-secondary btn-sm" disabled={!active} onClick={views.clear} aria-keyshortcuts="0 Escape">
           <Icon name="close" className="size-4" />
           Clear filters <kbd aria-hidden="true" className="ml-1 rounded border border-ink/20 px-1 font-mono text-[0.7rem]">0</kbd>
         </button>

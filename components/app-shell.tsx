@@ -10,7 +10,7 @@ import { Account } from "@/components/account";
 import { LogoMark } from "@/components/logo";
 import { TitleSlot } from "@/components/page-title";
 import { PasskeyPrompt } from "@/components/passkey-prompt";
-import { ThemeSwitch } from "@/components/theme";
+import { InstallApp } from "@/components/install-item";
 import { TeamMenu, TopBar } from "@/components/top-bar";
 import { Icon, type IconName } from "@/components/ui";
 
@@ -45,8 +45,8 @@ const nav: NavGroup[] = [
   {
     label: "Engage",
     items: [
-      { href: "/inbox", label: "Inbox", icon: "inbox" },
-      { href: "/comments", label: "Comments", icon: "comment" },
+      { href: "/inbox", label: "Inbox", icon: "inbox", set: true },
+      { href: "/comments", label: "Comments", icon: "comment", set: true },
       { href: "/tasks", label: "Tasks", icon: "check" },
       { href: "/testimonials", label: "Testimonials", icon: "quote" },
       { href: "/contacts", label: "Contacts", icon: "user" },
@@ -312,9 +312,9 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
                 </Suspense>
               </nav>
               {/* minmax(0,1fr): a long name or email truncates instead of widening the sidebar. */}
-              {/* Sticky: the theme and account rows stay in reach when the nav is taller than a phone's screen. */}
+              {/* Sticky: the install offer and the account stay in reach when the nav is taller than a phone's screen. */}
               <div className="sticky bottom-0 -mb-3 mt-auto grid grid-cols-[minmax(0,1fr)] gap-2 bg-[var(--side)] pt-2 pb-3">
-                <ThemeSwitch collapsed={collapsed} />
+                {!collapsed && <InstallApp dismissible />}
                 {session ? <Account collapsed={collapsed} /> : <div className="h-10 rounded-md bg-ink/5 motion-safe:animate-pulse" />}
               </div>
             </div>
