@@ -64,6 +64,34 @@ describe("detectDevice", () => {
     expect(of(IPHONE + " FxiOS/127.0")).toBe("ios firefox");
   });
 
+  it("names the browser inside another app, which looks like Safari on iOS and Chrome on Android", () => {
+    const ios = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
+    const android = "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/UQ1A.240205.004; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/126.0.6478.134 Mobile Safari/537.36";
+    for (const app of [
+      " Instagram 339.0.3.12.91 (iPhone15,2; iOS 17_5_1; en_US; en; scale=3.00; 1179x2556; 619461904)",
+      " [FBAN/FBIOS;FBAV/471.0.0.42.103;FBBV/619461904;FBDV/iPhone15,2;FBMD/iPhone;FBSN/iOS;FBSV/17.5.1;FBSS/3;FBID/phone;FBLC/en_US;FBOP/5;FBRV/621032913]",
+      " [LinkedInApp]/9.29.8962",
+      " musical_ly_35.1.0 JsSdk/2.0 NetType/WIFI Channel/App Store ByteLocale/en Region/US BytedanceWebview/d8a21c6",
+      " Barcelona 339.0.3.12.91 (iPhone15,2; iOS 17_5_1; en_US; en; scale=3.00; 1179x2556; 619461904)",
+    ])
+      expect(of(ios + app), app).toBe("ios inapp");
+    for (const app of [
+      " Instagram 339.0.0.30.105 Android (34/14; 420dpi; 1080x2400; Google/google; Pixel 8; shiba; shiba; en_US; 619461904)",
+      " [FB_IAB/FB4A;FBAV/471.0.0.42.103;]",
+      " [LinkedInApp]/4.1.960",
+      " musical_ly_2023501030 JsSdk/1.0 NetType/WIFI Channel/googleplay AppName/musical_ly app_version/35.1.3 ByteLocale/en BytedanceWebview/d8a21c6",
+      " Barcelona 339.0.0.30.105 Android (34/14; 420dpi; 1080x2400; Google/google; Pixel 8; shiba; shiba; en_US; 619461904)",
+      // Any other app's WebView says only `; wv)`.
+      "",
+    ])
+      expect(of(android + app), app).toBe("android inapp");
+    // The real browsers are not taken for one, and a desktop never is.
+    expect(of(IPHONE)).toBe("ios safari");
+    expect(of(ANDROID)).toBe("android chrome");
+    expect(of(SAMSUNG)).toBe("android samsung");
+    expect(of(MAC_SAFARI + " Instagram")).toBe("macos safari");
+  });
+
   it("falls back to the platform, and to nothing when it cannot tell", () => {
     expect(of("Mozilla/5.0 Chrome/126.0.0.0", { platform: "Win32" })).toBe("windows chrome");
     expect(of("Mozilla/5.0", { platform: "Linux x86_64" })).toBe("linux null");
@@ -76,8 +104,8 @@ describe("detectDevice", () => {
 describe("browsersFor", () => {
   it("offers each system the browsers that run on it, the usual one first", () => {
     expect(browsersFor).toEqual({
-      ios: ["safari", "chrome", "edge", "firefox"],
-      android: ["chrome", "samsung", "edge", "firefox", "chromium"],
+      ios: ["safari", "chrome", "edge", "firefox", "inapp"],
+      android: ["chrome", "samsung", "edge", "firefox", "chromium", "inapp"],
       macos: ["safari", "chrome", "edge", "chromium", "firefox"],
       windows: ["chrome", "edge", "chromium", "firefox"],
       linux: ["chrome", "edge", "chromium", "firefox"],
