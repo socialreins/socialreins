@@ -315,6 +315,15 @@ export const codes = [
   "ai_daily_cap",
   "ai_failed",
   "invalid_platforms",
+  // /v1/team/ai, /v1/team/ai-key and reply suggestions.
+  "invalid_base_url",
+  "invalid_model",
+  "invalid_source",
+  "invalid_tone",
+  "ours_unavailable",
+  "ai_off",
+  "feature_off",
+  "managed",
 ] as const;
 export type Failure = (typeof codes)[number] | "rate_limited" | "signed_out" | "timeout" | "error";
 export type Passkey = { id: string; name: string; created_at: string; last_used_at: string | null };

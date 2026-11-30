@@ -70,12 +70,16 @@ test("writing help says plainly why it can't help", async ({ page }) => {
   const ideas = page.getByRole("button", { name: "Caption ideas" });
   for (const [c, text] of [
     ["no_ai_key", "Writing help needs an AI key."],
-    ["ai_daily_cap", "Our AI key has reached this team's limit for today."],
+    ["ai_off", "AI is off for this team."],
+    ["ai_daily_cap", "The team's AI allowance for the last 24 hours is used up."],
     ["no_ai_credits", "AI credits are used up."],
     ["rate_limited", "That is 10 asks in 10 minutes."],
   ]) {
     code = c;
     await ideas.click();
-    await expect(page.getByRole("alert").filter({ hasText: text })).toBeVisible();
+    const alert = page.getByRole("alert").filter({ hasText: text });
+    await expect(alert).toBeVisible();
+    // What AI settings can fix links there.
+    if (c !== "rate_limited") await expect(alert.getByRole("link", { name: "AI settings" })).toHaveAttribute("href", "/t/acme22/ai");
   }
 });

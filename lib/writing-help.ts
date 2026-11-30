@@ -17,15 +17,20 @@ export const askHelp = (task: HelpTask, text: string, limits: Partial<Record<Pla
     platforms: Object.entries(limits).map(([platform, limit]) => ({ platform, limit: Math.min(limit, HELP_MAX_CHARS) })),
   });
 
+// The refusals that AI settings can fix: the composer links there.
+export const fixedInAiSettings = (f: Failure) => f === "ai_off" || f === "no_ai_key" || f === "no_ai_credits" || f === "ai_daily_cap";
+
 // What a refusal means for the person, in one sentence with what to do.
 export function helpProblem(f: Failure): string {
   switch (f) {
+    case "ai_off":
+      return "AI is off for this team. An owner or admin can turn it on in AI settings.";
     case "no_ai_key":
-      return "Writing help needs an AI key. An owner or admin can add the team's own on the Billing page.";
+      return "Writing help needs an AI key. An owner or admin can save the team's own in AI settings.";
     case "no_ai_credits":
-      return "This month's AI replies and your AI credits are used up. Add your own AI key on the Billing page, or buy credits.";
+      return "This month's AI replies and your AI credits are used up. Save your own AI key in AI settings, or buy credits.";
     case "ai_daily_cap":
-      return "Our AI key has reached this team's limit for today. Add your own AI key on the Billing page, or try again tomorrow.";
+      return "The team's AI allowance for the last 24 hours is used up. Save your own AI key in AI settings, or try again later.";
     case "rate_limited":
       return "That is 10 asks in 10 minutes. Wait a few minutes, then ask again.";
     case "ai_failed":

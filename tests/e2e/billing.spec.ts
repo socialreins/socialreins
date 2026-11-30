@@ -18,38 +18,20 @@ const trial = {
   cancel_at_period_end: false,
 };
 
-// A small in-memory brain for billing, credits and the team AI key, so reloads see each change.
-async function brain(page: Page, role: Role, billing: object, key: { provider: string; last4: string } | null = null) {
-  const state = { key, bodies: [] as unknown[], reauth: false };
+// A small brain for billing and credits.
+async function brain(page: Page, role: Role, billing: object) {
   await page.route("**/auth/me", (route) => route.fulfill({ json: me(role) }));
   await page.route(/\/v1\/social-sets$/, (route) => route.fulfill({ json: [] }));
   await page.route(/\/v1\/team\/billing$/, (route) => route.fulfill({ json: billing }));
   await page.route(/\/v1\/team\/credits$/, (route) => route.fulfill({ json: { x: 40, ai: 120 } }));
-  await page.route(/\/v1\/team\/ai-key$/, (route) => {
-    const req = route.request();
-    if (req.method() === "DELETE") {
-      state.key = null;
-      return route.fulfill({ status: 204 });
-    }
-    if (req.method() === "GET")
-      return state.key ? route.fulfill({ json: { ...state.key, updated_at: "2026-11-01T10:00:00Z" } }) : route.fulfill({ json: null });
-    const body = req.postDataJSON() as { provider: string; key: string };
-    state.bodies.push(body);
-    if (state.reauth) return route.fulfill({ status: 403, json: { error: "reauth_required" } });
-    if (!body.key.startsWith("sk-")) return route.fulfill({ status: 422, json: { error: "invalid_key" } });
-    state.key = { provider: body.provider, last4: body.key.slice(-4) };
-    return route.fulfill({ json: { ...state.key, updated_at: "2026-11-21T10:00:00Z" } });
-  });
-  return state;
 }
 
 test("a self-hosted install says nothing is capped and offers no plan or upgrade", async ({ page }) => {
   await brain(page, "owner", { enabled: false, plan: null, limits: {}, usage: { accounts: 1, members: 1 } });
   await page.goto("/billing");
   await expect(page.getByText("Billing is off: nothing is capped.")).toBeVisible();
-  // AI steps are not metered either, so the AI key section says nothing about credits.
-  await expect(page.getByText("Billing is off, so nothing is metered.")).toBeVisible();
-  await expect(page.getByText(/use credits/)).toHaveCount(0);
+  // The AI source lives on its own page.
+  await expect(page.getByRole("link", { name: "AI", exact: true }).last()).toHaveAttribute("href", "/t/acme22/ai");
   await expect(page.getByRole("button", { name: /Choose|Manage billing/ })).toHaveCount(0);
   await expect(page.getByText("No plan")).toHaveCount(0);
 });
@@ -229,9 +211,6 @@ test("a trialing plan shows its end date, usage against limits and credits, with
   await expect(page.getByText("Only the team owner can change the plan.")).toBeVisible();
   await expect(page.getByRole("button", { name: /Choose|Manage billing/ })).toHaveCount(0);
   await expect(page.getByRole("main")).not.toContainText(/[$€£]\s?\d/);
-  // A member can read the page but gets no key form.
-  await expect(page.getByRole("region", { name: "Bring your own AI key" })).toHaveCount(0);
-  await expect(page.getByText("Only team owners and admins can set")).toBeVisible();
 });
 
 test("a canceled or past due plan does not say it renews", async ({ page }) => {
@@ -247,64 +226,11 @@ test("a canceled or past due plan does not say it renews", async ({ page }) => {
   await expect(page.getByText("Renews")).toHaveCount(0);
 });
 
-test("removing a key that is already gone clears it", async ({ page }) => {
-  await brain(page, "owner", { enabled: true, plan: trial, limits, usage: { accounts: 1, members: 1 } }, { provider: "openai", last4: "1234" });
-  await page.unroute(/\/v1\/team\/ai-key$/);
-  await page.route(/\/v1\/team\/ai-key$/, (route) =>
-    route.request().method() === "DELETE"
-      ? route.fulfill({ status: 404, json: { error: "not_found" } })
-      : route.fulfill({ json: { provider: "openai", last4: "1234", updated_at: "2026-11-01T10:00:00Z" } }),
-  );
-  await page.goto("/billing");
-  await keySection(page).getByRole("button", { name: "Remove key" }).click();
-  await expect(keySection(page).getByText("No key set.")).toBeVisible();
-  await expect(keySection(page).getByRole("alert")).toHaveCount(0);
-});
-
 test("a plan that ends at the period end says so", async ({ page }) => {
   const ending = { ...trial, status: "active", trial_ends_at: null, current_period_end: "2026-12-20T00:00:00Z", cancel_at_period_end: true };
   await brain(page, "owner", { enabled: true, plan: ending, limits, usage: { accounts: 1, members: 1 } });
   await page.goto("/billing");
   await expect(page.getByText("at the end of the paid period")).toBeVisible();
-});
-
-const keySection = (page: Page) => page.getByRole("region", { name: "Bring your own AI key" });
-
-test("the AI key is saved, shown as its last 4 characters only, and removed", async ({ page }) => {
-  const state = await brain(page, "admin", { enabled: true, plan: trial, limits, usage: { accounts: 1, members: 1 } });
-  await page.goto("/billing");
-  const s = keySection(page);
-  await expect(s.getByText("No key set.")).toBeVisible();
-  await expect(s.getByText("AI steps in automations are not metered")).toBeVisible();
-  await expect(s.getByLabel("API key")).toHaveAttribute("type", "password");
-  await s.getByLabel("Provider").selectOption("openai");
-  await s.getByLabel("API key").fill("sk-fake-1234");
-  await s.getByRole("button", { name: "Save" }).click();
-  await expect(s.getByText("Using your OpenAI key ending in 1234.")).toBeVisible();
-  expect(state.bodies).toEqual([{ provider: "openai", key: "sk-fake-1234" }]);
-  // The key is never echoed back: the field is empty and the page holds no copy of it.
-  await expect(s.getByLabel("API key")).toHaveValue("");
-  await expect(page.locator("body")).not.toContainText("sk-fake");
-  await page.reload();
-  await expect(s.getByText("Using your OpenAI key ending in 1234.")).toBeVisible();
-  await s.getByRole("button", { name: "Remove key" }).click();
-  await expect(s.getByText("No key set.")).toBeVisible();
-  await expect(s.getByRole("button", { name: "Remove key" })).toHaveCount(0);
-});
-
-test("a wrong key shape and an old sign-in each get a plain message", async ({ page }) => {
-  const state = await brain(page, "owner", { enabled: true, plan: trial, limits, usage: { accounts: 1, members: 1 } });
-  await page.goto("/billing");
-  const s = keySection(page);
-  await s.getByLabel("API key").fill("nope");
-  await s.getByRole("button", { name: "Save" }).click();
-  await expect(s.getByRole("alert")).toContainText("doesn't look right for the provider");
-  await expect(s.getByText("No key set.")).toBeVisible();
-
-  state.reauth = true;
-  await s.getByLabel("API key").fill("sk-ant-abcd1234");
-  await s.getByRole("button", { name: "Save" }).click();
-  await expect(s.getByRole("alert")).toContainText("needs a fresh sign-in");
 });
 
 test("a plan limit answer shows its message with an Upgrade link to /billing", async ({ page }) => {

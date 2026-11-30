@@ -5,7 +5,8 @@ import { platformName } from "@/components/platform-icons";
 import { isFailure } from "@/components/team-ui";
 import { Icon } from "@/components/ui";
 import type { Platform } from "@/lib/posts";
-import { askHelp, helpProblem, type Composed, type HelpTask } from "@/lib/writing-help";
+import { askHelp, fixedInAiSettings, helpProblem, type Composed, type HelpTask } from "@/lib/writing-help";
+import { TeamLink } from "@/components/team-link";
 
 const asks: { task: HelpTask; label: string }[] = [
   { task: "ideas", label: "Caption ideas" },
@@ -36,6 +37,7 @@ export function WritingHelp({
   const [busy, setBusy] = useState<HelpTask | null>(null);
   const [answer, setAnswer] = useState<{ task: HelpTask; got: Composed } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [toSettings, setToSettings] = useState(false);
   // Where the last pick went, so a pick into a network's own tab is not missed.
   const [put, setPut] = useState<string | null>(null);
   const empty = !text.trim();
@@ -46,7 +48,10 @@ export function WritingHelp({
     setPut(null);
     const r = await askHelp(task, text, Object.fromEntries(platforms.map((p) => [p, limitOf(p)])));
     setBusy(null);
-    if (isFailure(r)) return setProblem(helpProblem(r));
+    if (isFailure(r)) {
+      setToSettings(fixedInAiSettings(r));
+      return setProblem(helpProblem(r));
+    }
     setAnswer({ task, got: r });
   }
 
@@ -71,6 +76,14 @@ export function WritingHelp({
           {problem && (
             <p role="alert" className="waitlist-error">
               {problem}
+              {toSettings && (
+                <>
+                  {" "}
+                  <TeamLink href="/ai" className="font-bold underline">
+                    AI settings
+                  </TeamLink>
+                </>
+              )}
             </p>
           )}
           {answer && !problem && (
