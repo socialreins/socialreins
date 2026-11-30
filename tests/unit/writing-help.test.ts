@@ -18,6 +18,7 @@ describe("writing help", () => {
 
   it("says what each refusal means instead of a network error", () => {
     expect(helpProblem("invalid_text")).toContain("1 to 5,000 characters");
+    expect(helpProblem("ai_off")).toBe("AI is off for this team. An owner or admin can turn it on in AI settings.");
     expect(helpProblem("invalid_platforms")).toContain("couldn't use these networks");
     expect(helpProblem("signed_out")).toContain("signed out");
     expect(helpProblem("error")).toContain("couldn't be reached");

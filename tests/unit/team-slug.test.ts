@@ -32,7 +32,8 @@ describe.skipIf(!existsSync(brainTeam))("reserved team addresses", () => {
   });
 
   it("holds the pages of a team and the sign-in and account pages", () => {
-    const missing = [...TEAM_PAGES, "login", "signup", "welcome", "profile", "security", "admin", "invitations", "t", "p"].filter((p) => !reserved.has(p));
+    // A page under 3 characters (/ai) needs no entry: brain refuses any team address that short (slug length 3 to 30).
+    const missing = [...TEAM_PAGES, "login", "signup", "welcome", "profile", "security", "admin", "invitations", "t", "p"].filter((p) => !reserved.has(p) && !(TEAM_PAGES.includes(p) && p.length < 3));
     expect(missing).toEqual([]);
   });
 });
