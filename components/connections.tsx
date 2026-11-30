@@ -318,7 +318,7 @@ function ConnectionsPage({ canManage, team }: { canManage: boolean; team: string
         </p>
       ) : (
         <div className="enter grid gap-4">
-          <div role="tablist" aria-label="Networks" className="flex gap-1 overflow-x-auto border-b border-[var(--line)]" onKeyDown={onTabKey}>
+          <div role="tablist" aria-label="Networks" className="flex gap-0.5 overflow-x-auto border-b border-[var(--line)]" onKeyDown={onTabKey}>
             {groups.map((g) => {
               const platform = platformOf(g.id);
               const on = g.id === group.id;
@@ -332,7 +332,7 @@ function ConnectionsPage({ canManage, team }: { canManage: boolean; team: string
                   aria-controls="network-panel"
                   // Arrow keys move between tabs, so only the picked one is a Tab stop.
                   tabIndex={on ? 0 : -1}
-                  className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-2 font-bold focus-visible:-outline-offset-2 ${on ? "border-ink" : "border-transparent text-ink-soft hover:text-ink"}`}
+                  className={`flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-2 font-bold focus-visible:-outline-offset-2 ${on ? "border-ink" : "border-transparent text-ink-soft hover:text-ink"}`}
                   onClick={() => setTab(g.id)}
                 >
                   {platform && (
