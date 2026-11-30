@@ -1751,7 +1751,7 @@ function Detail({
               <p className="max-w-[90%] whitespace-pre-wrap break-words rounded-2xl rounded-tr-md bg-ink px-4 py-3 text-paper">{r.text}</p>
               <p className="flex flex-wrap items-center justify-end gap-x-3 text-xs text-ink-soft">
                 <span>
-                  {r.reply.automation_id ? "Automation" : "Team"}, {r.reply.kind === "dm" ? "DM" : "public reply"}
+                  {r.reply.elsewhere ? `Answered on ${platformName(item.platform)}` : r.reply.automation_id ? "Automation" : "Team"}, {r.reply.kind === "dm" ? "DM" : "public reply"}
                 </span>
                 <time dateTime={r.at}>{when(r.at)}</time>
                 {r.reply.remote_url && (

@@ -839,3 +839,13 @@ test("on a phone the filter bar wraps inside the screen and a filter opens as a 
   await expect(page.getByRole("checkbox", { name: /^Bluesky/ })).toBeHidden();
   await expect(page).toHaveURL(/network=bluesky/);
 });
+
+test("a reply written on the network itself shows under the comment as answered there", { tag: "@cross-browser" }, async ({ page }) => {
+  const b = await brain(page);
+  const c3 = b.rows.find((i) => i.id === "c3")!;
+  (c3 as unknown as { replies: unknown[] }).replies = [{ id: "rp1", kind: "public", text: "Thank you!", remote_id: "101_9_9", remote_url: null, sent_by: null, automation_id: null, created_at: ago(3), elsewhere: true }];
+  await page.goto("/comments?item=c3");
+  const reader = page.getByRole("region", { name: "Item" });
+  await expect(reader).toContainText("Thank you!");
+  await expect(reader).toContainText("Answered on Facebook, public reply");
+});
