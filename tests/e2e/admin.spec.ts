@@ -269,7 +269,7 @@ test("users: the table, search and paging in the URL", async ({ page }) => {
 
   // A search starts again at the first page.
   await page.getByRole("searchbox", { name: "Search by name or email" }).fill("user3");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page).toHaveURL("/admin/users?q=user3&limit=2");
   await expect(rows(page)).toHaveText([/user3@example\.com/]);
   await expect(main(page).getByText("Showing 1 to 1 of 1")).toBeVisible();
@@ -309,7 +309,7 @@ test("teams: the table and search", async ({ page }) => {
   await expect(page.getByRole("navigation", { name: "Pages" })).toHaveCount(0);
 
   await page.getByRole("searchbox", { name: "Search by team name" }).fill("glob");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page).toHaveURL("/admin/teams?q=glob");
   await expect(rows(page)).toHaveText([/Globex/]);
   expect(state.asked).toEqual(["teams", "teams?q=glob"]);
@@ -398,7 +398,7 @@ test("the waitlist shows totals and signups, filtered in ?verified= and searched
 
   // The search keeps the filter, and the filter keeps the search.
   await page.getByRole("searchbox", { name: "Search by email" }).fill("new@");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page).toHaveURL("/admin/waitlist?verified=false&q=new%40");
   await expect(rows(page)).toHaveText([/new@example\.com/]);
   await filter.getByRole("link", { name: "All" }).click();

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
 import { useTeamRouter } from "@/components/team-link";
 import { store, type NavItem } from "@/components/app-shell";
 import { Icon } from "@/components/ui";
@@ -33,6 +34,9 @@ export function CommandPalette({ pages, admin }: { pages: NavItem[]; admin: bool
   const router = useTeamRouter();
   const [query, setQuery] = useState("");
   const [at, setAt] = useState(0);
+  // The box and the list are in the page only while the dialog is open: the Inbox leaves Escape alone while any
+  // listbox is in the page (components/inbox.tsx), so a closed one must not be there.
+  const [shown, setShown] = useState(false);
   // False on the server, so hydration matches.
   const mac = useSyncExternalStore(never, () => /Mac|iPhone|iPad/.test(navigator.platform), () => false);
 
@@ -50,8 +54,12 @@ export function CommandPalette({ pages, admin }: { pages: NavItem[]; admin: bool
 
   function open() {
     if (dialog.current?.open) return;
-    setQuery("");
-    setAt(0);
+    // Rendered before the dialog opens, so the box is there to take the focus.
+    flushSync(() => {
+      setQuery("");
+      setAt(0);
+      setShown(true);
+    });
     dialog.current?.showModal();
   }
   useEffect(() => {
@@ -108,46 +116,51 @@ export function CommandPalette({ pages, admin }: { pages: NavItem[]; admin: bool
         aria-label="Search"
         // A click on the backdrop lands on the dialog itself.
         onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}
+        onClose={() => setShown(false)}
         className="app-root mx-auto mt-[12vh] mb-auto w-[min(34rem,calc(100vw-2rem))] rounded-xl bg-paper p-0 text-sm text-ink shadow-2xl backdrop:bg-ink/40"
       >
-        <div className="flex items-center gap-2 border-b border-[var(--line)] px-3">
-          <Icon name="search" className="size-4 text-[var(--faint)]" />
-          <input
-            role="combobox"
-            aria-label="Search pages and actions"
-            aria-expanded="true"
-            aria-controls="palette-list"
-            aria-activedescendant={found.length ? `palette-${picked}` : undefined}
-            aria-autocomplete="list"
-            autoComplete="off"
-            placeholder="Search pages and actions"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setAt(0);
-            }}
-            onKeyDown={onKeyDown}
-            className="h-12 min-w-0 flex-1 bg-transparent outline-none placeholder:text-[var(--faint)]"
-          />
-          <kbd aria-hidden="true" className="rounded border border-[var(--line)] px-1 font-sans text-[0.6875rem] text-[var(--faint)]">Esc</kbd>
-        </div>
-        <ul id="palette-list" role="listbox" aria-label="Results" className="max-h-[min(22rem,60dvh)] overflow-y-auto overscroll-contain p-1.5">
-          {found.map((c, i) => (
-            <li
-              key={c.id}
-              id={`palette-${i}`}
-              role="option"
-              aria-selected={i === picked}
-              className={`flex min-h-9 cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 py-1.5 ${i === picked ? "bg-ink/[0.07]" : ""}`}
-              onPointerMove={() => i !== picked && setAt(i)}
-              onClick={() => go(c)}
-            >
-              <span className="min-w-0 truncate">{c.label}</span>
-              <span aria-hidden="true" className="shrink-0 text-xs text-[var(--faint)]">{c.group}</span>
-            </li>
-          ))}
-        </ul>
-        {!found.length && <p className="px-4 pb-4 text-ink-soft">Nothing matches.</p>}
+        {shown && (
+          <>
+            <div className="flex items-center gap-2 border-b border-[var(--line)] px-3">
+              <Icon name="search" className="size-4 text-[var(--faint)]" />
+              <input
+                role="combobox"
+                aria-label="Search pages and actions"
+                aria-expanded="true"
+                aria-controls="palette-list"
+                aria-activedescendant={found.length ? `palette-${picked}` : undefined}
+                aria-autocomplete="list"
+                autoComplete="off"
+                placeholder="Search pages and actions"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setAt(0);
+                }}
+                onKeyDown={onKeyDown}
+                className="h-12 min-w-0 flex-1 bg-transparent outline-none placeholder:text-[var(--faint)]"
+              />
+              <kbd aria-hidden="true" className="rounded border border-[var(--line)] px-1 font-sans text-[0.6875rem] text-[var(--faint)]">Esc</kbd>
+            </div>
+            <ul id="palette-list" role="listbox" aria-label="Results" className="max-h-[min(22rem,60dvh)] overflow-y-auto overscroll-contain p-1.5">
+              {found.map((c, i) => (
+                <li
+                  key={c.id}
+                  id={`palette-${i}`}
+                  role="option"
+                  aria-selected={i === picked}
+                  className={`flex min-h-9 cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 py-1.5 ${i === picked ? "bg-ink/[0.07]" : ""}`}
+                  onPointerMove={() => i !== picked && setAt(i)}
+                  onClick={() => go(c)}
+                >
+                  <span className="min-w-0 truncate">{c.label}</span>
+                  <span aria-hidden="true" className="shrink-0 text-xs text-[var(--faint)]">{c.group}</span>
+                </li>
+              ))}
+            </ul>
+            {!found.length && <p className="px-4 pb-4 text-ink-soft">Nothing matches.</p>}
+          </>
+        )}
       </dialog>
     </>
   );
