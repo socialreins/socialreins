@@ -280,3 +280,46 @@ test("Insert snippet puts the body at the cursor in the shared text and a networ
   await expect(own).toHaveValue("Big news #launch #ship today\nThanks for reading!");
   await expect(own).toBeFocused();
 });
+
+const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(56)]);
+// The upload route: a small file is stored, a large one refused, a third over the team's storage.
+async function uploads(page: Page) {
+  let n = 0;
+  await page.route("**/v1/uploads", (route) => {
+    const size = route.request().postDataBuffer()?.length ?? 0;
+    if (size > 400) return route.fulfill({ status: 413, json: { error: "storage_limit", used: 5 * 1024 ** 3, budget: 5 * 1024 ** 3 } });
+    if (size > 100) return route.fulfill({ status: 413, json: { error: "media_too_large" } });
+    n += 1;
+    return route.fulfill({ status: 201, json: { id: `u${n}`, url: `https://brain.example/media/sealed-${n}.png`, content_type: "image/png", size } });
+  });
+}
+
+test("the library uploads files from the device into the library, and says why one was refused", async ({ page }) => {
+  const state = await brain(page);
+  await uploads(page);
+  await page.goto("/library");
+  await expect(page.getByText("Upload a file from your device")).toBeVisible();
+  await page.getByLabel("Upload files to the library").setInputFiles([
+    { name: "logo.png", mimeType: "image/png", buffer: png },
+    { name: "big.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(200) },
+    { name: "huge.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(500) },
+  ]);
+  await expect(page.getByRole("status").filter({ hasText: "Added logo.png." })).toBeVisible();
+  const refused = page.getByRole("alert");
+  await expect(refused.filter({ hasText: "big.mp4 was not uploaded: it is too large" })).toBeVisible();
+  await expect(refused.filter({ hasText: "huge.mp4 was not uploaded: this team's upload storage is full (5 GB of 5 GB)" })).toBeVisible();
+  expect(state.items).toHaveLength(1);
+  expect(state.items[0]).toMatchObject({ url: "https://brain.example/media/sealed-1.png", name: "logo.png" });
+  await expect(page.getByRole("list").getByText("logo.png")).toBeVisible();
+});
+
+test("a file uploaded in the composer can be saved to the library", async ({ page }) => {
+  const state = await brain(page);
+  await uploads(page);
+  await page.goto("/posts/new");
+  await page.getByLabel("Upload files", { exact: true }).setInputFiles([{ name: "photo.png", mimeType: "image/png", buffer: png }]);
+  await expect(page.getByLabel("Image 1 link")).toHaveValue("https://brain.example/media/sealed-1.png");
+  await page.getByRole("button", { name: "Save image 1 to library" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved image 1 to the library." })).toBeVisible();
+  expect(state.items[0]).toMatchObject({ url: "https://brain.example/media/sealed-1.png" });
+});

@@ -257,26 +257,11 @@ async function brain(page: Page, role: Role, opts: { accounts?: unknown[]; items
   return state;
 }
 
-test("sidebar lists Home, Posts, Calendar, Queue, Lists, Library, Feeds and Analytics, then Inbox, Comments, Tasks, Testimonials, Contacts, Broadcasts, Newsletters and Automations", { tag: "@cross-browser" }, async ({ page }) => {
+test("sidebar lists Home, Posts, Calendar, Lists, Library and Analytics, then Automations, Comments and Inbox, then Accounts, Sets, Team and Settings", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner");
   await page.goto("/posts");
   const links = page.getByRole("navigation", { name: "App" }).getByRole("link");
-  await expect(links.nth(0)).toHaveText("Home");
-  await expect(links.nth(1)).toHaveText("Posts");
-  await expect(links.nth(2)).toHaveText("Calendar");
-  await expect(links.nth(3)).toHaveText("Queue");
-  await expect(links.nth(4)).toHaveText("Lists");
-  await expect(links.nth(5)).toHaveText("Library");
-  await expect(links.nth(6)).toHaveText("Feeds");
-  await expect(links.nth(7)).toHaveText("Analytics");
-  await expect(links.nth(8)).toHaveText("Inbox");
-  await expect(links.nth(9)).toHaveText("Comments");
-  await expect(links.nth(10)).toHaveText("Tasks");
-  await expect(links.nth(11)).toHaveText("Testimonials");
-  await expect(links.nth(12)).toHaveText("Contacts");
-  await expect(links.nth(13)).toHaveText("Broadcasts");
-  await expect(links.nth(14)).toHaveText("Newsletters");
-  await expect(links.nth(15)).toHaveText("Automations");
+  await expect(links).toHaveText(["Home", "Posts", "Calendar", "Lists", "Library", "Analytics", "Automations", "Comments", "Inbox", "Accounts", "Sets", "Team", "Settings"]);
 });
 
 test("All inboxes lists DMs only, a custom inbox lists what it holds and filters by kind, and either opens an item by URL", { tag: "@cross-browser" }, async ({ page }) => {
@@ -698,13 +683,15 @@ test("a comments-only inbox opens Comments with its filter, saying so before it 
   const link = nav.getByRole("link", { name: /^Comments / });
   await expect(link).toContainText("Opens Comments.");
   await link.click();
-  await expect(page).toHaveURL(/\/comments\?account=c1&q=price&inbox=i5$/);
+  // Comments filtered by the inbox itself, so its accounts and filters hold.
+  await expect(page).toHaveURL(/\/comments\?inbox=i5$/);
   // The page keeps the inbox's name and its line.
-  await expect(page.locator('[data-testid="inbox-summary"]:visible')).toHaveText('From the inbox "Comments": Comments and mentions from 1 account on Bluesky');
+  await expect(page.locator('[data-testid="inbox-summary"]:visible')).toHaveText('In the inbox "Comments": Comments and mentions from 1 account on Bluesky');
   // The same inbox opened by its own address says so, then moves.
   await page.goto("/inbox/i5");
   await expect(page.getByText("This inbox listens to comments, so it opens on the Comments page with its filter.")).toBeVisible();
-  await expect(page).toHaveURL(/\/comments\?account=c1&q=price&inbox=i5$/);
+  // Comments filtered by the inbox itself, so its accounts and filters hold.
+  await expect(page).toHaveURL(/\/comments\?inbox=i5$/);
   // A DM inbox stays in the Inbox.
   await page.goto("/inbox");
   await nav.getByRole("link", { name: /^DMs / }).click();

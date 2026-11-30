@@ -76,8 +76,8 @@ import {
 import { fitsList, listLists, partLabel, type PostList } from "@/lib/lists";
 import { listSets, type SocialSet } from "@/lib/sets";
 import { getQueue, startZone, type Queue } from "@/lib/queue";
-import { isStorageFull, storageFullText, UPLOAD_ACCEPT, uploadFile } from "@/lib/uploads";
-import { apiUrl } from "@/lib/waitlist";
+import { WritingHelp } from "@/components/writing-help";
+import { isStorageFull, storageFullText, UPLOAD_ACCEPT, uploadFile, uploadRefusal } from "@/lib/uploads";
 import { accountName } from "@/components/connections";
 import { platformName } from "@/components/platform-icons";
 import { AccountNote, ApprovalBadge, ChangesDialog, PlatformMark, postMessages, snippet, StatusBadge } from "@/components/posts";
@@ -1191,6 +1191,14 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
           aria-describedby="post-count post-keys"
         />
         <Counts id="post-count" text={body} platforms={mainPlatforms} xLong={xLong} alerts />
+        <WritingHelp
+          text={body}
+          platforms={mainPlatforms}
+          limitOf={(p) => charLimit(p, xLong)}
+          onUse={setBody}
+          onUseFor={selected.length > 1 ? (p, t) => setCustom((c) => ({ ...c, [p]: t })) : null}
+          onAppend={(t) => setBody((b) => (b.trim() ? `${b.trimEnd()}\n\n${t}` : t))}
+        />
         <p id="post-keys" className="hint text-xs max-sm:hidden">
           <kbd className="font-sans font-bold">Ctrl</kbd> or <kbd className="font-sans font-bold">Cmd</kbd> + <kbd className="font-sans font-bold">Enter</kbd> schedules, + <kbd className="font-sans font-bold">S</kbd> saves the draft.
         </p>
@@ -1720,7 +1728,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
                     {queueEmpty ? (
                       <>
                         No queue times for this set.{" "}
-                        <Link href="/queue" className="font-bold underline">
+                        <Link href="/calendar/slots" className="font-bold underline">
                           Set up the queue
                         </Link>
                       </>
@@ -1929,16 +1937,7 @@ function ImageLinks({
           latest.current = [...latest.current.filter((m) => m.trim()), r.url].slice(0, max);
           return onChange(latest.current);
         }
-        const why =
-          isStorageFull(r)
-            ? storageFullText(r)
-            : r === "media_too_large"
-              ? "it is too large: up to 100 MB, or a video up to 1 GB. For a bigger video, add a link to it in the Library instead."
-              : r === "media_type_not_supported"
-                ? "it is not a JPEG, PNG, WebP, GIF, PDF, MP4 or MOV file."
-                : r === "rate_limited"
-                  ? "too many uploads in a minute. Wait a minute, then try again."
-                  : problemText(r, postMessages);
+        const why = isStorageFull(r) ? storageFullText(r) : (uploadRefusal(r) ?? problemText(r, postMessages));
         setUpErrors((list) => [
           ...list,
           {
@@ -1988,7 +1987,7 @@ function ImageLinks({
       {!post && !own && (
         <div className="grid gap-1">
           <p className="hint">
-            Up to {max}. Upload files from your device (or drop them here), or add public https links, Google Drive or Dropbox share links. An upload is kept while a post that names it has yet to go out, a failed one included, so a retry finds it.
+            Up to {max}. Upload files from your device (or drop them here), or add public https links, Google Drive or Dropbox share links. An upload is kept while a post that names it has yet to go out, a failed one included, so a retry finds it, and for as long as it is saved in the Library.
           </p>
           <p className="hint">Add alt text to each image below: {altPlatforms.map(platformName).join(", ")} get it with the post. A pin on Pinterest has one alt text, the first image&apos;s, cut to 500 characters.</p>
           {platforms && platforms.length > 0 && (
@@ -2035,8 +2034,8 @@ function ImageLinks({
                     }}
                   />
                 </label>
-                {/* An upload is kept only for its posts, so it is no library link. */}
-                {!m.startsWith(`${apiUrl}/media/`) && <SaveToLibrary url={m} label={`Image ${i + 1}${of}`} onResult={(text, ok) => setSaved({ text, ok })} />}
+                {/* An upload in the library is kept while it is there (brain's sweep checks the library). */}
+                <SaveToLibrary url={m} label={`Image ${i + 1}${of}`} onResult={(text, ok) => setSaved({ text, ok })} />
                 <button type="button" className="icon-btn mb-1" aria-label={`Remove image ${i + 1}${of}`} onClick={() => removeImage(i)}>
                   <Icon name="close" className="size-4" />
                 </button>

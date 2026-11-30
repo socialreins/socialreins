@@ -29,6 +29,15 @@ export function storageText(bytes: number) {
 export const storageFullText = ({ used, budget }: StorageFull) =>
   `this team's upload storage is full (${storageText(used)} of ${storageText(budget)}). An admin can raise it, or add a link in the Library instead.`;
 
+// Why brain refused a file, in the words the composer and the Library both use; null for a code the
+// caller's shared messages cover. A full team is `storageFullText`, which carries the numbers.
+export function uploadRefusal(r: Failure): string | null {
+  if (r === "media_too_large") return "it is too large: up to 100 MB, or a video up to 1 GB. For a bigger video, add a link to it in the Library instead.";
+  if (r === "media_type_not_supported") return "it is not a JPEG, PNG, WebP, GIF, PDF, MP4 or MOV file.";
+  if (r === "rate_limited") return "too many uploads in a minute. Wait a minute, then try again.";
+  return null;
+}
+
 export const isStorageFull = (r: Upload | Failure | StorageFull): r is StorageFull =>
   typeof r === "object" && "error" in r && r.error === "storage_limit";
 

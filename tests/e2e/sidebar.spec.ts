@@ -451,3 +451,68 @@ test("the open mobile menu fits the screen with the account row visible", async 
   expect(aside.y + aside.height).toBeLessThanOrEqual(844);
   await page.screenshot({ path: test.info().outputPath("mobile-menu.png") });
 });
+
+const items = async (page: Page) => (await nav(page).locator(":is(a, button).app-nav-link:visible").allInnerTexts()).map((t) => t.trim());
+const more = (page: Page) => nav(page).getByRole("button", { name: "More", exact: true });
+const moreMenu = (page: Page) => page.locator("#more-menu");
+
+test("the sidebar is lean, with the pages used less often behind More", { tag: "@cross-browser" }, async ({ page }) => {
+  await brain(page);
+  await page.goto("/t/acme22/posts");
+  await expect(nav(page).getByRole("link", { name: "Settings" })).toBeVisible();
+  expect(await items(page)).toEqual(["Home", "Posts", "Calendar", "Lists", "Library", "Analytics", "Automations", "Comments", "Inbox", "Accounts", "Sets", "Team", "More", "Settings"]);
+  await expect(moreMenu(page)).toBeHidden();
+  await more(page).click();
+  await expect(moreMenu(page).getByRole("link")).toHaveText(["Tasks", "Testimonials", "Contacts", "Broadcasts", "Newsletters"]);
+  await page.keyboard.press("Escape");
+  await expect(moreMenu(page)).toBeHidden();
+  await more(page).click();
+  await moreMenu(page).getByRole("link", { name: "Tasks" }).click();
+  await expect(page).toHaveURL("/t/acme22/tasks");
+  await expect(moreMenu(page)).toBeHidden();
+  // More is marked while one of its pages is open, and its group stays open.
+  await expect(more(page)).toHaveAttribute("data-current", "true");
+  await expect(group(page, "Workspace")).toHaveAttribute("aria-disabled", "true");
+});
+
+test("a member's More has no Newsletters", async ({ page }) => {
+  await brain(page);
+  // Added last, so it answers before brain's.
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { ...user, current_team: { ...user.current_team, role: "member" } } }));
+  await page.goto("/t/acme22/posts");
+  await more(page).click();
+  await expect(moreMenu(page).getByRole("link")).toHaveText(["Tasks", "Testimonials", "Contacts", "Broadcasts"]);
+});
+
+test("a folded page keeps its sidebar item current and names itself in a tab", async ({ page }) => {
+  await brain(page);
+  await page.route(/\/v1\/feeds(\?.*)?$/, (route) => route.fulfill({ json: [] }));
+  await page.route(/\/v1\/api-tokens$/, (route) => route.fulfill({ json: [] }));
+  for (const [url, item, tabs, current] of [
+    ["/queue", "Calendar", "Calendar", "Time slots"],
+    ["/feeds", "Library", "Library", "Feeds"],
+  ]) {
+    await page.goto(url);
+    const tab = page.getByRole("navigation", { name: tabs }).getByRole("link", { name: current, exact: true });
+    await expect(tab, url).toHaveAttribute("aria-current", "page");
+    await expect(nav(page).getByRole("link", { name: item, exact: true }), url).toHaveAttribute("aria-current", "page");
+  }
+  await page.goto("/api-tokens");
+  await expect(page).toHaveURL("/t/acme22/settings");
+  await expect(nav(page).getByRole("link", { name: "Settings", exact: true })).toHaveAttribute("aria-current", "page");
+});
+
+test("the lean sidebar and More fit a phone at 390 wide", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await brain(page);
+  await page.goto("/t/acme22/calendar/slots");
+  await page.getByRole("button", { name: "Menu" }).click();
+  await more(page).click();
+  const contacts = moreMenu(page).getByRole("link", { name: "Contacts" });
+  await expect(contacts).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await contacts.click();
+  await expect(page).toHaveURL("/t/acme22/contacts");
+  // Following a link closes the phone menu too.
+  await expect(group(page, "Publish")).toBeHidden();
+});

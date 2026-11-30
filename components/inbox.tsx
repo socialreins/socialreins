@@ -202,7 +202,9 @@ const metaMessages: Partial<Record<Failure, ReactNode>> = {
 type Person = { id: string; name: string };
 
 export function AuthorAvatar({ author, size = "size-10" }: { author: Author; size?: string }) {
-  const src = safeAvatar(author.avatar_url);
+  // Meta's signed CDN links expire (403): the initial then, as when there is no picture.
+  const [broken, setBroken] = useState(false);
+  const src = broken ? null : safeAvatar(author.avatar_url);
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element -- a remote avatar, no Next image loader configured
     <img
@@ -214,6 +216,7 @@ export function AuthorAvatar({ author, size = "size-10" }: { author: Author; siz
       loading="lazy"
       decoding="async"
       referrerPolicy="no-referrer"
+      onError={() => setBroken(true)}
       className={`${size} shrink-0 rounded-full`}
     />
   ) : (
@@ -294,17 +297,17 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const legacySet = comments && Boolean(cf.set);
   const scoped: CommentFilters = setId ? { ...cf, set: setId } : cf;
   const list = Array.isArray(inboxes) ? inboxes : [];
-  // A comments-only inbox that sent the reader here from the Inbox: its name and line stay on the page.
-  const askedInbox = comments ? params.get("inbox") : null;
-  const fromInbox = askedInbox ? list.find((i) => i.id === askedInbox || String(i.number) === askedInbox) : undefined;
+  // Filter by inbox: a custom inbox picked on Comments lists through that inbox, so its accounts and filters hold.
+  const fromInbox = comments && cf.inbox ? list.find((i) => !i.is_all && (i.id === cf.inbox || String(i.number) === cf.inbox)) : undefined;
+  const goneInbox = Boolean(comments && cf.inbox && Array.isArray(inboxes) && !fromInbox);
   // The address holds the inbox's number; an old one holds its UUID, and a number waits for the list to say which inbox it is.
-  const current = comments ? list.find((i) => i.is_all) : inboxId ? list.find((i) => i.id === inboxId || String(i.number) === inboxId) : list[0];
+  const current = comments ? (fromInbox ?? (cf.inbox && !goneInbox ? undefined : list.find((i) => i.is_all))) : inboxId ? list.find((i) => i.id === inboxId || String(i.number) === inboxId) : list[0];
   // A number the list does not know goes to brain as it is, which answers not found; only a list still loading waits.
   const currentId = current?.id ?? (inboxId && (isUuid(inboxId) || inboxes !== null) ? inboxId : undefined);
   const base = inboxId ? `/inbox/${current ? address(current) : encodeURIComponent(inboxId)}` : "/inbox";
   const href = (to: { item?: string | null; state?: ItemState; kind?: string; assigned?: string; tag?: string; account?: string; network?: string }) => {
     // Comments keeps its filters in the address, the typed keyword included.
-    if (comments) return commentsHref({ ...cf, ...(search.trim() ? { q: search.trim() } : {}) }, { item: to.item, state: to.state ?? state, view: params.get("view") === "none" ? "none" : undefined, inbox: params.get("inbox") ?? undefined });
+    if (comments) return commentsHref({ ...cf, ...(search.trim() ? { q: search.trim() } : {}) }, { item: to.item, state: to.state ?? state, view: params.get("view") === "none" ? "none" : undefined });
     const s = new URLSearchParams();
     if ((to.state ?? state) === "done") s.set("state", "done");
     if (to.item) s.set("item", to.item);
@@ -353,7 +356,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const [chipCounts, setChipCounts] = useState<{ key: string; counts: CommentCounts } | null>(null);
   const chips = comments && chipCounts?.key === commentsKey ? chipCounts.counts : null;
   const fetchChipCounts = () =>
-    getCommentCounts(scoped, Array.isArray(accounts) ? accounts : [], state, spec?.search ?? "").then((r) => {
+    // Through an inbox the chips count its accounts; its keywords and unanswered rule are brain's to apply in the list only.
+    getCommentCounts(scoped, Array.isArray(accounts) ? accounts.filter((a) => !fromInbox || fromInbox.account_ids.includes(a.id)) : [], state, spec?.search ?? "").then((r) => {
       if (!isFailure(r) && Number.isFinite(r.all) && r.by_network && typeof r.by_network === "object") setChipCounts({ key: commentsKey, counts: r });
     });
   const page = loaded?.key === key ? loaded.page : null;
@@ -874,9 +878,10 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
 
   return (
     // From lg up the inbox fills the window under the top bar (3rem) and main's padding (2rem twice); each pane scrolls on its own.
-    <div className={`grid grid-cols-[minmax(0,1fr)] gap-6 lg:h-[calc(100dvh-7rem)] lg:grid-rows-[minmax(0,1fr)] lg:gap-4 xl:gap-6 ${comments ? "lg:grid-cols-[15rem_minmax(0,1fr)_minmax(0,1.25fr)] xl:grid-cols-[16rem_minmax(0,1fr)_minmax(0,1.25fr)]" : "lg:grid-cols-[14rem_minmax(0,1fr)_minmax(0,1.25fr)] xl:grid-cols-[15rem_minmax(0,1fr)_minmax(0,1.25fr)]"}`}>
+    // Comments: the filter bar across the top, then the list and the reader side by side.
+    <div className={`grid grid-cols-[minmax(0,1fr)] gap-6 lg:h-[calc(100dvh-7rem)] lg:gap-4 xl:gap-6 ${comments ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:grid-rows-[auto_minmax(0,1fr)]" : "lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[14rem_minmax(0,1fr)_minmax(0,1.25fr)] xl:grid-cols-[15rem_minmax(0,1fr)_minmax(0,1.25fr)]"}`}>
       {comments ? (
-        <aside aria-label="Views and filters" className={`${asked ? "hidden" : "block"} lg:block lg:overflow-y-auto lg:overflow-x-hidden lg:overscroll-contain lg:p-px`}>
+        <aside aria-label="Views and filters" className={`${asked ? "hidden" : "block"} lg:col-span-2 lg:block`}>
           <CommentsPanel
             filters={cf}
             accounts={inSet(accountList, setId)}
@@ -888,6 +893,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             go={views.move}
             posts={posts}
             counts={chips}
+            inboxes={list}
           />
         </aside>
       ) : (
@@ -1022,9 +1028,14 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
           </p>
         )}
         {comments && fromInbox && (
-          // The inbox this page opened from keeps its name and its line here.
+          // The inbox the list is filtered by keeps its name and its line here.
           <p className="-mt-2 text-sm text-ink-soft lg:mb-3" data-testid="inbox-summary">
-            From the inbox &quot;{inboxName(fromInbox)}&quot;: {listeningSummary({ kinds: fromInbox.filters.kinds, accountIds: fromInbox.account_ids, accounts: accountList })}
+            In the inbox &quot;{inboxName(fromInbox)}&quot;: {listeningSummary({ kinds: fromInbox.filters.kinds, accountIds: fromInbox.account_ids, accounts: accountList })}
+          </p>
+        )}
+        {goneInbox && (
+          <p role="status" className="card p-3 text-sm">
+            The inbox in this filter was deleted, so every comment is listed.
           </p>
         )}
         {commentsTo && (
@@ -1744,7 +1755,7 @@ function Detail({
               <p className="max-w-[90%] whitespace-pre-wrap break-words rounded-2xl rounded-tr-md bg-ink px-4 py-3 text-paper">{r.text}</p>
               <p className="flex flex-wrap items-center justify-end gap-x-3 text-xs text-ink-soft">
                 <span>
-                  {r.reply.automation_id ? "Automation" : "Team"}, {r.reply.kind === "dm" ? "DM" : "public reply"}
+                  {r.reply.elsewhere ? `Answered on ${platformName(item.platform)}` : r.reply.automation_id ? "Automation" : "Team"}, {r.reply.kind === "dm" ? "DM" : "public reply"}
                 </span>
                 <time dateTime={r.at}>{when(r.at)}</time>
                 {r.reply.remote_url && (

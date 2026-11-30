@@ -535,6 +535,11 @@ function TargetRow({ t, v, d, account, retryHere }: { t: Target; v: Post; d: Omi
         </div>
       )}
       {t.status === "published" && <TargetStats platform={v.platform} metrics={t.metrics} />}
+      {t.status === "published" && t.visibility_note && (
+        <span className="text-ink-soft" data-visibility-note>
+          Visibility: {t.visibility_note}
+        </span>
+      )}
       {t.alt_error && (
         <span className="text-ink-soft" data-alt-error>
           Alt text: {t.alt_error} The post went out without it.

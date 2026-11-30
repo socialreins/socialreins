@@ -73,6 +73,8 @@ export type Reply = {
   sent_by: string | null;
   automation_id: string | null;
   created_at: string;
+  // Written on the network itself, outside SocialReins; brain found it under the comment. Missing from an older brain.
+  elsewhere?: boolean;
 };
 export type Item = {
   id: string;

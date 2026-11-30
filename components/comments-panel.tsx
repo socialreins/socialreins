@@ -11,7 +11,8 @@ import { SavedViews, useViews } from "@/components/saved-views";
 import { Icon } from "@/components/ui";
 import type { Connection } from "@/lib/connections";
 import { automationHref, commentCapable, commentsHref, inboxFromFilters, listOf, narrows, notInInbox, notInRule, pickedAccounts, sameFilters, type CommentCounts, type FilterKey, type Filters } from "@/lib/comments";
-import { createInbox, inboxCapable } from "@/lib/inbox";
+import { createInbox, inboxCapable, inboxName, type Inbox } from "@/lib/inbox";
+import { useDismiss } from "@/components/menu";
 import { getPost } from "@/lib/posts";
 import { address } from "@/lib/ref";
 
@@ -25,8 +26,8 @@ const inboxMessages: Partial<Record<Failure, ReactNode>> = {
 // The first words of a post, for a chip or a card.
 export const excerpt = (text?: string, n = 60) => (text ? (text.length > n ? `${text.slice(0, n).trimEnd()}...` : text) : "");
 
-const heading = "font-display text-lg font-extrabold tracking-tight";
-const groupSummary = "flex cursor-pointer items-center justify-between gap-2 rounded-lg px-1 py-1.5 text-sm font-bold text-ink hover:bg-ink/5 focus-visible:outline-offset-[-2px]";
+const pill =
+  "flex cursor-pointer list-none items-center gap-1.5 rounded-full border border-ink/15 bg-paper px-3 py-1 text-sm font-bold text-ink hover:bg-ink/5 group-open/f:border-ink focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden";
 
 // Our posts the comments hang off, by id: their text and number, read once each. A post that is gone or unreadable is left out.
 const postCache = new Map<string, { text: string; number: number }>();
@@ -55,14 +56,34 @@ export function usePosts(ids: (string | null | undefined)[]) {
 
 // A menu button closes its menu: the <details> it sits in.
 
-function Group({ title, open, count, children }: { title: string; open?: boolean; count?: number; children: ReactNode }) {
+// One filter of the bar: a pill that opens its controls under it, or as a sheet at the foot of a phone's screen.
+// Escape or a click elsewhere closes it; Escape inside it never reaches the page's own Esc (clear the filters).
+function Group({ title, count, wide, children }: { title: ReactNode; count?: number; wide?: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useDismiss(ref);
   return (
-    <details open={open} className="rounded-xl border border-ink/10 px-2 py-0.5">
-      <summary className={groupSummary}>
-        <span>{title}</span>
+    <details
+      ref={ref}
+      className="group/f sm:relative"
+      onKeyDown={(e) => {
+        // A menu inside (a saved filter's) closes first.
+        if (e.key !== "Escape" || e.defaultPrevented || !ref.current?.open) return;
+        e.preventDefault();
+        e.nativeEvent.stopImmediatePropagation();
+        ref.current.open = false;
+        ref.current.querySelector("summary")?.focus();
+      }}
+    >
+      <summary className={pill}>
+        <span className="max-w-48 truncate">{title}</span>
         {Boolean(count) && <span className="badge tone tabular-nums">{count}</span>}
+        <Icon name="down" className="size-3.5 text-ink-soft transition-transform group-open/f:rotate-180" />
       </summary>
-      <div className="grid gap-1 pt-1 pb-2">{children}</div>
+      <div
+        className={`z-30 grid grid-cols-[minmax(0,1fr)] content-start gap-1 overflow-x-hidden overflow-y-auto rounded-xl bg-paper p-2 shadow-[0_0_0_1px_var(--line),0_10px_30px_rgb(0_0_0/0.12)] max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:max-h-[75dvh] sm:absolute sm:left-0 sm:mt-1 sm:max-h-[70vh] ${wide ? "sm:w-96" : "sm:w-72"}`}
+      >
+        {children}
+      </div>
     </details>
   );
 }
@@ -100,6 +121,7 @@ export function CommentsPanel({
   go,
   posts,
   counts,
+  inboxes,
 }: {
   filters: Filters;
   // The accounts of the set picked in the header, which every filter here sits inside.
@@ -115,10 +137,15 @@ export function CommentsPanel({
   posts: Map<string, { text: string; number: number }>;
   // The numbers beside the chips, from brain's one call; null while it loads or if it failed.
   counts: CommentCounts | null;
+  // The team's custom inboxes, for Filter by inbox.
+  inboxes: Inbox[];
 }) {
   const capable = commentCapable(accounts);
   const networks = [...new Set(capable.map((a) => a.provider))];
-  const shown: Filters = { ...filters, ...(search.trim() ? { q: search.trim() } : {}) };
+  const shown: Filters = {
+    ...filters,
+    ...(search.trim() ? { q: search.trim() } : {}),
+  };
   const change = (patch: Partial<Record<FilterKey, string>>) => {
     const next: Filters = { ...shown };
     for (const [k, v] of Object.entries(patch) as [FilterKey, string][]) {
@@ -129,7 +156,9 @@ export function CommentsPanel({
   };
   const toggle = (key: "network" | "account", value: string, on: boolean) => {
     const now = listOf(filters[key]);
-    change({ [key]: (on ? [...now, value] : now.filter((x) => x !== value)).join(",") });
+    change({
+      [key]: (on ? [...now, value] : now.filter((x) => x !== value)).join(","),
+    });
   };
   const active = narrows(shown);
   const current = views.list.find((v) => sameFilters(shown, v.filters));
@@ -168,54 +197,61 @@ export function CommentsPanel({
   const automateTo = automationHref(filters, accounts, setId);
   const picked = (key: "network" | "account") => listOf(filters[key]);
 
-  return (
-    // One column that may shrink: a long view or account name truncates instead of widening the panel past its pane.
-    <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-3">
-      <SavedViews
-        id="comments-views-heading"
-        scope="comments"
-        noun="Comments"
-        example="For example: X, unanswered"
-        filters={shown as Record<string, string>}
-        active={active}
-        current={current}
-        views={views}
-        messages={inboxMessages}
-      />
-      {note && (
-        <p ref={noteRef} tabIndex={-1} role="status" key={note.n} className="rounded-xl bg-signal/10 p-2 text-sm outline-none">
-          {note.text}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="waitlist-error">
-          {problemText(problem, inboxMessages)}
-        </p>
-      )}
+  const custom = inboxes.filter((i) => !i.is_all);
+  const inInbox = custom.find((i) => i.id === filters.inbox || String(i.number) === filters.inbox);
 
-      <h2 id="comments-filters-heading" className={`${heading} mt-2`}>
+  return (
+    // A bar across the top: saved filters, then each filter as a pill that opens its controls. It wraps on a phone.
+    <div className="grid gap-2">
+      <h2 id="comments-filters-heading" className="sr-only">
         Filters
       </h2>
-      <div className="grid gap-1.5">
-        <Group title="Networks" open={picked("network").length > 0} count={picked("network").length}>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Group title={current ? `Saved filters: ${current.name}` : "Saved filters"} wide>
+          <SavedViews
+            id="comments-views-heading"
+            scope="comments"
+            noun="Comments"
+            example="For example: X, unanswered"
+            filters={shown as Record<string, string>}
+            active={active}
+            current={current}
+            views={views}
+            messages={inboxMessages}
+            word="saved filter"
+          />
+        </Group>
+        {custom.length > 0 && (
+          <Group title={inInbox ? `Inbox: ${inboxName(inInbox)}` : "Inbox"} count={filters.inbox ? 1 : 0}>
+            <div role="radiogroup" aria-label="Inbox" className="grid gap-1">
+              {[
+                { value: "", label: "Any inbox" },
+                ...custom.map((i) => ({
+                  value: String(i.number),
+                  label: inboxName(i),
+                })),
+              ].map((o) => (
+                <label key={o.value} className="flex cursor-pointer items-center gap-2 rounded-lg px-1 py-1 text-sm hover:bg-ink/[0.04]">
+                  <input type="radio" name="comments-inbox" checked={(inInbox ? String(inInbox.number) : (filters.inbox ?? "")) === o.value} onChange={() => change({ inbox: o.value })} />
+                  <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                </label>
+              ))}
+              <p className="px-1 text-xs text-ink-soft">Only the comments that inbox holds: its accounts and its filters.</p>
+            </div>
+          </Group>
+        )}
+        <Group title="Networks" count={picked("network").length}>
           {networks.map((n) => (
-            <Check
-              key={n}
-              label={platformName(n)}
-              checked={picked("network").includes(n)}
-              onChange={(on) => toggle("network", n, on)}
-              hint={networkNote[n]}
-              count={counts ? (counts.by_network[n] ?? 0) : undefined}
-            />
+            <Check key={n} label={platformName(n)} checked={picked("network").includes(n)} onChange={(on) => toggle("network", n, on)} hint={networkNote[n]} count={counts ? (counts.by_network[n] ?? 0) : undefined} />
           ))}
           {networks.length === 0 && <p className="px-1 text-sm text-ink-soft">No network with comments is connected.</p>}
         </Group>
-        <Group title="Accounts" open={picked("account").length > 0} count={picked("account").length}>
+        <Group title="Accounts" count={picked("account").length}>
           {capable.map((a) => (
             <Check key={a.id} label={`${accountName(a)}`} hint={platformName(a.provider)} checked={picked("account").includes(a.id)} onChange={(on) => toggle("account", a.id, on)} />
           ))}
         </Group>
-        <Group title="Replies" open={Boolean(filters.answer)} count={filters.answer ? 1 : 0}>
+        <Group title="Replies" count={filters.answer ? 1 : 0}>
           <div role="radiogroup" aria-label="Replies" className="grid gap-1">
             {(["", "unanswered", "answered"] as const).map((v) => {
               const name = v === "" ? "Any" : v === "unanswered" ? "Unanswered" : "Answered";
@@ -230,7 +266,7 @@ export function CommentsPanel({
             })}
           </div>
         </Group>
-        <Group title="Assigned" open={Boolean(filters.assigned)} count={filters.assigned ? 1 : 0}>
+        <Group title="Assigned" count={filters.assigned ? 1 : 0}>
           <label className="px-1 text-sm">
             <span className="sr-only">Assigned to</span>
             <select className="field w-full py-1" value={filters.assigned ?? ""} onChange={(e) => change({ assigned: e.target.value })}>
@@ -245,7 +281,7 @@ export function CommentsPanel({
             </select>
           </label>
         </Group>
-        <Group title="Dates" open={Boolean(filters.from || filters.to)} count={(filters.from ? 1 : 0) + (filters.to ? 1 : 0)}>
+        <Group title="Dates" count={(filters.from ? 1 : 0) + (filters.to ? 1 : 0)}>
           <label className="grid gap-0.5 px-1 text-sm">
             From
             <input type="date" className="field py-1" value={filters.from ?? ""} max={filters.to || undefined} onChange={(e) => change({ from: e.target.value })} />
@@ -255,12 +291,62 @@ export function CommentsPanel({
             <input type="date" className="field py-1" value={filters.to ?? ""} min={filters.from || undefined} onChange={(e) => change({ to: e.target.value })} />
           </label>
         </Group>
-        <Group title="Moderation" open={filters.hidden === "1" || filters.show === "activity"} count={(filters.hidden === "1" ? 1 : 0) + (filters.show === "activity" ? 1 : 0)}>
-          <Check label="Hidden or held for review" hint="Facebook and Instagram comments you hid, YouTube comments held." checked={filters.hidden === "1"} onChange={(on) => change({ hidden: on ? "1" : "" })} count={counts?.hidden} />
+        <Group title="Moderation" count={(filters.hidden === "1" ? 1 : 0) + (filters.show === "activity" ? 1 : 0)}>
+          <Check
+            label="Hidden or held for review"
+            hint="Facebook and Instagram comments you hid, YouTube comments held."
+            checked={filters.hidden === "1"}
+            onChange={(on) => change({ hidden: on ? "1" : "" })}
+            count={counts?.hidden}
+          />
           <Check label="Activity instead of comments" hint="Follows, likes and reposts." checked={filters.show === "activity"} onChange={(on) => change({ show: on ? "activity" : "" })} />
         </Group>
+        <Group title="Use these comments" wide>
+          <div className="grid gap-2">
+            {sticky ? (
+              <>
+                <button type="button" className="btn btn-secondary btn-sm justify-self-start" disabled={busy} onClick={saveInbox}>
+                  <Icon name="inbox" className="size-4" />
+                  Save as inbox
+                </button>
+                {automateTo ? (
+                  <>
+                    <Link href={automateTo} className="btn btn-secondary btn-sm justify-self-start">
+                      <Icon name="automations" className="size-4" />
+                      Automate comments like this
+                    </Link>
+                    <p className="text-sm text-ink-soft">
+                      Starts a rule that writes an AI reply to each matching new comment and holds it for you to review. Nothing is sent by itself.
+                      {notInRule(filters).length > 0 && ` The rule does not use ${notInRule(filters).join(", ")}.`}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-sm text-ink-soft">These filters reach no account, so there is nothing to automate.</p>
+                )}
+              </>
+            ) : (
+              <p className="text-sm text-ink-soft">
+                {capable.length === 0 ? "Connect an account to make an inbox or an automation from its comments." : "Team owners and admins can make an inbox or an automation from these comments."}
+              </p>
+            )}
+          </div>
+          <CommentRules canManage={canManage} />
+        </Group>
       </div>
-      {(pickedAccounts(setId ? { ...filters, set: setId } : filters, accounts)?.length ?? 0) > 100 && <p className="text-sm text-ink-soft">These filters reach more than 100 accounts, so only the first 100 are listed. Narrow them to see the rest.</p>}
+      {note && (
+        <p ref={noteRef} tabIndex={-1} role="status" key={note.n} className="rounded-xl bg-signal/10 p-2 text-sm outline-none">
+          {note.text}
+        </p>
+      )}
+      {problem && (
+        <p role="alert" className="waitlist-error">
+          {problemText(problem, inboxMessages)}
+        </p>
+      )}
+
+      {(pickedAccounts(setId ? { ...filters, set: setId } : filters, accounts)?.length ?? 0) > 100 && (
+        <p className="text-sm text-ink-soft">These filters reach more than 100 accounts, so only the first 100 are listed. Narrow them to see the rest.</p>
+      )}
       {filters.post && (
         <p className="badge tone gap-1 pr-1 text-ink">
           Post: {excerpt(posts.get(filters.post)?.text) || "one post"}
@@ -269,35 +355,6 @@ export function CommentsPanel({
           </button>
         </p>
       )}
-
-      <div className="grid gap-2">
-        <h2 className={`${heading} mt-2`}>Use these comments</h2>
-        {sticky ? (
-          <>
-            <button type="button" className="btn btn-secondary btn-sm justify-self-start" disabled={busy} onClick={saveInbox}>
-              <Icon name="inbox" className="size-4" />
-              Save as inbox
-            </button>
-            {automateTo ? (
-              <>
-                <Link href={automateTo} className="btn btn-secondary btn-sm justify-self-start">
-                  <Icon name="automations" className="size-4" />
-                  Automate comments like this
-                </Link>
-                <p className="text-sm text-ink-soft">
-                  Starts a rule that writes an AI reply to each matching new comment and holds it for you to review. Nothing is sent by itself.
-                  {notInRule(filters).length > 0 && ` The rule does not use ${notInRule(filters).join(", ")}.`}
-                </p>
-              </>
-            ) : (
-              <p className="text-sm text-ink-soft">These filters reach no account, so there is nothing to automate.</p>
-            )}
-          </>
-        ) : (
-          <p className="text-sm text-ink-soft">{capable.length === 0 ? "Connect an account to make an inbox or an automation from its comments." : "Team owners and admins can make an inbox or an automation from these comments."}</p>
-        )}
-      </div>
-      <CommentRules canManage={canManage} />
     </div>
   );
 }

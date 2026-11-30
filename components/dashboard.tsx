@@ -296,7 +296,7 @@ export function Dashboard() {
                 <Icon name="clock" className="size-4" />
                 <span>
                   Next queue slot:{" "}
-                  <Link href="/queue" className="font-semibold text-ink hover:underline">
+                  <Link href="/calendar/slots" className="font-semibold text-ink hover:underline">
                     {dayName(slot.at, slot.zone)}, {clock(slot.at, slot.zone)}
                   </Link>
                 </span>
