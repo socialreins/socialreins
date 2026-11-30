@@ -70,19 +70,62 @@ export function installMode(): InstallMode {
   return offer ? "prompt" : "steps";
 }
 
-// The browser the steps are written for. iPadOS 13 and later reports itself as a Mac, with a touch screen; Chrome, Edge,
-// Firefox and Samsung Internet on iOS all add to the home screen through Safari's Share sheet.
-export type Browser = "safari" | "ios" | "chrome" | "edge" | "firefox" | "android-chrome" | "samsung";
-export function browserOf(ua: string, touch = 0): Browser | null {
-  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touch > 1)) return "ios";
-  if (/SamsungBrowser/.test(ua)) return "samsung";
-  // Every Android browser that installs does it from its menu, like Chrome.
-  if (/Android/.test(ua)) return "android-chrome";
-  if (/Firefox/.test(ua)) return "firefox";
-  if (/Edg\//.test(ua)) return "edge";
-  if (/Chrome\//.test(ua)) return "chrome";
-  if (/Macintosh/.test(ua) && /Version\/\d+.*Safari\//.test(ua)) return "safari";
-  return null;
+// The device the install steps are written for: a system and a browser on it.
+export type System = "ios" | "android" | "macos" | "windows" | "linux";
+export type Browser = "safari" | "chrome" | "edge" | "firefox" | "chromium" | "samsung" | "inapp";
+export type Device = { system: System | null; browser: Browser | null };
+
+// The browsers each system has steps for, the usual one first. `chromium` is Brave and every other Chromium browser;
+// `inapp` is the browser inside another app (Instagram, Facebook, LinkedIn, TikTok, Threads), which cannot install.
+export const browsersFor: Record<System, Browser[]> = {
+  ios: ["safari", "chrome", "edge", "firefox", "inapp"],
+  android: ["chrome", "samsung", "edge", "firefox", "chromium", "inapp"],
+  macos: ["safari", "chrome", "edge", "chromium", "firefox"],
+  windows: ["chrome", "edge", "chromium", "firefox"],
+  linux: ["chrome", "edge", "chromium", "firefox"],
+};
+
+// Which system and browser this is, from more than one signal: iPadOS 13 and later says it is a Mac, so a Mac with a
+// touch screen is an iPad; Edge, Samsung Internet, Opera and Vivaldi all carry "Chrome" too, so they are asked first;
+// Brave has no token of its own (`navigator.brave` says so). An app's own browser looks like Safari on iOS and like
+// Chrome on Android (`; wv)` is Android's WebView), so the apps' tokens are asked before either.
+// Null is "do not know": the dialog then marks nothing.
+const IN_APP = /FBAN|FBAV|FB_IAB|Instagram|LinkedInApp|musical_ly|BytedanceWebview|Barcelona|Snapchat|Pinterest\/|Twitter|Line\/|MicroMessenger/;
+export function detectDevice({ ua, platform = "", touch = 0, brave = false }: { ua: string; platform?: string; touch?: number; brave?: boolean }): Device {
+  const mac = /Macintosh|Mac OS X/.test(ua) || /^Mac/.test(platform);
+  const system: System | null =
+    /iPhone|iPad|iPod/.test(ua) || /^(iPhone|iPad|iPod)/.test(platform) || (mac && touch > 1)
+      ? "ios"
+      : /Android/.test(ua)
+        ? "android"
+        : /Windows/.test(ua) || /^Win/.test(platform)
+          ? "windows"
+          : mac
+            ? "macos"
+            : /CrOS|Linux|X11/.test(ua) || /^Linux/.test(platform)
+              ? "linux"
+              : null;
+  const named: Browser | null =
+    (system === "ios" || system === "android") && (IN_APP.test(ua) || /; wv\)/.test(ua))
+      ? "inapp"
+      : system === "ios"
+      ? // Every iOS browser is WebKit and names itself beside Safari's tokens.
+        /CriOS/.test(ua) ? "chrome" : /EdgiOS/.test(ua) ? "edge" : /FxiOS/.test(ua) ? "firefox" : "safari"
+      : /SamsungBrowser/.test(ua)
+        ? "samsung"
+        : /Firefox\//.test(ua)
+          ? "firefox"
+          : /Edg(A|e)?\//.test(ua)
+            ? "edge"
+            : brave || /OPR\/|Vivaldi|YaBrowser|DuckDuckGo/.test(ua)
+              ? "chromium"
+              : /Chrom(e|ium)\//.test(ua)
+                ? "chrome"
+                : /Version\/\d+.*Safari\//.test(ua)
+                  ? "safari"
+                  : null;
+  // A browser the system has no steps for (Samsung Internet in desktop mode, Safari on Windows) is not named.
+  return { system, browser: named && (!system || browsersFor[system].includes(named)) ? named : null };
 }
 
 export async function promptInstall() {

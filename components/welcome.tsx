@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { addPasskey, getMe, safeNext, type AddResult, type MeResult, type Passkey } from "@/lib/auth";
 import { snoozePasskeyPrompt } from "@/components/passkey-prompt";
-import { linkButton, reverify, Status, useAction } from "@/components/team-ui";
+import { linkButton, Status, useAction } from "@/components/team-ui";
 import { SlugField, slugOk, useSlugCheck } from "@/components/slug-field";
 import { setSlug } from "@/lib/teams";
 import type { Team } from "@/lib/auth";
@@ -19,7 +19,7 @@ const failures: Partial<Record<Exclude<AddResult, Passkey>, ReactNode>> = {
   passkey_exists: "This device already has a passkey for your account.",
   invalid_passkey: "Your device's passkey couldn't be checked. Try again.",
   invalid_challenge: "That took too long. Try again.",
-  reauth_required: reverify,
+  reauth_required: "You did not confirm it is you, so nothing changed. Try again when you are ready.",
   rate_limited: "Too many attempts. Wait a minute, then try again.",
   timeout: "The server took too long to answer. Try again in a moment.",
 };

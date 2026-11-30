@@ -38,8 +38,8 @@ export function PostPagePanel({ id }: { id: string }) {
     return (
       <p className="hint">
         A post can have a public page with extra details and links. Switch public pages on under{" "}
-        <Link href="/team" className="font-bold underline">
-          Team
+        <Link href="/team/public-pages" className="font-bold underline">
+          Team, Public pages
         </Link>
         .
       </p>

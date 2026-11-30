@@ -269,7 +269,7 @@ test("users: the table, search and paging in the URL", async ({ page }) => {
 
   // A search starts again at the first page.
   await page.getByRole("searchbox", { name: "Search by name or email" }).fill("user3");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page).toHaveURL("/admin/users?q=user3&limit=2");
   await expect(rows(page)).toHaveText([/user3@example\.com/]);
   await expect(main(page).getByText("Showing 1 to 1 of 1")).toBeVisible();
@@ -309,7 +309,7 @@ test("teams: the table and search", async ({ page }) => {
   await expect(page.getByRole("navigation", { name: "Pages" })).toHaveCount(0);
 
   await page.getByRole("searchbox", { name: "Search by team name" }).fill("glob");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page).toHaveURL("/admin/teams?q=glob");
   await expect(rows(page)).toHaveText([/Globex/]);
   expect(state.asked).toEqual(["teams", "teams?q=glob"]);
@@ -332,7 +332,13 @@ test("teams: comp a plan, end a comp, and a paid plan offers neither", async ({ 
 
   state.planAnswer = { status: 403, json: { error: "reauth_required" } };
   await page.getByRole("button", { name: "Comp Acme" }).click();
-  await expect(rows(page).nth(0).getByRole("alert")).toContainText("then try again");
+  // brain wants a fresh sign-in: the Confirm it's you dialog asks, and closing it changes nothing.
+  const confirmYou = page.getByRole("dialog", { name: "Confirm it's you" });
+  await expect(confirmYou.getByRole("button", { name: "Use passkey" })).toBeVisible();
+  await expect(confirmYou.getByRole("button", { name: "Email me a link" })).toBeVisible();
+  await confirmYou.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirmYou).toHaveCount(0);
+  await expect(rows(page).nth(0).getByRole("alert")).toContainText("You did not confirm it is you");
   expect(state.plans).toEqual(['PUT t2/plan {"plan":"automation"}', "DELETE t1/plan", 'PUT t1/plan {"plan":"automation"}']);
 });
 
@@ -398,7 +404,7 @@ test("the waitlist shows totals and signups, filtered in ?verified= and searched
 
   // The search keeps the filter, and the filter keeps the search.
   await page.getByRole("searchbox", { name: "Search by email" }).fill("new@");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page).toHaveURL("/admin/waitlist?verified=false&q=new%40");
   await expect(rows(page)).toHaveText([/new@example\.com/]);
   await filter.getByRole("link", { name: "All" }).click();
@@ -600,10 +606,14 @@ test("sign-up settings: a stale sign-in and brain's refusals are explained", asy
 
   state.saveError = { status: 403, error: "reauth_required" };
   await page.getByRole("button", { name: "Save" }).click();
+  // brain wants a fresh sign-in: the Confirm it's you dialog asks, and closing it changes nothing.
+  const confirmYou = page.getByRole("dialog", { name: "Confirm it's you" });
+  await expect(confirmYou.getByRole("button", { name: "Use passkey" })).toBeVisible();
+  await expect(confirmYou.getByRole("button", { name: "Email me a link" })).toBeVisible();
+  await confirmYou.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirmYou).toHaveCount(0);
   const alert = main(page).getByRole("alert");
-  await expect(alert).toContainText("needs a fresh sign-in");
-  await expect(alert.getByRole("button", { name: "an emailed link" })).toBeVisible();
-  await expect(alert.getByRole("link", { name: "Sign in again" })).toHaveCount(0);
+  await expect(alert).toContainText("You did not confirm it is you");
   // Nothing typed is lost.
   await expect(list).toHaveValue("example.com");
 
@@ -725,5 +735,11 @@ test("a batch says what was skipped, capped or not mailed, and asks for a fresh 
   );
   await card.getByRole("button", { name: "Preview" }).click();
   await card.getByRole("button", { name: "Invite 1 person" }).click();
-  await expect(main(page).getByRole("alert")).toContainText("fresh sign-in");
+  // brain wants a fresh sign-in: the Confirm it's you dialog asks, and closing it changes nothing.
+  const confirmYou = page.getByRole("dialog", { name: "Confirm it's you" });
+  await expect(confirmYou.getByRole("button", { name: "Use passkey" })).toBeVisible();
+  await expect(confirmYou.getByRole("button", { name: "Email me a link" })).toBeVisible();
+  await confirmYou.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirmYou).toHaveCount(0);
+  await expect(main(page).getByRole("alert")).toContainText("You did not confirm it is you");
 });

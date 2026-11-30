@@ -70,7 +70,7 @@ test("with every set in the browser's zone the calendar says so and tags nothing
   await expect(page.locator("[data-zone-note]")).toContainText("Days and times are in Europe/Berlin, your browser's zone.");
 });
 
-test("Home sorts today and tomorrow by each post's own set zone", async ({ page }) => {
+test("Home puts the next posts on days by each post's own set zone", async ({ page }) => {
   await brain(
     page,
     [
@@ -81,7 +81,7 @@ test("Home sorts today and tomorrow by each post's own set zone", async ({ page 
     "d",
   );
   await page.goto("/home");
-  const next = page.getByRole("region", { name: "Today and next" });
+  const next = page.getByRole("region", { name: "Going out next" });
   // In Dhaka it is 17:00 on the 10th, so 01:30 on the 11th is tomorrow; in New York it is 06:00 on the 10th, so 14:30 is today.
   await expect(next.getByRole("heading", { level: 3 })).toHaveText([/^Today/, /^Tomorrow/]);
   await expect(next.getByRole("link", { name: /New York afternoon/ })).toContainText("2:30 PM");

@@ -1,0 +1,111 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const user = { id: "u1", email: "me@example.com", name: "Mira", username: null, current_team: { id: "t1", name: "Acme", code: "acme22", role: "owner" } };
+async function brain(page: Page) {
+  await page.route("**/auth/me", (route) => route.fulfill({ json: user }));
+  await page.route("**/auth/passkeys", (route) => route.fulfill({ json: [{ id: "k1", name: "Laptop", created_at: "2026-10-01T10:00:00Z" }] }));
+  await page.route("**/v1/teams", (route) => route.fulfill({ json: [user.current_team] }));
+  await page.route(/\/v1\/(?!teams)[^?]*(\?.*)?$/, (route) => route.fulfill({ json: [] }));
+}
+const palette = (page: Page) => page.getByRole("dialog", { name: "Search" });
+const box = (page: Page) => palette(page).getByRole("combobox");
+const tools = (page: Page) => page.getByRole("banner");
+// The key the browser under test takes: Cmd+K where it says it is a Mac, Ctrl+K elsewhere (the same test the app makes).
+const isMac = (page: Page) => page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform));
+const openKey = async (page: Page) => page.keyboard.press((await isMac(page)) ? "Meta+k" : "Control+k");
+
+test("Cmd+K or Ctrl+K opens the palette: type to filter, arrows and Enter to go, Escape to close", { tag: "@cross-browser" }, async ({ page }) => {
+  await brain(page);
+  await page.goto("/t/acme22/home");
+  await expect(tools(page).getByRole("button", { name: "Search" })).toBeVisible();
+  await expect(palette(page)).toBeHidden();
+  // The hint names the key this browser takes, and the other one does nothing.
+  await expect(tools(page).getByRole("button", { name: "Search" })).toContainText((await isMac(page)) ? "⌘K" : "Ctrl K");
+  await page.keyboard.press((await isMac(page)) ? "Control+k" : "Meta+k");
+  await expect(palette(page)).toBeHidden();
+  await openKey(page);
+  await expect(box(page)).toBeFocused();
+  // Every page of the nav, the ones behind More and the account's, then the actions.
+  for (const name of ["Posts", "Calendar", "Tasks", "Newsletters", "Settings", "Profile", "New post", "Connect account", "Add member", "Switch team", "Switch set", "Toggle theme"]) {
+    await expect(palette(page).getByRole("option", { name, exact: true })).toBeAttached();
+  }
+  await page.keyboard.press("Escape");
+  await expect(palette(page)).toBeHidden();
+
+  await openKey(page);
+  await box(page).fill("cal");
+  await expect(palette(page).getByRole("option")).toHaveText([/^Calendar/, /^Search posts for "cal"/]);
+  await expect(palette(page).getByRole("option", { name: "Calendar" })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowDown");
+  await expect(palette(page).getByRole("option", { name: /Search posts/ })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/t/acme22/calendar");
+  await expect(palette(page)).toBeHidden();
+
+  // Searching posts hands the words to the Posts page's own filter.
+  await openKey(page);
+  await box(page).fill("launch day");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/t/acme22/posts?q=launch%20day");
+});
+
+test("the Search button and / open the palette; / is left alone while typing and on the Inbox", async ({ page }) => {
+  await brain(page);
+  await page.goto("/t/acme22/posts");
+  await tools(page).getByRole("button", { name: "Search" }).click();
+  await expect(box(page)).toBeFocused();
+  // Typing / in the palette's own box is just a character.
+  await page.keyboard.press("/");
+  await expect(box(page)).toHaveValue("/");
+  await box(page).fill("zzzz");
+  await expect(palette(page).getByRole("option")).toHaveText([/^Search posts for "zzzz"/]);
+  // A click outside closes it.
+  await page.mouse.click(5, 5);
+  await expect(palette(page)).toBeHidden();
+  await page.locator("body").press("/");
+  await expect(box(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.goto("/t/acme22/inbox");
+  await expect(page.getByRole("heading", { name: "Inbox", level: 1 })).toBeVisible();
+  await page.locator("body").press("/");
+  await expect(palette(page)).toBeHidden();
+});
+
+test("actions: Toggle theme flips the theme, Switch team opens the team menu", async ({ page }) => {
+  await brain(page);
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/t/acme22/posts");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await openKey(page);
+  await box(page).fill("theme");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await openKey(page);
+  await box(page).fill("switch team");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#team-menu").getByRole("button", { name: "New team" })).toBeVisible();
+});
+
+test("Docs and Help are in the top bar with names, System status only when configured; on a phone they move to the account menu", async ({ page }) => {
+  await brain(page);
+  await page.goto("/t/acme22/posts");
+  await expect(tools(page).getByRole("link", { name: "Docs" })).toHaveAttribute("href", "/docs");
+  await expect(tools(page).getByRole("link", { name: "Docs" })).toHaveAttribute("title", "Docs");
+  await expect(tools(page).getByRole("link", { name: "Help" })).toHaveAttribute("href", "/contact");
+  // No STATUS_URL in the test server: no link, and no invented address.
+  await expect(page.getByRole("link", { name: "System status" })).toHaveCount(0);
+  // With one, the link shows.
+  await page.addInitScript(() => Object.defineProperty(window, "__STATUS_URL", { value: "https://status.example.com/", writable: false }));
+  await page.reload();
+  await expect(tools(page).getByRole("link", { name: "System status" })).toHaveAttribute("href", "https://status.example.com/");
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect(tools(page).getByRole("button", { name: "Search" })).toBeVisible();
+  await expect(tools(page).getByRole("link", { name: "Docs" })).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.locator("aside button[data-account]:visible").click();
+  for (const name of ["Docs", "Help", "System status"]) await expect(page.locator(".account-menu").getByRole("link", { name, exact: true })).toBeVisible();
+});

@@ -132,7 +132,7 @@ test("media is added, found, renamed and deleted; a duplicate says so", async ({
   await expect(page.getByRole("alert").filter({ hasText: "already" })).toHaveText("That link is already in the library.");
 
   await page.getByLabel("Search media").fill("clip");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(grid).toHaveCount(1);
   await page.getByLabel("Search media").fill("");
   await page.getByLabel("Search media").press("Enter");

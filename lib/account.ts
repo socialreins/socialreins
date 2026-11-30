@@ -1,4 +1,4 @@
-import { failure, request, type Failure } from "@/lib/auth";
+import { failure, fresh, request, type Failure } from "@/lib/auth";
 
 // Your data as a JSON file brain streams; one export an hour (rate_limited after that).
 export async function exportData(): Promise<{ blob: Blob; name: string } | Failure> {
@@ -22,7 +22,9 @@ export async function exportData(): Promise<{ blob: Blob; name: string } | Failu
 export type Deleted = "ok" | { shared: string[] };
 
 // Deletes the signed-in account for good. Needs a sign-in from the last 10 minutes (reauth_required).
-export async function deleteAccount(email: string): Promise<Deleted | Failure> {
+export const deleteAccount = (email: string): Promise<Deleted | Failure> => fresh("DELETE /v1/account", () => deleteAccountOnce(email));
+
+async function deleteAccountOnce(email: string): Promise<Deleted | Failure> {
   const res = await request("/v1/account", "DELETE", { email });
   if (typeof res === "string") return res;
   if (res.ok) return "ok";

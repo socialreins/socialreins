@@ -364,7 +364,9 @@ export async function listPasskeys(): Promise<Passkey[] | Failure> {
   }
 }
 
-export async function removePasskey(id: string): Promise<"ok" | Failure> {
+export const removePasskey = (id: string): Promise<"ok" | Failure> => fresh("DELETE /auth/passkeys", () => removePasskeyOnce(id));
+
+async function removePasskeyOnce(id: string): Promise<"ok" | Failure> {
   try {
     const res = await fetch(`${apiUrl}/auth/passkeys/${encodeURIComponent(id)}`, opts({ method: "DELETE" }));
     return res.ok ? "ok" : await failure(res);
@@ -375,7 +377,9 @@ export async function removePasskey(id: string): Promise<"ok" | Failure> {
 
 // Start, the device ceremony, then finish. A blank name becomes "Passkey" on the server.
 // Needs a sign-in from the last 10 minutes, else brain answers reauth_required.
-export async function addPasskey(name: string): Promise<AddResult> {
+export const addPasskey = (name: string): Promise<AddResult> => fresh("POST /auth/passkeys", () => addPasskeyOnce(name));
+
+async function addPasskeyOnce(name: string): Promise<AddResult> {
   if (typeof window === "undefined" || !window.PublicKeyCredential) return "unsupported";
   try {
     const start = await fetch(`${apiUrl}/auth/passkeys/register/start`, send("POST", {}));
@@ -427,9 +431,29 @@ export async function request(path: string, method = "GET", body?: unknown, ms =
   }
 }
 
+// Set by components/reauth.tsx once the app has loaded it: when brain refuses a call until the sign-in is fresh
+// (403 reauth_required), it asks the person to confirm it is them and sends the same call again. `call` is "METHOD /path".
+// Not set (unit tests, a page without it): the caller gets reauth_required as before.
+type Reauth = <R>(call: string, retry: () => Promise<R>) => Promise<R>;
+let reauth: Reauth | undefined;
+export const setReauth = (fn: Reauth) => void (reauth = fn);
+export async function fresh<R>(call: string, again: () => Promise<R>): Promise<R> {
+  const r = await again();
+  return r === "reauth_required" && reauth ? reauth(call, again) : r;
+}
+
+// A sign-in link to the signed-in person's own email: opening it starts a new session, which is what reauth_required asks for.
+export const sendMeLink = async (): Promise<"ok" | Failure> => {
+  const r = await api<{ status: string }>("/auth/link/me", "POST");
+  return typeof r === "string" ? r : "ok";
+};
+
 // One JSON call to brain: the parsed body on success ("ok" for 204), else the mapped failure.
 // `ms` raises the timeout for calls brain answers only after its own outbound requests.
-export async function api<T = "ok">(path: string, method = "GET", body?: unknown, ms = TIMEOUT_MS): Promise<T | Failure> {
+export const api = <T = "ok">(path: string, method = "GET", body?: unknown, ms = TIMEOUT_MS): Promise<T | Failure> =>
+  fresh(`${method} ${path}`, () => once<T>(path, method, body, ms));
+
+async function once<T>(path: string, method: string, body: unknown, ms: number): Promise<T | Failure> {
   try {
     const init = body === undefined ? opts({ method, signal: AbortSignal.timeout(ms) }) : send(method, body, ms);
     const res = await fetch(`${apiUrl}${path}`, init);

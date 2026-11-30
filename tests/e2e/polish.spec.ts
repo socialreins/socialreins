@@ -115,10 +115,10 @@ const cases: Case[] = [
   },
   {
     name: "API tokens", url: "/api-tokens", held: path(/\/v1\/api-tokens$/),
-    loading: "Loading tokens...", failed: "Tokens couldn't be loaded.", empty: "No API tokens yet.", action: { role: "button", name: "Name a token" },
+    loading: "Loading tokens...", failed: "Tokens couldn't be loaded.", empty: "No API tokens yet.", action: { role: "button", name: "Create token" },
     then: async (page) => {
-      await main(page).getByRole("button", { name: "Name a token" }).click();
-      await expect(page.getByLabel("Token name")).toBeFocused();
+      await main(page).getByRole("button", { name: "Create token" }).click();
+      await expect(page.getByRole("dialog").getByLabel("Token name")).toBeFocused();
     },
   },
 ];
@@ -143,7 +143,7 @@ test("Sets: placeholders while loading, Retry after a failure, then the sets", a
 
 test("Team: placeholders while the members load, Retry after a failure, then the members", async ({ page }) => {
   const b = await brain(page, path(/\/v1\/team\/members$/));
-  await page.goto("/team");
+  await page.goto("/team/members");
   await loadsFailsRetries(page, b, "Loading members...", "Members couldn't be loaded.");
   await expect(main(page).getByText("me@example.com").first()).toBeVisible();
 });

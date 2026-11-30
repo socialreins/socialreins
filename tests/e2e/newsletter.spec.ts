@@ -29,7 +29,7 @@ test("an owner switches the newsletter on, reads the list, downloads the confirm
     list = list.filter((s) => s.id !== "s2");
     return route.fulfill({ status: 204 });
   });
-  await page.goto("/t/acme22/team");
+  await page.goto("/t/acme22/team/public-pages");
   const box = page.getByRole("checkbox", { name: "Public pages offer a newsletter sign-up" });
   await expect(box).not.toBeChecked();
   await box.click();
@@ -46,7 +46,7 @@ test("an owner switches the newsletter on, reads the list, downloads the confirm
   expect(csv).toBe("email,subscribed_at\r\nann@example.com,2026-11-18T10:00:00Z\r\n");
 
   await page.getByRole("button", { name: "Remove bob@example.com" }).click();
-  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("dialog", { name: "Remove subscriber" }).getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByText("bob@example.com", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Remove bob@example.com" }).click();
   await page.getByRole("button", { name: "Yes, remove" }).click();
@@ -56,7 +56,7 @@ test("an owner switches the newsletter on, reads the list, downloads the confirm
 
 test("the newsletter section only shows while public pages are on", async ({ page }) => {
   await brain(page, me({ public_pages: false }));
-  await page.goto("/t/acme22/team");
+  await page.goto("/t/acme22/team/public-pages");
   await expect(page.getByRole("checkbox", { name: "Posts can have a public page" })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Public pages offer a newsletter sign-up" })).toHaveCount(0);
 });

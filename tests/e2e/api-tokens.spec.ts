@@ -63,12 +63,18 @@ async function brain(page: Page, role: Role) {
   return state;
 }
 
-test("API tokens are in Settings in the sidebar", async ({ page }) => {
+test("API tokens are a tab of Team, and the old Settings address leads there", async ({ page }) => {
   await brain(page, "owner");
   await page.goto("/home");
-  await page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Settings", exact: true }).click();
-  await expect(page).toHaveURL("/t/acme22/settings");
-  await expect(page.getByRole("heading", { name: "Tokens" })).toBeVisible();
+  await page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Team", exact: true }).click();
+  await expect(page).toHaveURL("/t/acme22/team");
+  await page.getByRole("navigation", { name: "Team" }).getByRole("link", { name: "API tokens" }).click();
+  await expect(page).toHaveURL("/t/acme22/team/tokens");
+  await expect(page.getByRole("heading", { name: "Tokens", exact: true })).toBeVisible();
+  // The tab holds tokens only: the webhook has its own.
+  await expect(page.getByRole("heading", { name: "Webhook" })).toHaveCount(0);
+  await page.goto("/settings");
+  await expect(page).toHaveURL("/t/acme22/team/tokens");
 });
 
 test("lists tokens with scope, prefix and dates", async ({ page }) => {
@@ -77,10 +83,10 @@ test("lists tokens with scope, prefix and dates", async ({ page }) => {
   const list = items(page);
   await expect(list).toHaveCount(2);
   await expect(list.first()).toContainText("Content Machine");
-  await expect(list.first()).toContainText("Whole team. sr_team_live_k1...");
-  await expect(list.first()).toContainText(/Created .+\. Last used .+2026\. Never expires\./);
-  await expect(list.nth(1)).toContainText("Clients. sr_team_live_k0...");
-  await expect(list.nth(1)).toContainText(/Last used never\. Expires .+2027\./);
+  await expect(list.first()).toContainText("sr_team_live_k1..., created");
+  await expect(list.first()).toContainText(/Scope: Whole team\s*Last used: .+2026\s*Expires: Never/);
+  await expect(list.nth(1)).toContainText("sr_team_live_k0...");
+  await expect(list.nth(1)).toContainText(/Scope: Clients\s*Last used: Never\s*Expires: .+2027/);
 });
 
 test("create asks for a fresh sign-in, then shows the secret once", { tag: "@cross-browser" }, async ({ page, context, browserName }) => {
@@ -90,15 +96,22 @@ test("create asks for a fresh sign-in, then shows the secret once", { tag: "@cro
   const state = await brain(page, "owner");
   state.reauth = true;
   await page.goto("/api-tokens");
-  await page.getByLabel("Token name").fill("Clients CM");
-  await page.getByLabel("Scope").selectOption({ label: "Clients" });
-  await page.getByLabel("Expires").selectOption({ label: "90 days" });
-  await page.getByLabel(/^Read only/).check();
-  await page.getByRole("button", { name: "Create token" }).click();
-  const reauth = page.getByRole("alert").filter({ hasText: "needs a fresh sign-in" });
-  await expect(reauth).toBeVisible();
-  await expect(reauth.getByRole("button", { name: "an emailed link" })).toBeVisible();
-  await expect(reauth.getByRole("link", { name: "Sign in again" })).toHaveCount(0);
+  // Create token is a dialog, not a form on the page.
+  await expect(page.getByLabel("Token name")).toHaveCount(0);
+  const open = page.getByRole("button", { name: "Create token" });
+  await open.click();
+  const dialog = page.getByRole("dialog");
+  const create = dialog.getByRole("button", { name: "Create token" });
+  await expect(dialog.getByLabel("Token name")).toBeFocused();
+  await dialog.getByLabel("Token name").fill("Clients CM");
+  await dialog.getByLabel("Scope").selectOption({ label: "Clients" });
+  await dialog.getByLabel("Expires").selectOption({ label: "90 days" });
+  await dialog.getByLabel("Read only").check();
+  await create.click();
+  // brain wants a fresh sign-in: Confirm it's you takes the dialog's place.
+  const reauth = page.getByRole("dialog", { name: "Confirm it's you" });
+  await expect(reauth).toContainText("Confirm it's you to create the token.");
+  await expect(page.getByRole("dialog", { name: "Create token" })).toBeHidden();
   await expect(page.getByLabel(/Secret for/)).toHaveCount(0);
 
   // Confirming happens on this page: no trip to /login.
@@ -108,16 +121,22 @@ test("create asks for a fresh sign-in, then shows the secret once", { tag: "@cro
     return route.fulfill({ status: 202, json: { status: "sent" } });
   });
   await page.route("**/auth/passkeys/login/start", (route) => route.fulfill({ status: 429, json: { error: "rate_limited" } }));
-  await reauth.getByRole("button", { name: "a passkey" }).click();
-  await expect(reauth).toContainText("Too many attempts. Wait a minute, then try again.");
-  await reauth.getByRole("button", { name: "an emailed link" }).click();
-  await expect(page.getByText("We emailed you a sign-in link")).toBeFocused();
+  await reauth.getByRole("button", { name: "Use passkey" }).click();
+  await expect(reauth.getByRole("alert")).toContainText("Too many attempts. Wait a minute, then try again.");
+  await reauth.getByRole("button", { name: "Email me a link" }).click();
+  await expect(reauth.getByRole("status")).toContainText("We emailed you a sign-in link.");
   expect(asked).toBe(1);
-  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page).toHaveURL(/\/team\/tokens$/);
+  // Not confirmed yet: it says so and stays.
+  await reauth.getByRole("button", { name: "I opened the link" }).click();
+  await expect(reauth.getByRole("alert")).toContainText("Not confirmed in this browser yet.");
 
+  // Confirmed: the token is made with what was typed, without filling the form again.
   state.reauth = false;
-  await page.getByRole("button", { name: "Create token" }).click();
-  const secret = page.getByLabel("Secret for Clients CM");
+  await reauth.getByRole("button", { name: "I opened the link" }).click();
+  await expect(reauth).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Token created" })).toBeVisible();
+  const secret = dialog.getByLabel("Secret for Clients CM");
   await expect(secret).toHaveValue(SECRET);
   await expect(secret).toHaveAttribute("readonly");
   await expect(secret).toBeFocused();
@@ -126,16 +145,16 @@ test("create asks for a fresh sign-in, then shows the secret once", { tag: "@cro
   await page.getByRole("button", { name: "Copy" }).click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
   if (browserName === "chromium") expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(SECRET);
-  await page.getByRole("button", { name: "Done, hide the secret" }).click();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(page.getByLabel(/Secret for/)).toHaveCount(0);
-  await expect(page.getByLabel("Token name")).toBeFocused();
+  await expect(open).toBeFocused();
   await expect(items(page).first()).toContainText("Clients CM");
-  await expect(items(page).first()).toContainText("Clients. Read only. sr_set_live_k2ab...");
+  await expect(items(page).first()).toContainText("sr_set_live_k2ab...");
+  await expect(items(page).first()).toContainText(/Scope: Clients\s*Read only/);
   await expect(items(page).nth(1)).not.toContainText("Read only");
-  expect(state.bodies).toEqual([
-    { name: "Clients CM", social_set_id: "s1", expires_in_days: 90, read_only: true },
-    { name: "Clients CM", social_set_id: "s1", expires_in_days: 90, read_only: true },
-  ]);
+  const sent = { name: "Clients CM", social_set_id: "s1", expires_in_days: 90, read_only: true };
+  expect(state.bodies).toEqual([sent, sent, sent]);
   // Never in the URL or storage, so a reload leaves only the hint.
   expect(page.url()).not.toContain(SECRET);
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain(SECRET);
@@ -151,16 +170,18 @@ test("explains the token limit", async ({ page }) => {
     route.request().method() === "POST" ? route.fulfill({ status: 409, json: { error: "too_many_tokens" } }) : route.fallback(),
   );
   await page.goto("/api-tokens");
-  await page.getByLabel("Token name").fill("One more");
   await page.getByRole("button", { name: "Create token" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "20 tokens" })).toBeVisible();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Token name").fill("One more");
+  await dialog.getByRole("button", { name: "Create token" }).click();
+  await expect(dialog.getByRole("alert").filter({ hasText: "20 tokens" })).toBeVisible();
 });
 
 test("revoke asks first", async ({ page }) => {
   const state = await brain(page, "owner");
   await page.goto("/api-tokens");
   await page.getByRole("button", { name: "Revoke Content Machine" }).click();
-  const yes = page.getByRole("button", { name: "Yes, revoke" });
+  const yes = page.getByRole("dialog", { name: "Revoke token" }).getByRole("button", { name: "Yes, revoke" });
   await expect(yes).toBeFocused();
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("button", { name: "Revoke Content Machine" })).toBeFocused();
@@ -181,7 +202,7 @@ test("a member sees who manages tokens", async ({ page }) => {
     return route.fallback();
   });
   await page.goto("/api-tokens");
-  await expect(page.getByText("Only team owners and admins can manage API tokens and the webhook.")).toBeVisible();
+  await expect(page.getByText("Only team owners and admins can manage API tokens.")).toBeVisible();
   await expect(page.getByLabel("Token name")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Revoke/ })).toHaveCount(0);
   expect(listed).toBe(false);

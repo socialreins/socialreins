@@ -101,7 +101,13 @@ test("checkout says to sign in again, or to use Manage billing, in plain words",
   const state = await stripeRoutes(page, { status: 403, json: { error: "reauth_required" } });
   await page.goto("/billing");
   await page.getByRole("button", { name: "Choose Scheduler", exact: true }).click();
-  await expect(page.locator("p.waitlist-error")).toContainText("needs a fresh sign-in");
+  // brain wants a fresh sign-in: the Confirm it's you dialog asks, and closing it changes nothing.
+  const confirmYou = page.getByRole("dialog", { name: "Confirm it's you" });
+  await expect(confirmYou.getByRole("button", { name: "Use passkey" })).toBeVisible();
+  await expect(confirmYou.getByRole("button", { name: "Email me a link" })).toBeVisible();
+  await confirmYou.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirmYou).toHaveCount(0);
+  await expect(page.locator("p.waitlist-error")).toContainText("You did not confirm it is you");
   state.answer = { status: 409, json: { error: "already_subscribed" } };
   await page.getByRole("button", { name: "Choose Scheduler", exact: true }).click();
   await expect(page.locator("p.waitlist-error")).toContainText("Use Manage billing");
@@ -241,7 +247,8 @@ test("a plan limit answer shows its message with an Upgrade link to /billing", a
       ? route.fulfill({ status: 402, json: { error: "plan_limit", limit: "members" } })
       : route.fulfill({ json: [] }),
   );
-  await page.goto("/team");
+  await page.goto("/team/members");
+  await page.getByRole("button", { name: "Add member" }).click();
   await page.getByLabel("Email").fill("new@example.com");
   await page.getByRole("button", { name: "Send invitation" }).click();
   const alert = page.getByRole("alert").filter({ hasText: "team member limit is reached" });

@@ -178,12 +178,12 @@ test("delete asks first, asks to sign in again when needed, then moves the set t
   await page.getByRole("button", { name: "Delete Clients" }).click();
   await expect(yes).toHaveAccessibleDescription(/Delete Clients\?/);
   await yes.click();
-  const reauth = page.getByRole("alert").filter({ hasText: "needs a fresh sign-in" });
-  await expect(reauth).toBeVisible();
-  await expect(reauth.getByRole("button", { name: "an emailed link" })).toBeVisible();
-  await expect(reauth.getByRole("link", { name: "Sign in again" })).toHaveCount(0);
-  await expect(yes).toBeFocused();
-  await yes.press("Enter");
+  // brain wants a fresh sign-in: the Confirm it's you dialog asks, and the same call goes again by itself once confirmed.
+  await page.route("**/auth/link/me", (route) => route.fulfill({ status: 202, json: { status: "sent" } }));
+  const confirmYou = page.getByRole("dialog", { name: "Confirm it's you" });
+  await confirmYou.getByRole("button", { name: "Email me a link" }).click();
+  await expect(confirmYou.getByRole("status")).toContainText("We emailed you a sign-in link.");
+  await confirmYou.getByRole("button", { name: "I opened the link" }).click();
   await expect(page.getByText("Deleted Clients. You can restore it for 30 days.")).toBeFocused();
   await expect(page.getByRole("button", { name: "Restore Clients" })).toBeVisible();
   expect(bodies).toEqual([{}, {}]);

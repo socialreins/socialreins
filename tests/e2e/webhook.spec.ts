@@ -49,30 +49,46 @@ test("create asks for a fresh sign-in, then shows the secret once", async ({ pag
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const state = await brain(page, "owner");
   state.reauth = true;
-  await page.goto("/api-tokens");
+  await page.goto("/team/webhooks");
   const s = section(page);
   await expect(s.getByText("No webhook yet.")).toBeVisible();
-  await expect(s.getByText("post.target.published")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Events" }).getByText("post.target.published")).toBeVisible();
   await expect(s.getByRole("button", { name: "Send test" })).toHaveCount(0);
-  await page.getByLabel("Webhook URL").fill("https://example.com/hook");
-  await s.getByRole("button", { name: "Save" }).click();
-  await expect(s.getByRole("alert").filter({ hasText: "needs a fresh sign-in" })).toBeVisible();
+  // The tab holds the webhook only: tokens have their own.
+  await expect(page.getByRole("heading", { name: "Tokens" })).toHaveCount(0);
+  // Add webhook is a dialog, not a form on the page.
+  await expect(page.getByLabel("Webhook URL")).toHaveCount(0);
+  await page.getByRole("button", { name: "Add webhook" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(page.getByRole("dialog", { name: "Add webhook" })).toBeVisible();
+  await dialog.getByLabel("Webhook URL").fill("https://example.com/hook");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  // brain wants a fresh sign-in: the Confirm it's you dialog asks, and the same call goes again by itself once confirmed.
+  await page.route("**/auth/link/me", (route) => route.fulfill({ status: 202, json: { status: "sent" } }));
+  const confirmYou = page.getByRole("dialog", { name: "Confirm it's you" });
+  await confirmYou.getByRole("button", { name: "Email me a link" }).click();
+  await expect(confirmYou.getByRole("status")).toContainText("We emailed you a sign-in link.");
   await expect(page.getByLabel("Signing secret")).toHaveCount(0);
+  // It takes the Add webhook dialog's place: one card, not two.
+  await expect(page.getByRole("dialog", { name: "Add webhook" })).toBeHidden();
 
   state.reauth = false;
-  await s.getByRole("button", { name: "Save" }).click();
-  const secret = page.getByLabel("Signing secret");
+  await confirmYou.getByRole("button", { name: "I opened the link" }).click();
+  await expect(page.getByRole("dialog", { name: "Webhook added" })).toBeVisible();
+  const secret = dialog.getByLabel("Signing secret");
   await expect(secret).toHaveValue(SECRET);
   await expect(secret).toHaveAttribute("readonly");
   await expect(secret).toBeFocused();
-  await expect(s.getByText("It won't be shown again.")).toBeVisible();
-  await expect(s.getByText("Sending to https://example.com/hook")).toBeVisible();
-  await s.getByRole("button", { name: "Copy" }).click();
-  await expect(s.getByRole("button", { name: "Copied" })).toBeVisible();
+  await expect(dialog.getByText("It won't be shown again.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Copy" }).click();
+  await expect(dialog.getByRole("button", { name: "Copied" })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(SECRET);
-  await s.getByRole("button", { name: "Done, hide the secret" }).click();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(page.getByLabel("Signing secret")).toHaveCount(0);
-  await expect(page.getByLabel("Webhook URL")).toBeFocused();
+  await expect(s.getByText("Sending to https://example.com/hook")).toBeVisible();
+  // A team has one webhook, so there is nothing more to add.
+  await expect(page.getByRole("button", { name: "Add webhook" })).toHaveCount(0);
   expect(state.bodies).toEqual([{ url: "https://example.com/hook" }, { url: "https://example.com/hook" }]);
   // Never in the URL or storage, so a reload shows only the URL.
   expect(page.url()).not.toContain(SECRET);
@@ -84,18 +100,21 @@ test("create asks for a fresh sign-in, then shows the secret once", async ({ pag
 
 test("update keeps the secret and explains a bad URL", async ({ page }) => {
   const state = await brain(page, "admin", "https://example.com/old");
-  await page.goto("/api-tokens");
+  await page.goto("/team/webhooks");
   const s = section(page);
-  const input = page.getByLabel("Webhook URL");
+  await s.getByRole("button", { name: "Edit" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit webhook" });
+  const input = dialog.getByLabel("Webhook URL");
   await expect(input).toHaveValue("https://example.com/old");
   // http passes the browser's url check but brain refuses it.
   await input.fill("http://example.com/new");
-  await s.getByRole("button", { name: "Save" }).click();
-  await expect(s.getByRole("alert").filter({ hasText: "public https:// URL" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert").filter({ hasText: "public https:// URL" })).toBeVisible();
   await expect(input).toHaveAttribute("aria-invalid", "true");
   await input.fill("https://example.com/new");
-  await s.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: "Save" }).click();
   await expect(s.getByText("Saved. Events now go to the new URL with the same secret.")).toBeFocused();
+  await expect(dialog).toHaveCount(0);
   await expect(s.getByText("Sending to https://example.com/new")).toBeVisible();
   await expect(page.getByLabel("Signing secret")).toHaveCount(0);
   expect(state.hook?.url).toBe("https://example.com/new");
@@ -103,7 +122,7 @@ test("update keeps the secret and explains a bad URL", async ({ page }) => {
 
 test("send test shows what the receiver said", async ({ page }) => {
   const state = await brain(page, "owner", "https://example.com/hook");
-  await page.goto("/api-tokens");
+  await page.goto("/team/webhooks");
   const s = section(page);
   await s.getByRole("button", { name: "Send test" }).click();
   await expect(s.getByText("The receiver answered 200. Test delivered.")).toBeFocused();
@@ -114,12 +133,12 @@ test("send test shows what the receiver said", async ({ page }) => {
 
 test("remove asks first", async ({ page }) => {
   const state = await brain(page, "owner", "https://example.com/hook");
-  await page.goto("/api-tokens");
+  await page.goto("/team/webhooks");
   const s = section(page);
   await s.getByRole("button", { name: "Remove" }).click();
-  const yes = s.getByRole("button", { name: "Yes, remove" });
+  const yes = page.getByRole("dialog", { name: "Remove webhook" }).getByRole("button", { name: "Yes, remove" });
   await expect(yes).toBeFocused();
-  await s.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   await expect(s.getByRole("button", { name: "Remove" })).toBeFocused();
   expect(state.hook).not.toBeNull();
   await s.getByRole("button", { name: "Remove" }).click();
@@ -127,7 +146,7 @@ test("remove asks first", async ({ page }) => {
   await yes.click();
   await expect(s.getByText("Removed the webhook. No more events will be sent.")).toBeFocused();
   await expect(s.getByText("No webhook yet.")).toBeVisible();
-  await expect(page.getByLabel("Webhook URL")).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Add webhook" })).toBeVisible();
   expect(state.hook).toBeNull();
 });
 
@@ -138,8 +157,8 @@ test("a member sees no webhook form", async ({ page }) => {
     read = true;
     return route.fallback();
   });
-  await page.goto("/api-tokens");
-  await expect(page.getByText("Only team owners and admins can manage API tokens and the webhook.")).toBeVisible();
+  await page.goto("/team/webhooks");
+  await expect(page.getByText("Only team owners and admins can manage webhooks.")).toBeVisible();
   await expect(page.getByLabel("Webhook URL")).toHaveCount(0);
   expect(read).toBe(false);
 });

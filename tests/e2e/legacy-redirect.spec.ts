@@ -43,10 +43,12 @@ test("a page that folded into another redirects to its new place, keeping the re
   for (const [from, to] of [
     ["/queue?set=s1", "/t/_/calendar/slots?set=s1"],
     ["/feeds", "/t/_/library/feeds"],
-    ["/api-tokens?from=mail", "/t/_/settings?from=mail"],
+    ["/api-tokens?from=mail", "/t/_/team/tokens?from=mail"],
+    ["/settings", "/t/_/team/tokens"],
     ["/t/acme22/queue?x=1", "/t/acme22/calendar/slots?x=1"],
     ["/t/acme22/feeds", "/t/acme22/library/feeds"],
-    ["/t/acme22/api-tokens", "/t/acme22/settings"],
+    ["/t/acme22/api-tokens", "/t/acme22/team/tokens"],
+    ["/t/acme22/settings?x=1", "/t/acme22/team/tokens?x=1"],
   ]) {
     const res = await request.get(from, { maxRedirects: 0 });
     expect(res.status(), from).toBe(307);

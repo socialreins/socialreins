@@ -86,7 +86,7 @@ async function brain(page: Page, session: unknown, posts: Post[] = fixture()) {
   return calls;
 }
 
-test("an owner switches approvals on from the Team page, and a member has no switch", async ({ page }) => {
+test("an owner switches approvals on from Team, Approvals, and a member has no switch", async ({ page }) => {
   await brain(page, me("owner", { require_approval: false }));
   await page.route("**/v1/team/members", (r) => r.fulfill({ json: [] }));
   await page.route("**/v1/team/invitations", (r) => r.fulfill({ json: [] }));
@@ -95,7 +95,7 @@ test("an owner switches approvals on from the Team page, and a member has no swi
     sent = r.request().postDataJSON();
     return r.fulfill({ json: { ...team, role: "owner", require_approval: true } });
   });
-  await page.goto("/t/acme22/team");
+  await page.goto("/t/acme22/team/approvals");
   const box = page.getByRole("checkbox", { name: "Members' posts need an owner or admin to approve them before they go out" });
   await expect(box).not.toBeChecked();
   await box.click();
@@ -105,8 +105,9 @@ test("an owner switches approvals on from the Team page, and a member has no swi
 
   await page.route("**/auth/me", (r) => r.fulfill({ json: me("member") }));
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Members" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Approvals" })).toHaveCount(0);
+  await expect(page.getByText("Only team owners and admins can change this.")).toBeVisible();
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Team" }).getByRole("link", { name: "Approvals" })).toHaveCount(0);
 });
 
 test("a member sees what waits and what was sent back, and can't publish before approval", async ({ page }) => {
@@ -259,6 +260,6 @@ test("home has one row for the posts waiting for approval for an owner, none for
 
   await page.route("**/auth/me", (r) => r.fulfill({ json: me("member") }));
   await page.reload();
-  await expect(page.getByRole("region", { name: "Today and next" }).getByRole("link", { name: /Launch day/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Going out next" }).getByRole("link", { name: /Launch day/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "Needs attention" })).toHaveCount(0);
 });

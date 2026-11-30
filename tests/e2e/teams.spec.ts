@@ -58,12 +58,11 @@ test("app shows the team switcher, switches and creates a team", async ({ page }
     return route.fulfill({ json: { id: "t2", name: "Beta", code: "beta33", role: "member" } });
   });
   await page.goto("/home");
-  // The team switcher is at the top of the sidebar, under the logo, with the plan under the team's name; the top bar has neither.
-  const side = page.locator("aside button[popovertarget=team-menu]");
-  await expect(page.getByRole("banner").getByText("Acme")).toHaveCount(0);
+  // The team switcher is in the top bar; the sidebar has none. The plan is in its menu.
+  const side = page.locator("header button[popovertarget=team-menu]");
+  await expect(page.locator("aside button[popovertarget=team-menu]")).toHaveCount(0);
   await expect(page.locator("aside").getByRole("link", { name: "SocialReins" })).toHaveAttribute("href", "/t/acme22/home");
   await expect(side).toContainText("Acme");
-  await expect(side).toContainText("Free plan");
   await side.click();
   const team = page.locator("#team-menu");
   await expect(team.getByText("Free plan")).toBeVisible();
@@ -84,7 +83,7 @@ test("app shows the team switcher, switches and creates a team", async ({ page }
   await expect(team).toBeHidden();
 });
 
-test("long team names and long emails stay inside the sidebar", async ({ page }) => {
+test("a long team name is cut short in the top bar, a long email stays inside the sidebar", async ({ page }) => {
   const long = "Bytech Social Media Marketing Agency International";
   await page.route("**/auth/me", (route) =>
     route.fulfill({ json: me("owner", { email: "someone.with.a.really.long.address@example-company.com", current_team: { id: "t1", name: long, code: "acme22", role: "owner" } }) }),
@@ -93,14 +92,15 @@ test("long team names and long emails stay inside the sidebar", async ({ page })
     route.fulfill({ json: [{ id: "t1", name: long, code: "acme22", role: "owner" }, { id: "t2", name: `${long} Second Office`, code: "beta33", role: "member" }] }),
   );
   await page.goto("/home");
-  const button = page.locator("aside button[popovertarget=team-menu]");
+  const button = page.locator("header button[popovertarget=team-menu]");
   await expect(button).toContainText(long);
   await button.click();
   const panel = await page.locator("#team-menu").boundingBox();
   expect(panel!.x + panel!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
-  // Both names are cut short, so neither block is wider than the sidebar.
+  // Both names are cut short: the team's fits the page, the account's fits the sidebar.
   const [team, account, aside] = await Promise.all([button.boundingBox(), page.locator("aside button[data-account]:visible").boundingBox(), page.locator("aside").boundingBox()]);
-  expect(team!.x + team!.width).toBeLessThanOrEqual(aside!.x + aside!.width);
+  expect(team!.x + team!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(account!.x + account!.width).toBeLessThanOrEqual(aside!.x + aside!.width);
 });
 
@@ -139,7 +139,10 @@ test("an admin manages members and invitations but can't touch owners or delete 
   await expect(page.getByText("You are an admin of Acme.")).toBeVisible();
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Acme");
   await expect(page.getByRole("heading", { name: "Delete team" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Danger zone" })).toHaveCount(0);
+  const tabs = page.getByRole("navigation", { name: "Team" });
+  await expect(tabs.getByRole("link", { name: "Danger zone" })).toHaveCount(0);
+  await tabs.getByRole("link", { name: "Members" }).click();
+  await expect(page).toHaveURL("/t/acme22/team/members");
   await expect(page.getByRole("button", { name: "Remove Olive" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Leave team" })).toBeVisible();
   const role = page.getByLabel("Role for Max");
@@ -149,9 +152,12 @@ test("an admin manages members and invitations but can't touch owners or delete 
   await expect(page.getByText("Max is now admin.")).toBeFocused();
   await expect.poll(() => loads.invitations).toBe(2);
 
+  // Removing asks in a dialog; Cancel gives the focus back.
   await page.getByRole("button", { name: "Remove Max" }).click();
-  await expect(page.getByRole("button", { name: "Yes, remove" })).toBeFocused();
-  await page.getByRole("button", { name: "Cancel" }).click();
+  const ask = page.getByRole("dialog", { name: "Remove member" });
+  await expect(ask.getByRole("button", { name: "Yes, remove" })).toBeFocused();
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(ask).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Remove Max" })).toBeFocused();
   await page.getByRole("button", { name: "Remove Max" }).click();
   await expect(page.getByRole("button", { name: "Yes, remove" })).toHaveAccessibleDescription("Remove Max from the team?");
@@ -160,14 +166,21 @@ test("an admin manages members and invitations but can't touch owners or delete 
   await expect.poll(() => loads.invitations).toBe(3);
   expect(calls).toEqual(['PATCH /v1/team/members/u-max {"role":"admin"}', "DELETE /v1/team/members/u-max "]);
 
-  await page.getByLabel("Email").fill("dup@example.com");
-  await page.getByRole("button", { name: "Send invitation" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "already in this team" })).toBeVisible();
-  await page.getByLabel("Email").fill("pal@example.com");
-  await page.getByLabel("Role", { exact: true }).last().selectOption("admin");
-  await page.getByRole("button", { name: "Send invitation" }).click();
+  // Add member is a dialog, not a form on the page.
+  await expect(page.getByLabel("Email")).toHaveCount(0);
+  await page.getByRole("button", { name: "Add member" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add member" });
+  await expect(dialog.getByLabel("Email")).toBeFocused();
+  await dialog.getByLabel("Email").fill("dup@example.com");
+  await dialog.getByRole("button", { name: "Send invitation" }).click();
+  await expect(dialog.getByRole("alert").filter({ hasText: "already in this team" })).toBeVisible();
+  await dialog.getByLabel("Email").fill("pal@example.com");
+  await dialog.getByLabel("Role", { exact: true }).selectOption("admin");
+  await dialog.getByRole("button", { name: "Send invitation" }).click();
   await expect(page.getByText("Invitation sent to pal@example.com.")).toBeFocused();
+  await expect(dialog).toHaveCount(0);
   await page.getByRole("button", { name: "Revoke the invitation for new@example.com" }).click();
+  await page.getByRole("dialog", { name: "Revoke invitation" }).getByRole("button", { name: "Yes, revoke" }).click();
   await expect(page.getByText("The invitation for new@example.com was revoked.")).toBeFocused();
   await expect(page.getByText("pal@example.com", { exact: true })).toBeVisible();
 });
@@ -183,9 +196,13 @@ test("a member sees no management controls and can leave", async ({ page }) => {
   await page.goto("/team");
   await expect(page.getByText("You are a member of Acme.")).toBeVisible();
   // General shows a member the team's address, with nothing to change.
-  await expect(page.getByRole("region", { name: "General" })).toContainText("/t/acme22");
-  await expect(page.getByRole("region", { name: "General" }).getByRole("textbox")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Invitations" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Name and address" })).toContainText("/t/acme22");
+  await expect(page.getByRole("region", { name: "Name and address" }).getByRole("textbox")).toHaveCount(0);
+  // A member's tabs hold only what a member can open.
+  await expect(page.getByRole("navigation", { name: "Team" }).getByRole("link")).toHaveText(["General", "Members", "Accounts", "Plans", "AI"]);
+  await page.goto("/team/members");
+  await expect(page.getByRole("heading", { name: "Pending invitations" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add member" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Remove/ })).toHaveCount(0);
   await expect(page.getByRole("combobox")).toHaveCount(0);
   await page.getByRole("button", { name: "Leave team" }).click();
@@ -197,10 +214,13 @@ test("a member sees no management controls and can leave", async ({ page }) => {
 test("the last owner leaving is explained", async ({ page }) => {
   await signedIn(page, "owner");
   await page.route("**/v1/team/members/*", (route) => route.fulfill({ status: 409, json: { error: "last_owner" } }));
-  await page.goto("/team");
+  await page.goto("/team/members");
   await page.getByRole("button", { name: "Leave team" }).click();
   await page.getByRole("button", { name: "Yes, leave" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "at least one owner" })).toBeVisible();
+  // Said in the dialog, which stays open.
+  const ask = page.getByRole("dialog", { name: "Leave team" });
+  await expect(ask.getByRole("alert").filter({ hasText: "at least one owner" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Leave team" })).toBeFocused();
 });
 
@@ -224,7 +244,12 @@ test("an owner deletes the team after typing its name, signing in again when nee
   await expect(save).toHaveClass(/btn-secondary/);
   await page.getByLabel("Name", { exact: true }).fill("Acme Two");
   await expect(save).toHaveClass(/btn-primary/);
-  const danger = page.getByRole("region", { name: "Danger zone" });
+  await page.getByRole("navigation", { name: "Team" }).getByRole("link", { name: "Danger zone" }).click();
+  await expect(page).toHaveURL("/t/acme22/team/danger");
+  // Deleting is a dialog that asks for the team's name.
+  await expect(page.getByLabel("Type Acme to confirm")).toHaveCount(0);
+  await page.getByRole("region", { name: "Delete team" }).getByRole("button", { name: "Delete team" }).click();
+  const danger = page.getByRole("dialog", { name: "Delete Acme" });
   const del = danger.getByRole("button", { name: "Delete team" });
   await expect(del).toHaveClass(/btn-danger-outline/);
   await expect(del).toBeDisabled();
@@ -233,13 +258,16 @@ test("an owner deletes the team after typing its name, signing in again when nee
   await page.getByLabel("Type Acme to confirm").fill("Acme");
   await expect(del).toHaveClass(/btn-danger-solid/);
   await del.click();
-  const reauth = page.getByRole("alert").filter({ hasText: "needs a fresh sign-in" });
-  await expect(reauth).toBeVisible();
-  await expect(reauth.getByRole("button", { name: "an emailed link" })).toBeVisible();
-  await expect(reauth.getByRole("link", { name: "Sign in again" })).toHaveCount(0);
+  // brain wants a fresh sign-in: Confirm it's you takes the dialog's place, and the delete goes again by itself.
+  await page.route("**/auth/link/me", (route) => route.fulfill({ status: 202, json: { status: "sent" } }));
+  const reauth = page.getByRole("dialog", { name: "Confirm it's you" });
+  await expect(reauth).toContainText("Confirm it's you to delete the team.");
+  await expect(danger).toBeHidden();
   await expect(page.locator('input[type="password"]')).toHaveCount(0);
-  await del.click();
-  await expect(page.getByRole("alert").filter({ hasText: "your only team" })).toBeVisible();
+  await reauth.getByRole("button", { name: "Email me a link" }).click();
+  await reauth.getByRole("button", { name: "I opened the link" }).click();
+  await expect(reauth).toHaveCount(0);
+  await expect(danger.getByRole("alert").filter({ hasText: "your only team" })).toBeVisible();
   await del.click();
   await expect(page).toHaveURL("/t/acme22/home");
   expect(bodies).toEqual([{}, {}, {}]);
@@ -315,23 +343,108 @@ test("role change, removal and an admin invite ask to sign in again when brain n
   await page.route("**/v1/team/invitations", (route) =>
     route.request().method() === "POST" ? route.fulfill({ status: 403, json: { error: "reauth_required" } }) : route.fallback(),
   );
-  await page.goto("/team");
-  const again = (region: string) =>
-    page.getByRole("region", { name: region }).getByRole("alert").filter({ hasText: "needs a fresh sign-in" });
+  await page.goto("/team/members");
+  const reauth = page.getByRole("dialog", { name: "Confirm it's you" });
+  const unconfirmed = "You did not confirm it is you, so nothing changed.";
+  const cancel = async (why: string) => {
+    await expect(reauth).toContainText(`Confirm it's you to ${why}.`);
+    await reauth.getByRole("button", { name: "Cancel" }).click();
+    await expect(reauth).toHaveCount(0);
+  };
 
   await page.getByLabel("Role for Max").selectOption("admin");
   await page.getByRole("button", { name: "Change Max's role" }).click();
-  await expect(again("Members")).toBeVisible();
-  await expect(again("Members").getByRole("button", { name: "an emailed link" })).toBeVisible();
-  await expect(again("Members").getByRole("link", { name: "Sign in again" })).toHaveCount(0);
+  await cancel("change this person's role");
+  await expect(page.getByRole("region", { name: "Members" }).getByRole("alert")).toContainText(unconfirmed);
 
   await page.getByRole("button", { name: "Remove Max" }).click();
   await page.getByRole("button", { name: "Yes, remove" }).click();
-  await expect(again("Members")).toBeVisible();
+  await cancel("remove this person");
+  const ask = page.getByRole("dialog", { name: "Remove member" });
+  await expect(ask.getByRole("alert")).toContainText(unconfirmed);
+  await ask.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("button", { name: "Remove Max" })).toBeVisible();
 
-  await page.getByLabel("Email").fill("boss@example.com");
-  await page.getByLabel("Role", { exact: true }).last().selectOption("admin");
-  await page.getByRole("button", { name: "Send invitation" }).click();
-  await expect(again("Invitations")).toBeVisible();
+  await page.getByRole("button", { name: "Add member" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add member" });
+  await dialog.getByLabel("Email").fill("boss@example.com");
+  await dialog.getByLabel("Role", { exact: true }).selectOption("admin");
+  await dialog.getByRole("button", { name: "Send invitation" }).click();
+  await cancel("invite an admin");
+  await expect(dialog.getByRole("alert")).toContainText(unconfirmed);
+});
+
+test("Team is tabbed: each tab has its own address, and Back goes to the tab before", { tag: "@cross-browser" }, async ({ page }) => {
+  await signedIn(page, "owner");
+  await page.goto("/team");
+  const tabs = page.getByRole("navigation", { name: "Team" });
+  await expect(tabs.getByRole("link")).toHaveText([
+    "General", "Members", "Accounts", "Plans", "Approvals", "Public pages", "Pause automations", "AI", "API tokens", "Webhooks", "Danger zone",
+  ]);
+  await expect(tabs.getByRole("link", { name: "General" })).toHaveAttribute("aria-current", "page");
+  for (const [name, url] of [
+    ["Members", "/t/acme22/team/members"],
+    ["Approvals", "/t/acme22/team/approvals"],
+    ["Public pages", "/t/acme22/team/public-pages"],
+    ["Pause automations", "/t/acme22/team/automations"],
+    ["API tokens", "/t/acme22/team/tokens"],
+    ["Webhooks", "/t/acme22/team/webhooks"],
+    ["Accounts", "/t/acme22/connections"],
+  ]) {
+    await tabs.getByRole("link", { name, exact: true }).click();
+    await expect(page, name).toHaveURL(url);
+    await expect(tabs.getByRole("link", { name, exact: true }), name).toHaveAttribute("aria-current", "page");
+    await expect(tabs.locator("[aria-current]"), name).toHaveCount(1);
+  }
+  await page.goBack();
+  await expect(page).toHaveURL("/t/acme22/team/webhooks");
+  // One topic per tab: Members holds no team name, approvals or delete.
+  await page.goto("/team/members");
+  await expect(page.getByRole("region", { name: "Members" })).toBeVisible();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Approvals" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Delete team" })).toHaveCount(0);
+});
+
+test("the Add member dialog closes on Escape and Cancel, and gives the focus back", async ({ page }) => {
+  await signedIn(page, "owner");
+  await page.goto("/team/members");
+  const add = page.getByRole("button", { name: "Add member" });
+  const dialog = page.getByRole("dialog", { name: "Add member" });
+  await add.click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(add).toBeFocused();
+  await add.click();
+  await dialog.getByLabel("Email").fill("half@example.com");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(add).toBeFocused();
+  // Nothing typed before is kept for the next time.
+  await add.click();
+  await expect(dialog.getByLabel("Email")).toHaveValue("");
+});
+
+test("a member who opens a managers' tab by its address is told who can change it", async ({ page }) => {
+  await signedIn(page, "member");
+  for (const path of ["/team/approvals", "/team/public-pages", "/team/automations"]) {
+    await page.goto(path);
+    await expect(page.getByText("Only team owners and admins can change this."), path).toBeVisible();
+    await expect(page.getByRole("checkbox"), path).toHaveCount(0);
+  }
+  await page.goto("/team/danger");
+  await expect(page.getByText("Only a team owner can delete the team.")).toBeVisible();
+});
+
+test("the Team tabs scroll in a row on a 360 wide phone, without widening the page", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await signedIn(page, "owner");
+  await page.goto("/team/webhooks");
+  const tabs = page.getByRole("navigation", { name: "Team" });
+  // The current tab is brought into view, though it is the tenth.
+  await expect(tabs.getByRole("link", { name: "Webhooks" })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await page.goto("/team/members");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
