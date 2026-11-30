@@ -198,7 +198,7 @@ describe("opening a comments inbox", () => {
     ...extra,
   });
   it("takes a comments-only inbox to Comments with its own filter and keeps its number in the address", () => {
-    expect(inboxCommentsHref(box({ kinds: ["comment", "mention"], keywords: ["refund"], unanswered: true }))).toBe("/comments?account=b1%2Cf1&answer=unanswered&q=refund&inbox=22");
+    expect(inboxCommentsHref(box({ kinds: ["comment", "mention"], keywords: ["refund"], unanswered: true }))).toBe("/comments?inbox=22");
   });
   it("keeps a DM, a mixed or an every-kind inbox in the Inbox", () => {
     expect(inboxCommentsHref(box({ kinds: ["dm"], keywords: [], unanswered: false }))).toBeNull();

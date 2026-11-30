@@ -66,11 +66,13 @@ const items = (): Row[] => [
 ];
 
 // A small in-memory brain: the inbox list and count with the filters Comments sends, and saved views.
-async function brain(page: Page, opts: { views?: View[]; accounts?: typeof accounts; role?: string; automations?: Record<string, unknown>[] } = {}) {
+async function brain(page: Page, opts: { views?: View[]; accounts?: typeof accounts; role?: string; automations?: Record<string, unknown>[]; inboxes?: Record<string, unknown>[] } = {}) {
   const state = {
     rows: items(),
     views: opts.views ?? ([] as View[]),
     asked: [] as URLSearchParams[],
+    // The inbox each list call went through.
+    through: [] as string[],
     countsAsked: [] as URLSearchParams[],
     inboxBodies: [] as unknown[],
     viewCalls: [] as { method: string; body: unknown }[],
@@ -107,12 +109,13 @@ async function brain(page: Page, opts: { views?: View[]; accounts?: typeof accou
     }
     const open = (f: (i: Row) => boolean) => state.rows.filter((i) => i.state === "open" && !quiet(i) && f(i)).length;
     return route.fulfill({
-      json: [{ id: "all", number: 1, name: "All", is_all: true, account_ids: [], filters: { kinds: [], keywords: [], unanswered: false }, created_at: "", updated_at: "", open_count: open(() => true), open_dm_count: open((i) => i.kind === "dm"), open_comment_count: open((i) => i.kind !== "dm") }],
+      json: [{ id: "all", number: 1, name: "All", is_all: true, account_ids: [], filters: { kinds: [], keywords: [], unanswered: false }, created_at: "", updated_at: "", open_count: open(() => true), open_dm_count: open((i) => i.kind === "dm"), open_comment_count: open((i) => i.kind !== "dm") }, ...(opts.inboxes ?? [])],
     });
   });
   await page.route(/\/v1\/inboxes\/[^/]+\/items/, (route) => {
     const q = new URL(route.request().url()).searchParams;
     state.asked.push(q);
+    state.through.push(new URL(route.request().url()).pathname.split("/")[3]!);
     const match = matching(q);
     const rows = state.rows.filter((i) => match(i) && (q.get("kind") === "activity" || i.state === q.get("state")));
     return route.fulfill({ json: { items: rows.sort((a, b) => b.received_at.localeCompare(a.received_at)).map((i) => ({ ...i, conversation: null })), next_cursor: null } });
@@ -201,6 +204,11 @@ async function brain(page: Page, opts: { views?: View[]; accounts?: typeof accou
 
 const list = (page: Page) => page.locator('ul[aria-label="Items"] > li:visible, ul[aria-label="Comments"] > li:visible');
 const panel = (page: Page) => page.getByRole("complementary", { name: "Views and filters" });
+// Opens one pill of the filter bar (a <details>), leaving it open when it already is.
+const open = async (page: Page, title: string) => {
+  const pill = panel(page).locator("details > summary").filter({ hasText: title }).first();
+  if (!(await pill.locator("xpath=..").evaluate((e) => (e as HTMLDetailsElement).open))) await pill.click();
+};
 const texts = async (page: Page) => (await list(page).allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
 
 test("the sidebar has Comments after Inbox", { tag: "@cross-browser" }, async ({ page }) => {
@@ -238,19 +246,19 @@ test("the filters carry the list's numbers, from one call, and marking one done 
   await page.goto("/comments");
   await expect(list(page)).toHaveCount(5);
   // Each number is the length of the list its chip opens; Answered is the rest of Any.
-  await panel(page).getByText("Replies", { exact: true }).click();
+  await open(page, "Replies");
   const radio = (name: RegExp) => page.getByRole("radio", { name });
   await expect(radio(/^Any/)).toHaveAccessibleName(/^Any\s+5$/);
   await expect(radio(/^Unanswered/)).toHaveAccessibleName(/^Unanswered\s+4$/);
   await expect(radio(/^Answered/)).toHaveAccessibleName(/^Answered\s+1$/);
   // The networks, the assignee and the hidden ones, each from the same answer.
-  await panel(page).getByText("Networks", { exact: true }).click();
+  await open(page, "Networks");
   await expect(page.getByRole("checkbox", { name: /^Bluesky\s+3/ })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: /^Facebook\s+1/ })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: /^YouTube\s+1/ })).toBeVisible();
-  await panel(page).getByText("Assigned", { exact: true }).click();
+  await open(page, "Assigned");
   await expect(page.getByRole("option", { name: "Me (0)" })).toBeAttached();
-  await panel(page).getByText("Moderation", { exact: true }).click();
+  await open(page, "Moderation");
   await expect(page.getByRole("checkbox", { name: /^Hidden or held for review\s+0/ })).toBeVisible();
   // One call for every chip, and every number came from that one answer.
   expect(new Set(b.countsAsked.map((q) => q.toString())).size).toBe(1);
@@ -262,9 +270,10 @@ test("the filters carry the list's numbers, from one call, and marking one done 
   // One marked done leaves the open list and moves the numbers without another visit.
   await page.goto("/comments?item=c1");
   const before = b.countsAsked.length;
-  await panel(page).getByText("Replies", { exact: true }).click();
+  await open(page, "Replies");
   await page.getByRole("region", { name: "Item" }).getByRole("button", { name: "Mark done" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Marked done." })).toBeVisible();
+  await open(page, "Replies");
   await expect(radio(/^Any/)).toHaveAccessibleName(/^Any\s+4$/);
   await expect(radio(/^Unanswered/)).toHaveAccessibleName(/^Unanswered\s+3$/);
   await expect(radio(/^Answered/)).toHaveAccessibleName(/^Answered\s+1$/);
@@ -277,6 +286,7 @@ test("follows the set picked in the header: the list, the counts and the address
   await page.goto("/comments");
   await expect(list(page)).toHaveCount(5);
   // Nothing to clear yet, so Clear filters says so instead of doing nothing.
+  await open(page, "Saved filters");
   await expect(panel(page).getByRole("button", { name: /Clear filters/ })).toBeDisabled();
   // The page's own Sets filter is gone: the header's set is the one set.
   await expect(panel(page).getByText("Sets", { exact: true })).toHaveCount(0);
@@ -290,7 +300,7 @@ test("follows the set picked in the header: the list, the counts and the address
   expect(b.asked.filter((q) => q.get("kind") === "comments").at(-1)!.get("account_ids")).toBe("bsky1,fb1");
   await expect.poll(() => b.countsAsked.at(-1)?.get("account_ids")).toBe("bsky1,fb1");
   // Only the set's networks and accounts are offered as filters.
-  await panel(page).getByText("Accounts", { exact: true }).click();
+  await open(page, "Accounts");
   await expect(panel(page).getByRole("checkbox", { name: /Bob Brand/ })).toHaveCount(0);
   // Another set refreshes the list, and a reload keeps it.
   await page.getByRole("button", { name: "Set: Acme" }).click();
@@ -318,17 +328,17 @@ test("filters by network, account and replies inside the header's set, all in th
   await page.goto("/comments");
   await expect(list(page)).toHaveCount(5);
   // Bluesky has two accounts.
-  await panel(page).getByText("Networks", { exact: true }).click();
+  await open(page, "Networks");
   await page.getByRole("checkbox", { name: "Bluesky" }).click();
   await expect(list(page)).toHaveCount(3);
-  await panel(page).getByText("Accounts", { exact: true }).click();
+  await open(page, "Accounts");
   await page.getByRole("checkbox", { name: /Bob Brand/ }).click();
   await expect(list(page)).toHaveCount(1);
   expect((await texts(page))[0]).toContain("Where is my refund?");
   const last = b.asked.filter((q) => q.get("kind") === "comments").at(-1)!;
   expect(last.get("account_ids")).toBe("bsky2");
   // Unanswered only.
-  await panel(page).getByText("Replies", { exact: true }).click();
+  await open(page, "Replies");
   await page.getByRole("radio", { name: /^Answered/ }).click();
   await expect(page).toHaveURL(/answer=answered/);
   await expect(list(page)).toHaveCount(0);
@@ -338,17 +348,22 @@ test("filters by network, account and replies inside the header's set, all in th
 test("a view applies by click and by the number keys, Clear and 0 and Esc clear it, and none is deleted", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, { views: [view("v1", "Bluesky", { network: "bluesky" }), view("v2", "Unanswered", { answer: "unanswered" })] });
   await page.goto("/comments?q=%20");
-  const views = page.getByRole("list", { name: "Saved views" });
+  await open(page, "Saved filters");
+  const views = page.getByRole("list", { name: "Saved filters" });
   await expect(views.getByRole("button")).toHaveCount(2);
+  // Choosing one applies it at once, and the bar names it.
   await views.getByRole("button", { name: /Bluesky/ }).click();
   await expect(page).toHaveURL(/network=bluesky/);
   await expect(views.getByRole("button", { name: /Bluesky/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel(page).locator("summary").first()).toContainText("Saved filters: Bluesky");
   await expect(list(page)).toHaveCount(3);
-  // Key 2 swaps to the second view, 0 clears, Esc clears too.
+  // Key 2 swaps to the second view, 0 clears, Esc clears too (the first Esc shuts the dropdown).
+  await page.keyboard.press("Escape");
+  await expect(views).toBeHidden();
   await page.keyboard.press("2");
   await expect(page).toHaveURL(/answer=unanswered/);
   await expect(page).not.toHaveURL(/network=/);
-  await expect(views.getByRole("button", { name: /Unanswered/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel(page).locator("summary").first()).toContainText("Saved filters: Unanswered");
   await page.keyboard.press("0");
   await expect(page).toHaveURL(/view=none/);
   await expect(list(page)).toHaveCount(5);
@@ -358,6 +373,7 @@ test("a view applies by click and by the number keys, Clear and 0 and Esc clear 
   await expect(page).toHaveURL(/view=none/);
   await expect(list(page)).toHaveCount(5);
   // Clear is a button too, and the views are all still there.
+  await open(page, "Saved filters");
   await views.getByRole("button", { name: /Bluesky/ }).click();
   await page.getByRole("button", { name: /Clear filters/ }).click();
   await expect(list(page)).toHaveCount(5);
@@ -373,6 +389,7 @@ test("the default view applies when Comments opens with no filters, shows, and C
   await expect(page).toHaveURL(/network=bluesky/);
   await expect(list(page)).toHaveCount(3);
   await expect(page.getByTestId("default-view")).toContainText("Default: Bluesky");
+  await open(page, "Saved filters");
   await page.getByRole("button", { name: /Clear filters/ }).click();
   await expect(page).toHaveURL(/view=none/);
   await expect(list(page)).toHaveCount(5);
@@ -390,27 +407,28 @@ test("saves the filters as a view, as the default, renames it and deletes it", {
   const b = await brain(page);
   await page.goto("/comments?network=facebook&answer=answered");
   await expect(list(page)).toHaveCount(1);
-  await page.getByLabel("Save these filters as a view").fill("Answered on Facebook");
-  await page.getByLabel("Open Comments with this view").click();
-  await page.getByRole("button", { name: "Save view" }).click();
-  await expect(page.getByRole("status").filter({ hasText: 'Saved the view "Answered on Facebook", now your default' })).toBeVisible();
+  await open(page, "Saved filters");
+  await page.getByLabel("Name these filters").fill("Answered on Facebook");
+  await page.getByLabel("Open Comments with this filter").click();
+  await page.getByRole("button", { name: "Save filter" }).click();
+  await expect(page.getByRole("status").filter({ hasText: 'Saved the filter "Answered on Facebook", now your default' })).toBeVisible();
   expect(b.views[0]).toMatchObject({ name: "Answered on Facebook", is_default: true, filters: { network: "facebook", answer: "answered" } });
-  const views = page.getByRole("list", { name: "Saved views" });
+  const views = page.getByRole("list", { name: "Saved filters" });
   await expect(views.getByRole("button", { name: /Answered on Facebook/ })).toHaveAttribute("aria-pressed", "true");
   // The same name again is refused with words.
-  await page.getByLabel("Save these filters as a view").fill("answered on facebook");
-  await page.getByRole("button", { name: "Save view" }).click();
+  await page.getByLabel("Name these filters").fill("answered on facebook");
+  await page.getByRole("button", { name: "Save filter" }).click();
   await expect(page.getByText("You already have a view with that name")).toBeVisible();
   // Rename, stop using it by default, delete.
-  await page.getByLabel("Manage the view Answered on Facebook").click();
+  await page.getByLabel("Manage the filter Answered on Facebook").click();
   await page.getByRole("button", { name: "Stop using by default" }).click();
-  await expect(page.getByTestId("default-view")).toContainText("No default view");
-  await page.getByLabel("Manage the view Answered on Facebook").click();
+  await expect(page.getByTestId("default-view")).toContainText("No default filter");
+  await page.getByLabel("Manage the filter Answered on Facebook").click();
   await page.getByRole("button", { name: "Rename" }).click();
-  await page.getByLabel("New name of the view Answered on Facebook").fill("FB answered");
+  await page.getByLabel("New name of the filter Answered on Facebook").fill("FB answered");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(views.getByRole("button", { name: /FB answered/ })).toBeVisible();
-  await page.getByLabel("Manage the view FB answered").click();
+  await page.getByLabel("Manage the filter FB answered").click();
   await page.getByRole("button", { name: "Delete" }).click();
   await expect(views).toHaveCount(0);
   expect(b.views).toHaveLength(0);
@@ -465,7 +483,7 @@ test("a long caption shows two lines and the rest behind Show more", async ({ pa
 test("Activity shows follows, likes and reposts", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page);
   await page.goto("/comments");
-  await panel(page).getByText("Moderation", { exact: true }).click();
+  await open(page, "Moderation");
   await page.getByRole("checkbox", { name: /Activity instead of comments/ }).click();
   await expect(page).toHaveURL(/show=activity/);
   await expect(list(page)).toHaveCount(1);
@@ -475,6 +493,7 @@ test("Activity shows follows, likes and reposts", { tag: "@cross-browser" }, asy
 test("Save as inbox makes a comments-only inbox in one click", { tag: "@cross-browser" }, async ({ page }) => {
   const b = await brain(page);
   await page.goto("/comments?network=bluesky&q=refund&answer=unanswered&post=post-1");
+  await open(page, "Use these comments");
   await page.getByRole("button", { name: "Save as inbox" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Made the inbox" })).toContainText('"Comments: Bluesky, "refund""');
   await expect(page.getByRole("status").filter({ hasText: "An inbox does not hold one post" })).toBeVisible();
@@ -489,6 +508,8 @@ test("Save as inbox makes a comments-only inbox in one click", { tag: "@cross-br
 test("Automate comments like this opens the rule builder with the set and the keyword, on the AI draft rule", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page);
   await page.goto("/comments?set=sA&q=price");
+  await expect(page).not.toHaveURL(/set=/);
+  await open(page, "Use these comments");
   await page.getByRole("link", { name: "Automate comments like this" }).click();
   await expect(page).toHaveURL(/\/automations\/new\?template=comment-ai-draft&set=sA&keywords=price/);
 });
@@ -496,6 +517,7 @@ test("Automate comments like this opens the rule builder with the set and the ke
 test("a member cannot make inboxes or automations from comments, and the page says why", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, { role: "member" });
   await page.goto("/comments");
+  await open(page, "Use these comments");
   await expect(page.getByRole("button", { name: "Save as inbox" })).toHaveCount(0);
   await expect(page.getByText("Team owners and admins can make an inbox or an automation")).toBeVisible();
 });
@@ -556,6 +578,7 @@ test("Clear and a view also reset the keyword box, and keep the Done tab and the
   await box.fill("refund");
   await expect(page).toHaveURL(/q=refund/);
   await expect(list(page)).toHaveCount(1);
+  await open(page, "Saved filters");
   await page.getByRole("button", { name: /Clear filters/ }).click();
   await expect(box).toHaveValue("");
   await page.waitForTimeout(600);
@@ -564,7 +587,8 @@ test("Clear and a view also reset the keyword box, and keep the Done tab and the
   // Applying a view that has no keyword empties the box too.
   await box.fill("shop");
   await expect(list(page)).toHaveCount(1);
-  await page.getByRole("button", { name: /Unanswered/ }).click();
+  await open(page, "Saved filters");
+  await panel(page).getByRole("button", { name: /Unanswered/ }).click();
   await expect(box).toHaveValue("");
   await page.waitForTimeout(600);
   await expect(page).toHaveURL(/answer=unanswered/);
@@ -576,7 +600,7 @@ test("the Done tab and the open item survive a filter, Clear and a view", { tag:
   b.rows.find((i) => i.id === "c2")!.state = "done";
   await page.goto("/comments?state=done&item=c2&view=none");
   await expect(list(page)).toHaveCount(1);
-  await panel(page).getByText("Networks", { exact: true }).click();
+  await open(page, "Networks");
   await page.getByRole("checkbox", { name: "Bluesky" }).click();
   await expect(page).toHaveURL(/state=done/);
   // The address says the item by its number once it has loaded.
@@ -585,10 +609,12 @@ test("the Done tab and the open item survive a filter, Clear and a view", { tag:
   await expect(page).toHaveURL(/view=none/);
   await expect(page).toHaveURL(/state=done/);
   await expect(page).toHaveURL(/item=(c2|2)/);
+  await open(page, "Saved filters");
   await panel(page).getByRole("button", { name: /Bluesky/ }).click();
   await expect(page).toHaveURL(/state=done/);
   // The tabs keep Clear's "no default" too.
   await page.getByRole("button", { name: /Clear filters/ }).click();
+  await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "Open", exact: true }).click();
   await expect(page).toHaveURL(/view=none/);
 });
@@ -597,7 +623,7 @@ test("the default view does not come back when its last filter is unticked, or a
   await brain(page, { views: [view("v1", "Facebook", { network: "facebook" }, true)] });
   await page.goto("/comments");
   await expect(page).toHaveURL(/network=facebook/);
-  // The group is open by itself, as a filter is picked in it.
+  await open(page, "Networks");
   await page.getByRole("checkbox", { name: "Facebook" }).click();
   await expect(page).not.toHaveURL(/network=/);
   await expect(list(page)).toHaveCount(5);
@@ -609,9 +635,11 @@ test("the default view does not come back when its last filter is unticked, or a
   await page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Comments" }).click();
   await expect(page).toHaveURL(/network=facebook/);
   // Making a view the default while unfiltered does not jump to it.
+  await open(page, "Saved filters");
   await page.getByRole("button", { name: /Clear filters/ }).click();
   await expect(page).toHaveURL(/view=none/);
   await expect(list(page)).toHaveCount(5);
+  await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "Done", exact: true }).click();
   await page.waitForTimeout(500);
   await expect(page).toHaveURL(/view=none/);
@@ -621,7 +649,8 @@ test("the default view does not come back when its last filter is unticked, or a
 test("Esc closes a view's menu first and leaves the filters alone", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, { views: [view("v1", "Bluesky", { network: "bluesky" })] });
   await page.goto("/comments?network=bluesky");
-  await page.getByLabel("Manage the view Bluesky").click();
+  await open(page, "Saved filters");
+  await page.getByLabel("Manage the filter Bluesky").click();
   await expect(page.getByRole("button", { name: "Rename" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Rename" })).toBeHidden();
@@ -635,11 +664,12 @@ test("a long view name and a long account name never widen the panel past its pa
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/comments?view=none");
   await expect(list(page).first()).toBeVisible();
-  await panel(page).getByText("Accounts", { exact: true }).click();
+  await open(page, "Accounts");
   const sizes = await panel(page).evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
   expect(sizes.scroll).toBeLessThanOrEqual(sizes.client);
   // The view's menu is reachable without scrolling the panel sideways.
-  await page.getByLabel(`Manage the view ${long}`).click();
+  await open(page, "Saved filters");
+  await page.getByLabel(`Manage the filter ${long}`).click();
   await expect(page.getByRole("button", { name: "Rename" })).toBeVisible();
 });
 
@@ -664,6 +694,7 @@ const dmRule = rule("a2", "Welcome DM", { trigger: "dm_received", actions: [{ ty
 test("the Rules panel lists the rules on comments and mentions with their run counts, and a switch turns one off", { tag: "@cross-browser" }, async ({ page }) => {
   const b = await brain(page, { automations: [rule("a1", "Price drafts"), rule("a3", "Mention thanks", { trigger: "mention_received", active: false, runs: undefined }), dmRule] });
   await page.goto("/comments");
+  await open(page, "Use these comments");
   const rules = page.getByRole("region", { name: "Comment rules" });
   await expect(rules.getByRole("listitem")).toHaveCount(2);
   await expect(rules).not.toContainText("Welcome DM");
@@ -678,10 +709,12 @@ test("the Rules panel lists the rules on comments and mentions with their run co
 test("the Rules panel says there are none, and a member sees the state but no switch", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, { automations: [] });
   await page.goto("/comments");
+  await open(page, "Use these comments");
   await expect(page.getByRole("region", { name: "Comment rules" })).toContainText("No rules yet");
   const m = await page.context().newPage();
   await brain(m, { role: "member", automations: [rule("a1", "Price drafts")] });
   await m.goto("/comments");
+  await open(m, "Use these comments");
   const rules = m.getByRole("region", { name: "Comment rules" });
   await expect(rules.getByRole("listitem")).toContainText("On");
   await expect(rules.getByRole("switch")).toHaveCount(0);
@@ -691,6 +724,7 @@ test("Automate comments like this is not offered for filters that reach no accou
   await brain(page);
   // TikTok has no comments here, so a TikTok-only pick reaches nothing: a rule with no scope would answer every account.
   await page.goto("/comments?network=tiktok");
+  await open(page, "Use these comments");
   await expect(page.getByRole("link", { name: "Automate comments like this" })).toHaveCount(0);
   await expect(page.getByText("These filters reach no account, so there is nothing to automate.")).toBeVisible();
 });
@@ -761,4 +795,57 @@ test("an item marked done in another tab turns into Done with Reopen, never a se
   await expect(detail.getByRole("button", { name: "Reopen" })).toBeVisible();
   await expect(detail.getByRole("button", { name: "Mark done" })).toHaveCount(0);
   await expect(detail.getByText("Done.")).toBeVisible();
+});
+
+test("filters by one custom inbox: the list goes through it, the address and a saved filter keep it, a deleted one says so", { tag: "@cross-browser" }, async ({ page }) => {
+  const vip = { id: "i5", number: 5, name: "VIP", is_all: false, account_ids: ["fb1"], filters: { kinds: ["comment", "mention"], keywords: [], unanswered: false }, created_at: "", updated_at: "", open_count: 1 };
+  const b = await brain(page, { inboxes: [vip] });
+  await page.goto("/comments");
+  await expect(list(page)).toHaveCount(5);
+  await open(page, "Inbox");
+  await page.getByRole("radio", { name: "VIP" }).click();
+  await expect(page).toHaveURL(/inbox=5/);
+  await expect.poll(() => b.through.at(-1)).toBe("i5");
+  await expect(page.getByTestId("inbox-summary")).toContainText('In the inbox "VIP"');
+  await expect(panel(page).locator("summary").filter({ hasText: "Inbox: VIP" })).toBeVisible();
+  // A saved filter keeps the inbox.
+  await open(page, "Saved filters");
+  await page.getByLabel("Name these filters").fill("VIP comments");
+  await page.getByRole("button", { name: "Save filter" }).click();
+  await expect.poll(() => b.views[0]?.filters).toEqual({ inbox: "5" });
+  // Any inbox goes back to every comment.
+  await open(page, "Inbox");
+  await page.getByRole("radio", { name: "Any inbox" }).click();
+  await expect(page).not.toHaveURL(/inbox=/);
+  await expect.poll(() => b.through.at(-1)).toBe("all");
+  // An inbox that is gone says so and lists everything.
+  await page.goto("/comments?inbox=99");
+  await expect(page.getByText("The inbox in this filter was deleted, so every comment is listed.")).toBeVisible();
+  await expect(list(page)).toHaveCount(5);
+});
+
+test("on a phone the filter bar wraps inside the screen and a filter opens as a sheet", { tag: "@cross-browser" }, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await brain(page);
+  await page.goto("/comments");
+  await expect(list(page).first()).toBeVisible();
+  for (const name of ["Saved filters", "Networks", "Accounts", "Replies", "Use these comments"]) await expect(panel(page).locator("summary").filter({ hasText: name })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await open(page, "Networks");
+  await expect(page.getByRole("checkbox", { name: /^Bluesky/ })).toBeInViewport();
+  await page.getByRole("checkbox", { name: /^Bluesky/ }).click();
+  await expect(page).toHaveURL(/network=bluesky/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("checkbox", { name: /^Bluesky/ })).toBeHidden();
+  await expect(page).toHaveURL(/network=bluesky/);
+});
+
+test("a reply written on the network itself shows under the comment as answered there", { tag: "@cross-browser" }, async ({ page }) => {
+  const b = await brain(page);
+  const c3 = b.rows.find((i) => i.id === "c3")!;
+  (c3 as unknown as { replies: unknown[] }).replies = [{ id: "rp1", kind: "public", text: "Thank you!", remote_id: "101_9_9", remote_url: null, sent_by: null, automation_id: null, created_at: ago(3), elsewhere: true }];
+  await page.goto("/comments?item=c3");
+  const reader = page.getByRole("region", { name: "Item" });
+  await expect(reader).toContainText("Thank you!");
+  await expect(reader).toContainText("Answered on Facebook, public reply");
 });

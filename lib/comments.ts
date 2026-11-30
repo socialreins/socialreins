@@ -6,9 +6,10 @@ import { address } from "@/lib/ref";
 
 // The Comments page keeps every filter in its address, so a link or a saved view is the same thing: a map of short strings.
 // `set`, `network` and `account` hold comma lists; `answer` is "unanswered" or "answered"; `from` and `to` are days (YYYY-MM-DD,
-// the browser's time zone); `hidden` is "1"; `show` is "activity" (follows, likes, reposts). Grouping by post is a per-person
+// the browser's time zone); `hidden` is "1"; `show` is "activity" (follows, likes, reposts); `inbox` is a custom inbox's number,
+// whose own accounts and filters then narrow the list (brain lists through that inbox). Grouping by post is a per-person
 // setting, not a filter.
-export const FILTER_KEYS = ["set", "network", "account", "answer", "assigned", "q", "post", "from", "to", "hidden", "show"] as const;
+export const FILTER_KEYS = ["set", "inbox", "network", "account", "answer", "assigned", "q", "post", "from", "to", "hidden", "show"] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 export type Filters = Partial<Record<FilterKey, string>>;
 
@@ -34,14 +35,12 @@ export const sameFilters = (a: Filters, b: Record<string, string>) => FILTER_KEY
 export const hasFilters = (f: Filters) => Object.keys(f).length > 0;
 export const narrows = (f: Filters) => FILTER_KEYS.some((k) => f[k]);
 
-// The address: the filters, then what is not a filter (the open item, the Done tab, and the inbox a
-// comments-only inbox sent the reader here from, so the page can name it).
-export function commentsHref(f: Filters, extra: { item?: string | null; state?: "open" | "done"; view?: "none"; inbox?: string } = {}) {
+// The address: the filters, then what is not a filter (the open item and the Done tab).
+export function commentsHref(f: Filters, extra: { item?: string | null; state?: "open" | "done"; view?: "none" } = {}) {
   const q = new URLSearchParams();
   for (const k of FILTER_KEYS) if (f[k]) q.set(k, f[k]!);
   if (extra.state === "done") q.set("state", "done");
   if (extra.item) q.set("item", extra.item);
-  if (extra.inbox) q.set("inbox", extra.inbox);
   if (extra.view) q.set("view", extra.view);
   return q.size ? `/comments?${q}` : "/comments";
 }
@@ -139,17 +138,12 @@ export function inboxFromFilters(name: string, f: Filters, accounts: Connection[
   return { name, account_ids: ids, filters: { kinds: ["comment", "mention"], keywords: f.q ? [f.q] : [], unanswered: f.answer === "unanswered" } };
 }
 
-// What the Comments page asks for when an inbox that only listens to comments is opened: its
-// accounts, its keyword and unanswered-only, the filters a custom inbox holds. An inbox with no
+// Where an inbox that only listens to comments opens: Comments, filtered by that inbox. An inbox with no
 // kind ticked (every kind), or one that holds DMs, stays in the Inbox, so this is null for it.
 export function inboxCommentsHref(i: Inbox): string | null {
   const kinds = i.filters.kinds;
   if (i.is_all || kinds.length === 0 || kinds.includes("dm")) return null;
-  const f: Filters = {};
-  if (i.account_ids.length) f.account = i.account_ids.slice(0, MAX_ACCOUNTS).join(",");
-  if (i.filters.keywords[0]) f.q = i.filters.keywords[0];
-  if (i.filters.unanswered) f.answer = "unanswered";
-  return commentsHref(f, { inbox: address(i) });
+  return commentsHref({ inbox: address(i) });
 }
 
 // What the filters leave of a custom inbox when it cannot hold them all: the parts that were not carried over.
