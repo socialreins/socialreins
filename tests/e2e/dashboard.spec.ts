@@ -297,3 +297,56 @@ test("home says all is clear when every account is fine and nothing failed", asy
   await expect(page.getByRole("region", { name: "Accounts need reconnecting" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Needs attention" })).toHaveCount(0);
 });
+
+const allInbox = (counts: Record<string, number>) => [{ id: "all", name: "All", is_all: true, ...counts, filters: { account_ids: [], kinds: [], platforms: [], keywords: [], unanswered: false }, created_at: "", updated_at: "" }];
+
+test("a brain that sends no DM count leaves the inbox rows unknown, never the total and never all clear", async ({ page }) => {
+  await brain(page);
+  // `open_count` holds the comments too, so it is not a DM count.
+  await page.route("**/v1/inboxes", (r) => r.fulfill({ json: allInbox({ open_count: 12 }) }));
+  await page.goto("/home");
+  const attention = page.getByRole("region", { name: "Needs attention" });
+  await expect(attention.getByRole("alert")).toContainText("The inbox counts couldn't be loaded.");
+  await expect(attention.getByRole("link", { name: /open messages/ })).toHaveCount(0);
+  await expect(page.getByText("All clear.")).toHaveCount(0);
+});
+
+test("the accounts failing to load is a row with Retry, never all clear", async ({ page }) => {
+  await brain(page);
+  let down = true;
+  const gone = { id: "c3", provider: "linkedin", external_id: "abc", handle: null, display_name: "Gone Gia", avatar_url: null, set_ids: ["d"], created_at: "2026-10-20T10:00:00Z", status: "reconnect", token_expires_at: "2026-11-01T10:00:00Z" };
+  await page.route("**/v1/connections", (r) => (down ? r.fulfill({ status: 500 }) : r.fulfill({ json: [gone] })));
+  await page.goto("/home");
+  const attention = page.getByRole("region", { name: "Needs attention" });
+  await expect(attention.getByRole("alert")).toContainText("The accounts couldn't be loaded.");
+  await expect(page.getByText("All clear.")).toHaveCount(0);
+  down = false;
+  await attention.getByRole("button", { name: "Retry the accounts" }).click();
+  await expect(page.getByRole("region", { name: "Accounts need reconnecting" })).toContainText("Gone Gia");
+  await expect(page.getByRole("alert").filter({ hasText: "accounts couldn't" })).toHaveCount(0);
+});
+
+test("the open messages and comments are those of the picked set's accounts", async ({ page }) => {
+  await brain(page);
+  await page.addInitScript(() => localStorage.setItem("current-set:t1", "s2"));
+  const set = (id: string, name: string) => ({ id, name, is_default: id === "d", account_ids: [], account_count: 0, created_at: "2026-10-01T10:00:00Z", deleted_at: null });
+  await page.route(/\/v1\/social-sets$/, (r) => r.fulfill({ json: [set("d", "All sets"), set("s2", "English")] }));
+  const account = { id: "c1", provider: "bluesky", external_id: "did:plc:a", handle: "acme.bsky.social", display_name: "Acme", avatar_url: null, token_expires_at: null, set_ids: ["d", "s2"], created_at: "2026-10-20T10:00:00Z", status: "ok" };
+  await page.route("**/v1/connections", (r) => r.fulfill({ json: [account, { ...account, id: "c2", set_ids: ["d"] }] }));
+  await page.route("**/v1/inboxes", (r) => r.fulfill({ json: allInbox({ open_count: 12, open_dm_count: 5, open_comment_count: 7 }) }));
+  // The counts of one set: the same call the Inbox page makes, narrowed to the set's accounts.
+  await page.route(/\/v1\/inboxes\/all\/count/, (r) => {
+    const q = new URL(r.request().url()).searchParams;
+    const count = q.get("account_ids") !== "c1" || q.get("state") !== "open" ? 99 : q.get("kind") === "dm" ? 2 : 3;
+    return r.fulfill({ json: { count } });
+  });
+  await page.goto("/home");
+  const attention = page.getByRole("region", { name: "Needs attention" });
+  await expect(attention.getByRole("link", { name: /2 open messages/ })).toBeVisible();
+  await expect(attention.getByRole("link", { name: /3 open comments/ })).toBeVisible();
+  // The default set holds every account: the team's totals, with no extra call.
+  await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("button", { name: "English" }).click();
+  await page.locator("#set-menu").getByRole("button", { name: "All sets" }).click();
+  await expect(attention.getByRole("link", { name: /5 open messages/ })).toBeVisible();
+  await expect(attention.getByRole("link", { name: /7 open comments/ })).toBeVisible();
+});

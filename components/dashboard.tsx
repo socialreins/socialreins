@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { TeamLink as Link } from "@/components/team-link";
 import type { Failure } from "@/lib/auth";
 import { compact, engagement, getAnalytics } from "@/lib/analytics";
+import { setAccountIds } from "@/lib/comments";
 import { listConnections, needingReconnect } from "@/lib/connections";
 import { manages } from "@/lib/teams";
 import { countItems, inboxCapable, listInboxes } from "@/lib/inbox";
@@ -24,7 +25,8 @@ type Load<T> = T | Failure | null;
 // The open DMs and the open comments and mentions of "All inboxes", as brain counts them (null from a brain that sends no count).
 // `inboxes` counts the custom ones ("All" is brain's); `replies` counts the items answered from here,
 // open or done, which the first-run checklist ticks on.
-type InboxSummary = { dms: number | null; comments: number | null; inboxes: number; replies: number };
+// `allId` is that inbox, for the counts of one set.
+type InboxSummary = { allId: string | null; dms: number | null; comments: number | null; inboxes: number; replies: number };
 
 // Times and days of a post are those of its set's time zone, tagged with the zone ("GMT+6") when it is not the browser's.
 const clock = (iso: string, zone: string) => {
@@ -68,11 +70,13 @@ async function loadInbox(): Promise<InboxSummary | Failure> {
   if (isFailure(r)) return r;
   const all = r.find((i) => i.is_all) ?? r[0];
   const inboxes = r.filter((i) => !i.is_all).length;
-  if (!all) return { dms: 0, comments: 0, inboxes, replies: 0 };
+  if (!all) return { allId: null, dms: 0, comments: 0, inboxes, replies: 0 };
   // One count for the checklist's last step, over open and done items alike.
   const replied = await countItems(all.id, "all", null, undefined, { unanswered: false });
   return {
-    dms: all.open_dm_count ?? all.open_count ?? null,
+    allId: all.id,
+    // Never `open_count`: it holds the comments too, which have their own row.
+    dms: all.open_dm_count ?? null,
     comments: all.open_comment_count ?? null,
     inboxes,
     // A brain that cannot answer leaves the step unticked rather than half the card missing.
@@ -100,7 +104,7 @@ export function Dashboard() {
   const [recent] = useLoad(() => listPosts({ social_set_id: setId, status: "published", order: "desc", limit: 1 }), `recent ${setId}`);
   const [stats] = useLoad(() => getAnalytics(setId, 7, now), `stats ${setId}`);
   const [inbox, retryInbox] = useLoad(loadInbox, "inbox");
-  const [accounts] = useLoad(listConnections, "accounts");
+  const [accounts, retryAccounts] = useLoad(listConnections, "accounts");
 
   const list = Array.isArray(posts) ? posts : [];
   const newest = (a: Post, b: Post) => Date.parse(postTime(b)) - Date.parse(postTime(a));
@@ -132,9 +136,29 @@ export function Dashboard() {
   const hour = new Date(now).getHours();
   const firstName = user.name.trim().split(/\s+/)[0];
   const open = inbox !== null && !isFailure(inbox) ? inbox : null;
-  const rowCount = failures.length + (waiting > 0 ? 1 : 0) + (open?.dms ? 1 : 0) + (open?.comments ? 1 : 0) + (isFailure(inbox) ? 1 : 0);
-  // Nobody knows whether anything failed while a call is out or down, so "All clear" waits for all three.
-  const calm = Array.isArray(posts) && Array.isArray(accounts) && open !== null && rowCount === 0 && reconnect.length === 0;
+  // Like the failures and the accounts, the open DMs and comments are those of the picked set: the totals that came with
+  // the inboxes when the set holds every account, else two counts narrowed to the set's accounts, as the Inbox page asks.
+  const setIds = Array.isArray(accounts) ? setAccountIds(accounts, setId) : undefined;
+  const allId = open?.allId ?? null;
+  const [scoped, retryScoped] = useLoad(async () => {
+    if (!setIds || !allId) return false as const;
+    const [dms, comments] = await Promise.all([
+      countItems(allId, "open", "dm", undefined, { accountIds: setIds }),
+      countItems(allId, "open", "comments", undefined, { accountIds: setIds }),
+    ]);
+    return isFailure(dms) ? dms : isFailure(comments) ? comments : { dms: dms.count, comments: comments.count };
+  }, `scoped ${allId} ${setIds?.join(",")}`);
+  // The two numbers, or null while they are unknown: a call is out or down, or brain sent no count.
+  const tally =
+    !open || !Array.isArray(accounts) || scoped === null || isFailure(scoped)
+      ? null
+      : scoped || (open.dms === null || open.comments === null ? null : { dms: open.dms, comments: open.comments });
+  const pending = posts === null || accounts === null || inbox === null || scoped === null;
+  // With the accounts down the set cannot be told, and their own row says so.
+  const countsDown = !pending && tally === null && !isFailure(accounts);
+  const rowCount = failures.length + (waiting > 0 ? 1 : 0) + (tally?.dms ? 1 : 0) + (tally?.comments ? 1 : 0) + (countsDown ? 1 : 0) + (isFailure(accounts) ? 1 : 0);
+  // Nobody knows whether anything needs a person while a source is out, down or unknown, so "All clear" waits for them all.
+  const calm = Array.isArray(posts) && Array.isArray(accounts) && tally !== null && rowCount === 0 && reconnect.length === 0;
   // The first-run checklist, when every count it reads is in (a failed one hides the card, never
   // guesses). "Posts" is any scheduled, queued or published post: a draft is not a step done.
   const ready =
@@ -175,7 +199,7 @@ export function Dashboard() {
           <Icon name="check" className="size-4 text-[#2f9e5b]" />
           All clear. Nothing needs your attention.
         </p>
-      ) : posts === null || accounts === null || inbox === null ? (
+      ) : pending ? (
         <Skeleton className="my-0.5 h-4 w-64 max-w-full" />
       ) : (
         (rowCount > 0 || reconnect.length > 0) && (
@@ -190,16 +214,19 @@ export function Dashboard() {
                     <FailureGroup key={`${group[0]!.platform} ${group[0]!.error}`} posts={group} />
                   ))}
                   {waiting > 0 && <Waiting href="/posts?approval=pending" text={plural(waiting, "post needs approval", "posts need approval")} action="Review" approval />}
-                  {!!open?.dms && <Waiting href="/inbox" text={plural(open.dms, "open message", "open messages")} action="Open inbox" />}
-                  {!!open?.comments && <Waiting href="/comments" text={plural(open.comments, "open comment", "open comments")} action="Open comments" />}
-                  {isFailure(inbox) && (
-                    <li role="alert" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
-                      <p className="waitlist-error">The inbox counts couldn&apos;t be loaded. {problemText(inbox)}</p>
-                      <button type="button" className="btn btn-secondary btn-sm" onClick={retryInbox}>
-                        Retry<span className="sr-only"> the inbox counts</span>
-                      </button>
-                    </li>
+                  {!!tally?.dms && <Waiting href="/inbox" text={plural(tally.dms, "open message", "open messages")} action="Open inbox" />}
+                  {!!tally?.comments && <Waiting href="/comments" text={plural(tally.comments, "open comment", "open comments")} action="Open comments" />}
+                  {countsDown && (
+                    <Unknown
+                      what="the inbox counts"
+                      problem={isFailure(inbox) ? inbox : isFailure(scoped) ? scoped : undefined}
+                      retry={() => {
+                        if (!open) retryInbox();
+                        else retryScoped();
+                      }}
+                    />
                   )}
+                  {isFailure(accounts) && <Unknown what="the accounts" problem={accounts} retry={retryAccounts} />}
                 </ul>
               </section>
             )}
@@ -304,6 +331,20 @@ function Stat({ href, label, sub, value, title }: { href: string; label: string;
         <span className="text-sm font-medium">{label}</span>
         <span className="text-xs text-ink-soft">{sub}</span>
       </Link>
+    </li>
+  );
+}
+
+// A source Home could not read: it may hold something that needs a person, so it is a row with Retry, never silence.
+function Unknown({ what, problem, retry }: { what: string; problem?: Failure; retry: () => void }) {
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+      <p role="alert" className="waitlist-error">
+        {what[0]!.toUpperCase() + what.slice(1)} couldn&apos;t be loaded. {problem && problemText(problem)}
+      </p>
+      <button type="button" className="btn btn-secondary btn-sm" onClick={retry}>
+        Retry<span className="sr-only"> {what}</span>
+      </button>
     </li>
   );
 }
