@@ -384,7 +384,7 @@ function Use({ mode }: { mode: Mode }) {
 
       <h2 id="team-address">Give your team its own address</h2>
       <p>
-        Every page of a team lives under <C>/t/</C> and a short code. An owner or admin opens Team and, under General, types a Team address of 3 to 30 lower-case letters, digits and hyphens. Links with the old code keep working, and Use the default address goes back to the code.
+        Every page of a team lives under <C>/t/</C> and a short code. An owner or admin opens Team and, under General, types a Team address of 3 to 30 lower-case letters, digits and hyphens. The old address stops being the team&apos;s own and redirects to the new one for a year, so an outdated link still lands on the team, and Use the default address goes back to the code.
       </p>
     </>
   );
@@ -625,7 +625,7 @@ function Inbox({ mode }: { mode: Mode }) {
         <li>Threads: Reconnect to enable replies, on Accounts and in the inbox, for an account connected before replies were added. Until then Threads does not read that account.</li>
         <li>X: an account connected before the inbox was added has no DM permission, so it reads mentions but offers no DMs. Reconnect to grant it.</li>
         <li>YouTube: a channel without youtube.force-ssl says Reconnect to enable comments.</li>
-        <li>Meta: when Meta refuses the sign-in, reconnect the account under Accounts. The reader links there.</li>
+        <li>Meta: when Meta refuses the sign-in, reconnect the account under Accounts. The reader links there. Reconnect once to see read receipts on DMs: a Page connected before SocialReins asked for them never sends one, and the reader shows no Read line until it is connected again.</li>
       </ul>
       <p>A reconnect clears the flag. A read that fails is not retried in a loop: it waits for the next interval.</p>
 

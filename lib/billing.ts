@@ -1,4 +1,4 @@
-import { api, type Failure } from "@/lib/auth";
+import { api, getTabTeam, type Failure, type Role } from "@/lib/auth";
 
 export type Plan = {
   id: string;
@@ -25,6 +25,17 @@ export type Credits = { x: number; ai: number };
 
 export const getBilling = () => api<Billing>("/v1/team/billing");
 export const getCredits = () => api<Credits>("/v1/team/credits");
+
+// One read a session for the team on screen: the top bar's plan line, the account menu and the Billing page ask
+// for it, and only the first ask reaches brain. `force` reads it again (the page's Retry, the checkout poll).
+let read: { team: string; value: Promise<Billing | Failure> } | null = null;
+export function loadBilling(force = false): Promise<Billing | Failure> {
+  const team = getTabTeam() ?? "";
+  if (!force && read?.team === team) return read.value;
+  const value = getBilling();
+  read = { team, value };
+  return value;
+}
 
 export type PlanChoice = "scheduler" | "automation";
 export type Interval = "year" | "month";
@@ -53,3 +64,36 @@ export const buyCredits = async (pack: Pack) => toStripe(await api<{ url: string
 export const openPortal = async () => toStripe(await api<{ url: string }>("/v1/team/billing/portal", "POST", {}));
 // A plan that counts as live: the team has one and can use it.
 export const isLive = (p: Plan | null): p is Plan => !!p && ["trialing", "active", "past_due"].includes(p.status);
+
+const DAY = 86_400_000;
+
+// What the top bar says under the team's name: "Free plan" when a plan can be bought and the team has no live one,
+// the plan's own name once it is live, "Trial" with the days left while it is trialing, and nothing at all when
+// billing is off (the header never advertises a plan nobody can buy).
+export function planLabel(billing: Billing | Failure | null | undefined, now = Date.now()): string | null {
+  if (!billing || typeof billing !== "object" || (billing as { enabled?: unknown }).enabled !== true) return null;
+  const plan = billing.plan;
+  if (!isLive(plan)) return "Free plan";
+  // A trial is named as the trial it is, with how long is left: the plan's name alone would read as paid.
+  if (plan.status !== "trialing") return plan.name;
+  const days = plan.trial_ends_at ? Math.ceil((Date.parse(plan.trial_ends_at) - now) / DAY) : null;
+  if (days === null) return "Trial";
+  if (days <= 0) return "Trial, ends today";
+  return `Trial, ${days} ${days === 1 ? "day" : "days"} left`;
+}
+
+// The header's Upgrade button: an owner, and only where a plan can be bought and this team has no live one.
+export function canUpgrade(billing: Billing | Failure | null | undefined, role: Role): boolean {
+  return role === "owner" && planLabel(billing) !== null && !isLive(typeof billing === "object" && billing ? billing.plan : null);
+}
+
+// What checkout and the portal say when brain refuses, in plain words. The header's dialog and the Billing page share them.
+export const checkoutText: Record<string, string> = {
+  forbidden: "Only the team owner can change the plan.",
+  already_subscribed: "This team already has a plan. Use Manage billing to change it.",
+  no_customer: "There is no billing account yet. Choose a plan first.",
+  billing_unavailable: "Billing is not available right now. Try again later.",
+  stripe_failed: "Payment page could not be opened. Try again.",
+  invalid_plan: "That plan is not available.",
+  invalid_pack: "That credit pack is not available.",
+};

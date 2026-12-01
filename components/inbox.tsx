@@ -40,6 +40,7 @@ import {
   mergeFresh,
   messageCount,
   NETWORK_PREFIX,
+  readByThem,
   relativeTime,
   replyLength,
   replyToItem,
@@ -1700,6 +1701,9 @@ function Detail({
   // A reply goes to the latest message of a conversation.
   const latest = thread.at(-1) ?? item;
   const rows = chatRows(thread).filter((r) => dm || r.type !== "day");
+  // A Meta DM says under our last reply when the person read it; nothing when Meta never said, or for a comment.
+  const lastUs = rows.findLast((r) => r.type === "us");
+  const seen = dm ? readByThem(rows, item.read_by_them_at) : null;
   const isOpen = item.state === "open" || (dm && ((row?.conversation?.open_count ?? 0) > 0 || thread.some((i) => i.state === "open")));
   const max = maxFor(item.kind, account?.provider);
   const platform = platformName(account?.provider ?? "bluesky");
@@ -1979,6 +1983,7 @@ function Detail({
           ) : (
             <li key={r.key} data-row="us" className="grid justify-items-end gap-1">
               <p className="max-w-[90%] whitespace-pre-wrap break-words rounded-2xl rounded-tr-md bg-ink px-4 py-3 text-paper">{r.text}</p>
+              {seen && lastUs?.key === r.key && <p className="text-xs text-ink-soft">Read at {when(seen)}</p>}
               <p className="flex flex-wrap items-center justify-end gap-x-3 text-xs text-ink-soft">
                 <span>
                   {r.reply.elsewhere ? `Answered on ${platformName(item.platform)}` : r.reply.automation_id ? "Automation" : "Team"}, {r.reply.kind === "dm" ? "DM" : "public reply"}

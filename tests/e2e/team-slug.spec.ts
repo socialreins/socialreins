@@ -66,7 +66,7 @@ test("an owner sets the team address: the address bar moves and pages keep worki
   await expect(dialog).toContainText("3 to 32 lowercase letters, digits or dashes. Short is best: it is in every link.");
   // What happens to the old links is said before anything is sent.
   await expect(dialog).toContainText("Every link to the team changes.");
-  await expect(dialog).toContainText("Links with the old address keep working for a year and lead to the new one.");
+  await expect(dialog).toContainText("The old address stops being the team's address the moment you change it: every link to it redirects here, for a year, so an outdated link still lands on this team.");
   await expect(dialog).toContainText("3 times in 30 days");
   await expect(save).toBeDisabled();
   await expect(dialog.getByRole("button", { name: "Use the default address" })).toHaveCount(0);
@@ -111,7 +111,7 @@ test("an owner sets the team address: the address bar moves and pages keep worki
   sent.length = 0;
   expect(patches).toEqual([]);
   await save.click();
-  await expect(page.getByText(`The team address is now ${host}/t/acme. Old links keep working and lead here.`)).toBeFocused();
+  await expect(page.getByText(`The team address is now ${host}/t/acme. Links to the old address redirect here for a year.`)).toBeFocused();
   expect(patches).toEqual([{ slug: "acme", team: "acme22" }]);
   // No reload: the dialog is gone, the address bar moved and the page and the sidebar show the new address.
   await expect(dialog).toHaveCount(0);
@@ -125,7 +125,7 @@ test("an owner sets the team address: the address bar moves and pages keep worki
   // Every call still names the team by its permanent code.
   expect(sent.filter(([, named]) => named !== "acme22")).toEqual([]);
 
-  // Old links keep working and settle on the short address, with the path and the query.
+  // Old links redirect and settle on the short address, with the path and the query.
   await page.goto("/t/acme22/posts?status=draft");
   await expect(page).toHaveURL("/t/acme/posts?status=draft");
   await expect(page.getByRole("heading", { name: "Posts", level: 1 })).toBeVisible();
@@ -212,7 +212,7 @@ test("an address change that needs a fresh sign-in carries on by itself once it 
   // Confirmed: the same change is sent again, without the form being filled in twice, and the app lands on the new address.
   session.fresh = true;
   await reauth.getByRole("button", { name: "I opened the link" }).click();
-  await expect(page.getByText(`The team address is now ${host}/t/acme. Old links keep working and lead here.`)).toBeFocused();
+  await expect(page.getByText(`The team address is now ${host}/t/acme. Links to the old address redirect here for a year.`)).toBeFocused();
   expect(patches).toEqual([{ slug: "acme", team: "acme22" }, { slug: "acme", team: "acme22" }, { slug: "acme", team: "acme22" }]);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page).toHaveURL("/t/acme/team");

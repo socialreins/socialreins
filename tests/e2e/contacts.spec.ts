@@ -160,7 +160,7 @@ const reader = (page: Page) => page.getByRole("region", { name: "Item" });
 test("contacts are listed, searched and filtered by tag and network, all kept in the address", async ({ page }) => {
   const state = await brain(page);
   await page.goto("/contacts");
-  await expect(page.getByRole("navigation", { name: "App" }).getByRole("button", { name: "More" })).toHaveAttribute("data-current", "true");
+  await expect(page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Contacts", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(list(page).getByRole("listitem")).toHaveCount(2);
   const bob = list(page).getByRole("link", { name: /Bob/ });
   await expect(bob).toContainText("@bob.bsky.social");

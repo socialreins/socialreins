@@ -42,6 +42,18 @@ export default function Docs() {
             </section>
           ))}
         </div>
+        <section aria-labelledby="docs-guides" className="grid max-w-2xl gap-2 rounded-3xl border border-ink/10 bg-paper p-6">
+          <h2 id="docs-guides" className="font-display text-2xl font-extrabold tracking-tight">
+            Guides
+          </h2>
+          <p className="text-ink-soft">
+            Practical how-tos that sit beside the reference: scheduling to several networks at once, an approval workflow for a
+            small team, self-hosting, what each network accepts, and a realistic posting cadence.
+          </p>
+          <Link href="/guides" className="justify-self-start font-bold underline decoration-signal decoration-2 underline-offset-4 hover:text-signal-deep">
+            Read the guides
+          </Link>
+        </section>
       </div>
     </main>
   );

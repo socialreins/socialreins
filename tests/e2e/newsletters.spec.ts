@@ -124,11 +124,11 @@ const sendButton = (page: Page) => step(page, 3).getByRole("button", { name: /^S
 test("owners and admins get Newsletters in the sidebar after Broadcasts, with status, counts and dates in the list", async ({ page }) => {
   await brain(page, { role: "admin" });
   await page.goto("/broadcasts");
-  await nav(page).getByRole("button", { name: "More", exact: true }).click();
+  await nav(page).getByRole("link", { name: "Newsletters", exact: true }).click();
   await expect(nav(page).getByRole("link").filter({ hasText: /^(Contacts|Broadcasts|Newsletters)$/ })).toHaveText(["Contacts", "Broadcasts", "Newsletters"]);
   await nav(page).getByRole("link", { name: "Newsletters", exact: true }).click();
   await expect(page).toHaveURL(/\/t\/acme22\/newsletters$/);
-  await expect(nav(page).getByRole("button", { name: "More", exact: true })).toHaveAttribute("data-current", "true");
+  await expect(nav(page).getByRole("link", { name: "Newsletters", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(cards(page)).toHaveCount(5);
   await expect(page.getByTestId("audience")).toContainText("2 confirmed subscribers.");
 
@@ -144,10 +144,9 @@ test("owners and admins get Newsletters in the sidebar after Broadcasts, with st
 test("a member has no sidebar link and only reads that owners and admins send newsletters", async ({ page }) => {
   const state = await brain(page, { role: "member" });
   await page.goto("/broadcasts");
-  await nav(page).getByRole("button", { name: "More", exact: true }).click();
+  // Newsletters sits in the More section, and a member is not offered it at all.
   await expect(nav(page).getByRole("link", { name: "Broadcasts", exact: true })).toBeVisible();
   await expect(nav(page).getByRole("link", { name: "Newsletters", exact: true })).toHaveCount(0);
-  await page.keyboard.press("Escape");
   for (const path of ["/newsletters", "/newsletters/new", "/newsletters/n-draft"]) {
     await page.goto(path);
     await expect(page.getByText("Only team owners and admins can write and send newsletters.")).toBeVisible();

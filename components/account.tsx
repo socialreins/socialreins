@@ -4,7 +4,8 @@ import { useId, useRef, useState } from "react";
 import { TeamLink as Link } from "@/components/team-link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "@/lib/auth";
-import { useSession } from "@/components/app-shell";
+import { useSession, useTeamBilling } from "@/components/app-shell";
+import { planLabel } from "@/lib/billing";
 import { teamRole } from "@/lib/teams";
 import { useStatusUrl } from "@/components/command-palette";
 import { Icon, type IconName } from "@/components/ui";
@@ -27,6 +28,8 @@ export function Account({ collapsed }: { collapsed: boolean }) {
   const id = useId();
   const name = user.name || user.email;
   const status = useStatusUrl();
+  // A phone has no room for the plan under the team's name in the top bar, so it is said here instead.
+  const plan = planLabel(useTeamBilling());
 
   const links: { href: string; label: string; icon: IconName }[] = [
     { href: "/profile", label: "Profile", icon: "user" },
@@ -105,6 +108,12 @@ export function Account({ collapsed }: { collapsed: boolean }) {
           ))}
         </ul>
         {/* On a phone the top bar has no room for these three, so they are here. */}
+        {/* A phone has no room for the plan under the team's name in the top bar, so it is said here instead. */}
+        {plan && (
+          <p className="px-2 pb-1.5 text-xs text-ink-soft sm:hidden">
+            Plan: <strong className="font-semibold text-ink">{plan}</strong>
+          </p>
+        )}
         <ul className="grid sm:hidden">
           {[
             { href: "/docs", label: "Docs", icon: "book" as const },

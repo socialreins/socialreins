@@ -223,7 +223,7 @@ function Address({ team, prefix, onChanged }: { team: Team; prefix: string; onCh
       // The app shell moves the address bar to the new address (setTeam).
       setChanging(false);
       return t.slug
-        ? `The team address is now ${prefix}${t.slug}. Old links keep working and lead here.`
+        ? `The team address is now ${prefix}${t.slug}. Links to the old address redirect here for a year.`
         : `The team is back on its default address, ${prefix}${t.code}.`;
     });
   return (
@@ -286,8 +286,8 @@ function AddressDialog({
         <div className="grid gap-1 rounded-md border border-[var(--line)] p-3 text-sm">
           <p className="font-semibold">Every link to the team changes.</p>
           <p>
-            Links with the old address keep working for a year and lead to the new one. Links with the team&apos;s code (<code>{team.code}</code>) always
-            keep working. You can change the address 3 times in 30 days.
+            The old address stops being the team&apos;s address the moment you change it: every link to it redirects here, for a year, so an outdated
+            link still lands on this team. The team&apos;s code (<code>{team.code}</code>) never changes. You can change the address 3 times in 30 days.
           </p>
         </div>
         <Status problem={problem} done={null} />
