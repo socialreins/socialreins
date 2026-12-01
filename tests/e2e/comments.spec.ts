@@ -550,6 +550,30 @@ test("an item opens in the same page, J and K move, and a DM address moves to th
   await expect(page).toHaveURL(/\/inbox\?item=1/);
 });
 
+test("the reader shows the caption of the post a comment answers, with the network and a link, and nothing when there is none", { tag: "@cross-browser" }, async ({ page }) => {
+  const b = await brain(page);
+  // A Facebook comment on a Page post that is not ours: brain read the post's caption.
+  b.rows.push(
+    item("c9", "fb1", "facebook", "comment", "Is this vegan?", 2, {
+      parent_remote_id: "fb-post-7",
+      root_remote_id: "fb-post-7",
+      post: { id: null, number: null, remote_id: "fb-post-7", text: "Our autumn menu is here", media_url: "https://img.test/autumn.jpg", posted_at: "2026-11-22T09:00:00Z", url: "https://facebook.test/7" },
+    }),
+  );
+  await page.goto("/comments?item=9");
+  const reader = page.getByRole("region", { name: "Item" });
+  await expect(reader).toContainText("Is this vegan?");
+  await expect(reader).toContainText("Facebook post");
+  await expect(reader).toContainText("Our autumn menu is here");
+  await expect(reader.locator("img")).toHaveAttribute("src", /\/v1\/public\/image\?url=https%3A%2F%2Fimg\.test%2Fautumn\.jpg/);
+  await expect(reader.getByRole("link", { name: /Open on Facebook/ })).toHaveAttribute("href", "https://facebook.test/7");
+  // A comment whose post the network gave no caption for shows no caption block.
+  await page.goto("/comments?item=2");
+  const plain = page.getByRole("region", { name: "Item" });
+  await expect(plain).toContainText("Where is my refund?");
+  await expect(plain.locator('[data-row="context"]')).toHaveCount(0);
+});
+
 test("the shortcut help lists the view keys, and not the inbox stepping keys", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page);
   await page.goto("/comments");
