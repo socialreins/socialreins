@@ -375,6 +375,30 @@ test("role change, removal and an admin invite ask to sign in again when brain n
   await expect(dialog.getByRole("alert")).toContainText(unconfirmed);
 });
 
+test("the likes answer comments switch saves through the team update and reads the saved value back", async ({ page }) => {
+  await signedIn(page, "owner");
+  const saved: unknown[] = [];
+  await page.route("**/v1/team", (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    const body = route.request().postDataJSON();
+    saved.push(body);
+    return route.fulfill({ json: { ...acme("owner"), require_approval: false, likes_answer: body.likes_answer } });
+  });
+  await page.goto("/team/approvals");
+  const answer = page.getByRole("checkbox", { name: /A like or reaction on our reply answers the comment it answers/ });
+  // Off unless a team turned it on, and it says so, and that a like is not a reply.
+  await expect(answer).not.toBeChecked();
+  await expect(page.getByText("Off by default. A like is not a reply")).toBeVisible();
+  await answer.click();
+  await expect(page.getByText("A like on a reply we sent now answers the comment it answers.")).toBeVisible();
+  await expect(answer).toBeChecked();
+  expect(saved).toEqual([{ likes_answer: true }]);
+  await answer.click();
+  await expect(page.getByText("Only a reply answers a comment again.")).toBeVisible();
+  await expect(answer).not.toBeChecked();
+  expect(saved[1]).toEqual({ likes_answer: false });
+});
+
 test("Team is tabbed: each tab has its own address, and Back goes to the tab before", { tag: "@cross-browser" }, async ({ page }) => {
   await signedIn(page, "owner");
   await page.goto("/team");

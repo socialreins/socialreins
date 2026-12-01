@@ -28,6 +28,8 @@ export const setPublicPages = (on: boolean) => api<Team>("/v1/team", "PATCH", { 
 export const setNewsletter = (on: boolean) => api<Team>("/v1/team", "PATCH", { newsletter: on });
 export const setAutomationsPaused = (on: boolean) => api<Team>("/v1/team", "PATCH", { automations_paused: on });
 export const setRequireApproval = (on: boolean) => api<Team>("/v1/team", "PATCH", { require_approval: on });
+// Whether a like or reaction by someone else on a reply we sent counts as answering that comment.
+export const setLikesAnswer = (on: boolean) => api<Team>("/v1/team", "PATCH", { likes_answer: on });
 // The team's newsletter sign-ups, newest first, at most the 5000 brain lists. `total` is every
 // sign-up of the team, shown or not; missing from an older brain.
 export type Subscribers = { subscribers: Subscriber[]; total?: number };

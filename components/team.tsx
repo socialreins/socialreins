@@ -19,6 +19,7 @@ import {
   setNewsletter,
   setAutomationsPaused,
   setRequireApproval,
+  setLikesAnswer,
   setPublicPages,
   listSubscribers,
   removeSubscriber,
@@ -124,7 +125,14 @@ function ManagedTab({ intro, children }: { intro: string; children: (team: Team,
 }
 
 export const TeamApprovals = () => (
-  <ManagedTab intro="Have an owner or admin look at members' posts before they are published.">{(team, set) => <Approvals team={team} onChanged={set} />}</ManagedTab>
+  <ManagedTab intro="Have an owner or admin look at members' posts before they are published, and choose what counts as an answer to a comment.">
+    {(team, set) => (
+      <>
+        <Approvals team={team} onChanged={set} />
+        <LikesAnswer team={team} onChanged={set} />
+      </>
+    )}
+  </ManagedTab>
 );
 
 export const TeamPublicPages = () => (
@@ -344,6 +352,35 @@ function Approvals({ team, onChanged }: { team: Team; onChanged: (t: Team) => vo
         Members&apos; posts need an owner or admin to approve them before they go out
       </label>
       <p className="hint pl-6">A member&apos;s scheduled post shows as Needs approval on the Posts page. Approve it or ask for changes there or on the post.</p>
+      <Status problem={problem} done={done} />
+    </Card>
+  );
+}
+
+function LikesAnswer({ team, onChanged }: { team: Team; onChanged: (t: Team) => void }) {
+  const { busy, problem, done, run } = useAction();
+  return (
+    <Card id="likes-answer-heading" title="Likes answer comments" help="Off by default. A like is not a reply: it is never kept in the thread and nothing is sent.">
+      <label className="flex cursor-pointer items-center gap-2 font-medium">
+        <input
+          type="checkbox"
+          checked={!!team.likes_answer}
+          disabled={busy !== null}
+          onChange={() =>
+            run("likes", () => setLikesAnswer(!team.likes_answer), (t) => {
+              onChanged(t);
+              return t.likes_answer
+                ? "A like on a reply we sent now answers the comment it answers."
+                : "Only a reply answers a comment again.";
+            })
+          }
+        />
+        A like or reaction on our reply answers the comment it answers
+      </label>
+      <p className="hint pl-6">
+        While this is on, when someone likes a reply we sent, that comment leaves Unanswered on the Comments page, as if they had replied. A like on our
+        post, and a like by us, answers nothing.
+      </p>
       <Status problem={problem} done={done} />
     </Card>
   );
