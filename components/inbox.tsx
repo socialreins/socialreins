@@ -59,6 +59,7 @@ import {
   type ItemState,
   type ListKind,
   type Page,
+  type Reaction,
   type ThreadContext,
 } from "@/lib/inbox";
 import { taskTitle } from "@/lib/tasks";
@@ -1430,6 +1431,30 @@ function Attachments({ items }: { items?: Attachment[] }) {
   );
 }
 
+// The reactions people put on a message, one short chip each, under it. A person's name is shown
+// when brain knows it; the chip says the whole sentence to a screen reader.
+function Reactions({ items }: { items?: Reaction[] }) {
+  if (!items?.length) return null;
+  return (
+    <ul aria-label="Reactions" className="flex max-w-[90%] flex-wrap items-center gap-1 text-xs text-ink-soft">
+      {items.map((r, n) => {
+        const who = r.name ?? r.handle;
+        return (
+          <li key={`${r.reacted_at}-${n}`} className="flex items-center gap-1 rounded-full bg-ink/5 px-2 py-0.5">
+            <span aria-hidden>{r.emoji}</span>
+            {who && (
+              <span aria-hidden className="max-w-40 truncate">
+                {who}
+              </span>
+            )}
+            <span className="sr-only">{who ? `${who} reacted with ${r.emoji}` : `Reacted with ${r.emoji}`}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 const Key = ({ children }: { children: ReactNode }) => (
   <kbd className="rounded-md border border-ink/20 bg-paper px-1.5 py-0.5 font-mono text-xs font-bold text-ink">{children}</kbd>
 );
@@ -1792,6 +1817,7 @@ function Detail({
             <li key={r.key} data-row="them" className="grid justify-items-start gap-1">
               {(r.text || !r.item.attachments?.length) && <p className="max-w-[90%] whitespace-pre-wrap break-words rounded-2xl rounded-tl-md bg-canvas px-4 py-3">{r.text || itemSummary(r.item)}</p>}
               <Attachments items={r.item.attachments} />
+              <Reactions items={r.item.reactions} />
               {dm && r.item.platform === "bluesky" && <MessageTools itemId={r.item.id} canManage={canManage} />}
               <p className="flex flex-wrap items-center gap-x-3 text-xs text-ink-soft">
                 <time dateTime={r.at}>{when(r.at)}</time>

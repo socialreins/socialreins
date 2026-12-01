@@ -64,6 +64,10 @@ export function stepInbox(inboxes: Inbox[], id: string | undefined, by: 1 | -1) 
   return inboxes[(at + by + inboxes.length) % inboxes.length]!;
 }
 export type Author = { id: string; handle: string | null; name: string | null; avatar_url: string | null };
+// A person's reaction to a message on Messenger or Instagram: one each, the latest emoji wins.
+// The name comes from their contact or what the network said; `emoji` may be Meta's own name for
+// it (`love`) when it sent no character. Missing from an older brain.
+export type Reaction = { name: string | null; handle: string | null; emoji: string; reacted_at: string };
 export type Reply = {
   id: string;
   kind: "public" | "dm";
@@ -109,6 +113,8 @@ export type Item = {
   inbox_ids?: string[];
   // Photos, stickers, videos, files and links it carries, https only. Meta's links expire after a while. Missing from an older brain.
   attachments?: Attachment[];
+  // Reactions people put on a message (Messenger, Instagram), oldest first; none on a comment. Missing from an older brain.
+  reactions?: Reaction[];
   // On a list row that stands for a whole DM conversation (the row is its latest DM); null or missing otherwise.
   conversation?: Conversation | null;
   // Facebook and Instagram comments: what was done to it from here and what still can be. Missing for anything else or from an older brain.

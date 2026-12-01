@@ -54,6 +54,8 @@ const item = (id: string, kind: "comment" | "mention" | "dm" | "like" | "repost"
   state: "open",
   replied_at: null as string | null,
   replies: [] as unknown[],
+  // Meta's reactions on a message, none on a comment.
+  reactions: [] as { name: string | null; handle: string | null; emoji: string; reacted_at: string }[],
   // Written by a PATCH in this mock; typed here so the count route can read them.
   assigned_to: null as { id: string; name: string } | null,
   contact_tags: [] as string[],
@@ -1691,6 +1693,40 @@ test("a Meta DM says how long it can be answered, and blocks a send Meta would r
     else await expect(send).toBeEnabled();
     await page.unrouteAll({ behavior: "ignoreErrors" });
   }
+});
+
+test("a Facebook DM shows the reactions on it, compact, named where brain knows who, and a comment has none", { tag: "@cross-browser" }, async ({ page }) => {
+  const dana = { id: "psid-9", handle: null, name: "Dana", avatar_url: null };
+  const reacted = item("p9", "dm", "Is this still available?", {
+    platform: "facebook",
+    social_account_id: "f1",
+    convo_id: "psid-9",
+    author: dana,
+    reactions: [
+      { name: "Dana", handle: null, emoji: "❤️", reacted_at: ago(4) },
+      { name: null, handle: "sam.ig", emoji: "😂", reacted_at: ago(3) },
+    ],
+  });
+  await brain(page, "owner", {
+    accounts: [alice, fbPage],
+    items: [reacted, item("p10", "comment", "Nice post")],
+    inboxes: [inbox("all", "All"), inbox("i2", "Questions", { account_ids: ["c1"] })],
+  });
+  await page.goto("/inbox?item=p9");
+  const detail = page.getByRole("region", { name: "Item" });
+  const list = detail.getByRole("list", { name: "Reactions" });
+  await expect(list).toBeVisible();
+  const chips = list.getByRole("listitem");
+  await expect(chips).toHaveCount(2);
+  // The emoji and the person's name, or their handle when brain knows no name.
+  await expect(chips.first()).toContainText("❤️");
+  await expect(chips.first()).toContainText("Dana");
+  await expect(chips.first()).toContainText("Dana reacted with ❤️");
+  await expect(chips.nth(1)).toContainText("😂");
+  await expect(chips.nth(1)).toContainText("sam.ig");
+  // A comment carries none, since Meta sends none there.
+  await page.goto("/inbox/i2?item=p10");
+  await expect(page.getByRole("region", { name: "Item" }).getByRole("list", { name: "Reactions" })).toHaveCount(0);
 });
 
 test("the Inbox follows the set picked in the header: its list and the All badge", { tag: "@cross-browser" }, async ({ page }) => {
