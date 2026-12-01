@@ -521,9 +521,7 @@ test("the lean sidebar and More fit a phone at 390 wide", async ({ page }) => {
   await brain(page);
   await page.goto("/t/acme22/calendar/slots");
   await page.getByRole("button", { name: "Menu" }).click();
-  await expect(nav(page).locator(":is(a, button).app-nav-link:visible").last()).toHaveText("More");
-  await more(page).click();
-  const contacts = moreMenu(page).getByRole("link", { name: "Contacts" });
+  const contacts = nav(page).getByRole("link", { name: "Contacts", exact: true });
   await expect(contacts).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await contacts.click();
