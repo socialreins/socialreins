@@ -434,10 +434,15 @@ export async function request(path: string, method = "GET", body?: unknown, ms =
 // Not set (unit tests, a page without it): the caller gets reauth_required as before.
 type Reauth = <R>(call: string, retry: () => Promise<R>) => Promise<R>;
 let reauth: Reauth | undefined;
-export const setReauth = (fn: Reauth) => void (reauth = fn);
+export const setReauth = (fn?: Reauth) => void (reauth = fn);
 export async function fresh<R>(call: string, again: () => Promise<R>): Promise<R> {
+  // The team the call was made for. Every call reads the tab's team as it is sent, and the tab may be on another team by
+  // the time the person has confirmed (Back, a switch): then nothing is sent again, so a delete or an address change
+  // can never land on the team they moved to.
+  const team = tabTeam;
   const r = await again();
-  return r === "reauth_required" && reauth ? reauth(call, again) : r;
+  if (r !== "reauth_required" || !reauth) return r;
+  return reauth(call, () => (tabTeam === team ? again() : Promise.resolve("reauth_required" as R)));
 }
 
 // A sign-in link to the signed-in person's own email: opening it starts a new session, which is what reauth_required asks for.

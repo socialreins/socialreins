@@ -242,6 +242,30 @@ test("closing Confirm it's you changes nothing and says so in the dialog it came
   await expect(page).toHaveURL("/t/acme22/team");
 });
 
+// A change waiting on Confirm it's you belongs to the page it was asked on: Back closes the dialog and drops it, so it
+// can never be sent from another page, or for another team the tab has moved to.
+test("leaving the page drops a change that waits on Confirm it's you", { tag: "@cross-browser" }, async ({ page }) => {
+  const { patches, session } = await brain(page);
+  session.fresh = false;
+  await page.goto("/t/acme22/home");
+  await page.locator("aside").getByRole("link", { name: "Team", exact: true }).click();
+  await expect(page).toHaveURL("/t/acme22/team");
+  await open(page);
+  await change(page).getByLabel("New address").fill("acme");
+  await expect(change(page)).toContainText("That address is free.");
+  await change(page).getByRole("button", { name: "Change the address" }).click();
+  const reauth = page.getByRole("dialog", { name: "Confirm it's you" });
+  await expect(reauth).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL("/t/acme22/home");
+  await expect(reauth).toHaveCount(0);
+  // The sign-in turning fresh now sends nothing.
+  session.fresh = true;
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.waitForTimeout(500);
+  expect(patches).toEqual([{ slug: "acme" }]);
+});
+
 test("a member reads the team address and cannot change it", async ({ page }) => {
   await brain(page);
   await page.goto("/t/beta33/team");

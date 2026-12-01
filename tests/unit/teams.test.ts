@@ -18,6 +18,7 @@ import {
   switchTeam,
 } from "@/lib/teams";
 import { apiUrl } from "@/lib/waitlist";
+import { setReauth, setTabTeam } from "@/lib/auth";
 
 const reply = (status: number, body?: unknown) =>
   vi.fn(async () => (body === undefined ? new Response(null, { status }) : Response.json(body, { status })));
@@ -130,5 +131,43 @@ describe("teamRole", () => {
     const { teamRole } = await import("@/lib/teams");
     expect(["owner", "admin", "member"].map(teamRole)).toEqual(["Team owner", "Team admin", "Team member"]);
     expect(["viewer", "", "toString"].map(teamRole)).toEqual(["Team member", "Team member", "Team member"]);
+  });
+});
+
+// The bug this guards: every call reads the tab's team as it is sent, so a delete refused on team A until the sign-in
+// was fresh went out for team B when the tab had moved there before the person confirmed.
+describe("a call sent again after a fresh sign-in", () => {
+  afterEach(() => {
+    setReauth();
+    setTabTeam(null);
+  });
+  const refused = () => vi.fn(async () => Response.json({ error: "reauth_required" }, { status: 403 }));
+  const teamOf = (fetch: ReturnType<typeof vi.fn>, n: number) => ((fetch.mock.calls[n] as unknown as [string, RequestInit])[1].headers as Record<string, string>)["X-Team"];
+
+  it.each([
+    ["deleteTeam", () => deleteTeam()],
+    ["setSlug", () => setSlug("acme")],
+  ])("%s is dropped, never sent for the team the tab moved to", async (_name, act) => {
+    const fetch = refused();
+    vi.stubGlobal("fetch", fetch);
+    setTabTeam("teama1");
+    // The person confirms after Back took the tab to team B.
+    setReauth((_call, retry) => {
+      setTabTeam("teamb2");
+      return retry();
+    });
+    expect(await act()).toBe("reauth_required");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(teamOf(fetch, 0)).toBe("teama1");
+  });
+
+  it("goes again for the same team while the tab stays on it", async () => {
+    const fetch = refused();
+    vi.stubGlobal("fetch", fetch);
+    setTabTeam("teama1");
+    setReauth((_call, retry) => retry());
+    await deleteTeam();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(teamOf(fetch, 1)).toBe("teama1");
   });
 });
