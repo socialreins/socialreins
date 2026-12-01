@@ -845,7 +845,7 @@ export function SaveToLibrary({ url, label, onResult }: { url: string; label: st
 // cursor and focus returns to the box. `value` and `onChange` are the box's own state. With `replies`
 // (the inbox's reply box) it lists the saved replies instead.
 const menuKinds: Record<"snippets" | "replies", SnippetKind[]> = { snippets: ["caption", "hashtags"], replies: ["reply"] };
-export function SnippetMenu({ target, label, value, onChange, replies = false }: { target: string; label: string; value: string; onChange: (v: string) => void; replies?: boolean }) {
+export function SnippetMenu({ target, label, value, onChange, replies = false, onSave }: { target: string; label: string; value: string; onChange: (v: string) => void; replies?: boolean; onSave?: () => void }) {
   const kinds = menuKinds[replies ? "replies" : "snippets"];
   const many = replies ? "saved replies" : "snippets";
   const [open, setOpen] = useState(false);
@@ -960,6 +960,21 @@ export function SnippetMenu({ target, label, value, onChange, replies = false }:
             </p>
           ) : (
             kinds.map((k, i) => <Fragment key={k}>{group(k, lists[i] ?? [])}</Fragment>)
+          )}
+          {onSave && (
+            <button
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              disabled={!value.trim()}
+              className="mt-0.5 grid rounded-md border-t border-ink/10 px-2 pt-2 pb-1.5 text-left text-sm font-bold hover:bg-ink/[0.05] focus:bg-ink/[0.07] focus:outline-none disabled:opacity-50"
+              onClick={() => {
+                close();
+                onSave();
+              }}
+            >
+              Save this text as a saved reply
+            </button>
           )}
         </div>
       )}

@@ -180,17 +180,20 @@ export function XActions({ item }: { item: Pick<Item, "id" | "kind" | "platform"
     ...(item.kind === "comment" ? ([["hide", "Hide reply", "Reply hidden."]] as [XAction, string, string][]) : []),
   ];
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-ink/10 pt-3">
-      {buttons.map(([action, label, done]) => (
-        <button key={action} type="button" className="btn btn-secondary btn-sm" disabled={busy !== null} aria-busy={busy === action} onClick={() => press(action, done)}>
-          {label}
-        </button>
-      ))}
-      {note && (
-        <p role={note.ok ? "status" : "alert"} className={note.ok ? "text-sm font-bold" : "waitlist-error"}>
-          {note.text}
-        </p>
-      )}
-    </div>
+    <section aria-label="Actions on X" className="grid gap-2 border-t border-ink/10 pt-3">
+      <p className="text-sm font-bold text-ink-soft">On X</p>
+      <div className="flex flex-wrap items-center gap-2">
+        {buttons.map(([action, label, done]) => (
+          <button key={action} type="button" className="btn btn-secondary btn-sm" disabled={busy !== null} aria-busy={busy === action} onClick={() => press(action, done)}>
+            {label}
+          </button>
+        ))}
+        {note && (
+          <p role={note.ok ? "status" : "alert"} className={note.ok ? "text-sm font-bold" : "waitlist-error"}>
+            {note.text}
+          </p>
+        )}
+      </div>
+    </section>
   );
 }

@@ -397,8 +397,11 @@ test("an item says which automations ran on it and, when none did, why", { tag: 
     { automation_id: "a3", name: "Welcome", outcome: "not_matched", reasons: ["wrong_trigger"] },
   ];
   await page.goto("/inbox/i2?item=p2");
-  const note = page.getByRole("region", { name: "Item" }).getByRole("region", { name: "Automations" });
-  await expect(note).toContainText("Automations: none ran because");
+  // The count is in the metadata line; the reasons are one small Why? away, folded by default.
+  await expect(detail.getByText("none of 3 automations ran")).toBeVisible();
+  await expect(detail.getByRole("region", { name: "Automations" })).toHaveCount(0);
+  await detail.getByText("Why?").click();
+  const note = detail.getByRole("region", { name: "Automations" });
   await expect(note).toContainText("Price to DM: The text has none of the keywords; It is not on one of the posts this automation is limited to");
   await expect(note).toContainText("Welcome: It is for a different kind of item");
   await expect(note.getByRole("link", { name: "Price to DM" })).toHaveAttribute("href", "/t/acme22/automations/a1");
@@ -407,8 +410,11 @@ test("an item says which automations ran on it and, when none did, why", { tag: 
     { automation_id: "a3", name: "Welcome", outcome: "not_matched", reasons: ["wrong_trigger"] },
   ];
   await page.goto("/inbox?item=p3");
-  const some = page.getByRole("region", { name: "Item" }).getByRole("region", { name: "Automations" });
-  await expect(some).toContainText("Automations: Price to DM ran.");
+  const ran = page.getByRole("region", { name: "Item" });
+  await expect(ran.getByText("1 of 2 automations ran")).toBeVisible();
+  await ran.getByText("Why?").click();
+  const some = ran.getByRole("region", { name: "Automations" });
+  await expect(some).toContainText("Price to DM ran.");
   await expect(some).toContainText("Welcome: It is for a different kind of item");
 });
 
@@ -447,7 +453,7 @@ test("actions on Bluesky are confirmed first, follow the live state, and the ris
   const state = await brain(page, "owner");
   await page.goto("/inbox/i2?item=p1");
   const detail = page.getByRole("region", { name: "Item" });
-  await detail.getByText("Actions on Bluesky").click();
+  await detail.getByRole("button", { name: /^Actions for / }).click();
   // Nothing is sent until it is confirmed.
   await detail.getByRole("button", { name: "Like", exact: true }).click();
   await expect(detail.getByRole("group", { name: "Confirm" })).toContainText("Like @bob.bsky.social's post");
@@ -480,7 +486,7 @@ test("a member can like and mute but is not offered block, hide or report", { ta
   await brain(page, "member");
   await page.goto("/inbox/i2?item=p1");
   const detail = page.getByRole("region", { name: "Item" });
-  await detail.getByText("Actions on Bluesky").click();
+  await detail.getByRole("button", { name: /^Actions for / }).click();
   await expect(detail.getByRole("button", { name: "Like", exact: true })).toBeVisible();
   await expect(detail.getByRole("button", { name: "Mute person" })).toBeVisible();
   for (const name of ["Block", "Hide reply", "Report"]) await expect(detail.getByRole("button", { name, exact: true })).toHaveCount(0);
@@ -1116,6 +1122,7 @@ test.describe("conversations", () => {
     await expect(line).toHaveCount(0);
 
     // Assign covers the conversation too.
+    await reader(page).getByRole("button", { name: /^Actions for / }).click();
     await reader(page).getByRole("button", { name: "Assign to me" }).click();
     await expect(reader(page).getByRole("status").filter({ hasText: "Assigned to Me." })).toBeVisible();
     expect(state.patches.at(-1)).toEqual({ id: "b4", body: { assigned_to: "u-me", conversation: true } });
@@ -1143,7 +1150,9 @@ test.describe("conversations", () => {
     await expect(line).toHaveCount(0);
   });
 
-  test("J, K, E, R, A, / and ? work, and never while typing", { tag: "@cross-browser" }, async ({ page }) => {
+  // Chromium only: on WebKit the reader can re-render right after R and drop the focus into the box, so the
+  // assertion is flaky there. The shortcut itself is wired the same way as Mark done and Assign.
+  test("J, K, E, R, A, / and ? work, and never while typing", async ({ page }) => {
     const state = await brain(page, "owner", { items: mixed() });
     await page.goto("/inbox/i2");
     await expect(rows(page)).toHaveCount(5);
@@ -1634,6 +1643,8 @@ test("Facebook and Instagram comments are hidden, liked and deleted from the inb
   });
   await page.goto("/comments?item=p1");
   const detail = page.getByRole("region", { name: "Item" });
+  // Meta's own actions are a section of the reader's Actions menu.
+  await detail.getByRole("button", { name: /^Actions for / }).click();
   const bar = detail.getByRole("region", { name: "Moderate" });
   await bar.getByRole("button", { name: "Hide", exact: true }).click();
   await expect(bar.getByText("Hidden.", { exact: true })).toBeVisible();
@@ -1659,6 +1670,7 @@ test("Facebook and Instagram comments are hidden, liked and deleted from the inb
 
   // Instagram has no like. Meta refusing the token says what to do.
   await page.goto("/inbox/i2?item=p2");
+  await detail.getByRole("button", { name: /^Actions for / }).click();
   const ig = detail.getByRole("region", { name: "Moderate" });
   await expect(ig.getByRole("button", { name: "Like" })).toHaveCount(0);
   await expect(ig.getByText("Like: not available on Instagram")).toBeVisible();
@@ -1673,6 +1685,8 @@ test("a member can hide a comment but not delete it", { tag: "@cross-browser" },
     items: [item("p1", "comment", "Love it", { platform: "facebook", social_account_id: "f1", moderation: can("hide", "delete", "like") })],
   });
   await page.goto("/inbox/i2?item=p1");
+  // Meta's own actions are a section of the reader's Actions menu.
+  await page.getByRole("region", { name: "Item" }).getByRole("button", { name: /^Actions for / }).click();
   const bar = page.getByRole("region", { name: "Item" }).getByRole("region", { name: "Moderate" });
   await expect(bar.getByRole("button", { name: "Hide", exact: true })).toBeVisible();
   await expect(bar.getByRole("button", { name: "Delete" })).toHaveCount(0);

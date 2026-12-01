@@ -69,7 +69,7 @@ function Hide({ id, canManage }: { id: string; canManage: boolean }) {
   return (
     <section aria-label="Actions on Threads" className="grid gap-2 border-t border-ink/10 pt-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="font-bold text-ink-soft">Actions on Threads</p>
+        <p className="font-bold text-ink-soft">On Threads</p>
         {canManage ? (
           <button ref={opener} type="button" className="btn btn-secondary btn-sm" disabled={busy || !state} onClick={() => { setSaid(null); setAsking(true); }}>
             {hidden ? "Show reply" : "Hide reply"}
