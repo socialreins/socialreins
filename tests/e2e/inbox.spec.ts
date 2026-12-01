@@ -614,8 +614,11 @@ test("empty states: no accounts, then no items", { tag: "@cross-browser" }, asyn
   await expect(page.getByRole("link", { name: "Connect an account" })).toHaveAttribute("href", "/t/acme22/connections");
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await brain(page, "owner", { items: [] });
-  await page.goto("/inbox");
-  await expect(page.getByText("No DMs yet. New DMs show up here within a minute. Comments and mentions are on the Comments page.")).toBeVisible();
+  // A request from the first page can still land after the re-route on a slower engine, so retry the whole view once.
+  await expect(async () => {
+    await page.goto("/inbox");
+    await expect(page.getByText("No DMs yet. New DMs show up here within a minute. Comments and mentions are on the Comments page.")).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 15_000 });
   await page.goto("/inbox/i2");
   await expect(page.getByText("New comments, mentions and DMs show up here within a minute")).toBeVisible();
 });
@@ -1732,6 +1735,8 @@ test("a Facebook DM shows the reactions on it, compact, named where brain knows 
 });
 
 test("a Facebook DM says under our last reply when it was read, in the reader's zone, and a comment never does", { tag: "@cross-browser" }, async ({ page }) => {
+  // One instant for the mock and for the expected text: ago(5) called twice can cross a minute, and the line shows minutes.
+  const readAt = ago(5);
   const reply = (at: string) => ({ id: "r1", kind: "dm", text: "Sent it yesterday.", remote_id: null, remote_url: null, sent_by: "u-me", automation_id: null, created_at: at });
   // One they read after our reply, one they read before it, and a comment that carries a time brain would never send.
   const dm = (id: string, who: string, readAt: string | null, replyAt: string, text: string) =>
@@ -1747,7 +1752,7 @@ test("a Facebook DM says under our last reply when it was read, in the reader's 
   await brain(page, "owner", {
     accounts: [alice, fbPage],
     items: [
-      dm("p9", "psid-9", ago(5), ago(10), "Did you send it?"),
+      dm("p9", "psid-9", readAt, ago(10), "Did you send it?"),
       dm("p10", "psid-10", ago(30), ago(10), "And this one?"),
       dm("p11", "psid-11", null, ago(10), "One with no word from Meta"),
       item("p12", "comment", "Nice post", { read_by_them_at: ago(1) }),
@@ -1758,7 +1763,7 @@ test("a Facebook DM says under our last reply when it was read, in the reader's 
   const detail = page.getByRole("region", { name: "Item" });
   await expect(detail.getByText("Sent it yesterday.")).toBeVisible();
   // The same time as the page's own clock, so the line follows the reader's zone.
-  const read = await page.evaluate((iso) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }), ago(5));
+  const read = await page.evaluate((iso) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }), readAt);
   await expect(detail.getByText(`Read at ${read}`)).toBeVisible();
   // Our reply came after their read: nothing.
   await page.goto("/inbox?item=p10");
