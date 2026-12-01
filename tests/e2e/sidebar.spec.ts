@@ -467,32 +467,25 @@ test("the open mobile menu fits the screen with the account row visible", async 
 });
 
 const items = async (page: Page) => (await nav(page).locator(":is(a, button).app-nav-link:visible").allInnerTexts()).map((t) => t.trim());
-const more = (page: Page) => nav(page).getByRole("button", { name: "More", exact: true });
-const moreMenu = (page: Page) => page.locator("#more-menu");
+const moreItems = ["Tasks", "Testimonials", "Contacts", "Broadcasts", "Newsletters"];
 
-test("the sidebar is lean, with the pages used less often behind More", { tag: "@cross-browser" }, async ({ page }) => {
+test("the sidebar is lean, with the pages used less often under a More heading at the bottom", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page);
   await page.goto("/t/acme22/posts");
   // Settings folded into Team's tabs.
   await expect(nav(page).getByRole("link", { name: "Settings" })).toHaveCount(0);
-  expect(await items(page)).toEqual(["Home", "Posts", "Calendar", "Lists", "Library", "Analytics", "Automations", "Comments", "Inbox", "Accounts", "Sets", "Team", "More"]);
-  // More is the last thing in the nav, and closing Workspace does not hide it.
-  await group(page, "Workspace").click();
-  await expect(more(page)).toBeVisible();
-  await group(page, "Workspace").click();
-  await expect(moreMenu(page)).toBeHidden();
-  await more(page).click();
-  await expect(moreMenu(page).getByRole("link")).toHaveText(["Tasks", "Testimonials", "Contacts", "Broadcasts", "Newsletters"]);
-  await page.keyboard.press("Escape");
-  await expect(moreMenu(page)).toBeHidden();
-  await more(page).click();
-  await moreMenu(page).getByRole("link", { name: "Tasks" }).click();
+  expect(await items(page)).toEqual(["Home", "Posts", "Calendar", "Lists", "Library", "Analytics", "Automations", "Comments", "Inbox", "Accounts", "Sets", "Team", ...moreItems]);
+  // The five sit at the end, in their own group, and are links rather than a menu.
+  await expect(nav(page).getByRole("button", { name: "More", exact: true })).toBeVisible();
+  const last = nav(page).getByRole("link").last();
+  await expect(last).toHaveText("Newsletters");
+  for (const name of moreItems) await expect(nav(page).getByRole("link", { name, exact: true })).toBeVisible();
+  await nav(page).getByRole("link", { name: "Tasks", exact: true }).click();
   await expect(page).toHaveURL("/t/acme22/tasks");
-  await expect(moreMenu(page)).toBeHidden();
-  // More is marked while one of its pages is open, and is still last on the icon rail.
-  await expect(more(page)).toHaveAttribute("data-current", "true");
+  await expect(nav(page).getByRole("link", { name: "Tasks", exact: true })).toHaveAttribute("aria-current", "page");
+  // Still at the end on the icon rail, where the headings are hidden.
   await page.getByRole("button", { name: "Collapse sidebar" }).click();
-  await expect(nav(page).locator(":is(a, button).app-nav-link:visible").last()).toHaveText("More");
+  await expect(nav(page).locator("a.app-nav-link:visible").last()).toHaveText("Newsletters");
 });
 
 test("a member's More has no Newsletters", async ({ page }) => {
@@ -500,8 +493,8 @@ test("a member's More has no Newsletters", async ({ page }) => {
   // Added last, so it answers before brain's.
   await page.route("**/auth/me", (route) => route.fulfill({ json: { ...user, current_team: { ...user.current_team, role: "member" } } }));
   await page.goto("/t/acme22/posts");
-  await more(page).click();
-  await expect(moreMenu(page).getByRole("link")).toHaveText(["Tasks", "Testimonials", "Contacts", "Broadcasts"]);
+  for (const name of ["Tasks", "Testimonials", "Contacts", "Broadcasts"]) await expect(nav(page).getByRole("link", { name, exact: true })).toBeVisible();
+  await expect(nav(page).getByRole("link", { name: "Newsletters", exact: true })).toHaveCount(0);
 });
 
 test("a folded page keeps its sidebar item current and names itself in a tab", async ({ page }) => {
@@ -528,9 +521,7 @@ test("the lean sidebar and More fit a phone at 390 wide", async ({ page }) => {
   await brain(page);
   await page.goto("/t/acme22/calendar/slots");
   await page.getByRole("button", { name: "Menu" }).click();
-  await expect(nav(page).locator(":is(a, button).app-nav-link:visible").last()).toHaveText("More");
-  await more(page).click();
-  const contacts = moreMenu(page).getByRole("link", { name: "Contacts" });
+  const contacts = nav(page).getByRole("link", { name: "Contacts", exact: true });
   await expect(contacts).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await contacts.click();

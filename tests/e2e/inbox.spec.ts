@@ -261,11 +261,11 @@ async function brain(page: Page, role: Role, opts: { accounts?: unknown[]; items
   return state;
 }
 
-test("sidebar lists Home, Posts, Calendar, Lists, Library and Analytics, then Automations, Comments and Inbox, then Accounts, Sets and Team", { tag: "@cross-browser" }, async ({ page }) => {
+test("sidebar lists Home, Posts, Calendar, Lists, Library and Analytics, then Automations, Comments and Inbox, then Accounts, Sets and Team, then More", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner");
   await page.goto("/posts");
   const links = page.getByRole("navigation", { name: "App" }).getByRole("link");
-  await expect(links).toHaveText(["Home", "Posts", "Calendar", "Lists", "Library", "Analytics", "Automations", "Comments", "Inbox", "Accounts", "Sets", "Team"]);
+  await expect(links).toHaveText(["Home", "Posts", "Calendar", "Lists", "Library", "Analytics", "Automations", "Comments", "Inbox", "Accounts", "Sets", "Team", "Tasks", "Testimonials", "Contacts", "Broadcasts", "Newsletters"]);
 });
 
 test("All inboxes lists DMs only, a custom inbox lists what it holds and filters by kind, and either opens an item by URL", { tag: "@cross-browser" }, async ({ page }) => {
