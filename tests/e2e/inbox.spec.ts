@@ -614,8 +614,11 @@ test("empty states: no accounts, then no items", { tag: "@cross-browser" }, asyn
   await expect(page.getByRole("link", { name: "Connect an account" })).toHaveAttribute("href", "/t/acme22/connections");
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await brain(page, "owner", { items: [] });
-  await page.goto("/inbox");
-  await expect(page.getByText("No DMs yet. New DMs show up here within a minute. Comments and mentions are on the Comments page.")).toBeVisible();
+  // A request from the first page can still land after the re-route on a slower engine, so retry the whole view once.
+  await expect(async () => {
+    await page.goto("/inbox");
+    await expect(page.getByText("No DMs yet. New DMs show up here within a minute. Comments and mentions are on the Comments page.")).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 15_000 });
   await page.goto("/inbox/i2");
   await expect(page.getByText("New comments, mentions and DMs show up here within a minute")).toBeVisible();
 });
