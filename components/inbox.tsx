@@ -256,6 +256,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const kind: ListKind | "all" = rawKind === "comment" || rawKind === "mention" || rawKind === "dm" || rawKind === "activity" ? rawKind : "all";
   const cf: CommentFilters = comments ? readFilters(params) : {};
   const [search, setSearch] = useState(q);
+  // The keyword a navigation under way already carries (see useSearchInUrl).
+  const carried = useRef<string | null>(null);
   const [members, setMembers] = useState<Person[]>([]);
   const [tagOptions, setTagOptions] = useState<string[]>([]);
 
@@ -394,6 +396,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     const next = new URLSearchParams(to.split("?")[1] ?? "");
     if (comments && state === "done" && !next.has("state")) next.set("state", "done");
     if (asked && !next.has("item")) next.set("item", asked);
+    carried.current = (next.get("q") ?? "").trim();
     setSearch(next.get("q") ?? "");
     const path = to.split("?")[0] || base;
     router.replace(next.size ? `${path}?${next}` : path, { scroll: false });
@@ -467,6 +470,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   }
   // An empty search names what it looked for and offers this: the box empties at once, the rest of the filters stay.
   function clearSearch() {
+    carried.current = "";
     setSearch("");
     const q = new URLSearchParams(window.location.search);
     q.delete("q");
@@ -500,7 +504,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `commentsKey` holds every filter it reads
   }, [commentsKey, reloads]);
 
-  useSearchInUrl(search, q);
+  useSearchInUrl(search, q, carried);
 
   // While the tab shows, fold the newest page into the list (and now and then refresh the open counts); a failed check waits for the next.
   useEffect(() => {
@@ -1048,7 +1052,12 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             <label className="relative block min-w-0 flex-1">
               <span className="sr-only">Search {comments ? "comments" : current ? inboxName(current) : "this inbox"}</span>
               <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-soft" />
-              <input id="inbox-search" type="search" maxLength={100} className="field w-full py-1.5 pl-9" placeholder={comments ? "Search comments" : "Search text or author"} value={search} onChange={(e) => setSearch(e.target.value)} />
+              <input id="inbox-search" type="search" maxLength={100} className="field w-full py-1.5 pl-9" placeholder={comments ? "Search comments" : "Search text or author"} value={search}
+                onChange={(e) => {
+                  carried.current = null;
+                  setSearch(e.target.value);
+                }}
+              />
             </label>
             <nav aria-label="State" className="flex shrink-0 gap-0.5 rounded-full bg-ink/5 p-1">
               {(["open", "done"] as const).map((s) => (
