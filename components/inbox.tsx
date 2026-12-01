@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { TeamLink as Link } from "@/components/team-link";
 import { useSearchParams } from "next/navigation";
@@ -80,13 +80,13 @@ import { SavedViews, useViews } from "@/components/saved-views";
 import { InboxEditor, inboxMessages } from "@/components/inbox-editor";
 import { DeleteReply, DmTools, ItemActionsMenu, MessageTools, useItemActions } from "@/components/inbox-actions";
 import { ModerationBar } from "@/components/inbox-moderation";
-import { ItemAutomations } from "@/components/item-automations";
+import { ItemAutomations, automationLine, useItemAutomations } from "@/components/item-automations";
 import { SnippetMenu } from "@/components/library";
 import { platformName } from "@/components/platform-icons";
 import { ShortcutsDialog } from "@/components/shortcuts-dialog";
 import { TagEditor } from "@/components/tag-editor";
 import { AddAsTestimonial } from "@/components/testimonials";
-import { ReplySuggestions } from "@/components/reply-suggestions";
+import { ReplySuggestions, useReplySuggestions } from "@/components/reply-suggestions";
 import { CreateTask } from "@/components/tasks";
 import { isFailure, linkButton, planLimit, problemText, Status, useAction, useSearchInUrl } from "@/components/team-ui";
 import { Icon } from "@/components/ui";
@@ -262,7 +262,7 @@ function PostContext({ item }: { item: Item }) {
             <span className="sr-only"> (opens a new tab)</span>
           </a>
         )}
-        {post.number != null && (
+        {!post.url && post.number != null && (
           <Link href={`/posts/${post.number}`} className={link}>
             Open the post
           </Link>
@@ -326,6 +326,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const [outbox, setOutbox] = useState<Pending[]>([]);
   // Threads with a state PATCH on its way: a second Mark done for one waits its turn by not happening.
   const patching = useRef(new Set<string>());
+  // The reader's Assign to me, which lives in its Actions menu: the A key calls it with the menu closed.
+  const assignMe = useRef<(() => void) | null>(null);
   const [help, setHelp] = useState(false);
   // The item a key press just went to, until the address has it: J pressed twice fast moves two rows.
   const heading = useRef<string | null>(null);
@@ -789,7 +791,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
         // A held key marks one item, not the whole list.
         if (!e.repeat) document.getElementById("mark-done")?.click();
       }
-      else if (s === "assign") document.getElementById("assign-me")?.click();
+      else if (s === "assign") assignMe.current?.();
       else if (s === "reply") document.getElementById("reply-text")?.focus();
       else if (s === "search") document.getElementById("inbox-search")?.focus();
       else if (s === "nextInbox" || s === "previousInbox") {
@@ -989,15 +991,15 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                   <span className="sr-only"> (opens a new tab)</span>
                 </a>
               )}
-              {g.post?.ours?.number && (
-                <Link href={`/posts/${g.post.ours.number}`} className={link}>
-                  Open the post
-                </Link>
-              )}
               {g.post?.ours && cf.post !== g.post.ours.id && (
-                <Link href={commentsHref({ ...cf, post: g.post.ours.id })} scroll={false} className={link}>
+                // A chip, not another link: the post chip under the filters is the one place it narrows the list.
+                <button
+                  type="button"
+                  className="badge tone font-bold hover:bg-ink/10"
+                  onClick={() => router.replace(commentsHref({ ...cf, post: g.post!.ours!.id }), { scroll: false })}
+                >
                   Only this post
-                </Link>
+                </button>
               )}
             </span>
           </div>
@@ -1488,6 +1490,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             setPending={setOutbox}
             onChange={changed}
             onDone={markDone}
+            onRegisterAssign={(run) => (assignMe.current = run)}
           />
         )}
       </section>
@@ -1625,6 +1628,7 @@ function Detail({
   setPending,
   onChange,
   onDone,
+  onRegisterAssign,
 }: {
   item: Item;
   // The list row of this item or, for a DM, of its conversation.
@@ -1643,6 +1647,8 @@ function Detail({
   setPending: (f: (l: Pending[]) => Pending[]) => void;
   onChange: (i: Item) => void;
   onDone: (i: Item) => void;
+  // Handed the reader's Assign to me, so the A key reaches it while the Actions menu is closed.
+  onRegisterAssign?: (run: (() => void) | null) => void;
 }) {
   const dm = item.kind === "dm";
   const [text, setText] = useState("");
@@ -1667,6 +1673,10 @@ function Detail({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const threadRef = useRef<HTMLOListElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
+  // What the team's automations did here: the count in the metadata line, the reasons behind Why? under the thread.
+  const automations = useItemAutomations(item.id);
+  // The reply box's own suggestions: the button in its toolbar, the panel under it.
+  const suggests = useReplySuggestions(item.id);
 
   // The newest page of the conversation, again whenever the list shows a newer DM in it.
   const newest = row?.id;
@@ -1730,6 +1740,11 @@ function Detail({
       onChange(r);
       return r.assigned_to ? `Assigned to ${r.assigned_to.name}.` : "Unassigned.";
     });
+  // Assign to me stays reachable by its key while the menu that holds the button is closed.
+  useLayoutEffect(() => {
+    onRegisterAssign?.(() => assign(me.id));
+    return () => onRegisterAssign?.(null);
+  });
   const dropDraft = () =>
     meta.run("draft", () => discardDraft(item.id), (r) => {
       onChange(r);
@@ -1832,53 +1847,35 @@ function Detail({
     // From lg up the card fills the reader: the thread scrolls and the reply box stays at the bottom.
     <article className="card grid grid-cols-[minmax(0,1fr)] gap-5 p-5 lg:h-full lg:grid-rows-[auto_minmax(6rem,1fr)] lg:gap-4">
       <header className="grid grid-cols-[minmax(0,1fr)] gap-3">
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-2">
         <AuthorAvatar author={item.author} size="size-12" />
         <div className="min-w-0 flex-1">
           <h2 ref={headingRef} tabIndex={-1} className="truncate font-display text-lg font-extrabold tracking-tight focus:outline-none">
             {authorName(item.author)}
           </h2>
-          <p className="truncate text-sm text-ink-soft">
+          <p className="text-sm text-ink-soft">
             {item.author.handle && item.author.name ? `@${item.author.handle}, ` : ""}
             {dm ? "DMs with" : isActivity(item.kind) ? "Activity on" : `${kindName[item.kind]} to`} {account ? accountName(account) : gone ? "an account no longer connected" : "your account"}
             {messages ? `, ${messageCount(messages)}` : ""}
+            {automations ? `, ${automationLine(automations)}` : ""}
           </p>
         </div>
         <KindBadge kind={item.kind} />
-        </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-          {item.contact_id && (
-            <>
-              <TagEditor id="item-tags" tags={item.contact_tags ?? []} suggestions={tagOptions} disabled={meta.busy !== null} onChange={saveTags} />
-              <Link href={`/contacts?contact=${addressOf(item.contact_id, item.contact_number)}`} className="font-bold underline decoration-signal decoration-2 underline-offset-4">
-                Open contact
-              </Link>
-            </>
-          )}
-          <label className="ml-auto flex items-center gap-2 font-bold">
-            Assign
-            <select className="field w-auto py-1 text-sm font-normal" value={who?.id ?? ""} disabled={meta.busy !== null} onChange={(e) => assign(e.target.value || null)}>
-              <option value="">Unassigned</option>
-              {people.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          {who?.id !== me.id && (
-            <button id="assign-me" type="button" className="btn btn-quiet btn-sm" disabled={meta.busy !== null} onClick={() => assign(me.id)}>
-              Assign to me
-            </button>
-          )}
+        <ReaderMenu
+          item={item}
+          acts={acts}
+          people={people}
+          me={me}
+          canManage={canManage}
+          tagOptions={tagOptions}
+          busy={meta.busy !== null}
+          onAssign={assign}
+          onTags={saveTags}
+          onChange={onChange}
+        />
         </div>
         <Status problem={meta.problem} done={meta.done} overrides={metaMessages} />
         {acts.wanted && dm && <DmTools itemId={item.id} canManage={canManage} state={acts.actions} reload={acts.reload} />}
-        {acts.wanted && <ItemActionsMenu item={item} canManage={canManage} state={acts.actions} loading={acts.loading} failed={acts.failed} reload={acts.reload} />}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <AddAsTestimonial itemId={item.id} kind={item.kind} />
-          <CreateTask itemId={item.id} summary={taskTitle(itemSummary(item))} />
-        </div>
       </header>
 
       {/* A conversation scrolls in its own box on every screen, so it can open at the newest message. */}
@@ -2043,15 +2040,12 @@ function Detail({
         ))}
       </ol>
 
-      <XActions item={item} />
-      <ThreadsActions item={item} canManage={canManage} />
+      {automations && <ItemAutomations list={automations} />}
       {account?.provider === "threads" && account.replies_denied && (
         <p role="note" className="rounded-xl border border-ink/15 bg-canvas p-3 text-sm">
           <strong>Reconnect to enable replies.</strong> This Threads account was connected before SocialReins could read and send replies. Reconnect it under Accounts and accept the new permissions. Until Meta approves them, only the app&apos;s testers can. {accountsLink}.
         </p>
       )}
-      <ItemAutomations key={`automations-${item.id}`} itemId={item.id} />
-      {!dm && <ModerationBar key={item.id} item={item} canDelete={canManage} onChange={onChange} />}
       {item.moderation?.hidden && !deleted && (
         <p className="text-sm text-ink-soft">
           {item.platform === "youtube"
@@ -2094,22 +2088,9 @@ function Detail({
             </div>
           </div>
         )}
-        {(item.kind === "comment" || item.kind === "mention") && (
-          <ReplySuggestions
-            key={item.id}
-            item={item.id}
-            onUse={(t) => {
-              setText(t);
-              boxRef.current?.focus();
-            }}
-          />
-        )}
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <label htmlFor="reply-text" className="label">
-            {dm ? "Send DM" : "Reply publicly"}
-          </label>
-          <SnippetMenu target="reply-text" label="the reply" value={text} onChange={setText} replies />
-        </div>
+        <label htmlFor="reply-text" className="sr-only">
+          {dm ? "Send DM" : "Reply publicly"}
+        </label>
         <textarea
           id="reply-text"
           ref={boxRef}
@@ -2129,27 +2110,41 @@ function Detail({
             {note.text}
           </p>
         )}
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" className="btn btn-primary" disabled={sending || !text.trim() || count > max || note?.blocked}>
-            <Icon name="send" className="size-4" />
-            {dm ? "Send DM" : "Reply publicly"}
-          </button>
-          <button
-            type="button"
-            className="btn btn-quiet btn-sm"
-            disabled={!text.trim() || naming !== null}
-            onClick={() => {
+        {/* The reply box's one toolbar: its suggestions, a saved reply, the count and Send. */}
+        <div className="flex flex-wrap items-center gap-2">
+          {suggests.on && (
+            <button type="button" className="btn btn-secondary btn-sm" disabled={suggests.busy} onClick={suggests.ask}>
+              <Icon name="sparkle" className="size-4" />
+              {suggests.busy ? "Writing..." : suggests.list.length ? "Respin" : "Suggest replies"}
+            </button>
+          )}
+          <SnippetMenu
+            target="reply-text"
+            label="the reply"
+            value={text}
+            onChange={setText}
+            replies
+            onSave={() => {
               setKept(null);
               flushSync(() => setNaming(""));
               document.getElementById("saved-reply-name")?.focus();
             }}
-          >
-            Save as saved reply
-          </button>
+          />
           <p id="reply-count" className={`hint ml-auto ${count > max ? "font-bold text-signal-deep" : ""}`}>
             {count} of {max} characters
           </p>
+          <button type="submit" className="btn btn-primary" disabled={sending || !text.trim() || count > max || note?.blocked}>
+            <Icon name="send" className="size-4" />
+            {dm ? "Send DM" : "Reply publicly"}
+          </button>
         </div>
+        <ReplySuggestions
+          suggestions={suggests}
+          onUse={(t) => {
+            setText(t);
+            boxRef.current?.focus();
+          }}
+        />
         {naming !== null && (
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -2203,6 +2198,129 @@ function Detail({
       </div>
       <Status problem={action.problem} done={action.done} overrides={inboxMessages} />
     </article>
+  );
+}
+
+// Everything about an item apart from its reply, in one menu beside the author: assignment, tags, the contact,
+// keeping it as a testimonial or a task, and what its network allows. It stays open while it is used, so the
+// confirmation or the saved line is read where it was made; Escape, a click elsewhere or a link closes it.
+function ReaderMenu({
+  item,
+  acts,
+  people,
+  me,
+  canManage,
+  tagOptions,
+  busy,
+  onAssign,
+  onTags,
+  onChange,
+}: {
+  item: Item;
+  acts: ReturnType<typeof useItemActions>;
+  people: Person[];
+  me: Person;
+  canManage: boolean;
+  tagOptions: string[];
+  busy: boolean;
+  onAssign: (id: string | null) => void;
+  onTags: (tags: string[]) => void;
+  onChange: (i: Item) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  // Escape closes it before the page's own Esc (clear the filters) can hear it, and hands the focus back.
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => {
+      if (e instanceof KeyboardEvent) {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+        trigger.current?.focus();
+        return;
+      }
+      const at = e.target as Node;
+      if (!box.current?.contains(at) && !trigger.current?.contains(at)) setOpen(false);
+    };
+    document.addEventListener("keydown", away, true);
+    document.addEventListener("mousedown", away);
+    return () => {
+      document.removeEventListener("keydown", away, true);
+      document.removeEventListener("mousedown", away);
+    };
+  }, [open]);
+  const who = item.assigned_to ?? null;
+  const label = `Actions for ${authorName(item.author)}`;
+  return (
+    <div className="relative shrink-0">
+      <button
+        ref={trigger}
+        type="button"
+        aria-label={label}
+        aria-haspopup="true"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        title={label}
+        className="grid size-8 place-items-center rounded-lg text-ink-soft hover:bg-ink/5 hover:text-ink focus-visible:outline-offset-2"
+        onClick={() => setOpen(!open)}
+      >
+        <Icon name="more" className="size-5" />
+      </button>
+      {open && (
+      <div
+        ref={box}
+        id={menuId}
+        role="group"
+        aria-label={label}
+        // Its keys stay its own: a letter typed here is not the page's shortcut.
+        onKeyDown={(e) => e.stopPropagation()}
+        className="z-30 grid grid-cols-[minmax(0,1fr)] content-start gap-3 overflow-x-hidden overflow-y-auto rounded-xl bg-paper p-3 text-sm shadow-[0_0_0_1px_var(--line),0_10px_30px_rgb(0_0_0/0.12)] max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:max-h-[75dvh] sm:absolute sm:right-0 sm:mt-1 sm:max-h-[70vh] sm:w-80">
+        <label className="grid gap-1">
+          <span className="label">Assign to</span>
+          <select className="field w-auto py-1 text-sm" value={who?.id ?? ""} disabled={busy} onChange={(e) => onAssign(e.target.value || null)}>
+            <option value="">Unassigned</option>
+            {people.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {who?.id !== me.id && (
+          <button id="assign-me" type="button" className="btn btn-quiet btn-sm justify-self-start" disabled={busy} onClick={() => onAssign(me.id)}>
+            Assign to me
+          </button>
+        )}
+        {item.contact_id && (
+          <div className="grid gap-1">
+            <span className="label">Tags</span>
+            <TagEditor id="item-tags" tags={item.contact_tags ?? []} suggestions={tagOptions} disabled={busy} onChange={onTags} />
+            <Link
+              href={`/contacts?contact=${addressOf(item.contact_id, item.contact_number)}`}
+              className="justify-self-start font-bold underline decoration-signal decoration-2 underline-offset-4"
+              onClick={() => setOpen(false)}
+            >
+              Open contact
+            </Link>
+          </div>
+        )}
+        {(item.kind === "comment" || item.kind === "mention") && (
+          <div className="flex flex-wrap items-center gap-2">
+            <AddAsTestimonial itemId={item.id} kind={item.kind} />
+            <CreateTask itemId={item.id} summary={taskTitle(itemSummary(item))} />
+          </div>
+        )}
+        {acts.wanted && <ItemActionsMenu item={item} canManage={canManage} state={acts.actions} loading={acts.loading} failed={acts.failed} reload={acts.reload} />}
+        <ThreadsActions item={item} canManage={canManage} />
+        <XActions item={item} />
+        {item.kind !== "dm" && <ModerationBar key={item.id} item={item} canDelete={canManage} onChange={onChange} />}
+      </div>
+      )}
+    </div>
   );
 }
 

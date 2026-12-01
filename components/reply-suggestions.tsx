@@ -15,9 +15,9 @@ const messages: Partial<Record<Failure, string>> = {
   feature_off: "Comment replies are off for this team.",
 };
 
-// Reply suggestions for one comment or mention: shown only when the team's Comment replies are on. One click asks for
-// 3 to 5, Respin asks for different ones, Use puts one in the reply box. Nothing is sent from here.
-export function ReplySuggestions({ item, onUse }: { item: string; onUse: (text: string) => void }) {
+// One comment's reply suggestions: whether the team's Comment replies are on, the ask in flight and the last answer.
+// The reader keeps the button in the reply box's toolbar and the panel under the box, so neither carries a card.
+export function useReplySuggestions(item: string) {
   const [on, setOn] = useState(false);
   const [list, setList] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -31,25 +31,32 @@ export function ReplySuggestions({ item, onUse }: { item: string; onUse: (text: 
       live = false;
     };
   }, []);
-  if (!on) return null;
-
-  async function ask(previous: string[]) {
+  // Asks for 3 to 5, or for different ones once there are some. Nothing is sent from here.
+  async function ask() {
     setBusy(true);
     setProblem(null);
-    const r = await suggestReplies(item, previous);
+    const r = await suggestReplies(item, list);
     setBusy(false);
     if (isFailure(r)) setProblem(r);
     else setList(r.suggestions);
   }
+  return { on, list, busy, problem, ask };
+}
 
+export type Suggestions = ReturnType<typeof useReplySuggestions>;
+
+// The panel, shown only once the box has suggestions or the ask is on its way: the AI note, the list and Use.
+export function ReplySuggestions({ suggestions, onUse }: { suggestions: Suggestions; onUse: (text: string) => void }) {
+  const { list, busy, problem } = suggestions;
+  if (!busy && list.length === 0 && !problem) return null;
   return (
-    <section aria-label="Reply suggestions" className="grid gap-2 rounded-lg bg-ink/5 p-3 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => ask(list.length ? list : [])}>
-          {busy ? "Writing..." : list.length ? "Respin" : "Suggest replies"}
-        </button>
-        <span className="text-ink-soft">AI writes them; nothing is sent until you send it.</span>
-      </div>
+    <section aria-label="Reply suggestions" className="grid gap-2 rounded-xl bg-ink/5 p-3 text-sm">
+      <p className="text-ink-soft">AI writes them; nothing is sent until you send it.</p>
+      {busy && (
+        <p role="status" className="text-ink-soft">
+          Writing...
+        </p>
+      )}
       {list.length > 0 && (
         <ul className="grid gap-2" aria-live="polite">
           {list.map((s) => (

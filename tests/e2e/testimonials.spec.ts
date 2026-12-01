@@ -145,6 +145,8 @@ test("a comment becomes a testimonial from the Comments reader", async ({ page }
   const b = await brain(page);
   await page.goto("/comments?item=c1");
   await expect(page.getByRole("heading", { name: "Fan Test" })).toBeVisible();
+  // Add as testimonial sits in the reader's Actions menu.
+  await page.getByRole("region", { name: "Item" }).getByRole("button", { name: /^Actions for / }).click();
   await page.getByRole("button", { name: "Add as testimonial" }).click();
   await expect(page.getByText("Added to Testimonials.")).toBeVisible();
   await expect(page.getByRole("link", { name: "In Testimonials" })).toBeVisible();

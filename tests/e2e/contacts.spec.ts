@@ -228,6 +228,8 @@ test("a contact opens in a panel where tags and notes are edited and its convers
 test("the inbox reader shows the contact's tags, adds one and opens the contact", async ({ page }) => {
   const state = await brain(page);
   await page.goto("/inbox/i2?item=p1");
+  // The tags and the contact live in the reader's one Actions menu.
+  await reader(page).getByRole("button", { name: /^Actions for / }).click();
   await expect(reader(page).getByRole("list", { name: "Tags" }).getByRole("listitem")).toHaveText(["vip"]);
   await reader(page).getByLabel("New tag").fill("Lead");
   await reader(page).getByRole("button", { name: "Add tag" }).click();
@@ -245,6 +247,7 @@ test("the inbox reader shows the contact's tags, adds one and opens the contact"
 test("an item is assigned to a member, to me and to nobody, and its row shows the initial", async ({ page }) => {
   const state = await brain(page);
   await page.goto("/inbox/i2?item=p1");
+  await reader(page).getByRole("button", { name: /^Actions for / }).click();
   const assign = reader(page).getByLabel("Assign");
   const row = page.getByRole("list", { name: "Items" }).getByRole("link", { name: /What is the price/ });
   await expect(assign).toHaveValue("");
@@ -318,7 +321,9 @@ test("a saved reply goes in at the cursor, the typed text is saved as one, and t
   await expect(box).toBeFocused();
 
   await box.fill("Thanks, the price list is on its way.");
-  await reader(page).getByRole("button", { name: "Save as saved reply" }).click();
+  // Saving what is typed is one item of the saved replies menu, not a button of its own.
+  await reader(page).getByRole("button", { name: "Insert saved reply into the reply" }).click();
+  await menu.getByRole("menuitem", { name: "Save this text as a saved reply" }).click();
   await expect(reader(page).getByLabel("Saved reply name")).toBeFocused();
   await page.keyboard.type("Price list");
   // Enter saves the saved reply and sends nothing.
@@ -327,7 +332,8 @@ test("a saved reply goes in at the cursor, the typed text is saved as one, and t
   expect(state.posts).toEqual([{ kind: "reply", name: "Price list", body: "Thanks, the price list is on its way." }]);
   await expect(box).toHaveValue("Thanks, the price list is on its way.");
   await reader(page).getByRole("button", { name: "Insert saved reply into the reply" }).click();
-  await expect(menu.getByRole("menuitem")).toHaveCount(2);
+  // The two saved replies, and the item that saves what is typed.
+  await expect(menu.getByRole("menuitem")).toHaveCount(3);
 
   await page.goto("/library");
   await page.getByRole("tab", { name: "Snippets" }).click();

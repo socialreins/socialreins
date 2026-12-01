@@ -114,6 +114,8 @@ test("hiding a Threads reply is confirmed, logged, and can be undone; only hidin
   const state = await brain(page, "owner");
   await page.goto("/comments?item=t1");
   const detail = page.getByRole("region", { name: "Item" });
+  // Threads' own actions are a section of the reader's Actions menu.
+  await detail.getByRole("button", { name: /^Actions for / }).click();
   const actions = detail.getByRole("region", { name: "Actions on Threads" });
   await expect(actions.getByText("no like, repost, follow or block")).toBeVisible();
   await expect(actions.getByRole("button")).toHaveCount(1);
@@ -134,6 +136,7 @@ test("hiding a Threads reply is confirmed, logged, and can be undone; only hidin
 test("a refused hide says what Threads said", async ({ page }) => {
   await brain(page, "owner", { refuse: { error: "threads_nested", message: "Threads can only hide a reply directly under a post of this account, not one deeper in the thread." } });
   await page.goto("/comments?item=t1");
+  await page.getByRole("region", { name: "Item" }).getByRole("button", { name: /^Actions for / }).click();
   const actions = page.getByRole("region", { name: "Item" }).getByRole("region", { name: "Actions on Threads" });
   await actions.getByRole("button", { name: "Hide reply" }).click();
   await actions.getByRole("button", { name: "Confirm" }).click();
@@ -143,6 +146,7 @@ test("a refused hide says what Threads said", async ({ page }) => {
 test("a member sees that only owners and admins hide replies", async ({ page }) => {
   await brain(page, "member");
   await page.goto("/comments?item=t1");
+  await page.getByRole("region", { name: "Item" }).getByRole("button", { name: /^Actions for / }).click();
   const actions = page.getByRole("region", { name: "Item" }).getByRole("region", { name: "Actions on Threads" });
   await expect(actions.getByText("Owners and admins can hide replies.")).toBeVisible();
   await expect(actions.getByRole("button")).toHaveCount(0);
