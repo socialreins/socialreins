@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { TeamLink as Link } from "@/components/team-link";
 import { usePathname } from "next/navigation";
@@ -90,10 +90,13 @@ export const isFailure = (r: unknown): r is Failure => typeof r === "string" && 
 // One status line per section: a pending key, the last failure, or a success message that takes focus.
 // A search box's text goes into ?q= a moment after the typing stops, with replaceState so it adds no history.
 // `q` is what the address holds now.
-export function useSearchInUrl(search: string, q: string) {
+// `carried` holds the text a router navigation already under way puts in the address (a saved view, Clear): this must not
+// write it too. It would write from the address as it still is, and so bring back the filters that navigation removes
+// whenever the navigation takes longer than the pause. The caller empties it (null) when the box is typed in.
+export function useSearchInUrl(search: string, q: string, carried?: RefObject<string | null>) {
   useEffect(() => {
     const next = search.trim();
-    if (next === q) return;
+    if (next === q || (carried && next === carried.current)) return;
     const timer = setTimeout(() => {
       const url = new URL(window.location.href);
       if (next) url.searchParams.set("q", next);
@@ -101,7 +104,7 @@ export function useSearchInUrl(search: string, q: string) {
       window.history.replaceState(null, "", url);
     }, 300);
     return () => clearTimeout(timer);
-  }, [search, q]);
+  }, [search, q, carried]);
 }
 
 export function useAction() {
