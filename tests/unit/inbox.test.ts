@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { assignItem, accountGroups, chatRows, countItems, inboxBadge, moderateItem, windowNote, itemSummary, dayLabel, actionButtons, getConversation, getThread, runAction, hasThread, isActivity, listItems, maxFor, replyLength, mergeConversation, mergeFresh, messageCount, relativeTime, replyToItem, sentAlready, setItemState, threadKey, type Inbox, type Item } from "@/lib/inbox";
+import { assignItem, accountGroups, bulkChange, bulkWords, chatRows, countItems, inboxBadge, moderateItem, windowNote, itemSummary, dayLabel, actionButtons, getConversation, getThread, runAction, hasThread, isActivity, listItems, maxFor, replyLength, mergeConversation, mergeFresh, messageCount, relativeTime, replyToItem, sentAlready, setItemState, threadKey, type Inbox, type Item } from "@/lib/inbox";
 import { apiUrl } from "@/lib/waitlist";
 
 const call = (fetch: ReturnType<typeof vi.fn>) => fetch.mock.calls[0] as unknown as [string, RequestInit];
@@ -145,6 +145,41 @@ describe("inbox requests", () => {
     expect(sent(5)[0]).toBe(`${apiUrl}/v1/inbox-items/p%201/conversation`);
     await getConversation("p1", "p0");
     expect(sent(6)[0]).toBe(`${apiUrl}/v1/inbox-items/p1/conversation?before=p0`);
+  });
+
+  it("changes many items in one request, with the same fields as one", async () => {
+    const body = { changed: 2, results: [{ id: "p1", changed: true }, { id: "p2", changed: false, error: "unchanged" }] };
+    const fetch = vi.fn(async () => Response.json(body));
+    vi.stubGlobal("fetch", fetch);
+    expect(await bulkChange(["p1", "p2"], { state: "done" })).toEqual(body);
+    expect(call(fetch)[0]).toBe(`${apiUrl}/v1/inbox-items/bulk`);
+    expect(call(fetch)[1]).toMatchObject({ method: "PATCH", body: JSON.stringify({ ids: ["p1", "p2"], state: "done", conversation: true }) });
+    // A comment changes nothing beyond itself: the flag is sent, brain ignores it there.
+    await bulkChange(["p1"], { assigned_to: null }, false);
+    expect((fetch.mock.calls[1] as unknown as [string, RequestInit])[1].body).toBe(JSON.stringify({ ids: ["p1"], assigned_to: null }));
+    await bulkChange(["p2"], { assigned_to: "u1" });
+    expect((fetch.mock.calls[2] as unknown as [string, RequestInit])[1].body).toBe(JSON.stringify({ ids: ["p2"], assigned_to: "u1", conversation: true }));
+  });
+
+  it("names the ids brain refuses and keeps a plain failure otherwise", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "not_found", ids: ["x9"] }, { status: 404 })));
+    expect(await bulkChange(["p1", "x9"], { state: "done" })).toEqual({ error: "not_found", ids: ["x9"] });
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "invalid_ids" }, { status: 422 })));
+    expect(await bulkChange([], { state: "done" })).toBe("invalid_ids");
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "invalid_assignee" }, { status: 422 })));
+    expect(await bulkChange(["p1"], { assigned_to: "u9" })).toBe("invalid_assignee");
+  });
+
+  it("says what a bulk change did and what was already as asked", () => {
+    const made = (...changed: boolean[]) => ({
+      changed: changed.filter(Boolean).length,
+      results: changed.map((c, n) => ({ id: `p${n}`, changed: c, ...(c ? {} : { error: "unchanged" }) })),
+    });
+    expect(bulkWords("done", made(true, true, true))).toBe("Marked 3 items done.");
+    expect(bulkWords("done", made(true, false))).toBe("Marked 1 item done. 1 item was already done.");
+    expect(bulkWords("open", made(false, false))).toBe("Nothing changed: 2 items were already open.");
+    expect(bulkWords("assign", made(true, false), "Sam")).toBe("Assigned 1 item to Sam. 1 item was already theirs.");
+    expect(bulkWords("assign", made(true, true), "Sam")).toBe("Assigned 2 items to Sam.");
   });
 
   it("returns brain's code and message when a reply is not sent", async () => {

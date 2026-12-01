@@ -79,6 +79,9 @@ async function brain(page: Page, opts: { views?: View[]; accounts?: typeof accou
     automations: (opts.automations ?? []) as Record<string, unknown>[],
     switched: [] as string[],
     patches: [] as unknown[],
+    // Every bulk change, and the ids a test asks brain to refuse.
+    bulk: [] as { ids: string[]; state?: string; assigned_to?: string | null }[],
+    refuse: [] as string[],
   };
   const quiet = (i: Row) => ["follow", "like", "repost"].includes(i.kind);
   const matching = (q: URLSearchParams) => {
@@ -164,6 +167,23 @@ async function brain(page: Page, opts: { views?: View[]; accounts?: typeof accou
     }
     return found ? route.fulfill({ json: found }) : route.fulfill({ status: 404, json: { error: "not_found" } });
   });
+  // The bulk change: one answer per id, all or nothing, and a refused id answering 404 with its
+  // id, as brain does when an id is not the team's.
+  await page.route("**/v1/inbox-items/bulk", (route) => {
+    const body = route.request().postDataJSON() as { ids: string[]; state?: string; assigned_to?: string | null };
+    state.bulk.push(body);
+    if (state.refuse.length) return route.fulfill({ status: 404, json: { error: "not_found", ids: state.refuse } });
+    const results = body.ids.map((id) => {
+      const found = state.rows.find((i) => i.id === id);
+      if (!found) return { id, changed: false, error: "unchanged" };
+      const moved = (body.state ? found.state !== body.state : false) || ("assigned_to" in body ? (found.assigned_to?.id ?? null) !== body.assigned_to : false);
+      if (body.state) found.state = body.state;
+      if ("assigned_to" in body) found.assigned_to = body.assigned_to ? { id: body.assigned_to, name: "Me" } : null;
+      return moved ? { id, changed: true } : { id, changed: false, error: "unchanged" };
+    });
+    return route.fulfill({ json: { changed: results.filter((r) => r.changed).length, results } });
+  });
+  await page.route("**/v1/team/members", (route) => route.fulfill({ json: [{ id: "u-me", email: "me@example.com", name: "Me", role: "owner" }] }));
   await page.route("**/v1/automations", (route) => route.fulfill({ json: state.automations }));
   await page.route(/\/v1\/automations\/[^/]+\/(enable|disable)$/, (route) => {
     const [id, verb] = route.request().url().split("/").slice(-2) as [string, string];
@@ -280,6 +300,52 @@ test("the filters carry the list's numbers, from one call, and marking one done 
   await expect(radio(/^Answered/)).toHaveAccessibleName(/^Answered\s+1$/);
   await expect(page.getByTestId("comments-count")).toContainText("4");
   expect(b.countsAsked.length).toBeGreaterThan(before);
+});
+
+test("bulk: space ticks a row, Escape drops the ticks, and Mark done moves the list and the numbers", { tag: "@cross-browser" }, async ({ page }) => {
+  const b = await brain(page);
+  await page.goto("/comments");
+  // The flat list, so every row stands on its own.
+  await page.getByRole("checkbox", { name: "Group by post" }).uncheck();
+  await page.reload();
+  await expect(list(page)).toHaveCount(5);
+
+  // Space ticks the row in focus, and Escape clears the selection before any filter.
+  await page.locator('ul[aria-label="Items"] a').first().focus();
+  await page.keyboard.press("Space");
+  await expect(page.getByTestId("picked-count")).toHaveText("1 selected");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("picked-count")).toHaveCount(0);
+  // Escape in the list would otherwise clear the filters: they are still here.
+  await expect(page).toHaveURL(/\/comments$/);
+
+  // Three ticks, one request, and the row checkboxes carry the names.
+  const comment = (who: string) => page.getByRole("checkbox", { name: `Select the comment from ${who}` });
+  await comment("Fan c1").check();
+  await comment("Fan c2").check();
+  await comment("Fan c3").check();
+  await expect(page.getByTestId("picked-count")).toHaveText("3 selected");
+  await page.getByRole("button", { name: "Mark done" }).click();
+  await expect(page.getByTestId("bulk-said")).toContainText("Marked 3 items done.");
+  expect(b.bulk).toHaveLength(1);
+  expect(b.bulk[0]!.state).toBe("done");
+  expect([...b.bulk[0]!.ids].sort()).toEqual(["c1", "c2", "c3"]);
+  // The same filters, the rest of the list, and the count read again.
+  await expect(list(page)).toHaveCount(2);
+  await expect(page.getByTestId("comments-count")).toContainText("2");
+  await expect(page.getByTestId("picked-count")).toHaveCount(0);
+
+  // One id that is not the team's refuses them all: nothing changes and the line names it.
+  b.refuse = ["c4"];
+  await comment("Fan c4").check();
+  await page.getByRole("checkbox", { name: "Select the mention from Fan m1" }).check();
+  await page.getByRole("button", { name: "Mark done" }).click();
+  await expect(page.getByTestId("bulk-said")).toContainText("Nothing changed: Fan c4 is no longer in this inbox.");
+  await expect(list(page)).toHaveCount(2);
+  await expect(page.getByTestId("bulk-said")).toBeVisible();
+  // Clear puts the ticks away.
+  await page.getByRole("button", { name: "Clear" }).click();
+  await expect(page.getByTestId("picked-count")).toHaveCount(0);
 });
 
 test("follows the set picked in the header: the list, the counts and the address", { tag: "@cross-browser" }, async ({ page }) => {

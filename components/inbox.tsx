@@ -12,6 +12,9 @@ import { listContactTags, updateContact } from "@/lib/contacts";
 import {
   accountGroups,
   assignItem,
+  bulkChange,
+  bulkWords,
+  isBulkRefusal,
   attachmentName,
   authorName,
   chatRows,
@@ -143,6 +146,8 @@ type Undo = { id: number; item: Item; row: Item | null; saved: Promise<Item | Fa
 type Pending = { id: number; thread: string; itemId: string; itemNo?: number; name: string; text: string; failed?: ReactNode; unsure?: boolean };
 const settled = (p: Pending) => p.failed !== undefined || p.unsure === true;
 let lastId = 0;
+// No row ticked: one set for every empty selection, so it never reads as a change on render.
+const EMPTY_PICKED: ReadonlySet<string> = new Set();
 
 // A change to one item, laid over a list row or the open item of the same thread. A conversation's row is its
 // latest DM, so a change made through an older DM moves only what the whole conversation shares.
@@ -312,6 +317,11 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const [opened, setOpened] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
   const [undos, setUndos] = useState<Undo[]>([]);
+  // The rows ticked for a bulk change, by `threadKey`, and the filters they were ticked under: a
+  // new list starts with nothing ticked. `bulkSaid` is what the last change said.
+  const [sel, setSel] = useState<{ key: string; keys: ReadonlySet<string> }>({ key: "", keys: EMPTY_PICKED });
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkSaid, setBulkSaid] = useState<ReactNode>(null);
   const [outbox, setOutbox] = useState<Pending[]>([]);
   // Threads with a state PATCH on its way: a second Mark done for one waits its turn by not happening.
   const patching = useRef(new Set<string>());
@@ -689,14 +699,83 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     } else changed(r);
   }
 
+  // The rows as drawn, so a folded group's comments are not ticked off screen, and only while the
+  // filters are the ones the ticks were made under. Select all ticks the page's rows; a tick is a
+  // thread, so for a DM it stands for the whole conversation.
+  const picked = sel.key === key ? sel.keys : EMPTY_PICKED;
+  const pageKeys = ordered.map(threadKey);
+  const pickedRows = ordered.filter((i) => picked.has(threadKey(i)));
+  const allPicked = pageKeys.length > 0 && pageKeys.every((k) => picked.has(k));
+  const somePicked = pageKeys.some((k) => picked.has(k));
+  const pick = (next: (p: ReadonlySet<string>) => ReadonlySet<string>) =>
+    setSel((s) => ({ key, keys: next(s.key === key ? s.keys : EMPTY_PICKED) }));
+  const togglePicked = (k: string) =>
+    pick((p) => {
+      const out = new Set(p);
+      if (out.has(k)) out.delete(k);
+      else out.add(k);
+      return out;
+    });
+  const toggleAll = () => pick((p) => (allPicked ? new Set([...p].filter((k) => !pageKeys.includes(k))) : new Set([...p, ...pageKeys])));
+  const clearPicked = () => {
+    setSel({ key, keys: EMPTY_PICKED });
+    setBulkSaid(null);
+  };
+
+  // Mark done, reopen or assign every ticked row in one request that either changes all of them
+  // or none. The filters stay as they are; the list and the counts are read again.
+  async function bulkRows(what: "done" | "open" | "assign", userId?: string) {
+    if (bulkBusy) return;
+    const rows = pickedRows;
+    if (!rows.length) return;
+    const who = members.find((m) => m.id === userId)?.name;
+    setBulkBusy(true);
+    setBulkSaid(null);
+    const r = await bulkChange(rows.map((i) => i.id), what === "assign" ? { assigned_to: userId ?? null } : { state: what });
+    setBulkBusy(false);
+    if (typeof r === "string") {
+      setBulkSaid(`Nothing changed. ${problemText(r, inboxMessages)}`);
+      return;
+    }
+    if (isBulkRefusal(r)) {
+      const named = r.ids.map((id) => {
+        const row = items.find((i) => i.id === id);
+        return row ? authorName(row.author) : "an item";
+      });
+      setBulkSaid(`Nothing changed: ${named.join(", ")} ${named.length === 1 ? "is" : "are"} no longer in this inbox.`);
+      return;
+    }
+    setSel({ key, keys: EMPTY_PICKED });
+    setBulkSaid(bulkWords(what, r, who));
+    // The same filters, read again, and every count with them.
+    setReloads((n) => n + 1);
+    refreshCounts();
+  }
+
   // One-key shortcuts. Done, assign and reply act through the reader's own controls, so they do what a click does.
   // A layout effect, so the handler of a render is in place when it commits: a key right after a move would otherwise meet the one of the render before.
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Space ticks the row in focus, as a list of checkboxes does. A box already in focus keeps
+      // its own space, and typing keeps it too.
+      if (e.key === " " && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const el = e.target as HTMLElement | null;
+        if (el?.isContentEditable || el?.closest?.("input, textarea, select, [contenteditable], [role=menu]")) return;
+        const row = el?.closest?.("[data-row-id]") as HTMLElement | null;
+        if (!row?.dataset.rowId || document.querySelector("dialog[open]")) return;
+        e.preventDefault();
+        togglePicked(row.dataset.rowId);
+        return;
+      }
       const s = shortcutFor(e);
       if (!s || document.querySelector("dialog[open]")) return;
-      // Esc belongs to an open menu first.
+      // Esc belongs to an open menu first, then drops the ticks, then the filters.
       if (e.key === "Escape" && (e.defaultPrevented || document.querySelector('[role="menu"], [role="listbox"], details[data-menu][open], [popover]:popover-open'))) return;
+      if (e.key === "Escape" && pickedRows.length > 0) {
+        e.preventDefault();
+        clearPicked();
+        return;
+      }
       e.preventDefault();
       if (s === "next" || s === "previous") {
         const from = heading.current;
@@ -810,13 +889,25 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     const c = i.conversation;
     const dot = c ? (c.open_count > 0 ? "Unread" : null) : i.replied_at ? null : "Unanswered";
     return (
-      <li key={i.id} id={`row-${i.id}`} className={`relative ${depth ? "ml-6 border-l-2 border-ink/10" : ""}`}>
+      <li
+        key={i.id}
+        id={`row-${i.id}`}
+        data-row-id={threadKey(i)}
+        className={`relative flex items-start ${depth ? "ml-6 border-l-2 border-ink/10" : ""} ${selected ? "bg-signal/[0.07] shadow-[inset_3px_0_0_var(--color-signal)]" : "hover:bg-ink/[0.03]"}`}
+      >
+        <input
+          type="checkbox"
+          className="mt-3 ml-2 size-6 shrink-0 accent-[var(--color-signal-deep)]"
+          checked={picked.has(threadKey(i))}
+          onChange={() => togglePicked(threadKey(i))}
+          aria-label={`Select the ${kindName[i.kind]} from ${authorName(i.author)}`}
+        />
         <Link
           href={href({ item: address(i) })}
           scroll={false}
           onClick={() => setOpened(i.id)}
           aria-current={selected ? "true" : undefined}
-          className={`flex gap-2.5 px-3 py-2.5 focus-visible:outline-offset-[-3px] ${selected ? "bg-signal/[0.07] shadow-[inset_3px_0_0_var(--color-signal)]" : "hover:bg-ink/[0.03]"}`}
+          className="flex min-w-0 flex-1 gap-2.5 px-3 py-2.5 focus-visible:outline-offset-[-3px]"
         >
           <AuthorAvatar author={i.author} size="size-9" />
           <span className="grid min-w-0 flex-1 gap-0.5">
@@ -1207,6 +1298,62 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             </button>
           </p>
         ))}
+        {ordered.length > 0 && (
+          // The bulk bar: a tick per row, and the choice on the rows of this page.
+          <div className="flex flex-wrap items-center gap-2 lg:mb-3">
+            <label className="flex items-center gap-2 text-sm font-bold">
+              <input
+                type="checkbox"
+                className="size-4 accent-[var(--color-signal-deep)]"
+                checked={allPicked}
+                onChange={toggleAll}
+                ref={(el) => {
+                  if (el) el.indeterminate = somePicked && !allPicked;
+                }}
+                aria-label="Select all on this page"
+              />
+              Select all
+            </label>
+            {pickedRows.length > 0 && (
+              <div role="group" aria-label="Bulk actions" className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-bold tabular-nums" data-testid="picked-count">
+                  {pickedRows.length} selected
+                </span>
+                <button type="button" className="btn btn-secondary btn-sm" disabled={bulkBusy} onClick={() => bulkRows("done")}>
+                  Mark done
+                </button>
+                <button type="button" className="btn btn-secondary btn-sm" disabled={bulkBusy} onClick={() => bulkRows("open")}>
+                  Reopen
+                </button>
+                <label className="flex items-center gap-1 rounded-full border border-ink/15 py-1 pr-1 pl-3 text-sm text-ink-soft">
+                  Assign to
+                  <select
+                    className="max-w-40 cursor-pointer truncate rounded-full bg-transparent py-0.5 pr-1 font-bold text-ink"
+                    value=""
+                    disabled={bulkBusy}
+                    onChange={(e) => e.target.value && bulkRows("assign", e.target.value)}
+                    aria-label="Assign the selected items to"
+                  >
+                    <option value="">Pick a member</option>
+                    {members.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button type="button" className="btn btn-quiet btn-sm" disabled={bulkBusy} onClick={clearPicked}>
+                  Clear
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        {bulkSaid && (
+          <p role="status" className="card p-2 text-sm lg:mb-3" data-testid="bulk-said">
+            {bulkSaid}
+          </p>
+        )}
         {/* p-px keeps the card's 1px ring inside the scroller. */}
         <div className="grid content-start gap-3 lg:block lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:p-px">
           {accountList.some((a) => a.provider === "threads" && a.replies_denied) && (
