@@ -25,8 +25,8 @@ export function useSession() {
 }
 
 // set: the set picked in the top bar changes what this page shows, so the top bar offers the switcher there.
-// manage: only owners and admins see the link. menu: a button that opens these links instead (More).
-export type NavItem = { href: string; label: string; icon: IconName; set?: true; manage?: true; menu?: NavItem[] };
+// manage: only owners and admins see the link.
+export type NavItem = { href: string; label: string; icon: IconName; set?: true; manage?: true };
 type NavGroup = { label: string; items: NavItem[] };
 const nav: NavGroup[] = [
   { label: "", items: [{ href: "/home", label: "Home", icon: "home", set: true }] },
@@ -57,23 +57,15 @@ const nav: NavGroup[] = [
       { href: "/team", label: "Team", icon: "team" },
     ],
   },
-  // The pages used less often, kept at their own addresses but out of the way. Always the last thing in the nav,
-  // in a group of its own with no heading, so closing a group never hides it.
+  // The pages used less often, at the bottom of the sidebar under their own heading, so they need no menu.
   {
-    label: "",
+    label: "More",
     items: [
-      {
-        href: "#more",
-        label: "More",
-        icon: "more",
-        menu: [
-          { href: "/tasks", label: "Tasks", icon: "check" },
-          { href: "/testimonials", label: "Testimonials", icon: "quote" },
-          { href: "/contacts", label: "Contacts", icon: "user" },
-          { href: "/broadcasts", label: "Broadcasts", icon: "send" },
-          { href: "/newsletters", label: "Newsletters", icon: "mention", manage: true },
-        ],
-      },
+      { href: "/tasks", label: "Tasks", icon: "check" },
+      { href: "/testimonials", label: "Testimonials", icon: "quote" },
+      { href: "/contacts", label: "Contacts", icon: "user" },
+      { href: "/broadcasts", label: "Broadcasts", icon: "send" },
+      { href: "/newsletters", label: "Newsletters", icon: "mention", manage: true },
     ],
   },
 ];
@@ -199,7 +191,7 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
   const user = typeof me === "object" && me ? me.user : null;
   const member = !user || user.current_team.role === "member";
   const allowed = (i: NavItem) => !i.manage || !member;
-  const groups = admin ? adminNav : nav.map((g) => ({ ...g, items: g.items.filter(allowed).map((i) => (i.menu ? { ...i, menu: i.menu.filter(allowed) } : i)) }));
+  const groups = admin ? adminNav : nav.map((g) => ({ ...g, items: g.items.filter(allowed) }));
   const session: Session | null = user && {
     user,
     setUser: (u) => setMe({ user: u }),
@@ -334,7 +326,7 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
           <TopBar
             session={session !== null}
             admin={admin}
-            pages={groups.flatMap((g) => g.items.flatMap((i) => i.menu ?? i))}
+            pages={groups.flatMap((g) => g.items)}
             collapsed={collapsed}
             onToggle={() => store("sidebar-collapsed", collapsed ? "0" : "1")}
             titleRef={setTitleSlot}
@@ -412,7 +404,6 @@ function NavSection({ path, group, collapsed, first }: { path: string; group: Na
       <ul id={id} className={`mt-1 gap-0.5 ${open ? "grid" : "hidden"} ${collapsed ? "md:mt-0 md:grid" : ""}`}>
         {group.items.map((item) => {
           const active = current(path, item);
-          if (item.menu) return <MoreMenu key={item.href} item={item} menu={item.menu} path={path} active={active} collapsed={collapsed} />;
           return (
             <li key={item.href}>
               <Link
@@ -434,11 +425,9 @@ function NavSection({ path, group, collapsed, first }: { path: string; group: Na
   );
 }
 
-// A sidebar item is current when its page is, or for More when one of the pages in its menu is.
-const current = (path: string, item: NavItem) => (item.menu ? item.menu.some((i) => isActive(path, i.href)) : isActive(path, item.href));
+// A sidebar item is current when its page is.
+const current = (path: string, item: NavItem) => isActive(path, item.href);
 
-// More: a button in the sidebar that opens a small menu of the pages used less often (a native popover:
-// Escape and clicking outside close it). It opens beside the sidebar, or under the button on a phone.
 function MoreMenu({ item, menu, path, active, collapsed }: { item: NavItem; menu: NavItem[]; path: string; active: boolean; collapsed: boolean }) {
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
