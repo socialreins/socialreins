@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { failure } from "@/lib/auth";
-import { getBilling, openPortal, startCheckout, stripeUrl } from "@/lib/billing";
+import { canUpgrade, getBilling, loadBilling, openPortal, planLabel, startCheckout, stripeUrl, type Billing, type Plan } from "@/lib/billing";
 
 const reply = (status: number, body?: unknown) =>
   vi.fn(async () => (body === undefined ? new Response(null, { status }) : Response.json(body, { status })));
@@ -21,6 +21,71 @@ describe("billing requests", () => {
   it("reads the plan", async () => {
     vi.stubGlobal("fetch", reply(200, { enabled: false }));
     expect(await getBilling()).toEqual({ enabled: false });
+  });
+
+  it("reads the plan once a session, and only asks again when forced", async () => {
+    const sent = reply(200, { enabled: true, plan: null });
+    vi.stubGlobal("fetch", sent);
+    expect(await loadBilling()).toEqual({ enabled: true, plan: null });
+    expect(await loadBilling()).toEqual({ enabled: true, plan: null });
+    expect(sent).toHaveBeenCalledTimes(1);
+    await loadBilling(true);
+    expect(sent).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("the plan line under the team's name", () => {
+  const now = Date.parse("2026-12-01T12:00:00Z");
+  const plan = (over: Partial<Plan> = {}): Plan => ({
+    id: "scheduler",
+    name: "Scheduler",
+    status: "active",
+    trial_ends_at: null,
+    current_period_end: "2026-12-20T00:00:00Z",
+    cancel_at_period_end: false,
+    ...over,
+  });
+  const billing = (p: Plan | null, enabled = true): Billing => ({ enabled, plan: p, limits: { accounts: null, members: null, automation: true, contacts: null }, usage: { accounts: 0, members: 1 } });
+  const trial = (ends: string | null) => plan({ status: "trialing", trial_ends_at: ends });
+
+  it("says nothing when billing is off, while the answer is on its way, or when brain answers with what is not a plan", () => {
+    expect(planLabel(billing(null, false), now)).toBeNull();
+    expect(planLabel(null, now)).toBeNull();
+    expect(planLabel("error", now)).toBeNull();
+    // A mocked or older brain answers [] where the plan should be: no plan is advertised from it.
+    expect(planLabel([] as unknown as Billing, now)).toBeNull();
+  });
+
+  it("says Free plan when a plan can be bought and this team has none", () => {
+    expect(planLabel(billing(null), now)).toBe("Free plan");
+    // A plan that ended is not live: the team is back on Free.
+    expect(planLabel(billing(plan({ status: "canceled" })), now)).toBe("Free plan");
+  });
+
+  it("names the plan once it is live", () => {
+    expect(planLabel(billing(plan()), now)).toBe("Scheduler");
+    expect(planLabel(billing(plan({ name: "Scheduler and Automation", status: "past_due" })), now)).toBe("Scheduler and Automation");
+  });
+
+  it("says Trial with the days left, in whole days, and ends today when none are left", () => {
+    expect(planLabel(billing(trial("2026-12-04T12:00:00Z")), now)).toBe("Trial, 3 days left");
+    expect(planLabel(billing(trial("2026-12-03T11:00:00Z")), now)).toBe("Trial, 2 days left");
+    expect(planLabel(billing(trial("2026-12-02T12:00:00Z")), now)).toBe("Trial, 1 day left");
+    expect(planLabel(billing(trial("2026-12-01T08:00:00Z")), now)).toBe("Trial, ends today");
+    expect(planLabel(billing(trial("2026-11-20T12:00:00Z")), now)).toBe("Trial, ends today");
+    expect(planLabel(billing(trial(null)), now)).toBe("Trial");
+  });
+
+  it("offers Upgrade to an owner with no live plan, and to nobody else", () => {
+    expect(canUpgrade(billing(null), "owner")).toBe(true);
+    expect(canUpgrade(billing(plan({ status: "canceled" })), "owner")).toBe(true);
+    // A live plan, trial included, is managed on the Billing page, never bought again from the header.
+    expect(canUpgrade(billing(plan()), "owner")).toBe(false);
+    expect(canUpgrade(billing(trial("2026-12-04T12:00:00Z")), "owner")).toBe(false);
+    expect(canUpgrade(billing(null), "admin")).toBe(false);
+    expect(canUpgrade(billing(null), "member")).toBe(false);
+    // Billing off: there is no plan to buy.
+    expect(canUpgrade(billing(null, false), "owner")).toBe(false);
   });
 });
 

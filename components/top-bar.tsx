@@ -6,7 +6,9 @@ import { TeamLink as Link, usePagePath } from "@/components/team-link";
 import type { Failure, Team } from "@/lib/auth";
 import { listSets, type SocialSet } from "@/lib/sets";
 import { createTeam, listTeams, switchTeam } from "@/lib/teams";
-import { isActive, useCurrentSet, useSession, type NavItem } from "@/components/app-shell";
+import { isActive, useCurrentSet, useSession, useTeamBilling, type NavItem } from "@/components/app-shell";
+import { canUpgrade, planLabel } from "@/lib/billing";
+import { UpgradeDialog } from "@/components/upgrade-dialog";
 import { Icon } from "@/components/ui";
 import { isFailure, problemText, roleName, Status, useAction } from "@/components/team-ui";
 import { SlugField, slugOk, useSlugCheck } from "@/components/slug-field";
@@ -120,6 +122,7 @@ const hide = (id: string) => (document.getElementById(id) as HTMLElement | null)
 function TeamMenu() {
   const { user, setTeam } = useSession();
   const current = user.current_team;
+  const billing = useTeamBilling();
   const [teams, setTeams] = useState<Team[] | Failure | null>(null);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
@@ -155,115 +158,146 @@ function TeamMenu() {
   }
 
   return (
-    <Menu
-      id="team-menu"
-      className="flex min-w-16 shrink-[99] items-center gap-1.5 rounded-md px-2 py-1 font-bold hover:bg-ink/[0.045]"
-      onOpen={() => listTeams().then(setTeams)}
-      trigger={
-        <>
-          <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-md bg-signal-deep text-xs font-bold text-paper">
-            {current.name.charAt(0).toUpperCase()}
-          </span>
-          {/* Named "Team: Acme" by its own text, so the name read out starts with what is on screen. */}
-          <span className="max-w-40 min-w-0 truncate" title={current.name}>
-            <span className="sr-only">Team: </span>
-            {current.name}
-          </span>
-        </>
-      }
-    >
-      <p className="px-2 pt-1 pb-1.5 text-xs text-ink-soft">
-        Your teams
-      </p>
-      {isFailure(teams) && (
-        <p role="alert" className="waitlist-error px-2">
-          Your teams couldn&apos;t be loaded. {problemText(teams)}
+    <div className="flex min-w-0 shrink-[99] flex-col justify-center gap-0.5">
+      <Menu
+        id="team-menu"
+        className="flex min-w-16 items-center gap-1.5 rounded-md px-2 py-1 font-bold hover:bg-ink/[0.045]"
+        onOpen={() => listTeams().then(setTeams)}
+        trigger={
+          <>
+            <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-md bg-signal-deep text-xs font-bold text-paper">
+              {current.name.charAt(0).toUpperCase()}
+            </span>
+            {/* Named "Team: Acme" by its own text, so the name read out starts with what is on screen. */}
+            <span className="max-w-40 min-w-0 truncate" title={current.name}>
+              <span className="sr-only">Team: </span>
+              {current.name}
+            </span>
+          </>
+        }
+      >
+        <p className="px-2 pt-1 pb-1.5 text-xs text-ink-soft">
+          Your teams
         </p>
-      )}
-      {teams === null && <div className="mx-2 h-8 rounded-md bg-ink/5 motion-safe:animate-pulse" />}
-      {Array.isArray(teams) && (
-        <ul className="grid">
-          {teams.map((t) => (
-            <li key={t.id}>
-              <button
-                type="button"
-                className={item}
-                aria-current={t.id === current.id || undefined}
-                disabled={busy !== null || t.id === current.id}
-                onClick={() => onSwitch(t)}
-              >
-                <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded bg-ink/10 text-[0.6875rem] font-bold">
-                  {t.name.charAt(0).toUpperCase()}
-                </span>
-                <span className="min-w-0 flex-1 truncate">
-                  {t.name}
-                  <span className="block truncate text-xs text-ink-soft">/t/{teamSegment(t)}</span>
-                </span>
-                <span className="text-xs text-ink-soft">{roleName[t.role]}</span>
-                {t.id === current.id && <Icon name="check" className="size-4 text-signal-deep" />}
+        {isFailure(teams) && (
+          <p role="alert" className="waitlist-error px-2">
+            Your teams couldn&apos;t be loaded. {problemText(teams)}
+          </p>
+        )}
+        {teams === null && <div className="mx-2 h-8 rounded-md bg-ink/5 motion-safe:animate-pulse" />}
+        {Array.isArray(teams) && (
+          <ul className="grid">
+            {teams.map((t) => (
+              <li key={t.id}>
+                <button
+                  type="button"
+                  className={item}
+                  aria-current={t.id === current.id || undefined}
+                  disabled={busy !== null || t.id === current.id}
+                  onClick={() => onSwitch(t)}
+                >
+                  <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded bg-ink/10 text-[0.6875rem] font-bold">
+                    {t.name.charAt(0).toUpperCase()}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">
+                    {t.name}
+                    <span className="block truncate text-xs text-ink-soft">/t/{teamSegment(t)}</span>
+                  </span>
+                  <span className="text-xs text-ink-soft">{roleName[t.role]}</span>
+                  {t.id === current.id && <Icon name="check" className="size-4 text-signal-deep" />}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="my-1.5 border-t border-[var(--line)]" />
+        {creating ? (
+          <form onSubmit={onCreate} className="grid gap-1.5 px-2 pb-1">
+            <label htmlFor="new-team-name" className="label">
+              New team name
+            </label>
+            <input
+              ref={nameRef}
+              id="new-team-name"
+              required
+              maxLength={60}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              aria-invalid={problem === "invalid_name" || undefined}
+              className="field"
+            />
+            <SlugField
+              id="new-team-slug"
+              label="Address (optional)"
+              value={slug}
+              onChange={setSlug}
+              state={slugState}
+              prefix="/t/"
+              placeholder="automatic"
+              suggestFrom={name}
+              help="Left empty, the team gets a short code. You can pick or change it later."
+            />
+            <div className="flex gap-2">
+              <button type="submit" className="btn btn-primary btn-sm" disabled={busy !== null || (!!slug && !slugOk(slugState))}>
+                {busy === "create" ? "Creating..." : "Create team"}
               </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="my-1.5 border-t border-[var(--line)]" />
-      {creating ? (
-        <form onSubmit={onCreate} className="grid gap-1.5 px-2 pb-1">
-          <label htmlFor="new-team-name" className="label">
-            New team name
-          </label>
-          <input
-            ref={nameRef}
-            id="new-team-name"
-            required
-            maxLength={60}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            aria-invalid={problem === "invalid_name" || undefined}
-            className="field"
-          />
-          <SlugField
-            id="new-team-slug"
-            label="Address (optional)"
-            value={slug}
-            onChange={setSlug}
-            state={slugState}
-            prefix="/t/"
-            placeholder="automatic"
-            suggestFrom={name}
-            help="Left empty, the team gets a short code. You can pick or change it later."
-          />
-          <div className="flex gap-2">
-            <button type="submit" className="btn btn-primary btn-sm" disabled={busy !== null || (!!slug && !slugOk(slugState))}>
-              {busy === "create" ? "Creating..." : "Create team"}
-            </button>
-            <button type="button" className="btn btn-quiet btn-sm" onClick={() => openCreate(false)}>
-              Cancel
-            </button>
-          </div>
-        </form>
-      ) : (
-        <button ref={newRef} type="button" className={item} onClick={() => openCreate(true)}>
-          <Icon name="plus" className="size-4 text-ink-soft" />
-          New team
+              <button type="button" className="btn btn-quiet btn-sm" onClick={() => openCreate(false)}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        ) : (
+          <button ref={newRef} type="button" className={item} onClick={() => openCreate(true)}>
+            <Icon name="plus" className="size-4 text-ink-soft" />
+            New team
+          </button>
+        )}
+        <Link href="/team" className={item} onClick={() => hide("team-menu")}>
+          <Icon name="team" className="size-4 text-ink-soft" />
+          Manage team
+        </Link>
+        <div className="px-2">
+          <Status problem={problem} done={done} />
+        </div>
+        {/* The plan, with the way to change it: nothing at all when billing is off, since there is no plan to buy. */}
+        {planLabel(billing) !== null && (
+          <p className="mt-1.5 flex items-center gap-1.5 border-t border-[var(--line)] px-2 pt-2 pb-1 text-xs text-ink-soft">
+            {planLabel(billing)}
+            {canUpgrade(billing, current.role) && (
+              <>
+                <span aria-hidden="true">·</span>
+                <Link href="/billing" className="font-semibold text-signal-deep hover:underline" onClick={() => hide("team-menu")}>
+                  Upgrade
+                </Link>
+              </>
+            )}
+          </p>
+        )}
+      </Menu>
+      <TeamPlan />
+    </div>
+  );
+}
+
+// Under the team's name: the plan, and for an owner who can buy one a small Upgrade that opens the plan picker.
+// A phone has no room for it (the name truncates first), so the account menu says the plan there instead. The row
+// keeps its height while the answer is on its way, so the bar never shifts and stays h-12.
+function TeamPlan() {
+  const { user } = useSession();
+  const billing = useTeamBilling();
+  const [open, setOpen] = useState(false);
+  const label = planLabel(billing);
+  const upgrade = canUpgrade(billing, user.current_team.role);
+  return (
+    <div data-plan="" className="hidden h-4 min-w-0 items-center gap-1.5 px-2 text-[0.6875rem] leading-none text-ink-soft sm:flex">
+      {label && <span className="truncate">{label}</span>}
+      {upgrade && (
+        <button type="button" className="shrink-0 rounded font-semibold text-signal-deep hover:underline" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+          Upgrade
         </button>
       )}
-      <Link href="/team" className={item} onClick={() => hide("team-menu")}>
-        <Icon name="team" className="size-4 text-ink-soft" />
-        Manage team
-      </Link>
-      <div className="px-2">
-        <Status problem={problem} done={done} />
-      </div>
-      {/* Every team is on Free until billing exists. */}
-      <p className="mt-1.5 flex items-center gap-1.5 border-t border-[var(--line)] px-2 pt-2 pb-1 text-xs text-ink-soft">
-        Free plan
-        <span aria-hidden="true">·</span>
-        <Link href="/billing" className="font-semibold text-signal-deep hover:underline" onClick={() => hide("team-menu")}>
-          Upgrade
-        </Link>
-      </p>
-    </Menu>
+      {open && <UpgradeDialog onClose={() => setOpen(false)} />}
+    </div>
   );
 }
 

@@ -4,7 +4,8 @@ import { createContext, Suspense, useContext, useEffect, useRef, useState, useSy
 import { flushSync } from "react-dom";
 import { TeamCode, TeamLink as Link, usePagePath } from "@/components/team-link";
 import { usePathname, useRouter } from "next/navigation";
-import { getMe, getTabTeam, setTabTeam, termsGate, type MeResult, type Team, type User } from "@/lib/auth";
+import { getMe, getTabTeam, setTabTeam, termsGate, type Failure, type MeResult, type Team, type User } from "@/lib/auth";
+import { loadBilling, type Billing } from "@/lib/billing";
 import { isTeamSegment, MY_TEAM, splitTeamPath, teamPath, teamSegment } from "@/lib/team-path";
 import { Account } from "@/components/account";
 import { LogoMark } from "@/components/logo";
@@ -22,6 +23,16 @@ export function useSession() {
   const s = useContext(SessionContext);
   if (!s) throw new Error("useSession needs AppShell");
   return s;
+}
+
+// The current team's billing, read once by the shell for the top bar's plan line, the account menu and the Billing
+// page. `null` until it arrives, and while another team is being switched to.
+type TeamBilling = Billing | Failure;
+const BillingContext = createContext<{ team: string; value: TeamBilling } | null>(null);
+export function useTeamBilling(): TeamBilling | null {
+  const read = useContext(BillingContext);
+  const team = useSession().user.current_team.id;
+  return read && read.team === team ? read.value : null;
 }
 
 // set: the set picked in the top bar changes what this page shows, so the top bar offers the switcher there.
@@ -137,6 +148,17 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
   const [me, setMe] = useState<MeResult | null>(null);
   const [open, setOpen] = useState(false);
   const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
+  // The plan of the team in the session, for the top bar. One read a session, and a new one when the team changes.
+  const [billing, setBilling] = useState<{ team: string; value: TeamBilling } | null>(null);
+  const billingTeam = typeof me === "object" && me ? me.user.current_team.id : null;
+  useEffect(() => {
+    if (!billingTeam) return;
+    let live = true;
+    loadBilling().then((value) => live && setBilling({ team: billingTeam, value }));
+    return () => {
+      live = false;
+    };
+  }, [billingTeam]);
   const menuRef = useRef<HTMLButtonElement>(null);
   // The icon rail applies from md up; small screens keep the menu button.
   const collapsed = useStored("sidebar-collapsed") === "1";
@@ -256,6 +278,7 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
 
   return (
     <SessionContext.Provider value={session}>
+      <BillingContext.Provider value={billing}>
       <TeamCode.Provider value={user ? teamSegment(user.current_team) : MY_TEAM}>
       <Suspense fallback={null}>
         <TeamInAddress onCode={setUrlTeam} />
@@ -337,6 +360,7 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
         </div>
       </div>
       </TeamCode.Provider>
+      </BillingContext.Provider>
     </SessionContext.Provider>
   );
 }
