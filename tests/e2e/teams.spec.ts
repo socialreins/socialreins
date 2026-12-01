@@ -145,7 +145,7 @@ test("an admin manages members and invitations but can't touch owners or delete 
   await expect(page).toHaveURL("/t/acme22/team/members");
   await expect(page.getByRole("button", { name: "Remove Olive" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Leave team" })).toBeVisible();
-  const role = page.getByLabel("Role for Max");
+  const role = page.getByLabel("Role for Max", { exact: true });
   await expect(role.locator("option")).toHaveText(["Admin", "Member"]);
   await role.selectOption("admin");
   await page.getByRole("button", { name: "Change role for Max" }).click();
@@ -353,7 +353,7 @@ test("role change, removal and an admin invite ask to sign in again when brain n
     await expect(reauth).toHaveCount(0);
   };
 
-  await page.getByLabel("Role for Max").selectOption("admin");
+  await page.getByLabel("Role for Max", { exact: true }).selectOption("admin");
   await page.getByRole("button", { name: "Change role for Max" }).click();
   await cancel("change this person's role");
   await expect(page.getByRole("region", { name: "Members" }).getByRole("alert")).toContainText(unconfirmed);
