@@ -675,6 +675,30 @@ test("a DM that can't be sent says why", { tag: "@cross-browser" }, async ({ pag
   await expect(detail.getByRole("button", { name: /Retry|Send again/ })).toHaveCount(0);
 });
 
+test("a DM gets generated replies too, and Reply sends one as part of its conversation", { tag: "@cross-browser" }, async ({ page }) => {
+  const state = await brain(page, "owner");
+  await page.route(/\/v1\/team\/ai$/, (route) =>
+    route.fulfill({ json: { source: "ours", tone: null, features: { comment_replies: { mode: "suggest", skip_handled: true } }, ours_available: true, metered: false, usage: null, key: null, auto_automation: null } }),
+  );
+  const asked: unknown[] = [];
+  await page.route(/\/v1\/inbox-items\/[^/]+\/suggestions$/, (route) => {
+    asked.push(new URL(route.request().url()).pathname.split("/")[3]);
+    return route.fulfill({ json: { suggestions: ["Sure, how can I help?", "Happy to help."], model: "m" } });
+  });
+  await page.goto("/inbox/i2?item=p3");
+  const detail = page.getByRole("region", { name: "Item" });
+  await detail.getByRole("button", { name: "Generate replies" }).click();
+  const rows = detail.getByRole("region", { name: "Reply suggestions" });
+  await expect(rows.getByText("Happy to help.")).toBeVisible();
+  expect(asked).toEqual(["p3"]);
+  await rows.getByRole("button", { name: "Reply with: Happy to help." }).click();
+  // A DM goes through the same reply path, and brain is asked to cover the whole conversation.
+  await expect.poll(() => state.replies.map((r) => r.body)).toEqual([{ text: "Happy to help.", conversation: true }]);
+  await expect(rows.getByText("Reply sent.")).toBeVisible();
+  // No blind retry: the same text is never sent a second time by itself.
+  expect(state.replies).toHaveLength(1);
+});
+
 test("empty states: no accounts, then no items", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner", { accounts: [] });
   await page.goto("/inbox");
@@ -1715,8 +1739,17 @@ test("Facebook and Instagram comments are hidden, liked and deleted from the inb
   await bar.getByRole("button", { name: "Like", exact: true }).click();
   await expect(bar.getByText("Liked as your Page.")).toBeVisible();
   await expect(bar.getByRole("button", { name: "Remove like" })).toBeVisible();
-  // The reader says what hidden means, and Show again takes the line away.
+  // The reader folds what hidden means into one line, closed until it is asked for. Escape closes the
+  // Actions menu first, since its panel lies over the notices.
+  await page.keyboard.press("Escape");
+  const hidden = detail.getByRole("button", { name: "Hidden on Facebook" });
+  await expect(hidden).toBeVisible();
+  await expect(hidden).toHaveAttribute("aria-expanded", "false");
+  await expect(detail.getByText("Hidden on Facebook, so it no longer shows under the post.")).toBeHidden();
+  await hidden.click();
+  await expect(hidden).toHaveAttribute("aria-expanded", "true");
   await expect(detail.getByText("Hidden on Facebook, so it no longer shows under the post.")).toBeVisible();
+  await detail.getByRole("button", { name: /^Actions for / }).click();
   await bar.getByRole("button", { name: "Show again" }).click();
   await expect(bar.getByText("Shown again.", { exact: true })).toBeVisible();
   await expect(detail.getByText("Hidden on Facebook, so it no longer shows under the post.")).toHaveCount(0);

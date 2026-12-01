@@ -6,7 +6,7 @@ import { TeamLink as Link } from "@/components/team-link";
 import { useSearchParams } from "next/navigation";
 import { useTeamRouter as useRouter } from "@/components/team-link";
 import type { Failure } from "@/lib/auth";
-import { attention, endDate, listConnections, safeAvatar, type Connection } from "@/lib/connections";
+import { listConnections, safeAvatar, type Connection } from "@/lib/connections";
 import { commentCapable, commentsHref, getCommentCounts, groupByPost, type PostGroup, inboxCommentsHref, inSet, listArguments, listOf, narrows, readFilters, setAccountIds, type CommentCounts, type Filters as CommentFilters } from "@/lib/comments";
 import { listContactTags, updateContact } from "@/lib/contacts";
 import {
@@ -86,13 +86,15 @@ import { platformName } from "@/components/platform-icons";
 import { ShortcutsDialog } from "@/components/shortcuts-dialog";
 import { TagEditor } from "@/components/tag-editor";
 import { AddAsTestimonial } from "@/components/testimonials";
-import { ReplySuggestions, useReplySuggestions } from "@/components/reply-suggestions";
+import { ReplySuggestions, useReplySuggestions, type Suggested } from "@/components/reply-suggestions";
 import { CreateTask } from "@/components/tasks";
 import { isFailure, linkButton, planLimit, problemText, Status, useAction, useSearchInUrl } from "@/components/team-ui";
 import { Icon } from "@/components/ui";
 import { ThreadsActions } from "@/components/threads-actions";
 import { XActions } from "@/components/x-inbox";
 import { YouTubeContext, YouTubeDeleteReply } from "@/components/youtube-inbox";
+import { hasPostCard, PostCard } from "@/components/post-card";
+import { ReaderNotices } from "@/components/reader-notices";
 
 // New comments arrive on brain's per-minute tick; the open list checks twice a minute.
 const REFRESH_MS = 30_000;
@@ -120,6 +122,11 @@ const sendMessages: Record<string, ReactNode> = {
   threads_reconnect_required: <>Threads refused this account&apos;s token (it expired or was revoked). Reconnect it. {accountsLink}</>,
   threads_permission_missing: <>This Threads account was connected before SocialReins could reply. Reconnect it and accept the new permissions. {accountsLink}</>,
   threads_no_dm: "Threads has no direct messages, so nothing was sent.",
+  outside_window: "Meta takes no message more than 24 hours after the person's last one.",
+  x_reconnect_required: <>Reconnect the X account: it was connected without the permission DMs need. {accountsLink}</>,
+  youtube_no_dm: "YouTube has no DMs, so a comment takes only a public reply.",
+  linkedin_no_dm: "LinkedIn gives apps no messages, so a comment takes only a public reply.",
+  unsupported_platform: "This kind of item can't take a message.",
 };
 
 const kindOptions: { value: ListKind | "all"; label: string }[] = [
@@ -241,43 +248,8 @@ export function KindBadge({ kind }: { kind: Item["kind"] }) {
   );
 }
 
-// The post a comment or mention sits under, as brain read it from the network: its caption, the
-// network it is on and a link to it. Nothing is shown when the network gave no caption, so the
-// reader falls back to what it showed before.
-function PostContext({ item }: { item: Item }) {
-  const post = item.post;
-  const caption = post?.text.trim();
-  if (!post || !caption) return null;
-  const network = platformName(item.platform);
-  const media = post.media_url ? proxiedImage(post.media_url) : null;
-  const link = "font-bold underline decoration-signal decoration-2 underline-offset-4";
-  return (
-    <li data-row="context" className="grid gap-2 rounded-2xl border border-ink/10 bg-ink/[0.03] p-3 text-sm">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
-        <span>{network} post</span>
-        {post.posted_at && <time dateTime={post.posted_at}>{new Date(post.posted_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</time>}
-        {post.url && (
-          <a href={post.url} target="_blank" rel="noreferrer" className={link}>
-            Open on {network}
-            <span className="sr-only"> (opens a new tab)</span>
-          </a>
-        )}
-        {!post.url && post.number != null && (
-          <Link href={`/posts/${post.number}`} className={link}>
-            Open the post
-          </Link>
-        )}
-      </div>
-      <div className="flex items-start gap-3">
-        {media && (
-          // eslint-disable-next-line @next/next/no-img-element -- fetched by brain, never from the network's host
-          <img src={media} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-16 shrink-0 rounded-lg bg-ink/5 object-cover" />
-        )}
-        <p className="min-w-0 whitespace-pre-wrap break-words">{caption}</p>
-      </div>
-    </li>
-  );
-}
+// The post a comment or mention answers is `PostCard` in `components/post-card.tsx`: drawn like its network and
+// above the thread, so the thread reads as the comments under it.
 
 export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "inbox" | "comments" }) {
   // Comments is this same page over the team's comments and mentions of every account, its filters in the address.
@@ -1652,6 +1624,8 @@ function Detail({
 }) {
   const dm = item.kind === "dm";
   const [text, setText] = useState("");
+  // A generated reply on its way: the box waits, since a second send would answer the same person twice.
+  const [generating, setGenerating] = useState(false);
   // A DM opens as its whole conversation: null while it loads.
   const [convo, setConvo] = useState<ConversationPage | null>(null);
   const [convoProblem, setConvoProblem] = useState<Failure | null>(null);
@@ -1718,7 +1692,7 @@ function Detail({
   const max = maxFor(item.kind, account?.provider);
   const platform = platformName(account?.provider ?? "bluesky");
   const count = replyLength(account?.provider, text);
-  const sending = pending.some((p) => !settled(p));
+  const sending = generating || pending.some((p) => !settled(p));
   // Meta: how long a DM can still be answered (never for Bluesky), and a deleted comment takes no reply.
   const win = dm ? (latest.reply_window ?? item.reply_window) : null;
   // The note counts down while the item stays open.
@@ -1733,7 +1707,6 @@ function Detail({
   // The account this came from is gone (not merely still loading), or its sign-in expired. Both leave the item
   // readable and answerable only through a note, never a dead end.
   const gone = accountsLoaded && !account;
-  const needsAttention = account ? attention(account) : null;
 
   const assign = (id: string | null) =>
     meta.run("assign", () => assignItem(item.id, id, dm), (r) => {
@@ -1802,11 +1775,15 @@ function Detail({
   const change = (id: number, to: Partial<Pending>) => setPending((l) => l.map((x) => (x.id === id ? { ...x, ...to } : x)));
   const drop = (id: number) => setPending((l) => l.filter((x) => x.id !== id));
   // A reply that went out: the thread shows it, and for a DM it closed every open DM of the conversation.
+  // `announce` is false for a generated reply, whose own row says it was sent, so the box does not repeat it.
+  function settle(r: Item, announce = true) {
+    if (dm) setConvo((c) => c && { ...c, items: c.items.map((i) => (i.id === r.id ? r : i.state === "open" ? { ...i, state: "done" } : i)) });
+    else if (announce) setSent((d) => ({ text: "Reply sent.", n: (d?.n ?? 0) + 1 }));
+    onChange(r);
+  }
   function wentOut(p: Pending, r: Item) {
     drop(p.id);
-    if (dm) setConvo((c) => c && { ...c, items: c.items.map((i) => (i.id === r.id ? r : i.state === "open" ? { ...i, state: "done" } : i)) });
-    else setSent((d) => ({ text: "Reply sent.", n: (d?.n ?? 0) + 1 }));
-    onChange(r);
+    settle(r);
   }
 
   // The reply is in the thread before brain answers. A refusal marks it Not sent with Retry. No clear answer
@@ -1827,6 +1804,30 @@ function Detail({
     wentOut(p, there);
   }
 
+  // A generated reply sent from its row: the same path and the same rule as the box, with no blind retry.
+  async function replyWithSuggestion(text: string): Promise<Suggested> {
+    setSent(null);
+    setGenerating(true);
+    try {
+      const r = await replyToItem(latest.id, text, dm);
+      if (!isFailure(r) && "id" in r) {
+        settle(r, false);
+        return { state: "sent" };
+      }
+      if (isFailure(r)) return { state: "failed", line: problemText(r, replyMessages) };
+      if ("code" in r) return { state: "failed", line: sendMessages[r.code] ?? r.message };
+      const again = dm ? await getConversation(item.id) : await getItem(item.id);
+      const got = isFailure(again) ? [] : "items" in again ? again.items : [again];
+      const there = sentAlready(got, text);
+      if (!there) return { state: "unsure" };
+      if (!isFailure(again) && "items" in again) setConvo((c) => mergeConversation(c, again));
+      settle(there, false);
+      return { state: "sent" };
+    } finally {
+      setGenerating(false);
+    }
+  }
+
   function onReply(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     // Ctrl+Enter submits even while the button is disabled.
@@ -1843,9 +1844,11 @@ function Detail({
     });
 
   const messages = row?.conversation?.count;
+  // The post a comment or mention answers is the reader's anchor: it comes before the thread and stays while it scrolls.
+  const showsPost = hasPostCard(item);
   return (
     // From lg up the card fills the reader: the thread scrolls and the reply box stays at the bottom.
-    <article className="card grid grid-cols-[minmax(0,1fr)] gap-5 p-5 lg:h-full lg:grid-rows-[auto_minmax(6rem,1fr)] lg:gap-4">
+    <article className={`card grid grid-cols-[minmax(0,1fr)] gap-5 p-5 lg:h-full lg:gap-4 ${showsPost ? "lg:grid-rows-[auto_auto_minmax(6rem,1fr)]" : "lg:grid-rows-[auto_minmax(6rem,1fr)]"}`}>
       <header className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <div className="flex items-start gap-2">
         <AuthorAvatar author={item.author} size="size-12" />
@@ -1878,6 +1881,9 @@ function Detail({
         {acts.wanted && dm && <DmTools itemId={item.id} canManage={canManage} state={acts.actions} reload={acts.reload} />}
       </header>
 
+      {/* The post first, drawn like its network, then the thread of comments under it. */}
+      {showsPost && <PostCard item={item} account={account} />}
+
       {/* A conversation scrolls in its own box on every screen, so it can open at the newest message. */}
       <ol
         ref={threadRef}
@@ -1907,7 +1913,6 @@ function Detail({
           </li>
         )}
         {item.platform === "youtube" && <YouTubeContext item={item} />}
-        {item.platform !== "youtube" && <PostContext item={item} />}
         {aboveId && above === null && (
           <li role="status" className="h-16 rounded-2xl bg-ink/5 motion-safe:animate-pulse">
             <span className="sr-only">Loading the posts above...</span>
@@ -2041,33 +2046,7 @@ function Detail({
       </ol>
 
       {automations && <ItemAutomations list={automations} />}
-      {account?.provider === "threads" && account.replies_denied && (
-        <p role="note" className="rounded-xl border border-ink/15 bg-canvas p-3 text-sm">
-          <strong>Reconnect to enable replies.</strong> This Threads account was connected before SocialReins could read and send replies. Reconnect it under Accounts and accept the new permissions. Until Meta approves them, only the app&apos;s testers can. {accountsLink}.
-        </p>
-      )}
-      {item.moderation?.hidden && !deleted && (
-        <p className="text-sm text-ink-soft">
-          {item.platform === "youtube"
-            ? "Held for review, so only you can see it on YouTube until you publish it again."
-            : `Hidden on ${platformName(item.platform)}, so it no longer shows under the post.`}
-        </p>
-      )}
-      {gone && (
-        <p role="note" className="rounded-xl border border-ink/15 bg-canvas p-3 text-sm">
-          <strong>This account was removed.</strong> What it received stays here, but nothing can be sent from it.{" "}
-          {canManage ? accountsLink : "Ask a team owner or admin to connect it again under Accounts."}
-        </p>
-      )}
-      {needsAttention && (
-        <p role="note" className="rounded-xl border border-ink/15 bg-canvas p-3 text-sm">
-          <strong>{needsAttention === "reconnect" ? `${platform} needs reconnecting.` : `${platform} stops working soon.`}</strong>{" "}
-          {needsAttention === "reconnect"
-            ? "Its sign-in expired or was refused, so a reply or a change may fail until it is connected again."
-            : `Its sign-in stops working on ${endDate(account!)}, so this inbox stops reading and sending then.`}{" "}
-          {canManage ? accountsLink : "Ask a team owner or admin to reconnect it."}
-        </p>
-      )}
+      <ReaderNotices item={item} account={account} canManage={canManage} accountsLoaded={accountsLoaded} />
 
       {deleted && <p className="text-sm text-ink-soft">This comment was {item.platform === "youtube" ? "rejected" : "deleted"} on {platform}, so it takes no reply.</p>}
       {/* A follow, like or repost has nothing to reply to, nor does a deleted comment. */}
@@ -2110,12 +2089,12 @@ function Detail({
             {note.text}
           </p>
         )}
-        {/* The reply box's one toolbar: its suggestions, a saved reply, the count and Send. */}
+        {/* The reply box's one toolbar: Generate replies, a saved reply, the count and Send. */}
         <div className="flex flex-wrap items-center gap-2">
-          {suggests.on && (
+          {suggests.on && suggests.list.length === 0 && (
             <button type="button" className="btn btn-secondary btn-sm" disabled={suggests.busy} onClick={suggests.ask}>
               <Icon name="sparkle" className="size-4" />
-              {suggests.busy ? "Writing..." : suggests.list.length ? "Respin" : "Suggest replies"}
+              {suggests.busy ? "Writing..." : "Generate replies"}
             </button>
           )}
           <SnippetMenu
@@ -2140,6 +2119,7 @@ function Detail({
         </div>
         <ReplySuggestions
           suggestions={suggests}
+          onReply={replyWithSuggestion}
           onUse={(t) => {
             setText(t);
             boxRef.current?.focus();
