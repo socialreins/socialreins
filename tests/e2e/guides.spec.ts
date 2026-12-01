@@ -16,7 +16,9 @@ const guides = [
 
 test("the guides index is in the header and the footer, and lists every guide", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("navigation", { name: "Site" }).getByRole("link", { name: "Guides", exact: true }).click();
+  // Guides sit under Docs now, not in the top navigation.
+  await page.getByRole("navigation", { name: "Site" }).getByRole("link", { name: "Docs" }).click();
+  await page.getByRole("link", { name: "Read the guides" }).click();
   await expect(page).toHaveURL(/\/guides$/);
   await expect(page.getByRole("heading", { name: "Guides", level: 1 })).toBeVisible();
   for (const g of guides) {
