@@ -597,7 +597,7 @@ function Members({ me, mine, onChanged }: { me: User; mine: Role; onChanged: () 
                       <button
                         type="submit"
                         className="btn btn-secondary btn-sm"
-                        aria-label={`Change ${m.name}'s role`}
+                        aria-label={`Change role for ${m.name}`}
                         disabled={busy !== null || (roles[m.id] ?? m.role) === m.role}
                       >
                         {busy === `role:${m.id}` ? "Saving..." : "Change role"}
