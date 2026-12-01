@@ -234,6 +234,44 @@ export function KindBadge({ kind }: { kind: Item["kind"] }) {
   );
 }
 
+// The post a comment or mention sits under, as brain read it from the network: its caption, the
+// network it is on and a link to it. Nothing is shown when the network gave no caption, so the
+// reader falls back to what it showed before.
+function PostContext({ item }: { item: Item }) {
+  const post = item.post;
+  const caption = post?.text.trim();
+  if (!post || !caption) return null;
+  const network = platformName(item.platform);
+  const media = post.media_url ? proxiedImage(post.media_url) : null;
+  const link = "font-bold underline decoration-signal decoration-2 underline-offset-4";
+  return (
+    <li data-row="context" className="grid gap-2 rounded-2xl border border-ink/10 bg-ink/[0.03] p-3 text-sm">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
+        <span>{network} post</span>
+        {post.posted_at && <time dateTime={post.posted_at}>{new Date(post.posted_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</time>}
+        {post.url && (
+          <a href={post.url} target="_blank" rel="noreferrer" className={link}>
+            Open on {network}
+            <span className="sr-only"> (opens a new tab)</span>
+          </a>
+        )}
+        {post.number != null && (
+          <Link href={`/posts/${post.number}`} className={link}>
+            Open the post
+          </Link>
+        )}
+      </div>
+      <div className="flex items-start gap-3">
+        {media && (
+          // eslint-disable-next-line @next/next/no-img-element -- fetched by brain, never from the network's host
+          <img src={media} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-16 shrink-0 rounded-lg bg-ink/5 object-cover" />
+        )}
+        <p className="min-w-0 whitespace-pre-wrap break-words">{caption}</p>
+      </div>
+    </li>
+  );
+}
+
 export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "inbox" | "comments" }) {
   // Comments is this same page over the team's comments and mentions of every account, its filters in the address.
   const comments = mode === "comments";
@@ -748,8 +786,13 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             : commentCapable(accountList).length === 0
             ? "None of your accounts has comments to read yet. Connect Bluesky, Facebook, Instagram, Threads, X or YouTube under Accounts."
             : "No comments yet. New comments and mentions show up here within a minute.";
-  // What a comment is on: the text of our post, or the video's title on YouTube.
-  const postLine = (i: Item) => excerpt(i.post_id ? posts.get(i.post_id)?.text : undefined) || i.video?.title || "";
+  // What a comment is on: the text of our post, else the caption brain read from the network, or
+  // the video's title on YouTube.
+  const postLine = (i: Item) =>
+    excerpt(i.post?.text) ||
+    excerpt(i.post_id ? posts.get(i.post_id)?.text : undefined) ||
+    i.video?.title ||
+    "";
   const rowKeys = (e: React.KeyboardEvent<HTMLElement>) => {
     const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
     if (!step) return;
@@ -1691,6 +1734,7 @@ function Detail({
           </li>
         )}
         {item.platform === "youtube" && <YouTubeContext item={item} />}
+        {item.platform !== "youtube" && <PostContext item={item} />}
         {aboveId && above === null && (
           <li role="status" className="h-16 rounded-2xl bg-ink/5 motion-safe:animate-pulse">
             <span className="sr-only">Loading the posts above...</span>
