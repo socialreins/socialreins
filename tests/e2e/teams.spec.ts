@@ -57,6 +57,8 @@ test("app shows the team switcher, switches and creates a team", async ({ page }
     switched = route.request().postDataJSON();
     return route.fulfill({ json: { id: "t2", name: "Beta", code: "beta33", role: "member" } });
   });
+  // The plan in the team's menu: this team has none.
+  await page.route(/\/v1\/team\/billing$/, (route) => route.fulfill({ json: { enabled: true, plan: null, limits: {}, usage: { accounts: 0, members: 1 } } }));
   await page.goto("/home");
   // The team switcher is in the top bar; the sidebar has none. The plan is in its menu.
   const side = page.locator("header button[popovertarget=team-menu]");

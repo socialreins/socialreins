@@ -3,6 +3,24 @@
 // Decision 0006: USD, yearly (two months free) shown first. Cloud is invitation-only until open sign-up,
 // so the button is still the waitlist.
 
+import type { PlanChoice } from "@/lib/billing";
+
+// The two Cloud plans, with the names brain gives them and the numbers every price on the site is built from:
+// /pricing, the Billing page's cards and the top bar's Upgrade dialog all read this one list.
+export type CloudPlan = { id: PlanChoice; name: string; monthly: number; yearly: number; features: string[] };
+export const cloudPlans: CloudPlan[] = [
+  { id: "scheduler", name: "Scheduler", monthly: 19, yearly: 190, features: ["10 connected accounts", "3 team members", "1 inbox", "No automations"] },
+  {
+    id: "automation",
+    name: "Scheduler and Automation",
+    monthly: 49,
+    yearly: 490,
+    features: ["25 connected accounts", "Unlimited team members", "10 inboxes", "Automations, broadcasts and newsletters", "2,500 contacts"],
+  },
+];
+// The price in words for the interval picked, so a monthly and a yearly answer never drift apart.
+export const planPrice = (p: CloudPlan, interval: "year" | "month") => (interval === "year" ? `$${p.yearly} a year` : `$${p.monthly} a month`);
+
 export type Plan = {
   name: string;
   tag: string;
@@ -14,12 +32,14 @@ export type Plan = {
   offer: { price: string; priceCurrency: "USD" };
 };
 
+const [scheduler, automation] = cloudPlans;
+
 export const plans: Plan[] = [
   {
-    name: "Scheduler",
+    name: scheduler.name,
     tag: "Cloud, not open yet",
-    price: "$190 a year",
-    note: "Or $19 a month. A team's first plan starts with a 7-day free trial.",
+    price: planPrice(scheduler, "year"),
+    note: `Or ${planPrice(scheduler, "month")}. A team's first plan starts with a 7-day free trial.`,
     points: [
       "10 connected accounts.",
       "3 team members.",
@@ -29,13 +49,13 @@ export const plans: Plan[] = [
       "No automations.",
     ],
     cta: { label: "Join the waitlist", href: "/#waitlist", external: false },
-    offer: { price: "190", priceCurrency: "USD" },
+    offer: { price: String(scheduler.yearly), priceCurrency: "USD" },
   },
   {
-    name: "Scheduler and Automation",
+    name: automation.name,
     tag: "Cloud, not open yet",
-    price: "$490 a year",
-    note: "Or $49 a month. A team's first plan starts with a 7-day free trial.",
+    price: planPrice(automation, "year"),
+    note: `Or ${planPrice(automation, "month")}. A team's first plan starts with a 7-day free trial.`,
     points: [
       "25 connected accounts.",
       "Unlimited team members.",
@@ -44,7 +64,7 @@ export const plans: Plan[] = [
       "Automations, broadcasts and newsletters, with 2,500 contacts.",
     ],
     cta: { label: "Join the waitlist", href: "/#waitlist", external: false },
-    offer: { price: "490", priceCurrency: "USD" },
+    offer: { price: String(automation.yearly), priceCurrency: "USD" },
   },
   {
     name: "Self-hosted",

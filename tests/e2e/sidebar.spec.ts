@@ -12,6 +12,8 @@ async function brain(page: Page, passkeys: unknown[] | null = [key]) {
   await page.route(/\/v1\/social-sets$/, (route) => route.fulfill({ json: [] }));
   await page.route(/\/v1\/lists$/, (route) => route.fulfill({ json: [] }));
   await page.route("**/v1/connections", (route) => route.fulfill({ json: [] }));
+  // The plan under the team's name: a team with none, so the menu still ends with Upgrade.
+  await page.route(/\/v1\/team\/billing$/, (route) => route.fulfill({ json: { enabled: true, plan: null, limits: {}, usage: { accounts: 0, members: 1 } } }));
 }
 
 const nav = (page: Page) => page.getByRole("navigation", { name: "App" });
