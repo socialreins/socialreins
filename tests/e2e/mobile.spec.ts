@@ -3,7 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 // A phone in portrait. Every page is checked at this size; the shell's desktop sizes are checked once at 1280.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, timezoneId: "Europe/Berlin" });
 
-const team = { id: "t1", name: "Acme", code: "acme22", role: "owner" };
+// Public pages and the newsletter on: the Team tabs then draw their toggles, the subscriber list and the wall, not an off state.
+const team = { id: "t1", name: "Acme", code: "acme22", role: "owner", public_pages: true, newsletter: true };
 const me = { id: "u-me", email: "me@example.com", name: "Me", username: null, current_team: team, is_admin: true };
 const sets = [
   { id: "d", name: "All sets", is_default: true, account_ids: ["c1", "c2"], account_count: 2, created_at: "2026-10-01T10:00:00Z", deleted_at: null },
@@ -132,6 +133,8 @@ async function brain(page: Page) {
   });
   await page.route("**/auth/me", (r) => r.fulfill({ json: me }));
   await page.route("**/auth/passkeys", (r) => r.fulfill({ json: [] }));
+  // Turnstile off: its widget is Cloudflare's markup, and the wall's report form waits for the answer.
+  await page.route("**/auth/providers", (r) => r.fulfill({ json: { google: false, turnstile_site_key: null } }));
   await page.route("https://cdn.bsky.app/**", (r) => r.fulfill({ status: 404 }));
   await page.route(/\/v1\//, (r) => {
     const req = r.request();
@@ -149,7 +152,21 @@ async function brain(page: Page) {
     if (/\/v1\/team$/.test(p)) return r.fulfill({ json: team });
     if (/\/v1\/team\/members$/.test(p)) return r.fulfill({ json: members });
     if (/\/v1\/team\/invitations$/.test(p)) return r.fulfill({ json: [] });
-    if (/\/v1\/team\/billing$/.test(p)) return r.fulfill({ json: { enabled: true, plan: "scheduler", status: "active", limits: { inboxes: 5, members: 5, accounts: 10 } } });
+    // The Plans and AI tabs, the Webhooks tab and the tokens tab each read their own address.
+    if (/\/v1\/team\/billing$/.test(p)) return r.fulfill({ json: { enabled: true, plan: { id: "pl1", name: "Scheduler", status: "active", trial_ends_at: null, current_period_end: "2026-12-10T00:00:00Z", cancel_at_period_end: false }, limits: { accounts: 10, members: 5, automation: true, contacts: 500, inboxes: 5 }, usage: { accounts: 2, members: 2, inboxes: 1 }, trial_available: false } });
+    if (/\/v1\/team\/credits$/.test(p)) return r.fulfill({ json: { x: 120, ai: 40 } });
+    if (/\/v1\/team\/ai$/.test(p)) return r.fulfill({ json: { source: "ours", tone: "Friendly and short", features: { comment_replies: { mode: "suggest", skip_handled: true } }, ours_available: true, metered: true, usage: null, key: { provider: "openai", base_url: null, model: null, last4: "9f2c", updated_at: "2026-11-02T10:00:00Z" }, auto_automation: null } });
+    if (/\/v1\/team\/webhook$/.test(p)) return r.fulfill({ json: { url: "https://hooks.example.test/socialreins", created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-05T10:00:00Z" } });
+    if (/\/v1\/api-tokens$/.test(p)) return r.fulfill({ json: [{ id: "at1", name: "Zapier", social_set_id: null, read_only: false, prefix_hint: "sr_live_7f2", created_by: "u-me", last_used_at: "2026-11-09T09:00:00Z", expires_at: null, created_at: "2026-11-01T10:00:00Z" }] });
+    if (/\/v1\/admin\/page-reports$/.test(p)) return r.fulfill({ json: { reports: [
+      { id: "r2", kind: "wall", target: "acme", team_id: "t1", team: "Acme", reason: "spam", message: "A quote nobody said", contact: "me@example.com", created_at: "2026-11-09T08:00:00Z", reports: 1, taken_down: false },
+      { id: "r1", kind: "page", target: "k7q2mfx4ab", team_id: "t9", team: "Shady Co", reason: "phishing", message: "Asks for a password", contact: null, created_at: "2026-11-08T08:00:00Z", reports: 2, taken_down: true },
+    ] } });
+    // The public wall's quotes, read in the browser from brain's public route.
+    if (/\/v1\/public\/testimonials\/[^/]+$/.test(p)) return r.fulfill({ json: { team: "Acme Co.", items: [
+      { text: "Best shop I know, and the packaging is lovely.", author_name: "Fan One", author_handle: "fan.test", platform: "bluesky", published_at: "2026-11-28T10:00:00Z" },
+      { text: "They answered in minutes.", author_name: null, author_handle: "quick.fan", platform: "x", published_at: "2026-11-27T10:00:00Z" },
+    ] } });
     if (/\/v1\/posts(\?.*)?$/.test(p)) return r.fulfill({ json: posts });
     if (/\/v1\/post-groups/.test(p)) return r.fulfill({ json: [] });
     if (/\/v1\/analytics$/.test(p)) return r.fulfill({ json: { supported: ["bluesky"], totals: { ...zero, posts: 4, likes: 12 }, by_platform: [], by_day: [{ date: "2026-11-08", engagement: 12 }], top_posts: [] } });
@@ -205,6 +222,7 @@ const scrollAllowlist = [
   { selector: 'nav[aria-label="Team"]', reason: "the Team tabs stay on one line and scroll sideways on a phone; each tab is a link, and the current one is brought into view" },
   { selector: 'ul[aria-label="Status"]', reason: "the Posts status chips stay on one line and scroll sideways on a phone; each chip is a focusable button" },
   { selector: "div.card.overflow-x-auto", reason: "a wide table keeps its columns and scrolls sideways inside its card, which is named and holds focusable links" },
+  { selector: 'div[role="region"][aria-label].overflow-x-auto', reason: "a docs table keeps its columns and scrolls sideways on a phone; its wrapper is a named region that takes focus, so it scrolls from the keyboard" },
 ];
 // A control a thumb aims at that is smaller on purpose. Empty: every control on these pages reaches 44 by 44.
 const tapAllowlist: { selector: string; reason: string }[] = [];
@@ -283,6 +301,22 @@ const pages: { name: string; url: string; ready: (page: Page) => Promise<void> }
   { name: "Accounts", url: "/connections", ready: async (page) => expect(page.getByRole("heading", { name: "Accounts", level: 1 })).toBeVisible() },
   { name: "Sets", url: "/sets", ready: async (page) => expect(page.getByRole("heading", { name: "Sets", level: 1 })).toBeVisible() },
   { name: "Team", url: "/team", ready: async (page) => expect(page.getByRole("heading", { name: "Team", level: 1 })).toBeVisible() },
+  // The Team tabs, one address each: the tab rail scrolls on a phone, so each is checked where it is current.
+  { name: "Team members", url: "/team/members", ready: async (page) => expect(page.getByRole("heading", { name: "Members", level: 1 })).toBeVisible() },
+  { name: "Team approvals", url: "/team/approvals", ready: async (page) => expect(page.getByRole("heading", { name: "Approvals", level: 1 })).toBeVisible() },
+  { name: "Team public pages", url: "/team/public-pages", ready: async (page) => expect(page.getByRole("heading", { name: "Public pages", level: 1 })).toBeVisible() },
+  { name: "Team pause automations", url: "/team/automations", ready: async (page) => expect(page.getByRole("heading", { name: "Pause automations", level: 1 })).toBeVisible() },
+  { name: "Team AI", url: "/ai", ready: async (page) => expect(page.getByRole("heading", { name: "AI", level: 1 })).toBeVisible() },
+  { name: "Team plans", url: "/billing", ready: async (page) => expect(page.getByRole("heading", { name: "Plans", level: 1 })).toBeVisible() },
+  { name: "Team API tokens", url: "/team/tokens", ready: async (page) => expect(page.getByRole("heading", { name: "API tokens", level: 1 })).toBeVisible() },
+  { name: "Team webhooks", url: "/team/webhooks", ready: async (page) => expect(page.getByRole("heading", { name: "Webhooks", level: 1 })).toBeVisible() },
+  { name: "Team danger zone", url: "/team/danger", ready: async (page) => expect(page.getByRole("heading", { name: "Danger zone", level: 1 })).toBeVisible() },
+  { name: "Wall", url: "/wall/acme", ready: async (page) => expect(page.getByRole("heading", { name: "Acme Co.", level: 1 })).toBeVisible() },
+  { name: "Guides", url: "/guides", ready: async (page) => expect(page.getByRole("heading", { name: "Guides", level: 1 })).toBeVisible() },
+  { name: "Guide", url: "/guides/schedule-post-to-several-networks", ready: async (page) => expect(page.getByRole("heading", { level: 1, name: "How to schedule a post to several social networks at once" })).toBeVisible() },
+  { name: "Docs comments", url: "/docs/cloud/comments", ready: async (page) => expect(page.getByRole("heading", { level: 1, name: "Comments on SocialReins Cloud" })).toBeVisible() },
+  { name: "Docs inbox", url: "/docs/self-hosted/inbox", ready: async (page) => expect(page.getByRole("heading", { level: 1, name: "Inbox: DMs and conversations, self-hosted" })).toBeVisible() },
+  { name: "Admin reports", url: "/admin/reports", ready: async (page) => expect(page.getByRole("heading", { name: "Page reports", level: 1 })).toBeVisible() },
   { name: "Admin teams", url: "/admin/teams", ready: async (page) => expect(page.getByRole("heading", { name: "Teams", level: 1 })).toBeVisible() },
 ];
 
@@ -470,6 +504,18 @@ test("dialogs fit a phone and their buttons are in reach", async ({ page }) => {
   await page.goto("/connections");
   await page.getByRole("button", { name: "Add account" }).click();
   await fits("dialog", "Add account");
+  await page.keyboard.press("Escape");
+
+  // A Team tab's own dialogs: the webhook editor and the confirm that deletes the team.
+  await page.goto("/team/webhooks");
+  await expect(page.getByRole("heading", { name: "Webhooks", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await fits("dialog", "Edit webhook");
+  await page.keyboard.press("Escape");
+
+  await page.goto("/team/danger");
+  await page.getByRole("button", { name: "Delete team" }).first().click();
+  await fits("dialog", "Delete Acme");
   await page.keyboard.press("Escape");
 
   // The keyboard help on both pages: the button is a thumb target, the dialog fits, and its rows are readable.

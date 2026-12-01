@@ -148,7 +148,7 @@ test("an admin manages members and invitations but can't touch owners or delete 
   const role = page.getByLabel("Role for Max");
   await expect(role.locator("option")).toHaveText(["Admin", "Member"]);
   await role.selectOption("admin");
-  await page.getByRole("button", { name: "Change Max's role" }).click();
+  await page.getByRole("button", { name: "Change role for Max" }).click();
   await expect(page.getByText("Max is now admin.")).toBeFocused();
   await expect.poll(() => loads.invitations).toBe(2);
 
@@ -354,7 +354,7 @@ test("role change, removal and an admin invite ask to sign in again when brain n
   };
 
   await page.getByLabel("Role for Max").selectOption("admin");
-  await page.getByRole("button", { name: "Change Max's role" }).click();
+  await page.getByRole("button", { name: "Change role for Max" }).click();
   await cancel("change this person's role");
   await expect(page.getByRole("region", { name: "Members" }).getByRole("alert")).toContainText(unconfirmed);
 

@@ -45,6 +45,7 @@ export function AdminReports() {
       <Status problem={problem} done={done} />
       <div className="card overflow-x-auto">
         <table className="w-full text-left text-sm">
+          <caption className="sr-only">Reported pages and walls, newest first</caption>
           <thead>
             <tr>
               {["Page or wall", "Team", "Reason", "Message", "From", "When", "Reports", "Action"].map((h) => (
