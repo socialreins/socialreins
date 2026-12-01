@@ -192,6 +192,8 @@ async function brain(page: Page, start: Task[] = []) {
 test("a task is made from a comment, linked to it and saved", async ({ page }) => {
   const state = await brain(page);
   await page.goto("/comments?item=c1");
+  // Create task sits in the reader's Actions menu.
+  await page.getByRole("region", { name: "Item" }).getByRole("button", { name: /^Actions for / }).click();
   await page.getByRole("button", { name: "Create task" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Title")).toHaveValue("Where is my refund?");

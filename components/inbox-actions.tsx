@@ -60,7 +60,7 @@ export function ItemActionsMenu({ item, canManage, state, loading, failed, reloa
   const [said, setSaid] = useState<Outcome | null>(null);
   const [reason, setReason] = useState({ type: "spam", text: "", account: false });
   const askRef = useRef<HTMLDivElement>(null);
-  const summaryRef = useRef<HTMLElement>(null);
+  const summaryRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (asking) askRef.current?.querySelector<HTMLElement>("button, select")?.focus();
   }, [asking]);
@@ -91,12 +91,13 @@ export function ItemActionsMenu({ item, canManage, state, loading, failed, reloa
     return go({ action: "report", reason_type: reason.type, reason: reason.text.trim() || undefined, account: reason.account || !post });
   }
 
+  // One section of the reader's Actions menu, not a disclosure of its own: the menu is the one place to open.
   return (
-    <details className="group text-sm">
-      <summary ref={summaryRef} className="cursor-pointer select-none font-bold text-ink-soft hover:text-ink">
-        Actions on Bluesky
-      </summary>
-      <div className="mt-2 grid gap-2">
+    <section aria-label="Actions on Bluesky" className="grid gap-2 text-sm">
+      <h3 ref={summaryRef} tabIndex={-1} className="font-bold text-ink-soft focus:outline-none">
+        On Bluesky
+      </h3>
+      <div className="grid gap-2">
         {loading && (
           <p role="status" className="text-xs text-ink-soft">
             Reading the current state from Bluesky...
@@ -191,7 +192,7 @@ export function ItemActionsMenu({ item, canManage, state, loading, failed, reloa
           </ul>
         )}
       </div>
-    </details>
+    </section>
   );
 }
 

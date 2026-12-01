@@ -167,14 +167,19 @@ test("a YouTube comment can be held, published again, rejected for good, and our
     return route.fulfill({ json: item });
   });
   await page.goto("/comments?item=i1");
+  // YouTube's own actions are a section of the reader's Actions menu.
+  await page.getByRole("region", { name: "Item" }).getByRole("button", { name: /^Actions for / }).click();
   await expect(page.getByText("Like: not available on YouTube")).toBeVisible();
   await page.getByRole("button", { name: "Hold for review" }).click();
   await expect(page.getByText("Held for review. It is hidden on YouTube until you publish it.")).toBeVisible();
   await page.getByRole("button", { name: "Publish again" }).click();
   await expect(page.getByText("Published again.")).toBeVisible();
+  // Delete reply sits in the thread under the menu: Escape closes the menu first.
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Delete reply" }).click();
   await page.getByRole("button", { name: "Yes, delete" }).click();
   await expect(page.getByText("Thanks!")).toHaveCount(0);
+  await page.getByRole("region", { name: "Item" }).getByRole("button", { name: /^Actions for / }).click();
   await page.getByRole("button", { name: "Reject", exact: true }).click();
   await expect(page.getByText("A rejected comment cannot be published again.")).toBeVisible();
   await page.getByRole("button", { name: "Yes, reject", exact: true }).click();

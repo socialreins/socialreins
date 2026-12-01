@@ -79,6 +79,8 @@ async function brain(page: Page, opts: { views?: View[]; accounts?: typeof accou
     automations: (opts.automations ?? []) as Record<string, unknown>[],
     switched: [] as string[],
     patches: [] as unknown[],
+    // Every reply sent from the reader, by the item it answered.
+    replies: [] as { id: string; text: string }[],
   };
   const quiet = (i: Row) => ["follow", "like", "repost"].includes(i.kind);
   const matching = (q: URLSearchParams) => {
@@ -160,9 +162,19 @@ async function brain(page: Page, opts: { views?: View[]; accounts?: typeof accou
       state.patches.push(body);
       if (body.discard_draft) found.ai_draft = null;
       if (body.state === "open" || body.state === "done") found.state = body.state;
-      if ("assigned_to" in body) found.assigned_to = body.assigned_to;
+      // brain answers the assignee with a name, which the reader's line says.
+      if ("assigned_to" in body) found.assigned_to = body.assigned_to ? { id: body.assigned_to, name: "Me" } : null;
     }
     return found ? route.fulfill({ json: found }) : route.fulfill({ status: 404, json: { error: "not_found" } });
+  });
+  await page.route(/\/v1\/inbox-items\/[^/]+\/reply$/, (route) => {
+    const id = new URL(route.request().url()).pathname.split("/")[3]!;
+    const found = state.rows.find((i) => i.id === id)!;
+    const body = route.request().postDataJSON();
+    state.replies.push({ id, text: body.text });
+    found.replied_at = new Date().toISOString();
+    found.replies = [...found.replies, { id: `r${state.replies.length}`, kind: "public", text: body.text, remote_id: null, remote_url: null, sent_by: "u-me", automation_id: null, created_at: found.replied_at }];
+    return route.fulfill({ status: 201, json: found });
   });
   await page.route("**/v1/automations", (route) => route.fulfill({ json: state.automations }));
   await page.route(/\/v1\/automations\/[^/]+\/(enable|disable)$/, (route) => {
@@ -452,7 +464,8 @@ test("groups comments by post, on by default: the post's text, picture, network,
   await expect(card.locator("header time")).toHaveAttribute("datetime", "2026-11-20T10:00:00Z");
   await expect(card.locator("header img")).toHaveAttribute("src", /\/v1\/public\/image\?url=https%3A%2F%2Fimg\.test%2Fsummer\.jpg/);
   await expect(card.getByRole("link", { name: /Open on Bluesky/ })).toHaveAttribute("href", "https://bsky.app/profile/alice/post/root-1");
-  await expect(card.getByRole("link", { name: "Open the post" })).toHaveAttribute("href", /\/posts\/42$/);
+  // One link to the post, not two.
+  await expect(card.getByRole("link", { name: "Open the post" })).toHaveCount(0);
   // The reply sits right under the comment it answers, indented.
   const rows = card.locator("ul > li");
   await expect(rows.nth(0)).toContainText("Love this post");
@@ -465,9 +478,10 @@ test("groups comments by post, on by default: the post's text, picture, network,
   await expect(card.locator("ul")).toHaveCount(0);
   await card.getByRole("button", { name: /^Show the comments on/ }).click();
   await expect(rows).toHaveCount(3);
-  // One post's comments only.
-  await card.getByRole("link", { name: "Only this post" }).click();
+  // One post's comments only: a chip that seeds the Post chip under the filters.
+  await card.getByRole("button", { name: "Only this post" }).click();
   await expect(page).toHaveURL(/post=post-1/);
+  await expect(panel(page).getByText(/^Post:/)).toBeVisible();
   await expect(list(page)).toHaveCount(3);
 });
 
@@ -787,13 +801,16 @@ test("reply suggestions fill the box in one click, Respin asks for new ones, and
     return route.fulfill({ status: 500, json: { error: "error" } });
   });
   await page.goto("/comments?item=c2");
+  // The button is the whole of it in the reply box's toolbar; the note shows only with the suggestions.
+  await expect(page.getByText("AI writes them; nothing is sent until you send it.")).toHaveCount(0);
+  await page.getByRole("button", { name: "Suggest replies" }).click();
   const box = page.getByRole("region", { name: "Reply suggestions" });
-  await box.getByRole("button", { name: "Suggest replies" }).click();
+  await expect(box.getByText("AI writes them; nothing is sent until you send it.")).toBeVisible();
   await expect(box.getByText("It ships Friday")).toBeVisible();
   await box.getByRole("button", { name: "Use: Glad you like it" }).click();
   await expect(page.getByLabel("Reply publicly")).toHaveValue("Glad you like it");
   await expect(page.getByLabel("Reply publicly")).toBeFocused();
-  await box.getByRole("button", { name: "Respin" }).click();
+  await page.getByRole("button", { name: "Respin" }).click();
   await expect(box.getByText("New one here")).toBeVisible();
   await expect(box.getByText("It ships Friday")).toHaveCount(0);
   expect(asked).toEqual([{ previous: [] }, { previous: ["Thanks so much!", "Glad you like it", "It ships Friday"] }]);
@@ -807,7 +824,45 @@ test("reply suggestions are not offered while the team's Comment replies are off
   );
   await page.goto("/comments?item=c2");
   await expect(page.getByLabel("Reply publicly")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Suggest replies" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Reply suggestions" })).toHaveCount(0);
+});
+
+test("the reader's actions fold into one menu that assigns, and Escape closes it", { tag: "@cross-browser" }, async ({ page }) => {
+  const b = await brain(page);
+  await page.goto("/comments?item=c1");
+  const detail = page.getByRole("region", { name: "Item" });
+  // Assignment, tags, the contact, a testimonial, a task and the network's own actions are one menu, closed
+  // until it is asked for: the reply box is the reader's one path.
+  await expect(detail.getByLabel("Assign to")).toHaveCount(0);
+  const opener = detail.getByRole("button", { name: "Actions for Fan c1" });
+  await opener.click();
+  await expect(detail.getByLabel("Assign to")).toBeVisible();
+  await expect(detail.getByRole("button", { name: "Add as testimonial" })).toBeVisible();
+  // Escape closes it and hands the focus back to the button that opened it, without clearing a filter.
+  await page.keyboard.press("Escape");
+  await expect(detail.getByLabel("Assign to")).toHaveCount(0);
+  await expect(detail.getByRole("group", { name: "Actions for Fan c1" })).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  // Assign from it, which keeps it open for the line it says.
+  await opener.click();
+  await detail.getByRole("button", { name: "Assign to me" }).click();
+  await expect(detail.getByRole("status").filter({ hasText: "Assigned to Me." })).toBeVisible();
+  expect(b.patches).toEqual([{ assigned_to: "u-me" }]);
+});
+
+test("the reply box sends from its own toolbar, the count beside Send", { tag: "@cross-browser" }, async ({ page }) => {
+  const b = await brain(page);
+  await page.goto("/comments?item=c2");
+  const detail = page.getByRole("region", { name: "Item" });
+  const box = detail.getByLabel("Reply publicly");
+  await expect(detail.getByRole("button", { name: "Insert saved reply into the reply" })).toBeVisible();
+  await box.fill("A new pair is on its way.");
+  await expect(detail.getByText("25 of 300 characters")).toBeVisible();
+  await detail.getByRole("button", { name: "Reply publicly" }).click();
+  await expect.poll(() => b.replies).toEqual([{ id: "c2", text: "A new pair is on its way." }]);
+  await expect(detail.getByText("Reply sent.")).toBeVisible();
+  await expect(detail.getByRole("list", { name: "Thread" })).toContainText("A new pair is on its way.");
 });
 
 // The states a real person runs into: the account behind an item is gone, its sign-in expired, a search finds

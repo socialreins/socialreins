@@ -143,6 +143,8 @@ test("an X comment can be liked, reposted and hidden, a mention not hidden", asy
     return route.fulfill({ status: 204 });
   });
   await page.goto("/comments?item=i1");
+  // X's own actions are a section of the reader's Actions menu.
+  await page.getByRole("region", { name: "Item" }).getByRole("button", { name: /^Actions for / }).click();
   await page.getByRole("button", { name: "Like", exact: true }).click();
   await expect(page.getByText("Liked.")).toBeVisible();
   await page.getByRole("button", { name: "Repost" }).click();
@@ -151,6 +153,7 @@ test("an X comment can be liked, reposted and hidden, a mention not hidden", asy
   await expect(page.getByText("Reply hidden.")).toBeVisible();
   expect(calls).toEqual(["i1 like", "i1 repost", "i1 hide"]);
   await page.goto("/comments?item=i2");
+  await page.getByRole("region", { name: "Item" }).getByRole("button", { name: /^Actions for / }).click();
   await expect(page.getByRole("button", { name: "Like", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Hide reply" })).toHaveCount(0);
 });
