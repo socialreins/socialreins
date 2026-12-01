@@ -36,7 +36,8 @@ export const removeSubscriber = (id: string) => api(`/v1/subscribers/${enc(id)}`
 export const renameTeam = (name: string) => api<Team>("/v1/team", "PATCH", { name });
 // The team's own address (/t/<slug>/...); null goes back to the code. Owners only, with a sign-in from the last 10 minutes
 // (else reauth_required), and a team gives up its address at most 3 times in 30 days (slug_changed_too_often).
-export const setSlug = (slug: string | null) => api<Team>("/v1/team/slug", "PATCH", { slug });
+// `team` is the code of the team meant: brain refuses the call when it is not the team the call lands on.
+export const setSlug = (slug: string | null, team: string) => api<Team>("/v1/team/slug", "PATCH", { slug, team });
 
 export type SlugCheck = { slug: string; available: boolean; reason: string | null };
 // Whether `slug` can be taken now. `forTeam` (a code) is the team that would take it, so its own old addresses read as free.
@@ -82,7 +83,8 @@ export const suggestSlug = (name: string) => {
 };
 
 // Needs a sign-in from the last 10 minutes, else brain answers reauth_required.
-export const deleteTeam = () => api("/v1/team", "DELETE", {});
+// `team` is the code of the team meant: brain refuses the call when it is not the team the call lands on.
+export const deleteTeam = (team: string) => api("/v1/team", "DELETE", { team });
 export const listMembers = () => api<Member[]>("/v1/team/members");
 export const setRole = (userId: string, role: Role) => api<Member>(`/v1/team/members/${enc(userId)}`, "PATCH", { role });
 // Removing yourself is leaving the team.

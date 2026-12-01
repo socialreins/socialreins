@@ -32,8 +32,8 @@ describe("team requests", () => {
   it.each([
     ["createTeam", () => createTeam("Acme"), "/v1/teams", "POST", { name: "Acme" }],
     ["createTeam with an address", () => createTeam("Acme", "acme"), "/v1/teams", "POST", { name: "Acme", slug: "acme" }],
-    ["setSlug", () => setSlug("acme"), "/v1/team/slug", "PATCH", { slug: "acme" }],
-    ["setSlug to the default", () => setSlug(null), "/v1/team/slug", "PATCH", { slug: null }],
+    ["setSlug", () => setSlug("acme", "k7q2mf"), "/v1/team/slug", "PATCH", { slug: "acme", team: "k7q2mf" }],
+    ["setSlug to the default", () => setSlug(null, "k7q2mf"), "/v1/team/slug", "PATCH", { slug: null, team: "k7q2mf" }],
     ["switchTeam", () => switchTeam("t1"), "/v1/current-team", "PUT", { team_id: "t1" }],
     ["renameTeam", () => renameTeam("Acme"), "/v1/team", "PATCH", { name: "Acme" }],
     ["setRole", () => setRole("u/1", "admin"), "/v1/team/members/u%2F1", "PATCH", { role: "admin" }],
@@ -57,11 +57,11 @@ describe("team requests", () => {
     expect((fetch.mock.calls[1] as unknown as [string])[0]).toBe(`${apiUrl}/v1/slugs/check?slug=a%26b`);
   });
 
-  it("deletes the team with an empty body, relying on a recent sign-in", async () => {
+  it("deletes the team it names, relying on a recent sign-in", async () => {
     const fetch = reply(204);
     vi.stubGlobal("fetch", fetch);
-    expect(await deleteTeam()).toBe("ok");
-    expect(JSON.parse(call(fetch)[1].body as string)).toEqual({});
+    expect(await deleteTeam("k7q2mf")).toBe("ok");
+    expect(JSON.parse(call(fetch)[1].body as string)).toEqual({ team: "k7q2mf" });
   });
 
   it("removes, revokes and accepts without a body", async () => {
@@ -145,8 +145,8 @@ describe("a call sent again after a fresh sign-in", () => {
   const teamOf = (fetch: ReturnType<typeof vi.fn>, n: number) => ((fetch.mock.calls[n] as unknown as [string, RequestInit])[1].headers as Record<string, string>)["X-Team"];
 
   it.each([
-    ["deleteTeam", () => deleteTeam()],
-    ["setSlug", () => setSlug("acme")],
+    ["deleteTeam", () => deleteTeam("teama1")],
+    ["setSlug", () => setSlug("acme", "teama1")],
   ])("%s is dropped, never sent for the team the tab moved to", async (_name, act) => {
     const fetch = refused();
     vi.stubGlobal("fetch", fetch);
@@ -166,7 +166,7 @@ describe("a call sent again after a fresh sign-in", () => {
     vi.stubGlobal("fetch", fetch);
     setTabTeam("teama1");
     setReauth((_call, retry) => retry());
-    await deleteTeam();
+    await deleteTeam("teama1");
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(teamOf(fetch, 1)).toBe("teama1");
   });
