@@ -474,6 +474,8 @@ test("the sidebar is lean, with the pages used less often under a More heading a
   await page.goto("/t/acme22/posts");
   // Settings folded into Team's tabs.
   await expect(nav(page).getByRole("link", { name: "Settings" })).toHaveCount(0);
+  // The managers-only Newsletters arrives with the session, one tick after the rest; wait for it before counting.
+  await expect(nav(page).getByRole("link", { name: "Newsletters", exact: true })).toBeVisible();
   expect(await items(page)).toEqual(["Home", "Posts", "Calendar", "Lists", "Library", "Analytics", "Automations", "Comments", "Inbox", "Accounts", "Sets", "Team", ...moreItems]);
   // The five sit at the end, in their own group, and are links rather than a menu.
   await expect(nav(page).getByRole("button", { name: "More", exact: true })).toBeVisible();
