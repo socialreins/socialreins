@@ -4,7 +4,8 @@ import { createContext, Suspense, useContext, useEffect, useRef, useState, useSy
 import { flushSync } from "react-dom";
 import { TeamCode, TeamLink as Link, usePagePath } from "@/components/team-link";
 import { usePathname, useRouter } from "next/navigation";
-import { getMe, getTabTeam, setTabTeam, termsGate, type MeResult, type Team, type User } from "@/lib/auth";
+import { getMe, getTabTeam, setTabTeam, termsGate, type Failure, type MeResult, type Team, type User } from "@/lib/auth";
+import { loadBilling, type Billing } from "@/lib/billing";
 import { isTeamSegment, MY_TEAM, splitTeamPath, teamPath, teamSegment } from "@/lib/team-path";
 import { Account } from "@/components/account";
 import { LogoMark } from "@/components/logo";
@@ -24,9 +25,19 @@ export function useSession() {
   return s;
 }
 
+// The current team's billing, read once by the shell for the top bar's plan line, the account menu and the Billing
+// page. `null` until it arrives, and while another team is being switched to.
+type TeamBilling = Billing | Failure;
+const BillingContext = createContext<{ team: string; value: TeamBilling } | null>(null);
+export function useTeamBilling(): TeamBilling | null {
+  const read = useContext(BillingContext);
+  const team = useSession().user.current_team.id;
+  return read && read.team === team ? read.value : null;
+}
+
 // set: the set picked in the top bar changes what this page shows, so the top bar offers the switcher there.
-// manage: only owners and admins see the link. menu: a button that opens these links instead (More).
-export type NavItem = { href: string; label: string; icon: IconName; set?: true; manage?: true; menu?: NavItem[] };
+// manage: only owners and admins see the link.
+export type NavItem = { href: string; label: string; icon: IconName; set?: true; manage?: true };
 type NavGroup = { label: string; items: NavItem[] };
 const nav: NavGroup[] = [
   { label: "", items: [{ href: "/home", label: "Home", icon: "home", set: true }] },
@@ -57,23 +68,15 @@ const nav: NavGroup[] = [
       { href: "/team", label: "Team", icon: "team" },
     ],
   },
-  // The pages used less often, kept at their own addresses but out of the way. Always the last thing in the nav,
-  // in a group of its own with no heading, so closing a group never hides it.
+  // The pages used less often, at the bottom of the sidebar under their own heading, so they need no menu.
   {
-    label: "",
+    label: "More",
     items: [
-      {
-        href: "#more",
-        label: "More",
-        icon: "more",
-        menu: [
-          { href: "/tasks", label: "Tasks", icon: "check" },
-          { href: "/testimonials", label: "Testimonials", icon: "quote" },
-          { href: "/contacts", label: "Contacts", icon: "user" },
-          { href: "/broadcasts", label: "Broadcasts", icon: "send" },
-          { href: "/newsletters", label: "Newsletters", icon: "mention", manage: true },
-        ],
-      },
+      { href: "/tasks", label: "Tasks", icon: "check" },
+      { href: "/testimonials", label: "Testimonials", icon: "quote" },
+      { href: "/contacts", label: "Contacts", icon: "user" },
+      { href: "/broadcasts", label: "Broadcasts", icon: "send" },
+      { href: "/newsletters", label: "Newsletters", icon: "mention", manage: true },
     ],
   },
 ];
@@ -145,6 +148,17 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
   const [me, setMe] = useState<MeResult | null>(null);
   const [open, setOpen] = useState(false);
   const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
+  // The plan of the team in the session, for the top bar. One read a session, and a new one when the team changes.
+  const [billing, setBilling] = useState<{ team: string; value: TeamBilling } | null>(null);
+  const billingTeam = typeof me === "object" && me ? me.user.current_team.id : null;
+  useEffect(() => {
+    if (!billingTeam) return;
+    let live = true;
+    loadBilling().then((value) => live && setBilling({ team: billingTeam, value }));
+    return () => {
+      live = false;
+    };
+  }, [billingTeam]);
   const menuRef = useRef<HTMLButtonElement>(null);
   // The icon rail applies from md up; small screens keep the menu button.
   const collapsed = useStored("sidebar-collapsed") === "1";
@@ -199,7 +213,7 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
   const user = typeof me === "object" && me ? me.user : null;
   const member = !user || user.current_team.role === "member";
   const allowed = (i: NavItem) => !i.manage || !member;
-  const groups = admin ? adminNav : nav.map((g) => ({ ...g, items: g.items.filter(allowed).map((i) => (i.menu ? { ...i, menu: i.menu.filter(allowed) } : i)) }));
+  const groups = admin ? adminNav : nav.map((g) => ({ ...g, items: g.items.filter(allowed) }));
   const session: Session | null = user && {
     user,
     setUser: (u) => setMe({ user: u }),
@@ -264,6 +278,7 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
 
   return (
     <SessionContext.Provider value={session}>
+      <BillingContext.Provider value={billing}>
       <TeamCode.Provider value={user ? teamSegment(user.current_team) : MY_TEAM}>
       <Suspense fallback={null}>
         <TeamInAddress onCode={setUrlTeam} />
@@ -334,7 +349,7 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
           <TopBar
             session={session !== null}
             admin={admin}
-            pages={groups.flatMap((g) => g.items.flatMap((i) => i.menu ?? i))}
+            pages={groups.flatMap((g) => g.items)}
             collapsed={collapsed}
             onToggle={() => store("sidebar-collapsed", collapsed ? "0" : "1")}
             titleRef={setTitleSlot}
@@ -345,6 +360,7 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
         </div>
       </div>
       </TeamCode.Provider>
+      </BillingContext.Provider>
     </SessionContext.Provider>
   );
 }
@@ -412,7 +428,6 @@ function NavSection({ path, group, collapsed, first }: { path: string; group: Na
       <ul id={id} className={`mt-1 gap-0.5 ${open ? "grid" : "hidden"} ${collapsed ? "md:mt-0 md:grid" : ""}`}>
         {group.items.map((item) => {
           const active = current(path, item);
-          if (item.menu) return <MoreMenu key={item.href} item={item} menu={item.menu} path={path} active={active} collapsed={collapsed} />;
           return (
             <li key={item.href}>
               <Link
@@ -434,11 +449,9 @@ function NavSection({ path, group, collapsed, first }: { path: string; group: Na
   );
 }
 
-// A sidebar item is current when its page is, or for More when one of the pages in its menu is.
-const current = (path: string, item: NavItem) => (item.menu ? item.menu.some((i) => isActive(path, i.href)) : isActive(path, item.href));
+// A sidebar item is current when its page is.
+const current = (path: string, item: NavItem) => isActive(path, item.href);
 
-// More: a button in the sidebar that opens a small menu of the pages used less often (a native popover:
-// Escape and clicking outside close it). It opens beside the sidebar, or under the button on a phone.
 function MoreMenu({ item, menu, path, active, collapsed }: { item: NavItem; menu: NavItem[]; path: string; active: boolean; collapsed: boolean }) {
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);

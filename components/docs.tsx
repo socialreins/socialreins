@@ -625,7 +625,7 @@ function Inbox({ mode }: { mode: Mode }) {
         <li>Threads: Reconnect to enable replies, on Accounts and in the inbox, for an account connected before replies were added. Until then Threads does not read that account.</li>
         <li>X: an account connected before the inbox was added has no DM permission, so it reads mentions but offers no DMs. Reconnect to grant it.</li>
         <li>YouTube: a channel without youtube.force-ssl says Reconnect to enable comments.</li>
-        <li>Meta: when Meta refuses the sign-in, reconnect the account under Accounts. The reader links there.</li>
+        <li>Meta: when Meta refuses the sign-in, reconnect the account under Accounts. The reader links there. Reconnect once to see read receipts on DMs: a Page connected before SocialReins asked for them never sends one, and the reader shows no Read line until it is connected again.</li>
       </ul>
       <p>A reconnect clears the flag. A read that fails is not retried in a loop: it waits for the next interval.</p>
 

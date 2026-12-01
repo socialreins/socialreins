@@ -3,33 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Failure } from "@/lib/auth";
 import { useSession } from "@/components/app-shell";
-import { buyCredits, getBilling, getCredits, isLive, openPortal, startCheckout, type Billing, type Credits, type Interval, type Pack, type Plan, type PlanChoice } from "@/lib/billing";
+import { buyCredits, checkoutText, getCredits, isLive, loadBilling, openPortal, startCheckout, type Billing, type Credits, type Interval, type Pack, type Plan } from "@/lib/billing";
+import { cloudPlans } from "@/lib/pricing";
 import { TeamLink } from "@/components/team-link";
 import { isFailure, linkButton, Status, useAction } from "@/components/team-ui";
 import { LoadFailed, Skeleton } from "@/components/ui";
 
 const heading = "font-display text-xl font-extrabold tracking-tight";
 const date = (d: string) => new Date(d).toLocaleDateString(undefined, { dateStyle: "medium" });
-const planOverrides = {
-  forbidden: "Only the team owner can change the plan.",
-  already_subscribed: "This team already has a plan. Use Manage billing to change it.",
-  no_customer: "There is no billing account yet. Choose a plan first.",
-  billing_unavailable: "Billing is not available right now. Try again later.",
-  stripe_failed: "Payment page could not be opened. Try again.",
-  invalid_plan: "That plan is not available.",
-  invalid_pack: "That credit pack is not available.",
-};
-// USD, decision 0006: yearly is two months free.
-const choices: { plan: PlanChoice; name: string; monthly: number; yearly: number; features: string[] }[] = [
-  { plan: "scheduler", name: "Scheduler", monthly: 19, yearly: 190, features: ["10 connected accounts", "3 team members", "1 inbox", "No automations"] },
-  {
-    plan: "automation",
-    name: "Scheduler and Automation",
-    monthly: 49,
-    yearly: 490,
-    features: ["25 connected accounts", "Unlimited team members", "10 inboxes", "Automations, broadcasts and newsletters", "2,500 contacts"],
-  },
-];
 const banners: Record<string, string> = {
   success: "Thanks. Your plan will show here in a moment.",
   canceled: "Checkout was canceled.",
@@ -95,9 +76,10 @@ function PlanSection({ polling }: { polling: boolean }) {
   const [gaveUp, setGaveUp] = useState(false);
   const [period, setPeriod] = useState<Interval>("year");
   const [data, setData] = useState<{ billing: Billing; credits: Credits | Failure } | Failure | null>(null);
-  const load = useCallback(async () => {
+  const load = useCallback(async (force = false) => {
     setData(null);
-    const [billing, credits] = await Promise.all([getBilling(), getCredits()]);
+    // The shell already asked for the plan on this page: the same read answers here, and only Retry and the poll ask again.
+    const [billing, credits] = await Promise.all([loadBilling(force), getCredits()]);
     setData(isFailure(billing) ? billing : { billing, credits });
     return billing;
   }, []);
@@ -108,7 +90,7 @@ function PlanSection({ polling }: { polling: boolean }) {
       // Back from Stripe, the webhook may lag a few seconds: look again, up to 5 times, until a plan shows.
       for (let i = 0; polling && i < 5 && !stop && !isFailure(b) && !isLive(b.plan); i++) {
         await sleep(2000);
-        const next = await getBilling();
+        const next = await loadBilling(true);
         if (stop || isFailure(next)) continue;
         b = next;
         setData((d) => (d && !isFailure(d) ? { ...d, billing: next } : d));
@@ -137,7 +119,7 @@ function PlanSection({ polling }: { polling: boolean }) {
   if (data === null) return <Skeleton className="h-40 w-full" />;
   if (isFailure(data))
     return (
-      <LoadFailed what="billing" retry={load}>
+      <LoadFailed what="billing" retry={() => load(true)}>
         Billing couldn&apos;t be loaded.
       </LoadFailed>
     );
@@ -174,7 +156,7 @@ function PlanSection({ polling }: { polling: boolean }) {
           </button>
         )}
         {!owner && <p className="text-ink-soft">Only the team owner can change the plan.</p>}
-        <Status problem={action.problem} done={action.done} overrides={planOverrides} />
+        <Status problem={action.problem} done={action.done} overrides={checkoutText} />
       </section>
       {owner && polling && !isLive(plan) && <p role="status">{gaveUp ? "Still confirming. Refresh in a minute." : "Confirming your payment..."}</p>}
       {/* While the payment is being confirmed the plan may already be paid: no cards, or a second subscription could be started. */}
@@ -193,8 +175,8 @@ function PlanSection({ polling }: { polling: boolean }) {
             ))}
           </fieldset>
           <div className="grid gap-4 sm:grid-cols-2">
-            {choices.map((c) => (
-              <div key={c.plan} className="card grid content-between gap-4 p-5">
+            {cloudPlans.map((c) => (
+              <div key={c.id} className="card grid content-between gap-4 p-5">
                 <div className="grid gap-2">
                   <h3 className="font-bold">{c.name}</h3>
                   <p>
@@ -214,8 +196,8 @@ function PlanSection({ polling }: { polling: boolean }) {
                     ))}
                   </ul>
                 </div>
-                <button type="button" className="btn btn-primary justify-self-start" disabled={off} onClick={() => go(c.plan, () => startCheckout(c.plan, period))} aria-label={`Choose ${c.name}`}>
-                  {label(c.plan, "Choose")}
+                <button type="button" className="btn btn-primary justify-self-start" disabled={off} onClick={() => go(c.id, () => startCheckout(c.id, period))} aria-label={`Choose ${c.name}`}>
+                  {label(c.id, "Choose")}
                 </button>
               </div>
             ))}
