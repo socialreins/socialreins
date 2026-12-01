@@ -129,7 +129,19 @@ export type Item = {
   // Comments and mentions: the post they sit under (ours when `id` is set, else as the network gave it when first read). Missing when unknown.
   post?: PostSummary | null;
 };
-export type PostSummary = { id: string | null; number: number | null; remote_id: string | null; text: string; media_url: string | null; posted_at: string | null; url: string | null };
+export type PostSummary = {
+  id: string | null;
+  number: number | null;
+  remote_id: string | null;
+  text: string;
+  media_url: string | null;
+  posted_at: string | null;
+  url: string | null;
+  // The network's own counts, when brain read them: the post card shows them read only. Missing from an older brain.
+  reply_count?: number | null;
+  repost_count?: number | null;
+  like_count?: number | null;
+};
 // Facebook and Instagram: hide, unhide, delete, like, unlike. YouTube: hold (for review), publish again, reject (for good), ban the author too.
 export type ModerationAction = "hide" | "unhide" | "delete" | "like" | "unlike" | "hold" | "publish" | "reject" | "ban";
 export type Moderation = { hidden: boolean; liked: boolean; deleted: boolean; can: ModerationAction[] };
