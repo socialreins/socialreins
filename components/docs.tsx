@@ -384,7 +384,7 @@ function Use({ mode }: { mode: Mode }) {
 
       <h2 id="team-address">Give your team its own address</h2>
       <p>
-        Every page of a team lives under <C>/t/</C> and a short code. An owner or admin opens Team and, under General, types a Team address of 3 to 30 lower-case letters, digits and hyphens. Links with the old code keep working, and Use the default address goes back to the code.
+        Every page of a team lives under <C>/t/</C> and a short code. An owner or admin opens Team and, under General, types a Team address of 3 to 30 lower-case letters, digits and hyphens. The old address stops being the team&apos;s own and redirects to the new one for a year, so an outdated link still lands on the team, and Use the default address goes back to the code.
       </p>
     </>
   );
