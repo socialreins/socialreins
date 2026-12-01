@@ -12,7 +12,15 @@ const box = (page: Page) => palette(page).getByRole("combobox");
 const tools = (page: Page) => page.getByRole("banner");
 // The key the browser under test takes: Cmd+K where it says it is a Mac, Ctrl+K elsewhere (the same test the app makes).
 const isMac = (page: Page) => page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform));
-const openKey = async (page: Page) => page.keyboard.press((await isMac(page)) ? "Meta+k" : "Control+k");
+// Pressed again until the box is there: the key does nothing before the top bar has mounted and started to listen
+// (a press too early left the palette closed and the next step waiting), and nothing more once the palette is open.
+const openKey = async (page: Page) => {
+  const key = (await isMac(page)) ? "Meta+k" : "Control+k";
+  await expect(async () => {
+    await page.keyboard.press(key);
+    await expect(box(page)).toBeVisible({ timeout: 1000 });
+  }).toPass();
+};
 
 test("Cmd+K or Ctrl+K opens the palette: type to filter, arrows and Enter to go, Escape to close", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page);
