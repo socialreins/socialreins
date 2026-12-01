@@ -140,7 +140,7 @@ test("welcome offers the team address: suggested from the name, checked while ty
   await expect(page.getByText("That address is free.")).toBeVisible();
   await page.getByRole("button", { name: "Save address" }).click();
   await expect(page.getByText(/Your team address is now .*\/t\/moon-labs\./)).toBeVisible();
-  expect(saved).toEqual([{ slug: "moon-labs" }]);
+  expect(saved).toEqual([{ slug: "moon-labs", team: "acme22" }]);
   // The passkey step is still there, and nothing above it was needed.
   await expect(page.getByRole("button", { name: "Add a passkey" })).toBeVisible();
 });

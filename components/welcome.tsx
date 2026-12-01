@@ -98,7 +98,7 @@ function AddressStep({ team }: { team: Team }) {
       onSubmit={(e) => {
         e.preventDefault();
         if (slug && slugOk(state))
-          run("slug", () => setSlug(slug), (t) => {
+          run("slug", () => setSlug(slug, team.code), (t) => {
             setSaved(t.slug ?? null);
             setText("");
             return `Your team address is now ${prefix}${t.slug}.`;

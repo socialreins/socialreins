@@ -55,6 +55,7 @@ function ReauthDialog<R>({ call, retry, done }: { call: string; retry: () => Pro
   // The same call again, now that the sign-in should be fresh. `waiting`: the email link is the way in use.
   async function proceed(waiting: boolean) {
     if (running.current) return;
+    if (window.location.pathname !== address) return ref.current?.close();
     running.current = true;
     setStep("continuing");
     const r = await retry();
@@ -102,6 +103,15 @@ function ReauthDialog<R>({ call, retry, done }: { call: string; retry: () => Pro
     setSends((n) => n + 1);
     setStep("sent");
   }
+
+  // The page under the dialog is inert, so only Back and Forward can leave it: then the dialog closes and the call is
+  // dropped, since what it was asked for is no longer on screen. `proceed` checks the address too, for a move that fired no event.
+  const [address] = useState(() => window.location.pathname);
+  useEffect(() => {
+    const left = () => ref.current?.close();
+    window.addEventListener("popstate", left);
+    return () => window.removeEventListener("popstate", left);
+  }, []);
 
   // Back on this tab after opening the link: carry on without another click.
   useEffect(() => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { Failure } from "@/lib/auth";
 import { Status } from "@/components/team-ui";
 
@@ -11,6 +11,12 @@ export function Dialog({ title, onClose, sticky, children }: { title: string; on
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   useEffect(() => ref.current?.showModal(), []);
+  // Taken away while open (the action it held worked): closed first, so the browser gives the focus back to the opener
+  // instead of dropping it on the page. A success message that takes the focus does so after this.
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    return () => dialog?.close();
+  }, []);
   return (
     <dialog
       ref={ref}

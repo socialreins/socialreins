@@ -270,7 +270,8 @@ test("an owner deletes the team after typing its name, signing in again when nee
   await expect(danger.getByRole("alert").filter({ hasText: "your only team" })).toBeVisible();
   await del.click();
   await expect(page).toHaveURL("/t/acme22/home");
-  expect(bodies).toEqual([{}, {}, {}]);
+  const named = { team: "acme22" };
+  expect(bodies).toEqual([named, named, named]);
 });
 
 const preview = {

@@ -210,7 +210,7 @@ function Address({ team, prefix, onChanged }: { team: Team; prefix: string; onCh
   const [changing, setChanging] = useState(false);
   const { busy, problem, done, run } = useAction();
   const save = (to: string | null) =>
-    run("slug", () => setSlug(to), (t) => {
+    run("slug", () => setSlug(to, team.code), (t) => {
       onChanged(t);
       // The app shell moves the address bar to the new address (setTeam).
       setChanging(false);
@@ -801,7 +801,7 @@ function DeleteTeam({ team }: { team: Team }) {
 
   async function onDelete(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!(await run("delete", deleteTeam, () => undefined))) return;
+    if (!(await run("delete", () => deleteTeam(team.code), () => undefined))) return;
     router.push(teamPath(MY_TEAM, "/home"));
   }
 

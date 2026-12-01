@@ -112,7 +112,7 @@ test("an owner sets the team address: the address bar moves and pages keep worki
   expect(patches).toEqual([]);
   await save.click();
   await expect(page.getByText(`The team address is now ${host}/t/acme. Old links keep working and lead here.`)).toBeFocused();
-  expect(patches).toEqual([{ slug: "acme" }]);
+  expect(patches).toEqual([{ slug: "acme", team: "acme22" }]);
   // No reload: the dialog is gone, the address bar moved and the page and the sidebar show the new address.
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL("/t/acme/team");
@@ -164,7 +164,7 @@ test("a refused change is said plainly, and the default address clears it", asyn
   }
   await dialog.getByRole("button", { name: "Use the default address" }).click();
   await expect(page.getByText(`The team is back on its default address, ${new URL(page.url()).host}/t/acme22.`)).toBeFocused();
-  expect(patches.at(-1)).toEqual({ slug: null });
+  expect(patches.at(-1)).toEqual({ slug: null, team: "acme22" });
   await expect(page).toHaveURL("/t/acme22/team");
   await open(page);
   await expect(field).toHaveValue("");
@@ -196,7 +196,7 @@ test("an address change that needs a fresh sign-in carries on by itself once it 
   await expect(reauth.getByRole("button", { name: "Use passkey" })).toBeFocused();
   await expect(change(page)).toBeHidden();
   await expect(general(page).getByRole("alert")).toHaveCount(0);
-  expect(patches).toEqual([{ slug: "acme" }]);
+  expect(patches).toEqual([{ slug: "acme", team: "acme22" }]);
 
   // The emailed link: a waiting state, a resend, and a plain word when this browser is not confirmed yet.
   await reauth.getByRole("button", { name: "Email me a link" }).click();
@@ -206,14 +206,14 @@ test("an address change that needs a fresh sign-in carries on by itself once it 
   expect(mailed).toBe(2);
   await reauth.getByRole("button", { name: "I opened the link" }).click();
   await expect(reauth.getByRole("alert")).toContainText("Not confirmed in this browser yet.");
-  expect(patches).toEqual([{ slug: "acme" }, { slug: "acme" }]);
+  expect(patches).toEqual([{ slug: "acme", team: "acme22" }, { slug: "acme", team: "acme22" }]);
   await expect(page).toHaveURL("/t/acme22/team");
 
   // Confirmed: the same change is sent again, without the form being filled in twice, and the app lands on the new address.
   session.fresh = true;
   await reauth.getByRole("button", { name: "I opened the link" }).click();
   await expect(page.getByText(`The team address is now ${host}/t/acme. Old links keep working and lead here.`)).toBeFocused();
-  expect(patches).toEqual([{ slug: "acme" }, { slug: "acme" }, { slug: "acme" }]);
+  expect(patches).toEqual([{ slug: "acme", team: "acme22" }, { slug: "acme", team: "acme22" }, { slug: "acme", team: "acme22" }]);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page).toHaveURL("/t/acme/team");
   await expect(general(page)).toContainText(`${host}/t/acme`);
@@ -238,8 +238,32 @@ test("closing Confirm it's you changes nothing and says so in the dialog it came
   // Back in the address dialog, with what was typed.
   await expect(change(page).getByRole("alert")).toContainText("You did not confirm it is you, so nothing changed.");
   await expect(change(page).getByLabel("New address")).toHaveValue("acme");
-  expect(patches).toEqual([{ slug: "acme" }]);
+  expect(patches).toEqual([{ slug: "acme", team: "acme22" }]);
   await expect(page).toHaveURL("/t/acme22/team");
+});
+
+// A change waiting on Confirm it's you belongs to the page it was asked on: Back closes the dialog and drops it, so it
+// can never be sent from another page, or for another team the tab has moved to.
+test("leaving the page drops a change that waits on Confirm it's you", { tag: "@cross-browser" }, async ({ page }) => {
+  const { patches, session } = await brain(page);
+  session.fresh = false;
+  await page.goto("/t/acme22/home");
+  await page.locator("aside").getByRole("link", { name: "Team", exact: true }).click();
+  await expect(page).toHaveURL("/t/acme22/team");
+  await open(page);
+  await change(page).getByLabel("New address").fill("acme");
+  await expect(change(page)).toContainText("That address is free.");
+  await change(page).getByRole("button", { name: "Change the address" }).click();
+  const reauth = page.getByRole("dialog", { name: "Confirm it's you" });
+  await expect(reauth).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL("/t/acme22/home");
+  await expect(reauth).toHaveCount(0);
+  // The sign-in turning fresh now sends nothing.
+  session.fresh = true;
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.waitForTimeout(500);
+  expect(patches).toEqual([{ slug: "acme", team: "acme22" }]);
 });
 
 test("a member reads the team address and cannot change it", async ({ page }) => {
