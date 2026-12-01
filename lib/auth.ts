@@ -237,6 +237,10 @@ export const codes = [
   "invalid_snippet",
   "invalid_testimonial",
   "not_a_comment",
+  // A DM that cannot take a reply or a generated suggestion, worded in the reader.
+  "no_dm_access",
+  "outside_window",
+  "x_reconnect_required",
   "already_testimonial",
   "not_granted",
   "approval_required",

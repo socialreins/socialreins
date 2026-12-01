@@ -33,7 +33,7 @@ export const saveAi = (s: SettingsInput) => api<AiSettings>("/v1/team/ai", "PUT"
 export const setAiKey = (k: KeyInput) => api<AiKey>("/v1/team/ai-key", "PUT", k);
 export const removeAiKey = () => api("/v1/team/ai-key", "DELETE");
 export const testAiKey = () => api<KeyTest>("/v1/team/ai-key/test", "POST", {});
-// 1 to 5 reply suggestions for a comment; `previous` asks for different ones (Respin). Nothing is sent.
+// 1 to 5 reply suggestions for a comment, a mention or a DM; `previous` asks for different ones (Regenerate). Nothing is sent.
 export const suggestReplies = (item: string, previous: string[] = []) =>
   api<{ suggestions: string[]; model: string | null }>(`/v1/inbox-items/${encodeURIComponent(item)}/suggestions`, "POST", { previous });
 
