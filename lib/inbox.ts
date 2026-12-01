@@ -101,6 +101,8 @@ export type Item = {
   received_at: string;
   state: ItemState;
   replied_at: string | null;
+  // A Facebook or Instagram DM: when the person last read the conversation, from Meta's read event. Missing, or null, when Meta never said.
+  read_by_them_at?: string | null;
   replies: Reply[];
   // The contact behind the author, its tags and the team member the item is assigned to. Missing from an older brain.
   contact_id?: string | null;
@@ -464,6 +466,16 @@ export function chatRows(items: Item[], now = Date.now()): ChatRow[] {
   ]);
   rows.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   return rows.flatMap((row, n) => (n > 0 && dayOf(rows[n - 1]!.at) === dayOf(row.at) ? [row] : [{ type: "day" as const, key: `day-${row.key}`, label: dayLabel(row.at, now) }, row]));
+}
+
+// When the person last read our last DM reply, if they have: `read_by_them_at` only says we were seen when it is at or after that reply.
+// Null when Meta never said, when we have not replied, or when our last reply came after their read. Comments never have one.
+export function readByThem(rows: ChatRow[], readByThemAt: string | null | undefined): string | null {
+  const read = readByThemAt ? Date.parse(readByThemAt) : NaN;
+  const last = rows.filter((r) => r.type === "us").at(-1);
+  if (Number.isNaN(read) || !last) return null;
+  const sent = Date.parse(last.at);
+  return !Number.isNaN(sent) && sent <= read ? readByThemAt! : null;
 }
 
 // The inbox's one-key shortcuts. Never while typing, with a modifier key, or inside a dialog.

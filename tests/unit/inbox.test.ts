@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { assignItem, accountGroups, chatRows, countItems, inboxBadge, moderateItem, windowNote, itemSummary, dayLabel, actionButtons, getConversation, getThread, runAction, hasThread, isActivity, listItems, maxFor, replyLength, mergeConversation, mergeFresh, messageCount, relativeTime, replyToItem, sentAlready, setItemState, threadKey, type Inbox, type Item } from "@/lib/inbox";
+import { assignItem, accountGroups, chatRows, countItems, inboxBadge, moderateItem, windowNote, itemSummary, dayLabel, actionButtons, getConversation, getThread, runAction, hasThread, isActivity, listItems, maxFor, readByThem, replyLength, mergeConversation, mergeFresh, messageCount, relativeTime, replyToItem, sentAlready, setItemState, threadKey, type Inbox, type Item } from "@/lib/inbox";
 import { apiUrl } from "@/lib/waitlist";
 
 const call = (fetch: ReturnType<typeof vi.fn>) => fetch.mock.calls[0] as unknown as [string, RequestInit];
@@ -252,6 +252,16 @@ describe("conversations", () => {
     expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);
     expect(chatRows([])).toEqual([]);
     vi.unstubAllEnvs();
+  });
+
+  it("says our last reply was read only when the read came after it, never for a comment", () => {
+    const reply = { id: "r1", created_at: "2026-11-12T10:00:00Z", text: "ours" };
+    const rows = chatRows([dm("a", "2026-11-12T09:00:00Z", [reply])]);
+    expect(readByThem(rows, "2026-11-12T10:05:00Z")).toBe("2026-11-12T10:05:00Z");
+    // A read before our reply, or an older brain with no time, says nothing.
+    expect(readByThem(rows, "2026-11-12T09:59:00Z")).toBeNull();
+    expect(readByThem(rows, null)).toBeNull();
+    expect(readByThem(chatRows([dm("a", "2026-11-12T09:00:00Z")]), "2026-11-12T10:05:00Z")).toBeNull();
   });
 
   it("finds a reply that went out after all, by its text and the last two minutes", () => {
