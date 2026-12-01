@@ -44,8 +44,9 @@ const NEW_CHECKED = "21 November 2026";
 // The day the two tools added on 1 December were read.
 const TODAY_CHECKED = "1 December 2026";
 // What SocialReins is, in the one sentence every compare page opens with, so the page states both products before
-// it compares them (an answer engine quoting the page gets the definition, not just the rival's name).
-export const usIntro = "SocialReins is an open-source social media manager you can self-host or use as a cloud service.";
+// it compares them (an answer engine quoting the page gets the definition, not just the rival's name). Cloud is not
+// open yet, so the sentence promises only what a reader can have today.
+export const usIntro = "SocialReins is an open-source social media manager you can run on your own server, free; SocialReins Cloud is not open yet.";
 // The SocialReins cell for each topic, so a tool's entry only holds what its own site says.
 const usCell: Record<string, string> = {
   "Networks you can post to": us.networks,
