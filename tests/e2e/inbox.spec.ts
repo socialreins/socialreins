@@ -54,6 +54,8 @@ const item = (id: string, kind: "comment" | "mention" | "dm" | "like" | "repost"
   state: "open",
   replied_at: null as string | null,
   replies: [] as unknown[],
+  // When the person read the DM conversation (Meta's read receipt); null when it is not known.
+  read_by_them_at: null as string | null,
   // Meta's reactions on a message, none on a comment.
   reactions: [] as { name: string | null; handle: string | null; emoji: string; reacted_at: string }[],
   // Written by a PATCH in this mock; typed here so the count route can read them.
@@ -1727,6 +1729,48 @@ test("a Facebook DM shows the reactions on it, compact, named where brain knows 
   // A comment carries none, since Meta sends none there.
   await page.goto("/inbox/i2?item=p10");
   await expect(page.getByRole("region", { name: "Item" }).getByRole("list", { name: "Reactions" })).toHaveCount(0);
+});
+
+test("a Facebook DM says under our last reply when it was read, in the reader's zone, and a comment never does", { tag: "@cross-browser" }, async ({ page }) => {
+  const reply = (at: string) => ({ id: "r1", kind: "dm", text: "Sent it yesterday.", remote_id: null, remote_url: null, sent_by: "u-me", automation_id: null, created_at: at });
+  // One they read after our reply, one they read before it, and a comment that carries a time brain would never send.
+  const dm = (id: string, who: string, readAt: string | null, replyAt: string, text: string) =>
+    item(id, "dm", text, {
+      platform: "facebook",
+      social_account_id: "f1",
+      convo_id: who,
+      author: { id: who, handle: null, name: "Dana", avatar_url: null },
+      received_at: ago(60 * 26),
+      replies: [reply(replyAt)],
+      read_by_them_at: readAt,
+    });
+  await brain(page, "owner", {
+    accounts: [alice, fbPage],
+    items: [
+      dm("p9", "psid-9", ago(5), ago(10), "Did you send it?"),
+      dm("p10", "psid-10", ago(30), ago(10), "And this one?"),
+      dm("p11", "psid-11", null, ago(10), "One with no word from Meta"),
+      item("p12", "comment", "Nice post", { read_by_them_at: ago(1) }),
+    ],
+    inboxes: [inbox("all", "All"), inbox("i2", "Questions", { account_ids: ["c1"] })],
+  });
+  await page.goto("/inbox?item=p9");
+  const detail = page.getByRole("region", { name: "Item" });
+  await expect(detail.getByText("Sent it yesterday.")).toBeVisible();
+  // The same time as the page's own clock, so the line follows the reader's zone.
+  const read = await page.evaluate((iso) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }), ago(5));
+  await expect(detail.getByText(`Read at ${read}`)).toBeVisible();
+  // Our reply came after their read: nothing.
+  await page.goto("/inbox?item=p10");
+  await expect(detail.getByText("And this one?")).toBeVisible();
+  await expect(page.getByText(/^Read at /)).toHaveCount(0);
+  // Unknown, and a comment: nothing either.
+  await page.goto("/inbox?item=p11");
+  await expect(detail.getByText("One with no word from Meta")).toBeVisible();
+  await expect(page.getByText(/^Read at /)).toHaveCount(0);
+  await page.goto("/inbox/i2?item=p12");
+  await expect(page.getByRole("region", { name: "Item" })).toContainText("Nice post");
+  await expect(page.getByText(/^Read at /)).toHaveCount(0);
 });
 
 test("the Inbox follows the set picked in the header: its list and the All badge", { tag: "@cross-browser" }, async ({ page }) => {
