@@ -102,6 +102,13 @@ export default function PostTypes() {
         <p>
           The <Link href="/features" className="font-bold underline decoration-signal decoration-2 underline-offset-4 hover:text-signal-deep">features page</Link> lists everything else.
         </p>
+        <p>
+          Not sure a caption fits? The{" "}
+          <Link href="/tools" className="font-bold underline decoration-signal decoration-2 underline-offset-4 hover:text-signal-deep">
+            free tools
+          </Link>{" "}
+          count a post against every network and split a long one into a thread.
+        </p>
         <h2>Each network on its own page</h2>
         <ul>
           {pages.map((n) => (

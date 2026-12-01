@@ -29,6 +29,8 @@ const pages: [string, string][] = [
   ["guide article", "/guides/schedule-post-to-several-networks"],
   ["compare", "/compare"],
   ["compare buffer", "/compare/buffer"],
+  ["tools", "/tools"],
+  ["character counter", "/tools/character-counter"],
   ["docs", "/docs"],
   ["docs self-hosted", "/docs/self-hosted"],
   ["docs comments", "/docs/self-hosted/comments"],

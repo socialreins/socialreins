@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { JsonLd } from "@/components/json-ld";
 import { SiteHeader, sitePage } from "@/components/site-header";
-import { rival, rivals } from "@/lib/compare";
+import { rival, rivals, usIntro } from "@/lib/compare";
 import { breadcrumbSchema, pageMetadata } from "@/lib/seo";
 
 // One public page per tool: app/compare/<slug>/page.tsx calls these with its slug.
@@ -28,7 +28,9 @@ export function ComparePage({ slug }: { slug: string }) {
       <div className="grid w-full gap-8">
       <div className="grid max-w-3xl gap-2">
         <h1 className="font-display text-4xl font-extrabold tracking-tight">SocialReins vs {r.name}</h1>
-        <p className="text-ink-soft">{r.intro}</p>
+        <p className="text-ink-soft">
+          {usIntro} {r.intro}
+        </p>
         <p className="text-sm text-ink-soft">
           What we say about {r.name} comes from its own website, checked on {r.checked}. Prices and plans change, so check its site before you
           decide.
