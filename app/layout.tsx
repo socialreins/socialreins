@@ -18,6 +18,9 @@ import "./globals.css";
 const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-bricolage", preload: false });
 const body = Geist({ subsets: ["latin"], variable: "--font-geist", preload: false });
 
+// Bump this once whenever app/favicon.ico, app/icon.svg or app/apple-icon.png changes.
+const ICONS_VERSION = "2026-12";
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://socialreins.com"),
   title: "SocialReins: open-source social media manager",
@@ -25,6 +28,17 @@ export const metadata: Metadata = {
     "Open-source social media manager for Facebook, Instagram, Threads, LinkedIn, Bluesky, X, TikTok, YouTube and Pinterest. Self-host it free; Cloud is not open.",
   // iOS home-screen app; the icon is app/apple-icon.png. "default" keeps the page below the status bar.
   appleWebApp: { capable: true, title: "SocialReins", statusBarStyle: "default" },
+  // The files in app/ are still the source, but naming them here with one version gives every page a single, clean
+  // icon URL: Next's own file-based links carry a content hash and a deploy query, and a browser that cached the
+  // landing page before the brand mark kept showing its old tab icon. Bump ICONS_VERSION when an icon changes.
+  icons: {
+    icon: [
+      { url: `/icon.svg?${ICONS_VERSION}`, type: "image/svg+xml" },
+      { url: `/favicon.ico?${ICONS_VERSION}`, sizes: "48x48", type: "image/x-icon" },
+    ],
+    shortcut: `/favicon.ico?${ICONS_VERSION}`,
+    apple: `/apple-icon.png?${ICONS_VERSION}`,
+  },
 };
 
 const themeScript = `try{var t=localStorage.getItem("theme");document.documentElement.dataset.theme=t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light"}catch(e){}`;
