@@ -354,6 +354,46 @@ export const assignItem = (id: string, userId: string | null, conversation = fal
 // Drops the AI reply an automation held on the item.
 export const discardDraft = (id: string) => api<Item>(`/v1/inbox-items/${enc(id)}`, "PATCH", { discard_draft: true });
 
+// The same change on several items at once, at most 200, in one transaction: either all of them
+// change or none does. `conversation` covers every DM of a selected DM's conversation, as one
+// item's PATCH does, and changes nothing more for a comment or mention.
+export type BulkItemResult = { id: string; changed: boolean; error?: string };
+export type BulkChanged = { changed: number; results: BulkItemResult[] };
+// Brain refused the whole request because some ids are not this team's: nothing changed, and
+// `ids` says which, so a page can name them.
+export type BulkRefusal = { error: "not_found"; ids: string[] };
+export const isBulkRefusal = (r: unknown): r is BulkRefusal =>
+  typeof r === "object" && r !== null && Array.isArray((r as BulkRefusal).ids);
+export async function bulkChange(
+  ids: string[],
+  change: { state?: ItemState; assigned_to?: string | null },
+  conversation = true,
+): Promise<BulkChanged | BulkRefusal | Failure> {
+  const res = await request("/v1/inbox-items/bulk", "PATCH", { ids, ...change, ...whole(conversation) });
+  if (typeof res === "string") return res;
+  if (res.status === 404) {
+    const body = (await res.json().catch(() => null)) as { ids?: unknown } | null;
+    const stray = body?.ids;
+    if (Array.isArray(stray) && stray.every((id) => typeof id === "string")) return { error: "not_found", ids: stray as string[] };
+  }
+  if (!res.ok) return await failure(res);
+  return (await res.json()) as BulkChanged;
+}
+
+// What a bulk change did, in one honest line: what changed, and what was already as asked. A
+// retry says everything was already as asked, so the page never claims a second change.
+export function bulkWords(kind: "done" | "open" | "assign", body: BulkChanged, who = ""): string {
+  const moved = body.results.filter((r) => r.changed).length;
+  const same = body.results.length - moved;
+  const items = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
+  const word = kind === "assign" ? "theirs" : kind;
+  const rest = `${items(same)} ${same === 1 ? "was" : "were"} already ${word}`;
+  if (moved === 0) return same ? `Nothing changed: ${rest}.` : "Nothing changed.";
+  const did =
+    kind === "done" ? `Marked ${items(moved)} done` : kind === "open" ? `Reopened ${items(moved)}` : `Assigned ${items(moved)}${who ? ` to ${who}` : ""}`;
+  return same ? `${did}. ${rest}.` : `${did}.`;
+}
+
 // A page of a DM conversation, oldest first; `before` is the id of the oldest item on screen.
 export type ConversationPage = { items: Item[]; has_more: boolean };
 export function getConversation(id: string, before?: string) {
@@ -515,6 +555,7 @@ export function shortcutGroups(comments: boolean): ShortcutGroup[] {
         { keys: "E", what: "Mark done and open the next one", acts: ["done"] },
         { keys: "R", what: "Write a reply", acts: ["reply"] },
         { keys: "A", what: "Assign to me", acts: ["assign"] },
+        { keys: "Space", what: "Tick the row in focus for a bulk change", acts: [] },
         { keys: "Ctrl or Cmd + Enter", what: "Send the reply", acts: [] },
       ],
     },

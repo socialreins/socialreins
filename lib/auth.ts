@@ -189,6 +189,7 @@ export const codes = [
   "storage_limit",
   "all_inbox",
   "invalid_state",
+  "invalid_ids",
   "invalid_text",
   "reply_in_progress",
   "invalid_trigger",

@@ -101,6 +101,9 @@ async function brain(page: Page, role: Role, opts: { accounts?: unknown[]; items
     convo: null as null | { status: string; muted: boolean; group: boolean; members: number; unread: number },
     // What each automation did with the open item (`GET /v1/inbox-items/{id}/automations`).
     verdicts: [] as unknown[],
+    // Every bulk change, and the ids a test asks brain to refuse.
+    bulk: [] as { ids: string[]; state?: string; assigned_to?: string | null; conversation?: boolean }[],
+    refuseBulk: [] as string[],
   };
   const dms = (i: Row) => state.items.filter((x) => x.kind === "dm" && thread(x) === thread(i)).sort(oldestFirst);
   // What one item must be to be in a list or a count: the kind, the search, the account and the
@@ -218,6 +221,27 @@ async function brain(page: Page, role: Role, opts: { accounts?: unknown[]; items
     }
     return route.fulfill({ json: found });
   });
+  // The bulk change: one answer per id, all or nothing, and a refused id answering 404 with its
+  // id, as brain does when an id is not the team's. A ticked DM is its whole conversation.
+  await page.route("**/v1/inbox-items/bulk", (route) => {
+    const body = route.request().postDataJSON() as { ids: string[]; state?: string; assigned_to?: string | null; conversation?: boolean };
+    state.bulk.push(body);
+    if (state.refuseBulk.length) return route.fulfill({ status: 404, json: { error: "not_found", ids: state.refuseBulk } });
+    const results = body.ids.map((id) => {
+      const found = state.items.find((i) => i.id === id)!;
+      const targets = body.conversation && found.kind === "dm" ? dms(found) : [found];
+      const moved = targets.some(
+        (i) => (body.state ? i.state !== body.state : false) || ("assigned_to" in body ? (i.assigned_to?.id ?? null) !== body.assigned_to : false),
+      );
+      for (const i of targets) {
+        if (body.state) i.state = body.state;
+        if ("assigned_to" in body) i.assigned_to = body.assigned_to ? { id: body.assigned_to, name: "Me" } : null;
+      }
+      return moved ? { id, changed: true } : { id, changed: false, error: "unchanged" };
+    });
+    return route.fulfill({ json: { changed: results.filter((r) => r.changed).length, results } });
+  });
+  await page.route("**/v1/team/members", (route) => route.fulfill({ json: [{ id: "u-me", email: "me@example.com", name: "Me", role: "owner" }] }));
   await page.route(/\/v1\/inbox-items\/[^/]+\/conversation(\?.*)?$/, (route) => {
     const url = new URL(route.request().url());
     const found = state.items.find((i) => i.id === itemId(route.request().url()));
@@ -366,6 +390,44 @@ test("the account menu narrows an inbox of two accounts on one network, and the 
   await expect(page).toHaveURL(/\/inbox\/i2\?network=bluesky$/);
   await expect(rows).toHaveCount(2);
   await expect(questions.getByText("2 open in Questions")).toBeAttached();
+});
+
+test("bulk in the inbox: space ticks, assign and mark done go together, and the inbox count follows", { tag: "@cross-browser" }, async ({ page }) => {
+  const b = await brain(page, "member", {
+    items: [
+      item("p1", "comment", "What is the price?", { author: { id: "a1", handle: "ann", name: "Ann", avatar_url: null } }),
+      item("p2", "comment", "Is the price final?", { author: { id: "a2", handle: "carol", name: "Carol", avatar_url: null } }),
+    ],
+  });
+  await page.goto("/inbox/i2");
+  const list = page.getByRole("region", { name: "Questions" });
+  const rows = list.getByRole("list", { name: "Items" }).getByRole("listitem");
+  await expect(rows).toHaveCount(2);
+
+  // Space ticks the row in focus, and Escape clears the ticks before anything else.
+  await rows.first().getByRole("link").focus();
+  await page.keyboard.press("Space");
+  await expect(page.getByTestId("picked-count")).toHaveText("1 selected");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("picked-count")).toHaveCount(0);
+
+  // Both rows to one teammate, in one request; every member may assign.
+  await page.getByRole("checkbox", { name: "Select the comment from Ann" }).check();
+  await page.getByRole("checkbox", { name: "Select the comment from Carol" }).check();
+  await page.getByRole("combobox", { name: "Assign the selected items to" }).selectOption("u-me");
+  await expect(page.getByTestId("bulk-said")).toContainText("Assigned 2 items to Me.");
+  expect(b.bulk).toHaveLength(1);
+  expect(b.bulk[0]).toMatchObject({ assigned_to: "u-me", conversation: true });
+  await expect(rows.first()).toContainText("Assigned to Me");
+  await expect(rows.nth(1)).toContainText("Assigned to Me");
+
+  // Marked done: they leave the open list, and the badge of the inbox they were in goes with them.
+  await page.getByRole("checkbox", { name: "Select the comment from Ann" }).check();
+  await page.getByRole("checkbox", { name: "Select the comment from Carol" }).check();
+  await page.getByRole("button", { name: "Mark done" }).click();
+  await expect(page.getByTestId("bulk-said")).toContainText("Marked 2 items done.");
+  await expect(rows).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Inboxes" }).getByText(/open in Questions/)).toHaveCount(0);
 });
 
 test("an account filter that hides everything names it and offers Clear filters", { tag: "@cross-browser" }, async ({ page }) => {
