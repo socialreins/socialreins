@@ -13,6 +13,7 @@ import { TitleSlot } from "@/components/page-title";
 import { PasskeyPrompt } from "@/components/passkey-prompt";
 import { InstallApp } from "@/components/install-item";
 import { TopBar } from "@/components/top-bar";
+import { AttentionProvider } from "@/components/attention";
 import { Icon, type IconName } from "@/components/ui";
 
 type Session = { user: User; setUser: (u: User) => void; setTeam: (t: Team) => void; refresh: () => Promise<void> };
@@ -279,6 +280,7 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
   return (
     <SessionContext.Provider value={session}>
       <BillingContext.Provider value={billing}>
+      <AttentionProvider team={user && !admin ? user.current_team.id : null}>
       <TeamCode.Provider value={user ? teamSegment(user.current_team) : MY_TEAM}>
       <Suspense fallback={null}>
         <TeamInAddress onCode={setUrlTeam} />
@@ -360,6 +362,7 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
         </div>
       </div>
       </TeamCode.Provider>
+      </AttentionProvider>
       </BillingContext.Provider>
     </SessionContext.Provider>
   );

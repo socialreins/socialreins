@@ -14,6 +14,7 @@ import { isFailure, problemText, roleName, Status, useAction } from "@/component
 import { SlugField, slugOk, useSlugCheck } from "@/components/slug-field";
 import { teamSegment } from "@/lib/team-path";
 import { CommandPalette, useStatusUrl } from "@/components/command-palette";
+import { AttentionBadge } from "@/components/attention";
 
 const crumb = "flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 font-bold hover:bg-ink/[0.045]";
 const tool = "hidden size-8 place-items-center rounded-md text-ink-soft hover:bg-ink/[0.045] hover:text-ink sm:grid";
@@ -67,6 +68,7 @@ export function TopBar({ session, admin, pages, collapsed, onToggle, titleRef }:
       )}
       {session && (
         <div className="ml-auto flex shrink-0 items-center gap-0.5 pl-1">
+          {!admin && <AttentionBadge />}
           <CommandPalette pages={pages} admin={admin} />
           <a href="/docs" target="_blank" rel="noopener" aria-label="Docs" title="Docs" className={tool}>
             <Icon name="book" className="size-4" />
