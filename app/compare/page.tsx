@@ -15,7 +15,11 @@ export default function Compare() {
         <h1 className="font-display text-4xl font-extrabold tracking-tight">Compare SocialReins</h1>
         <p className="text-ink-soft">
           How SocialReins sits next to other tools, with what each one does better. Every fact about another tool comes from its own website and
-          is linked on its page.
+          is linked on its page. Before you pick one, the free{" "}
+          <Link href="/tools" className="font-bold underline decoration-signal decoration-2 underline-offset-4 hover:text-signal-deep">
+            tools
+          </Link>{" "}
+          show how long a post is on each network and split a long one into a thread.
         </p>
       </div>
       <ul className="grid gap-3">
