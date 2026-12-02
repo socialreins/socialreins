@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openGroup } from "./nav";
 
 // Where focus goes after a client-side navigation (components/route-focus.tsx). brain is not running under the e2e
 // server, so every call is answered here; the catch-all goes first because Playwright uses the newest route that matches.
@@ -24,6 +25,7 @@ const heading = (page: Page, name: string) => page.getByRole("heading", { name, 
 test("following a nav link by keyboard lands on the new page's heading, which is said once", async ({ page }) => {
   await brain(page);
   await page.goto("/t/acme22/home");
+  await openGroup(page, "Publish");
   const posts = page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Posts", exact: true });
   // The shell knows the team's address once its sign-in check answers, and the link leads there from then on.
   await expect(posts).toHaveAttribute("href", "/t/acme22/posts");

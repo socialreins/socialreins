@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openGroup } from "./nav";
 
 // Team addresses: /t/<code>/<page>. Old addresses (/posts) lead to the current team's.
 const acme = { id: "t1", name: "Acme", code: "acme22", role: "owner" };
@@ -99,6 +100,7 @@ test("profile and security stay outside /t/ and keep the tab's team", async ({ p
   await page.getByRole("link", { name: "Profile" }).click();
   await expect(page).toHaveURL("/profile");
   await expect(switcher(page)).toContainText("Beta");
+  await openGroup(page, "Publish");
   await expect(page.locator("aside").getByRole("link", { name: "Posts" })).toHaveAttribute("href", "/t/beta33/posts");
   expect(sent.filter(([, code]) => code !== "beta33")).toEqual([]);
 });

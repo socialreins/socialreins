@@ -88,6 +88,19 @@ function Group({ title, count, wide, children }: { title: ReactNode; count?: num
   );
 }
 
+// One of the three sections inside More filters. A heading, not a second disclosure, so the pill is the one thing to open.
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-1 border-t border-[var(--line)] pt-2 first:border-0 first:pt-0">
+      <h3 className="px-1 text-xs font-semibold tracking-wide text-ink-soft">{title}</h3>
+      {children}
+    </div>
+  );
+}
+
+const chip = "badge tone gap-1 pr-1 text-ink";
+const chipClear = "grid size-5 place-items-center rounded-full hover:bg-ink/10";
+
 function Check({ label, checked, onChange, hint, count }: { label: ReactNode; checked: boolean; onChange: (on: boolean) => void; hint?: string; count?: number }) {
   return (
     <label className="flex cursor-pointer items-start gap-2 rounded-lg px-1 py-1 text-sm hover:bg-ink/[0.04]">
@@ -162,6 +175,11 @@ export function CommentsPanel({
   };
   const active = narrows(shown);
   const current = views.list.find((v) => sameFilters(shown, v.filters));
+  // The three filters behind More filters, each counted once, so its pill says how many of them are on.
+  const moreCount = (filters.assigned ? 1 : 0) + (filters.from || filters.to ? 1 : 0) + (filters.hidden === "1" || filters.show === "activity" ? 1 : 0);
+  const assignedLabel = filters.assigned === "me" ? "Me" : filters.assigned === "none" ? "Unassigned" : members.find((m) => m.id === filters.assigned)?.name ?? "one person";
+  const datesLabel = filters.from && filters.to ? `${filters.from} to ${filters.to}` : filters.from ? `From ${filters.from}` : `Until ${filters.to}`;
+  const moderationLabel = [filters.hidden === "1" ? "Hidden" : "", filters.show === "activity" ? "Activity" : ""].filter(Boolean).join(", ");
 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Failure | null>(null);
@@ -266,40 +284,42 @@ export function CommentsPanel({
             })}
           </div>
         </Group>
-        <Group title="Assigned" count={filters.assigned ? 1 : 0}>
-          <label className="px-1 text-sm">
-            <span className="sr-only">Assigned to</span>
-            <select className="field w-full py-1" value={filters.assigned ?? ""} onChange={(e) => change({ assigned: e.target.value })}>
-              <option value="">Anyone</option>
-              <option value="me">Me{counts ? ` (${counts.assigned_to_me})` : ""}</option>
-              <option value="none">Unassigned</option>
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </Group>
-        <Group title="Dates" count={(filters.from ? 1 : 0) + (filters.to ? 1 : 0)}>
-          <label className="grid gap-0.5 px-1 text-sm">
-            From
-            <input type="date" className="field py-1" value={filters.from ?? ""} max={filters.to || undefined} onChange={(e) => change({ from: e.target.value })} />
-          </label>
-          <label className="grid gap-0.5 px-1 text-sm">
-            To (that day included)
-            <input type="date" className="field py-1" value={filters.to ?? ""} min={filters.from || undefined} onChange={(e) => change({ to: e.target.value })} />
-          </label>
-        </Group>
-        <Group title="Moderation" count={(filters.hidden === "1" ? 1 : 0) + (filters.show === "activity" ? 1 : 0)}>
-          <Check
-            label="Hidden or held for review"
-            hint="Facebook and Instagram comments you hid, YouTube comments held."
-            checked={filters.hidden === "1"}
-            onChange={(on) => change({ hidden: on ? "1" : "" })}
-            count={counts?.hidden}
-          />
-          <Check label="Activity instead of comments" hint="Follows, likes and reposts." checked={filters.show === "activity"} onChange={(on) => change({ show: on ? "activity" : "" })} />
+        <Group title="More filters" count={moreCount} wide>
+          <Section title="Assigned">
+            <label className="px-1 text-sm">
+              <span className="sr-only">Assigned to</span>
+              <select className="field w-full py-1" value={filters.assigned ?? ""} onChange={(e) => change({ assigned: e.target.value })}>
+                <option value="">Anyone</option>
+                <option value="me">Me{counts ? ` (${counts.assigned_to_me})` : ""}</option>
+                <option value="none">Unassigned</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </Section>
+          <Section title="Dates">
+            <label className="grid gap-0.5 px-1 text-sm">
+              From
+              <input type="date" className="field py-1" value={filters.from ?? ""} max={filters.to || undefined} onChange={(e) => change({ from: e.target.value })} />
+            </label>
+            <label className="grid gap-0.5 px-1 text-sm">
+              To (that day included)
+              <input type="date" className="field py-1" value={filters.to ?? ""} min={filters.from || undefined} onChange={(e) => change({ to: e.target.value })} />
+            </label>
+          </Section>
+          <Section title="Moderation">
+            <Check
+              label="Hidden or held for review"
+              hint="Facebook and Instagram comments you hid, YouTube comments held."
+              checked={filters.hidden === "1"}
+              onChange={(on) => change({ hidden: on ? "1" : "" })}
+              count={counts?.hidden}
+            />
+            <Check label="Activity instead of comments" hint="Follows, likes and reposts." checked={filters.show === "activity"} onChange={(on) => change({ show: on ? "activity" : "" })} />
+          </Section>
         </Group>
         <Group title="Use these comments" wide>
           <div className="grid gap-2">
@@ -333,6 +353,35 @@ export function CommentsPanel({
           <CommentRules canManage={canManage} />
         </Group>
       </div>
+      {/* What More filters has set, so it stays visible and removable while the pill is closed. */}
+      {moreCount > 0 && (
+        <ul aria-label="Active filters" className="flex flex-wrap items-center gap-1.5">
+          {filters.assigned && (
+            <li className={chip}>
+              Assigned: {assignedLabel}
+              <button type="button" aria-label="Clear the assigned filter" className={chipClear} onClick={() => change({ assigned: "" })}>
+                <Icon name="close" className="size-3" />
+              </button>
+            </li>
+          )}
+          {(filters.from || filters.to) && (
+            <li className={chip}>
+              Dates: {datesLabel}
+              <button type="button" aria-label="Clear the dates filter" className={chipClear} onClick={() => change({ from: "", to: "" })}>
+                <Icon name="close" className="size-3" />
+              </button>
+            </li>
+          )}
+          {(filters.hidden === "1" || filters.show === "activity") && (
+            <li className={chip}>
+              Moderation: {moderationLabel}
+              <button type="button" aria-label="Clear the moderation filter" className={chipClear} onClick={() => change({ hidden: "", show: "" })}>
+                <Icon name="close" className="size-3" />
+              </button>
+            </li>
+          )}
+        </ul>
+      )}
       {note && (
         <p ref={noteRef} tabIndex={-1} role="status" key={note.n} className="rounded-xl bg-signal/10 p-2 text-sm outline-none">
           {note.text}

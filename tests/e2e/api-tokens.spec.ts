@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openGroup } from "./nav";
 
 type Role = "owner" | "admin" | "member";
 const me = (role: Role) => ({
@@ -66,6 +67,7 @@ async function brain(page: Page, role: Role) {
 test("API tokens are a tab of Team, and the old Settings address leads there", async ({ page }) => {
   await brain(page, "owner");
   await page.goto("/home");
+  await openGroup(page, "Workspace");
   await page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Team", exact: true }).click();
   await expect(page).toHaveURL("/t/acme22/team");
   await page.getByRole("navigation", { name: "Team" }).getByRole("link", { name: "API tokens" }).click();

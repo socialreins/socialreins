@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openGroup } from "./nav";
 
 test.use({ timezoneId: "Europe/Berlin" });
 
@@ -241,11 +242,16 @@ const open = async (page: Page, title: string) => {
   const pill = panel(page).locator("details > summary").filter({ hasText: title }).first();
   if (!(await pill.locator("xpath=..").evaluate((e) => (e as HTMLDetailsElement).open))) await pill.click();
 };
+// Assigned, Dates and Moderation live inside More filters.
+const more = (page: Page) => open(page, "More filters");
 const texts = async (page: Page) => (await list(page).allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
 
 test("the sidebar has Comments between Automations and Inbox", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page);
   await page.goto("/posts");
+  await openGroup(page, "Engage");
+  await openGroup(page, "Workspace");
+  await openGroup(page, "More");
   const links = page.getByRole("navigation", { name: "App" }).getByRole("link");
   const names = await links.allInnerTexts();
   expect(names.indexOf("Comments")).toBe(names.indexOf("Automations") + 1);
@@ -289,9 +295,9 @@ test("the filters carry the list's numbers, from one call, and marking one done 
   await expect(page.getByRole("checkbox", { name: /^Bluesky\s+3/ })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: /^Facebook\s+1/ })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: /^YouTube\s+1/ })).toBeVisible();
-  await open(page, "Assigned");
+  await more(page);
   await expect(page.getByRole("option", { name: "Me (0)" })).toBeAttached();
-  await open(page, "Moderation");
+  await more(page);
   await expect(page.getByRole("checkbox", { name: /^Hidden or held for review\s+0/ })).toBeVisible();
   // One call for every chip, and every number came from that one answer.
   expect(new Set(b.countsAsked.map((q) => q.toString())).size).toBe(1);
@@ -564,11 +570,40 @@ test("a long caption shows two lines and the rest behind Show more", async ({ pa
 test("Activity shows follows, likes and reposts", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page);
   await page.goto("/comments");
-  await open(page, "Moderation");
+  await more(page);
   await page.getByRole("checkbox", { name: /Activity instead of comments/ }).click();
   await expect(page).toHaveURL(/show=activity/);
   await expect(list(page)).toHaveCount(1);
   await expect(list(page).first()).toContainText("Followed you");
+});
+
+test("More filters holds Assigned, Dates and Moderation, counts them, and a set one is a chip to clear", { tag: "@cross-browser" }, async ({ page }) => {
+  await brain(page);
+  await page.goto("/comments");
+  const summaries = panel(page).locator("summary");
+  for (const name of ["Saved filters", "Networks", "Accounts", "Replies", "More filters", "Use these comments"]) await expect(summaries.filter({ hasText: name })).toHaveCount(1);
+  for (const name of ["Assigned", "Dates", "Moderation"]) await expect(summaries.filter({ hasText: name })).toHaveCount(0);
+  await more(page);
+  const menu = panel(page).locator("details[open]");
+  for (const name of ["Assigned", "Dates", "Moderation"]) await expect(menu.getByRole("heading", { name, exact: true })).toBeVisible();
+  // The pill's badge is how many of the three are set.
+  const pill = summaries.filter({ hasText: "More filters" });
+  await page.getByRole("checkbox", { name: /Activity instead of comments/ }).click();
+  await expect(pill).toHaveAccessibleName(/More filters\s+1/);
+  const chips = panel(page).getByRole("list", { name: "Active filters" });
+  await expect(chips.getByRole("listitem")).toHaveText(["Moderation: Activity"]);
+  // Its own chip clears it, and Clear filters clears the rest.
+  await chips.getByRole("button", { name: "Clear the moderation filter" }).click();
+  await expect(page).not.toHaveURL(/show=activity/);
+  await expect(chips).toHaveCount(0);
+  await more(page);
+  await page.getByLabel("Assigned to").selectOption({ label: "Me" });
+  await expect(page).toHaveURL(/assigned=/);
+  await expect(chips.getByRole("listitem")).toHaveText(["Assigned: Me"]);
+  await open(page, "Saved filters");
+  await panel(page).getByRole("button", { name: /Clear filters/ }).click();
+  await expect(page).not.toHaveURL(/assigned=/);
+  await expect(chips).toHaveCount(0);
 });
 
 test("Save as inbox makes a comments-only inbox in one click", { tag: "@cross-browser" }, async ({ page }) => {
@@ -1053,12 +1088,18 @@ test("on a phone the filter bar wraps inside the screen and a filter opens as a 
   await brain(page);
   await page.goto("/comments");
   await expect(list(page).first()).toBeVisible();
-  for (const name of ["Saved filters", "Networks", "Accounts", "Replies", "Use these comments"]) await expect(panel(page).locator("summary").filter({ hasText: name })).toBeInViewport();
+  for (const name of ["Saved filters", "Networks", "Accounts", "Replies", "More filters", "Use these comments"]) await expect(panel(page).locator("summary").filter({ hasText: name })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await more(page);
+  // The same three, in the one sheet the phone shows.
+  for (const name of ["Assigned", "Dates", "Moderation"]) await expect(panel(page).getByRole("heading", { name, exact: true })).toBeInViewport();
+  // Closing it by its own pill, so the Escape below belongs to Networks alone.
+  await panel(page).locator("summary").filter({ hasText: "More filters" }).click();
   await open(page, "Networks");
   await expect(page.getByRole("checkbox", { name: /^Bluesky/ })).toBeInViewport();
   await page.getByRole("checkbox", { name: /^Bluesky/ }).click();
   await expect(page).toHaveURL(/network=bluesky/);
+  await page.getByRole("checkbox", { name: /^Bluesky/ }).focus();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("checkbox", { name: /^Bluesky/ })).toBeHidden();
   await expect(page).toHaveURL(/network=bluesky/);

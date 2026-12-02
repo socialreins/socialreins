@@ -400,11 +400,12 @@ export const isActive = (path: string, href: string) =>
 
 function NavSection({ path, group, collapsed, first }: { path: string; group: NavGroup; collapsed: boolean; first: boolean }) {
   const key = `sidebar-group:${group.label}`;
-  const closed = useStored(key) === "closed";
+  const chosen = useStored(key);
   // The group holding the current page always stays open.
   const holdsPage = group.items.some((item) => current(path, item));
-  // A group without a label (Home, More) has no heading and is always open; it is named after its first item.
-  const open = holdsPage || !closed || !group.label;
+  // A labelled group starts closed until the person opens it, and their choice is remembered; the group with the
+  // page in it stays open while they are there. A group without a label (Home) has no heading and is always open.
+  const open = holdsPage || chosen === "open" || !group.label;
   const id = `nav-${(group.label || group.items[0].label).toLowerCase().replaceAll(" ", "-")}`;
 
   return (
@@ -418,7 +419,7 @@ function NavSection({ path, group, collapsed, first }: { path: string; group: Na
         className={`flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1 text-xs font-semibold tracking-wide text-[var(--faint)] ${
           holdsPage ? "cursor-default" : "hover:text-ink"
         } ${collapsed ? "md:hidden" : ""}`}
-        onClick={() => !holdsPage && store(key, closed ? "open" : "closed")}
+        onClick={() => !holdsPage && store(key, open ? "closed" : "open")}
       >
         {group.label}
         {!holdsPage && <Icon name="down" className={`size-3.5 transition-transform ${open ? "" : "-rotate-90"}`} />}

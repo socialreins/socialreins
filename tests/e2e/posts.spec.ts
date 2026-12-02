@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openGroup } from "./nav";
 
 // Fixed zone so "Publish at" converts to a known UTC time.
 test.use({ timezoneId: "Europe/Berlin" });
@@ -68,6 +69,7 @@ test("app links to posts", async ({ page }) => {
   await brain(page);
   await page.route(/\/v1\/posts(\?.*)?$/, (route) => route.fulfill({ json: [] }));
   await page.goto("/home");
+  await openGroup(page, "Publish");
   await page.getByRole("link", { name: "Posts", exact: true }).click();
   await expect(page).toHaveURL("/t/acme22/posts");
 });

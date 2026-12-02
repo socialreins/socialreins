@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openGroup } from "./nav";
 
 const user = { id: "u1", email: "me@example.com", name: "Mira", username: null, current_team: { id: "t1", name: "Acme", code: "acme22", role: "owner" } };
 const key = { id: "k1", name: "Phone", created_at: "2026-10-01T10:00:00Z", last_used_at: null };
@@ -22,27 +23,36 @@ const accountButton = (page: Page) => page.locator("aside button[data-account]:v
 const accountMenu = (page: Page) => page.locator(".account-menu");
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Add a passkey" });
 
-test("sidebar groups open and close and remember it", { tag: "@cross-browser" }, async ({ page }) => {
+test("sidebar groups start closed unless they hold the page, and a choice is remembered", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page);
   await page.goto("/posts");
-  for (const name of ["Publish", "Engage", "Workspace"]) await expect(group(page, name)).toBeVisible();
+  for (const name of ["Publish", "Engage", "Workspace", "More"]) await expect(group(page, name)).toBeVisible();
+  // The visible-by-default set: Home and the one group holding the page.
+  expect(await items(page)).toEqual(["Home", "Posts", "Calendar", "Lists", "Library", "Analytics"]);
+  await expect(group(page, "Publish")).toHaveAttribute("aria-expanded", "true");
+  for (const name of ["Engage", "Workspace", "More"]) await expect(group(page, name)).toHaveAttribute("aria-expanded", "false");
+  // A group opens on demand and remembers it.
   const engage = group(page, "Engage");
-  await expect(engage).toHaveAttribute("aria-expanded", "true");
   await engage.click();
-  await expect(engage).toHaveAttribute("aria-expanded", "false");
+  await expect(engage).toHaveAttribute("aria-expanded", "true");
+  await expect(nav(page).getByRole("link", { name: "Inbox" })).toBeVisible();
+  await page.reload();
+  await expect(group(page, "Engage")).toHaveAttribute("aria-expanded", "true");
+  await expect(nav(page).getByRole("link", { name: "Inbox" })).toBeVisible();
+  await group(page, "Engage").click();
+  await expect(group(page, "Engage")).toHaveAttribute("aria-expanded", "false");
   await expect(nav(page).getByRole("link", { name: "Inbox" })).toBeHidden();
-  await expect(page.locator(`#${await engage.getAttribute("aria-controls")}`)).toBeHidden();
+  await expect(page.locator(`#${await group(page, "Engage").getAttribute("aria-controls")}`)).toBeHidden();
   await page.reload();
   await expect(group(page, "Engage")).toHaveAttribute("aria-expanded", "false");
-  await group(page, "Engage").click();
-  await expect(nav(page).getByRole("link", { name: "Inbox" })).toBeVisible();
 });
 
 test("the group holding the current page stays open", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page);
   await page.goto("/posts");
-  await group(page, "Workspace").click();
   await expect(group(page, "Workspace")).toHaveAttribute("aria-expanded", "false");
+  await group(page, "Workspace").click();
+  await expect(group(page, "Workspace")).toHaveAttribute("aria-expanded", "true");
   // The team's own address, not the old /team: the proxy's redirect chain can still be finishing as the next
   // navigation starts, and WebKit cancels the later one when it is (the group is what this test is about).
   await page.goto("/t/acme22/team");
@@ -269,6 +279,7 @@ test("the profile name is saved and shows in the sidebar", async ({ page }) => {
 test("Calendar in the Publish group opens the month grid; Posts stays its own page", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page);
   await page.goto("/home");
+  await openGroup(page, "Publish");
   // /home lands on /t/_/home and the shell swaps in the team's own address once /auth/me answers. Clicking before
   // that followed the placeholder and stayed on /t/_/calendar, so wait for the link to carry the team first.
   await expect(nav(page).getByRole("link", { name: "Calendar", exact: true })).toHaveAttribute("href", "/t/acme22/calendar");
@@ -479,9 +490,9 @@ test("the sidebar is lean, with the pages used less often under a More heading a
   await page.goto("/t/acme22/posts");
   // Settings folded into Team's tabs.
   await expect(nav(page).getByRole("link", { name: "Settings" })).toHaveCount(0);
+  await openGroup(page, "More");
   // The managers-only Newsletters arrives with the session, one tick after the rest; wait for it before counting.
   await expect(nav(page).getByRole("link", { name: "Newsletters", exact: true })).toBeVisible();
-  expect(await items(page)).toEqual(["Home", "Posts", "Calendar", "Lists", "Library", "Analytics", "Automations", "Comments", "Inbox", "Accounts", "Sets", "Team", ...moreItems]);
   // The five sit at the end, in their own group, and are links rather than a menu.
   await expect(nav(page).getByRole("button", { name: "More", exact: true })).toBeVisible();
   const last = nav(page).getByRole("link").last();
@@ -500,6 +511,7 @@ test("a member's More has no Newsletters", async ({ page }) => {
   // Added last, so it answers before brain's.
   await page.route("**/auth/me", (route) => route.fulfill({ json: { ...user, current_team: { ...user.current_team, role: "member" } } }));
   await page.goto("/t/acme22/posts");
+  await openGroup(page, "More");
   for (const name of ["Tasks", "Testimonials", "Contacts", "Broadcasts"]) await expect(nav(page).getByRole("link", { name, exact: true })).toBeVisible();
   await expect(nav(page).getByRole("link", { name: "Newsletters", exact: true })).toHaveCount(0);
 });
@@ -528,6 +540,7 @@ test("the lean sidebar and More fit a phone at 390 wide", async ({ page }) => {
   await brain(page);
   await page.goto("/t/acme22/calendar/slots");
   await page.getByRole("button", { name: "Menu" }).click();
+  await openGroup(page, "More");
   const contacts = nav(page).getByRole("link", { name: "Contacts", exact: true });
   await expect(contacts).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openGroup } from "./nav";
 
 // A team's own address: /t/<slug>/<page>. The code keeps working and is what every call carries.
 type Team = { id: string; name: string; code: string; slug: string | null; role: string };
@@ -117,6 +118,7 @@ test("an owner sets the team address: the address bar moves and pages keep worki
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL("/t/acme/team");
   await expect(general(page)).toContainText(`${host}/t/acme`);
+  await openGroup(page, "Publish");
   await expect(page.locator("aside").getByRole("link", { name: "Calendar" })).toHaveAttribute("href", "/t/acme/calendar");
   await page.locator("aside").getByRole("link", { name: "Posts" }).click();
   await expect(page).toHaveURL("/t/acme/posts");
@@ -137,6 +139,7 @@ test("an owner sets the team address: the address bar moves and pages keep worki
   await expect(page.getByRole("heading", { name: "Posts", level: 1 })).toBeVisible();
   await expect.poll(() => sent.some(([path]) => path === "/v1/posts")).toBe(true);
   expect(sent.filter(([path, named]) => named !== "acme22" && !(path === "/auth/me" && named === "acme"))).toEqual([]);
+  await openGroup(page, "Workspace");
   await page.locator("aside").getByRole("link", { name: "Accounts" }).click();
   await expect(page).toHaveURL("/t/acme/connections");
 });
@@ -170,6 +173,7 @@ test("a refused change is said plainly, and the default address clears it", asyn
   await expect(field).toHaveValue("");
   await expect(dialog.getByRole("button", { name: "Use the default address" })).toHaveCount(0);
   await page.keyboard.press("Escape");
+  await openGroup(page, "Publish");
   await expect(page.locator("aside").getByRole("link", { name: "Posts" })).toHaveAttribute("href", "/t/acme22/posts");
 });
 
@@ -217,6 +221,7 @@ test("an address change that needs a fresh sign-in carries on by itself once it 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page).toHaveURL("/t/acme/team");
   await expect(general(page)).toContainText(`${host}/t/acme`);
+  await openGroup(page, "Publish");
   await expect(page.locator("aside").getByRole("link", { name: "Posts" })).toHaveAttribute("href", "/t/acme/posts");
   // The old address still leads here.
   await page.goto("/t/acme22/team");
@@ -248,6 +253,7 @@ test("leaving the page drops a change that waits on Confirm it's you", { tag: "@
   const { patches, session } = await brain(page);
   session.fresh = false;
   await page.goto("/t/acme22/home");
+  await openGroup(page, "Workspace");
   await page.locator("aside").getByRole("link", { name: "Team", exact: true }).click();
   await expect(page).toHaveURL("/t/acme22/team");
   await open(page);
