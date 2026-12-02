@@ -66,6 +66,107 @@ export const limitRows: LimitRow[] = [
   { platform: "pinterest", limit: `${count(limits.pinterest.chars)}`, counts: "characters, of the description", comment: "None" },
 ];
 
+// One counter page per network, at /tools/<network>-character-counter. The slug is the search ("x character counter",
+// "tweet character counter") and the page is the same counter with that network first and its own counting rule said in
+// full, because the rule is the part that changes from one network to the next. Every number comes from limits.
+export type NetworkCounter = {
+  platform: Platform;
+  slug: string;
+  name: string;
+  // The network's limit and counting rule, in one sentence, said the way the page needs it.
+  rule: string;
+  // What else the network takes, said only where it takes something: a first comment, a thread, media.
+  more: string;
+  description: string;
+  keywords: string[];
+};
+
+export const networkCounters: NetworkCounter[] = [
+  {
+    platform: "facebook",
+    slug: "facebook-character-counter",
+    name: "Facebook",
+    rule: `A Facebook Page post takes ${count(limits.facebook.chars)} characters, counted as code points, so almost every character is 1.`,
+    more: `Its first comment takes ${count(limits.facebook.comment!)} characters.`,
+    description: "Count a Facebook Page post against its 63,206 character limit, and see the same text against the other eight networks at once.",
+    keywords: ["facebook character limit", "facebook post character counter", "facebook caption length"],
+  },
+  {
+    platform: "instagram",
+    slug: "instagram-character-counter",
+    name: "Instagram",
+    rule: `An Instagram caption takes ${count(limits.instagram.chars)} characters, counted as code points.`,
+    more: `Its first comment takes the same ${count(limits.instagram.comment!)} characters.`,
+    description: "Count an Instagram caption against its 2,200 character limit, and see the same caption against the other eight networks at once.",
+    keywords: ["instagram character counter", "instagram caption character limit", "instagram caption length"],
+  },
+  {
+    platform: "threads",
+    slug: "threads-character-counter",
+    name: "Threads",
+    rule: `A Threads post takes ${count(limits.threads.chars)} characters, and an emoji counts as its UTF-8 bytes, so most emoji take 4.`,
+    more: "A Threads post can be a reply chain, so a long one can be split into parts.",
+    description: "Count a Threads post against its 500 character limit, with an emoji counted as its bytes, and see it against every other network.",
+    keywords: ["threads character counter", "threads character limit", "threads post length"],
+  },
+  {
+    platform: "linkedin",
+    slug: "linkedin-character-counter",
+    name: "LinkedIn",
+    rule: `A LinkedIn post takes ${count(limits.linkedin.chars)} characters, counted as code points.`,
+    more: `Its first comment takes ${count(limits.linkedin.comment!)} characters.`,
+    description: "Count a LinkedIn post against its 3,000 character limit, and see the same text against the other eight networks at once.",
+    keywords: ["linkedin character counter", "linkedin post character limit", "linkedin post length"],
+  },
+  {
+    platform: "bluesky",
+    slug: "bluesky-character-counter",
+    name: "Bluesky",
+    rule: `A Bluesky post takes ${count(limits.bluesky.chars)} graphemes, so an emoji family is one character, and it is also capped at ${count(BLUESKY_MAX_BYTES)} bytes.`,
+    more: "A Bluesky post can be a reply chain, so a long one can be split into parts.",
+    description: "Count a Bluesky post against its 300 graphemes and its 3,000 byte cap, and see the same text against the other eight networks.",
+    keywords: ["bluesky character counter", "bluesky character limit", "bluesky post length"],
+  },
+  {
+    platform: "x",
+    slug: "x-character-counter",
+    name: "X",
+    rule: `X takes ${count(limits.x.chars)} weighted characters: most characters count 1, CJK and emoji count 2, and every link counts as 23 whatever its length.`,
+    more: "An X post can be a reply chain, so a long one can be split into parts.",
+    description: "Count a post against the 280 weighted characters X allows, with links at 23, and see the same text against the other eight networks.",
+    keywords: ["x character counter", "tweet character counter", "twitter character counter", "x character limit"],
+  },
+  {
+    platform: "tiktok",
+    slug: "tiktok-character-counter",
+    name: "TikTok",
+    rule: `A TikTok caption takes ${count(limits.tiktok.chars)} UTF-16 code units, where an emoji is usually 2.`,
+    more: "A TikTok post needs a video and a person to choose its privacy, so it is not part of a thread.",
+    description: "Count a TikTok caption against its 2,200 UTF-16 code units, and see the same text against the other eight networks at once.",
+    keywords: ["tiktok character counter", "tiktok caption limit", "tiktok caption length"],
+  },
+  {
+    platform: "youtube",
+    slug: "youtube-character-counter",
+    name: "YouTube",
+    rule: `A YouTube title takes ${count(limits.youtube.chars)} characters and is the first line of the post; the description after it is capped at ${count(YOUTUBE_DESCRIPTION_BYTES)} bytes.`,
+    more: `Its comments take ${count(limits.youtube.comment!)} characters.`,
+    description: "Count a YouTube title against its 100 characters and its description against 5,000 bytes, with the other eight networks beside it.",
+    keywords: ["youtube title character counter", "youtube title character limit", "youtube description length"],
+  },
+  {
+    platform: "pinterest",
+    slug: "pinterest-character-counter",
+    name: "Pinterest",
+    rule: `A pin's description takes ${count(limits.pinterest.chars)} characters, counted as code points.`,
+    more: "A pin needs one to five images, or one video.",
+    description: "Count a Pinterest description against its 800 character limit, and see the same text against the other eight networks at once.",
+    keywords: ["pinterest description character limit", "pinterest character counter", "pinterest description length"],
+  },
+];
+
+export const networkCounter = (slug: string) => networkCounters.find((n) => n.slug === slug);
+
 // The questions each tool page answers, word for word, for FAQPage structured data.
 export const counterQuestions: [string, string][] = [
   [

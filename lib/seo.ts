@@ -5,7 +5,7 @@ import { org } from "@/lib/github";
 import { guides as articles } from "@/lib/guides";
 import { networks } from "@/lib/networks";
 import { plans } from "@/lib/pricing";
-import { tools } from "@/lib/tools";
+import { networkCounters, tools } from "@/lib/tools";
 
 // The one table of public pages: their titles, descriptions, keywords, canonical path and sitemap
 // settings. Pages read it with pageMetadata(), app/sitemap.ts and app/llms.txt/route.ts read the same
@@ -199,6 +199,16 @@ export const seoPages: SeoPage[] = [
       title: `${t.name}: SocialReins`,
       description: t.description,
       keywords: t.keywords,
+      priority: 0.6,
+      changeFrequency: "monthly",
+    }),
+  ),
+  ...networkCounters.map(
+    (n): SeoPage => ({
+      path: `/tools/${n.slug}`,
+      title: `${n.name} character counter: SocialReins`,
+      description: n.description,
+      keywords: n.keywords,
       priority: 0.6,
       changeFrequency: "monthly",
     }),

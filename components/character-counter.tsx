@@ -20,18 +20,19 @@ function status(r: { platform: Platform; count: number; limit: number; fits: boo
   return `${r.platform === "youtube" ? "Description " : ""}over ${bytes.toLocaleString("en-US")} bytes`;
 }
 
-export function CharacterCounter() {
+export function CharacterCounter({ focus }: { focus?: Platform }) {
   const [text, setText] = useState("");
   const id = useId();
-  const rows = useMemo(
-    () =>
-      order.map((platform) => {
-        const count = charCount(platform, text);
-        const limit = charLimit(platform);
-        return { platform, count, limit, fits: withinLimit(platform, text) };
-      }),
-    [text],
-  );
+  const rows = useMemo(() => {
+    const all = order.map((platform) => {
+      const count = charCount(platform, text);
+      const limit = charLimit(platform);
+      return { platform, count, limit, fits: withinLimit(platform, text) };
+    });
+    // A network's own page puts that network first, so its count is the one the page is about.
+    return focus ? [...all.filter((r) => r.platform === focus), ...all.filter((r) => r.platform !== focus)] : all;
+  }, [text, focus]);
+  const own = focus ? rows.find((r) => r.platform === focus) : undefined;
   const fitting = rows.filter((r) => r.fits).length;
   const typed = text.trim().length > 0;
 
@@ -58,7 +59,11 @@ export function CharacterCounter() {
 
       <div>
         <p role="status" aria-live="polite" className="text-sm font-bold">
-          {typed ? `${fitting} of ${rows.length} networks fit this text.` : "Type something to see each network's count."}
+          {!typed
+            ? "Type something to see each network's count."
+            : own
+              ? `Your text uses ${own.count.toLocaleString("en-US")} of ${own.limit.toLocaleString("en-US")} on ${platformName(own.platform)}, and ${own.fits ? "fits." : `${status(own).toLowerCase()}.`}`
+              : `${fitting} of ${rows.length} networks fit this text.`}
         </p>
         <div className="mt-2 min-w-0 overflow-x-auto rounded-lg border border-ink/10 bg-paper">
           <table className="w-full border-collapse text-left text-[0.95rem]">
@@ -81,7 +86,7 @@ export function CharacterCounter() {
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.platform}>
+                <tr key={r.platform} className={r.platform === focus ? "bg-ink/[0.04]" : undefined}>
                   <th scope="row" className={`${cell} font-bold`}>
                     {platformName(r.platform)}
                   </th>
