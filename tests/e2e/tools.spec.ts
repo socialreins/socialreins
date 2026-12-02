@@ -141,6 +141,15 @@ test("the character limits page lists every network once with its own limit, and
   await expect(page.getByRole("link", { name: "character counter" })).toHaveAttribute("href", "/tools/character-counter");
 });
 
+test("each network page links its own counter, and the counter links back", async ({ page }) => {
+  for (const [slug, name] of [["x", "X"], ["bluesky", "Bluesky"], ["pinterest", "Pinterest"]] as const) {
+    await page.goto(`/${slug}`);
+    await expect(page.getByRole("link", { name: `${name} character counter` })).toHaveAttribute("href", `/tools/${slug}-character-counter`);
+    await page.goto(`/tools/${slug}-character-counter`);
+    await expect(page.getByRole("link", { name: `What you can post to ${name}` })).toHaveAttribute("href", `/${slug}`);
+  }
+});
+
 test("the tools pages fit a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const path of ["/tools", "/tools/character-counter", "/tools/thread-splitter", "/tools/character-limits"]) {

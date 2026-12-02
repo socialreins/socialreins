@@ -111,6 +111,10 @@ export function NetworkPage({ slug }: { slug: string }) {
           <Link href="/post-types" className={link}>
             What you can post where
           </Link>
+          , check a post against this network&apos;s limit with the{" "}
+          <Link href={`/tools/${n.slug}-character-counter`} className={link}>
+            {n.name} character counter
+          </Link>
           , and everything else SocialReins does on{" "}
           <Link href="/features" className={link}>
             Features
