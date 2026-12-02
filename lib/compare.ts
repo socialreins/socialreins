@@ -360,7 +360,7 @@ export const rivals: Rival[] = [
     ]),
     pickThem: ["You post to Mastodon, Pixelfed or Google Business Profile.", "You want an AI assistant and deeper analytics in the same tool.", "You want a hosted plan you can pay for today."],
     pickUs: ["You want the whole product under an open-source licence, with no paid tier to self-host.", "You want DMs in your inbox, with keyword automations and flows (on Bluesky today).", "You want recurring posts, RSS feeds and bulk upload from a CSV file."],
-    sources: ["https://mixpost.app", "https://mixpost.app/pricing", "https://mixpost.app/cloud", "https://mixpost.app/agents", "https://mixpost.app/mcp", "https://docs.mixpost.app", "https://docs.mixpost.app/api", "https://docs.mixpost.app/assets/files/mixpost-3eafc6b2e144d205703ac532f3c5ffe1.yaml", "https://docs.mixpost.app/mcp", "https://github.com/inovector/mixpost"],
+    sources: ["https://mixpost.app", "https://mixpost.app/pricing", "https://mixpost.app/cloud", "https://mixpost.app/agents", "https://mixpost.app/mcp", "https://docs.mixpost.app", "https://docs.mixpost.app/api", "https://docs.mixpost.app/mcp", "https://github.com/inovector/mixpost"],
   },
   {
     slug: "ayrshare",
