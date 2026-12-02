@@ -1561,8 +1561,11 @@ test("the switcher puts All inboxes first, one custom inbox puts no chips on row
   await expect(entries.nth(1).getByRole("link").locator("[aria-hidden=true] > span")).toHaveCount(1);
   await expect(nav.getByText("1 account is in no inbox: Acme Page on Facebook. Its DMs show only in All inboxes, and comments are on the Comments page.")).toBeVisible();
   const rows = page.getByRole("region", { name: "All inboxes" }).getByRole("list", { name: "Items" }).getByRole("listitem");
+  // The engine job runs WebKit and Firefox side by side, and this address settles through the shell's team swap first;
+  // the first row can take longer than the 5 second default to arrive there, so give the wait room without loosening
+  // the assertions that follow it.
+  await expect(rows.first()).toContainText("What is the price?", { timeout: 15_000 });
   // With one custom inbox every row would carry the same chip, so none does.
-  await expect(rows.first()).toContainText("What is the price?");
   await expect(rows.first()).not.toContainText("Questions");
   await page.keyboard.press("]");
   await expect(page).toHaveURL("/t/acme22/inbox/i2");
