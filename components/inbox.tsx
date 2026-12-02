@@ -1828,9 +1828,12 @@ function Detail({
     const el = boxRef.current;
     if (!el) return;
     el.style.height = "auto";
+    // A hidden panel measures nothing, so sizing it there would leave a 2px box; the tab is read again
+    // when it is shown, and a hidden one keeps its natural height.
+    if (el.offsetParent === null) return;
     // 2px for the borders, which scrollHeight leaves out.
     el.style.height = `${Math.min(el.scrollHeight + 2, REPLY_MAX_PX)}px`;
-  }, [text]);
+  }, [text, tab]);
 
   async function loadEarlier() {
     const first = convo?.items[0];

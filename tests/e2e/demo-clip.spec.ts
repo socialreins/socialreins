@@ -23,7 +23,7 @@ for (const page of where) {
     await expect(video.locator('source[type="video/mp4"]')).toHaveAttribute("src", "/demo/comments-inbox.mp4");
     await expect(video.locator('source[type="video/webm"]')).toHaveAttribute("src", "/demo/comments-inbox.webm");
     // The caption names the product and the two surfaces, and the four lines say what happens.
-    await expect(p.getByText("SocialReins, 32 seconds: Comments, then the Inbox. No sound.")).toBeVisible();
+    await expect(p.getByText("SocialReins, 35 seconds: Comments, then the Inbox. No sound.")).toBeVisible();
     const points = p.getByRole("list", { name: "What the clip shows" });
     await expect(points.getByRole("listitem")).toHaveCount(4);
     await expect(points).toContainText("read a DM conversation and reply");
