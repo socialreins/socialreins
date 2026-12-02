@@ -7,7 +7,8 @@ import { Status } from "@/components/team-ui";
 // A modal with a title, for a short form or a question. The browser keeps the focus inside it; Escape, a click outside it
 // and `closeDialog` close it, and the focus goes back to the button that opened it.
 // `sticky`: a click outside does not close it, for what must not be lost by a slip (a secret shown once).
-export function Dialog({ title, onClose, sticky, children }: { title: string; onClose: () => void; sticky?: boolean; children: ReactNode }) {
+// `wide`: room for a table, such as the contacts import's preview.
+export function Dialog({ title, onClose, sticky, wide, children }: { title: string; onClose: () => void; sticky?: boolean; wide?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   useEffect(() => ref.current?.showModal(), []);
@@ -24,7 +25,7 @@ export function Dialog({ title, onClose, sticky, children }: { title: string; on
       onClose={onClose}
       // The padding is inside, so a click that lands on the dialog itself is on its backdrop.
       onClick={(e) => !sticky && e.target === e.currentTarget && e.currentTarget.close()}
-      className="m-auto w-[min(28rem,calc(100vw-1rem))] rounded-2xl bg-paper p-0 text-ink shadow-2xl backdrop:bg-ink/40"
+      className={`m-auto ${wide ? "w-[min(46rem,calc(100vw-1rem))]" : "w-[min(28rem,calc(100vw-1rem))]"} rounded-2xl bg-paper p-0 text-ink shadow-2xl backdrop:bg-ink/40`}
     >
       <div className="grid max-h-[calc(100dvh-2rem)] grid-cols-1 gap-4 overflow-y-auto p-5">
         <h2 id={id} className="font-display text-lg font-extrabold tracking-tight">

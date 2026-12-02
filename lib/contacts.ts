@@ -10,6 +10,8 @@ export type Contact = {
   external_id: string;
   handle: string | null;
   display_name: string | null;
+  // Kept from a CSV import; no inbox item sets it.
+  email: string | null;
   avatar_url: string | null;
   tags: string[];
   notes: string | null;
@@ -54,5 +56,16 @@ export const updateContact = (id: string, patch: { notes?: string | null; tags?:
 // Owners and admins only. The contact's name, tags and notes go; its items stay in the inbox.
 export const deleteContact = (id: string) => api(`/v1/contacts/${enc(id)}`, "DELETE");
 export const listContactTags = () => api<TagCount[]>("/v1/contact-tags");
+
+// One row of the import: a handle, and what to keep beside it. Brain lowercases the tags.
+export type ContactImportRow = { handle: string; display_name?: string; email?: string; tags?: string[] };
+export type ContactImportResult = {
+  created: number;
+  updated: number;
+  skipped: number;
+  // The rows brain left out, numbered from the first row under the header.
+  invalid: { row: number; reason: string }[];
+};
+export const importContacts = (rows: ContactImportRow[]) => api<ContactImportResult>("/v1/contacts/import", "POST", { rows });
 
 export const contactName = (c: Pick<Contact, "display_name" | "handle" | "external_id">) => c.display_name || (c.handle ? `@${c.handle}` : c.external_id);
