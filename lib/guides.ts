@@ -53,7 +53,7 @@ export const guides: Guide[] = [
   },
   {
     slug: "social-media-approval-workflow",
-    title: "Social media approval workflow for small teams",
+    title: "Social media approvals for small teams",
     description:
       "How to run a post approval workflow in SocialReins: the roles, the switch on the Team page, what a reviewer sees, and a rhythm that keeps work moving.",
     keywords: ["social media approval workflow", "post approvals", "content review process", "small marketing team"],
@@ -107,7 +107,7 @@ export const guides: Guide[] = [
   },
   {
     slug: "social-inbox-automations",
-    title: "Social inbox and automations for small teams",
+    title: "Social inbox and automations for teams",
     description:
       "What a small team can automate in SocialReins: inbox triggers and actions, what each network allows, and where a person still has to answer.",
     keywords: ["social media automations", "comment to DM", "social inbox", "automation triggers"],
@@ -191,7 +191,7 @@ export const guides: Guide[] = [
   },
   {
     slug: "slashing-time-per-network",
-    title: "Cutting time per network across many accounts",
+    title: "Less time per network on many accounts",
     description:
       "How one small team runs many social accounts in SocialReins: one post to several networks, per-network text and media, the queue, approvals and the limits.",
     keywords: ["manage multiple social media accounts", "cross-posting workflow", "social media queue", "small social team"],
