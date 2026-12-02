@@ -31,6 +31,10 @@ describe("the public page table", () => {
     expect(duplicates).toEqual([]);
   });
 
+  it("keeps every title within 60 characters, so a result does not cut it", () => {
+    for (const page of seoPages) expect(page.title.length, page.path).toBeLessThanOrEqual(60);
+  });
+
   it("gives every page a unique description of 110 to 160 characters", () => {
     const descriptions = seoPages.map((p) => p.description);
     expect(new Set(descriptions).size).toBe(descriptions.length);

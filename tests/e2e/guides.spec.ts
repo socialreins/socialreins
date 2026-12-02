@@ -2,16 +2,16 @@ import { expect, test } from "@playwright/test";
 
 // Kept here rather than read from lib/guides: the test should fail when the copy or a slug changes unexpectedly.
 const guides = [
-  { slug: "schedule-post-to-several-networks", title: "How to schedule a post to several social networks at once", updated: "28 November 2026" },
-  { slug: "social-media-approval-workflow", title: "Running a social media approval workflow with a small team", updated: "28 November 2026" },
-  { slug: "self-hosting-a-social-media-scheduler", title: "Self-hosting a social media scheduler: what it takes", updated: "28 November 2026" },
-  { slug: "social-inbox-automations", title: "Social inbox and automations: what a small team can automate", updated: "28 November 2026" },
-  { slug: "open-source-vs-hosted-social-media-tools", title: "Open source versus hosted social media tools: how to choose", updated: "28 November 2026" },
-  { slug: "posting-cadence-small-team", title: "A realistic posting cadence for a 1 to 5 person team", updated: "28 November 2026" },
-  { slug: "slashing-time-per-network", title: "Slashing time per network when one team runs many accounts", updated: "29 November 2026" },
-  { slug: "instagram-facebook-posting-limits", title: "Instagram and Facebook posting limits: what each surface accepts", updated: "29 November 2026" },
-  { slug: "bluesky-for-brands", title: "Bluesky for brands: posting, replies and mentions", updated: "29 November 2026" },
-  { slug: "linkedin-page-posting-what-works", title: "LinkedIn Page posting: what works today and what does not", updated: "29 November 2026" },
+  { slug: "schedule-post-to-several-networks", title: "Schedule one post to several social networks", updated: "28 November 2026" },
+  { slug: "social-media-approval-workflow", title: "Social media approval workflow for small teams", updated: "28 November 2026" },
+  { slug: "self-hosting-a-social-media-scheduler", title: "Self-hosting a social media scheduler", updated: "28 November 2026" },
+  { slug: "social-inbox-automations", title: "Social inbox and automations for small teams", updated: "28 November 2026" },
+  { slug: "open-source-vs-hosted-social-media-tools", title: "Open source or hosted social media tools", updated: "28 November 2026" },
+  { slug: "posting-cadence-small-team", title: "A posting cadence for a team of 1 to 5", updated: "28 November 2026" },
+  { slug: "slashing-time-per-network", title: "Cutting time per network across many accounts", updated: "29 November 2026" },
+  { slug: "instagram-facebook-posting-limits", title: "Instagram and Facebook posting limits", updated: "29 November 2026" },
+  { slug: "bluesky-for-brands", title: "Bluesky for brands: posting and replies", updated: "29 November 2026" },
+  { slug: "linkedin-page-posting-what-works", title: "LinkedIn Page posting: what works today", updated: "29 November 2026" },
 ];
 
 test("the guides index is in the header and the footer, and lists every guide", async ({ page }) => {
@@ -59,7 +59,7 @@ test("an article links to product pages and to another guide", async ({ page }) 
   await expect(article.getByRole("link", { name: "post types page" })).toHaveAttribute("href", "/post-types");
   await expect(article.getByRole("link", { name: "features page" })).toHaveAttribute("href", "/features");
   await expect(article.getByRole("link", { name: "the approvals guide" })).toHaveAttribute("href", "/guides/social-media-approval-workflow");
-  await expect(page.getByRole("navigation", { name: "More guides" }).getByRole("link", { name: "A realistic posting cadence for a 1 to 5 person team" })).toHaveAttribute(
+  await expect(page.getByRole("navigation", { name: "More guides" }).getByRole("link", { name: "A posting cadence for a team of 1 to 5" })).toHaveAttribute(
     "href",
     "/guides/posting-cadence-small-team",
   );

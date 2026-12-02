@@ -25,7 +25,7 @@ export const author = "The SocialReins team";
 export const guides: Guide[] = [
   {
     slug: "schedule-post-to-several-networks",
-    title: "How to schedule a post to several social networks at once",
+    title: "Schedule one post to several social networks",
     description:
       "The steps to schedule one post to several social networks in SocialReins, with a separate caption and media for each, and the limits to plan for.",
     keywords: ["schedule a post to multiple networks", "cross-posting social media", "social media scheduler", "per-network captions"],
@@ -53,7 +53,7 @@ export const guides: Guide[] = [
   },
   {
     slug: "social-media-approval-workflow",
-    title: "Running a social media approval workflow with a small team",
+    title: "Social media approval workflow for small teams",
     description:
       "How to run a post approval workflow in SocialReins: the roles, the switch on the Team page, what a reviewer sees, and a rhythm that keeps work moving.",
     keywords: ["social media approval workflow", "post approvals", "content review process", "small marketing team"],
@@ -79,7 +79,7 @@ export const guides: Guide[] = [
   },
   {
     slug: "self-hosting-a-social-media-scheduler",
-    title: "Self-hosting a social media scheduler: what it takes",
+    title: "Self-hosting a social media scheduler",
     description:
       "What self-hosting a social media scheduler takes: Docker, Postgres, media storage, network apps, TLS, mail, backups, and the work that stays yours.",
     keywords: ["self-hosted social media scheduler", "open source social media tool", "Docker Compose", "social media server"],
@@ -107,7 +107,7 @@ export const guides: Guide[] = [
   },
   {
     slug: "social-inbox-automations",
-    title: "Social inbox and automations: what a small team can automate",
+    title: "Social inbox and automations for small teams",
     description:
       "What a small team can automate in SocialReins: inbox triggers and actions, what each network allows, and where a person still has to answer.",
     keywords: ["social media automations", "comment to DM", "social inbox", "automation triggers"],
@@ -135,7 +135,7 @@ export const guides: Guide[] = [
   },
   {
     slug: "open-source-vs-hosted-social-media-tools",
-    title: "Open source versus hosted social media tools: how to choose",
+    title: "Open source or hosted social media tools",
     description:
       "How to choose between an open-source social media tool and a hosted one: control, cost, maintenance, network apps, and the questions that decide it.",
     keywords: ["open source social media tool", "hosted social media scheduler", "self-hosted vs SaaS", "social media tool comparison"],
@@ -163,7 +163,7 @@ export const guides: Guide[] = [
   },
   {
     slug: "posting-cadence-small-team",
-    title: "A realistic posting cadence for a 1 to 5 person team",
+    title: "A posting cadence for a team of 1 to 5",
     description:
       "A practical posting rhythm for one to five people: how many posts, which networks, how to batch and review, with opinion clearly marked as opinion.",
     keywords: ["social media posting schedule", "small team social media", "content calendar", "posting frequency"],
@@ -191,7 +191,7 @@ export const guides: Guide[] = [
   },
   {
     slug: "slashing-time-per-network",
-    title: "Slashing time per network when one team runs many accounts",
+    title: "Cutting time per network across many accounts",
     description:
       "How one small team runs many social accounts in SocialReins: one post to several networks, per-network text and media, the queue, approvals and the limits.",
     keywords: ["manage multiple social media accounts", "cross-posting workflow", "social media queue", "small social team"],
@@ -219,7 +219,7 @@ export const guides: Guide[] = [
   },
   {
     slug: "instagram-facebook-posting-limits",
-    title: "Instagram and Facebook posting limits: what each surface accepts",
+    title: "Instagram and Facebook posting limits",
     description:
       "The Instagram and Facebook limits SocialReins enforces: caption and comment counts, image and slide counts, cover images, and the posts the app refuses to send.",
     keywords: ["instagram caption limit", "facebook post character limit", "instagram carousel limit", "facebook page posting"],
@@ -247,7 +247,7 @@ export const guides: Guide[] = [
   },
   {
     slug: "bluesky-for-brands",
-    title: "Bluesky for brands: posting, replies and mentions",
+    title: "Bluesky for brands: posting and replies",
     description:
       "What a brand should know about Bluesky in SocialReins: the 300-character post, threads, the inbox, mentions, DMs, and likes and reposts as quiet activity.",
     keywords: ["bluesky for business", "bluesky posting", "bluesky replies", "bluesky automation"],
@@ -275,7 +275,7 @@ export const guides: Guide[] = [
   },
   {
     slug: "linkedin-page-posting-what-works",
-    title: "LinkedIn Page posting: what works today and what does not",
+    title: "LinkedIn Page posting: what works today",
     description:
       "What SocialReins can do on LinkedIn now: personal profile posts, the formats each post takes, why a Page waits for LinkedIn's approval, and no messaging.",
     keywords: ["linkedin page posting", "linkedin api posting", "linkedin company page tool", "linkedin scheduling"],
