@@ -15,8 +15,9 @@ import {
   bulkChange,
   bulkModerate,
   bulkModerationWords,
+  moderatePlan,
+  type ModerationPlan,
   bulkWords,
-  cannotModerate,
   isBulkRefusal,
   attachmentName,
   authorName,
@@ -306,8 +307,13 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const [sel, setSel] = useState<{ key: string; keys: ReadonlySet<string> }>({ key: "", keys: EMPTY_PICKED });
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkSaid, setBulkSaid] = useState<ReactNode>(null);
-  // The hide or show waiting on a yes: which comments, and the networks that will be left out.
-  const [bulkAsk, setBulkAsk] = useState<{ action: "hide" | "unhide"; ids: string[]; ready: number; skipped: string[] } | null>(null);
+  // The hide or show waiting on a yes: which comments, and what the page already knows it will do.
+  const [bulkAsk, setBulkAsk] = useState<{ action: "hide" | "unhide"; ids: string[]; plan: ModerationPlan } | null>(null);
+  // After a bulk change the bar goes with the ticks, so the line that says what happened takes
+  // the focus rather than dropping it on the page body.
+  useEffect(() => {
+    if (bulkSaid) document.getElementById("bulk-said")?.focus();
+  }, [bulkSaid]);
   const [outbox, setOutbox] = useState<Pending[]>([]);
   // Threads with a state PATCH on its way: a second Mark done for one waits its turn by not happening.
   const patching = useRef(new Set<string>());
@@ -745,11 +751,11 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   // see. Only rows whose moderation offers the action are sent; a network that cannot hide a
   // comment is named in the question and left as it is.
   function askModerate(action: "hide" | "unhide") {
-    const ready = pickedRows.filter((i) => i.moderation?.can.includes(action));
-    if (!ready.length) return;
-    // Every ticked row is sent: brain skips the networks that cannot take the action and says
-    // which, so the summary matches what was asked for.
-    setBulkAsk({ action, ids: pickedRows.map((i) => i.id), ready: ready.length, skipped: cannotModerate(pickedRows, action) });
+    const plan = moderatePlan(pickedRows, action);
+    if (!plan.ready) return;
+    // Every ticked row is sent: brain skips the ones it cannot touch and names them, so the
+    // summary comes from the answer rather than from a guess made when the row was ticked.
+    setBulkAsk({ action, ids: pickedRows.map((i) => i.id), plan });
   }
 
   async function moderateRows() {
@@ -769,11 +775,19 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
         const row = items.find((i) => i.id === id);
         return row ? authorName(row.author) : "a comment";
       });
+      // Nothing changed, so the ticks go too rather than being sent again and refused again.
+      setSel({ key, keys: EMPTY_PICKED });
       setBulkSaid(`Nothing changed: ${named.join(", ")} ${named.length === 1 ? "is" : "are"} no longer in this inbox.`);
       return;
     }
+    // The network behind each skipped id, for the line that says why it stayed.
+    const networks: Record<string, string> = {};
+    for (const row of r.results) {
+      const found = items.find((i) => i.id === row.id);
+      if (found) networks[row.id] = platformName(found.platform);
+    }
     setSel({ key, keys: EMPTY_PICKED });
-    setBulkSaid(bulkModerationWords(r, ask.skipped));
+    setBulkSaid(bulkModerationWords(r, networks));
     setReloads((n) => n + 1);
     refreshCounts();
   }
@@ -1430,7 +1444,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
           </div>
         )}
         {bulkSaid && (
-          <p role="status" className="card p-2 text-sm lg:mb-3" data-testid="bulk-said">
+          <p role="status" tabIndex={-1} id="bulk-said" className="card p-2 text-sm lg:mb-3" data-testid="bulk-said">
             {bulkSaid}
           </p>
         )}
@@ -1608,21 +1622,24 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             {bulkAsk.action === "hide"
               ? "A hidden comment stays on the post but no one but the author sees it until you show it again."
               : "Showing them puts them back under their posts, as they were."}{" "}
-            {bulkAsk.ready} {bulkAsk.ready === 1 ? "comment" : "comments"} will be{" "}
-            {bulkAsk.action === "hide" ? "hidden" : "shown"}.
-            {bulkAsk.skipped.length > 0 && (
+            {bulkAsk.plan.ready} {bulkAsk.plan.ready === 1 ? "comment" : "comments"} will be{" "}
+            {bulkAsk.action === "hide" ? "hidden" : "shown"}, up to 60 a minute.
+            {bulkAsk.plan.already > 0 && (
+              <> {bulkAsk.plan.already} {bulkAsk.plan.already === 1 ? "is" : "are"} already {bulkAsk.action === "hide" ? "hidden" : "visible"} and will be left alone.</>
+            )}
+            {bulkAsk.plan.cannot.length > 0 && (
               <>
                 {" "}
-                {bulkAsk.skipped.join(", ")} {bulkAsk.skipped.length === 1 ? "has" : "have"} no comment moderation here, so those are left as they are.
+                {bulkAsk.plan.cannot.join(", ")} {bulkAsk.plan.cannot.length === 1 ? "has" : "have"} no comment moderation here, so those are left as they are.
               </>
             )}
           </p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-primary" onClick={moderateRows}>
-              {bulkAsk.action === "hide" ? "Hide" : "Show"}
-            </button>
             <button type="button" className="btn btn-secondary" onClick={() => setBulkAsk(null)}>
               Cancel
+            </button>
+            <button type="button" className="btn btn-primary" onClick={moderateRows} data-testid="bulk-moderate-confirm">
+              {bulkAsk.action === "hide" ? "Hide" : "Show"} {bulkAsk.plan.ready} {bulkAsk.plan.ready === 1 ? "comment" : "comments"}
             </button>
           </div>
         </Dialog>

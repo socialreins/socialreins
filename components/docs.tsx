@@ -486,7 +486,7 @@ function Comments({ mode }: { mode: Mode }) {
       <p>Mark done and Reopen sit under every tab, next to the answered line. An old link to a comment in the Inbox opens here instead.</p>
       <p>
         Tick the rows, or Select all, to change several at once: Mark done, Reopen and Assign go in one request, and Hide or Show hides or shows every ticked Facebook and Instagram comment. Hiding asks first and names the
-        networks it cannot touch, then reports what changed, what was already as asked, what was skipped and why anything failed; a comment that hits the 60 a minute limit is reported and a second run finishes it. Nothing is deleted in bulk.
+        networks it cannot touch, then reports what changed, what was already as asked, what was skipped and why anything failed; a comment that hits the 60 a minute limit is reported rather than dropped, and running it again with the rest ticked finishes the job. Nothing is deleted in bulk.
       </p>
 
       <h2 id="filters">Filters</h2>

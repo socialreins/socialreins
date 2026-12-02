@@ -427,22 +427,42 @@ export async function bulkModerate(
   return (await res.json()) as BulkModerated;
 }
 
+// What a bulk hide or show will do, worked out before anything is sent: how many comments the
+// network will take, how many already are as asked, and the networks that cannot do this at all.
+// Only Facebook and Instagram comments carry comment moderation here; a YouTube comment is held,
+// not hidden, and a DM or a like is not a comment.
+export type ModerationPlan = { ready: number; already: number; cannot: string[] };
+export function moderatePlan(
+  items: Pick<Item, "platform" | "kind" | "moderation">[],
+  action: "hide" | "unhide",
+): ModerationPlan {
+  const moderable = (i: Pick<Item, "platform" | "kind" | "moderation">) =>
+    (i.platform === "facebook" || i.platform === "instagram") && (i.kind === "comment" || i.kind === "mention") && Boolean(i.moderation);
+  const ready = items.filter((i) => moderable(i) && i.moderation!.can.includes(action)).length;
+  const already = items.filter((i) => moderable(i) && !i.moderation!.can.includes(action)).length;
+  const cannot = [...new Set(items.filter((i) => !moderable(i)).map((i) => platformName(i.platform)))];
+  return { ready, already, cannot };
+}
+
 // What a bulk hide or show did, in one line: how many changed, how many were already as asked,
-// how many cannot be hidden at all, and why any failed. `skipped` names the networks, so a person
-// sees why half the selection stayed.
-export function bulkModerationWords(body: BulkModerated, networks: string[]): string {
+// which networks could not take it, and why anything failed. The networks come from the answer,
+// not from what was ticked, so a comment deleted in between is reported as it is.
+export function bulkModerationWords(body: BulkModerated, networks: Record<string, string>): string {
   const count = (state: BulkModerationState) => body.results.filter((r) => r.state === state).length;
-  const hid = count(body.action === "hide" ? "hid" : "shown");
-  const done = body.action === "hide" ? "Hid" : "Showed";
+  const done = count(body.action === "hide" ? "hid" : "shown");
+  const verb = body.action === "hide" ? "hidden" : "visible";
   const comments = (n: number) => `${n} ${n === 1 ? "comment" : "comments"}`;
   const parts: string[] = [];
-  parts.push(hid ? `${done} ${comments(hid)}.` : "Nothing changed.");
+  parts.push(done ? `${body.action === "hide" ? "Hid" : "Showed"} ${comments(done)}.` : "Nothing changed.");
   const same = count("unchanged");
-  if (same) parts.push(`${comments(same)} ${same === 1 ? "was" : "were"} already ${body.action === "hide" ? "hidden" : "visible"}.`);
-  const skipped = count("skipped");
-  if (skipped) {
-    const where = [...new Set(networks)].join(", ");
-    parts.push(`${comments(skipped)} ${skipped === 1 ? "cannot" : "cannot"} be ${body.action === "hide" ? "hidden" : "shown"} here${where ? ` (${where})` : ""}.`);
+  if (same) parts.push(`${comments(same)} ${same === 1 ? "was" : "were"} already ${verb}.`);
+  const skipped = body.results.filter((r) => r.state === "skipped");
+  const deleted = skipped.filter((r) => r.error === "already_deleted").length;
+  if (deleted) parts.push(`${comments(deleted)} ${deleted === 1 ? "was" : "were"} deleted on the network.`);
+  const unsupported = skipped.filter((r) => r.error !== "already_deleted");
+  if (unsupported.length) {
+    const where = [...new Set(unsupported.map((r) => networks[r.id]).filter(Boolean))].join(", ");
+    parts.push(`${comments(unsupported.length)} could not be ${body.action === "hide" ? "hidden" : "shown"}${where ? ` (${where})` : ""}.`);
   }
   const failed = body.results.filter((r) => r.state === "failed");
   if (failed.length) {
@@ -450,12 +470,6 @@ export function bulkModerationWords(body: BulkModerated, networks: string[]): st
     parts.push(`${comments(failed.length)} failed (${why}).`);
   }
   return parts.join(" ");
-}
-
-// Which networks of the selected rows cannot hide or show a comment, so the page can say it
-// before anything goes out. Brain skips them and says so in the answer too.
-export function cannotModerate(items: Pick<Item, "platform" | "moderation">[], action: "hide" | "unhide"): string[] {
-  return [...new Set(items.filter((i) => !i.moderation?.can.includes(action)).map((i) => platformName(i.platform)))];
 }
 
 // A page of a DM conversation, oldest first; `before` is the id of the oldest item on screen.

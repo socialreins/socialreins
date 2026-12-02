@@ -380,7 +380,7 @@ test("bulk: space ticks a row, Escape drops the ticks, and Mark done moves the l
   await expect(page.getByTestId("picked-count")).toHaveCount(0);
 });
 
-test("bulk: Hide asks first, names the networks it cannot touch, and sends only what it can", { tag: "@cross-browser" }, async ({ page }) => {
+test("bulk: Hide asks first, names what it cannot touch, and reports each comment", { tag: "@cross-browser" }, async ({ page }) => {
   const b = await brain(page);
   await page.goto("/comments");
   await page.getByRole("checkbox", { name: "Group by post" }).uncheck();
@@ -393,13 +393,13 @@ test("bulk: Hide asks first, names the networks it cannot touch, and sends only 
   await page.getByRole("button", { name: "Hide", exact: true }).click();
   const ask = page.getByRole("dialog");
   await expect(ask).toContainText("Hide these comments?");
-  await expect(ask).toContainText("1 comment will be hidden");
+  await expect(ask).toContainText("1 comment will be hidden, up to 60 a minute.");
   await expect(ask).toContainText("Bluesky has no comment moderation here");
-  await ask.getByRole("button", { name: "Hide", exact: true }).click();
+  await ask.getByTestId("bulk-moderate-confirm").click();
 
   await expect(page.getByTestId("bulk-said")).toContainText("Hid 1 comment.");
-  await expect(page.getByTestId("bulk-said")).toContainText("1 comment cannot be hidden here (Bluesky).");
-  // Only the comment that can be hidden went to brain.
+  await expect(page.getByTestId("bulk-said")).toContainText("1 comment could not be hidden (Bluesky).");
+  // Both ticked rows went; brain answers what it could not do.
   expect(b.moderated).toHaveLength(1);
   expect(b.moderated[0]!.action).toBe("hide");
   expect([...b.moderated[0]!.ids].sort()).toEqual(["c1", "c3"]);
