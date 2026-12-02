@@ -5,6 +5,7 @@ import { org } from "@/lib/github";
 import { guides as articles } from "@/lib/guides";
 import { networks } from "@/lib/networks";
 import { plans } from "@/lib/pricing";
+import { tools } from "@/lib/tools";
 
 // The one table of public pages: their titles, descriptions, keywords, canonical path and sitemap
 // settings. Pages read it with pageMetadata(), app/sitemap.ts and app/llms.txt/route.ts read the same
@@ -184,6 +185,24 @@ export const seoPages: SeoPage[] = [
     priority: 0.7,
     changeFrequency: "monthly",
   },
+  {
+    path: "/tools",
+    title: "Free social media tools: SocialReins",
+    description: "Free tools that count and split text the way each network does: a character counter for nine networks and a thread splitter for X, Bluesky and Threads.",
+    keywords: ["free social media tools", "social media character counter", "thread splitter", "post length checker"],
+    priority: 0.7,
+    changeFrequency: "monthly",
+  },
+  ...tools.map(
+    (t): SeoPage => ({
+      path: `/tools/${t.slug}`,
+      title: `${t.name}: SocialReins`,
+      description: t.description,
+      keywords: t.keywords,
+      priority: 0.6,
+      changeFrequency: "monthly",
+    }),
+  ),
   {
     path: "/features",
     title: "Features: SocialReins",
@@ -380,10 +399,31 @@ export function llmsTxt(): string {
   const pages = seoPages.filter((p) => group(p.path) === null).map(line);
   const docs = seoPages.filter((p) => group(p.path) === "Docs").map(line);
   const compare = seoPages.filter((p) => group(p.path) === "Compare").map(line);
+  // The pages an assistant should read first to answer a question about the product, in the order that answers one.
+  const first = [
+    "/",
+    "/features",
+    "/pricing",
+    "/post-types",
+    "/docs/self-hosted",
+    "/docs/self-hosted/ai",
+    "/compare/postiz",
+    "/guides/self-hosting-a-social-media-scheduler",
+    "/tools/character-counter",
+    "/tools/thread-splitter",
+  ].map((path) => line(seoPage(path)));
   return [
     `# ${SITE_NAME}`,
     "",
     `> ${SITE_DESCRIPTION}`,
+    "",
+    "## What it is for",
+    "",
+    "Small teams and solo operators who want to schedule posts and answer comments and messages without renting a hosted tool: anyone who can run Docker can host SocialReins on their own server, free. It publishes to nine networks and keeps a team's posts, approvals, comments and DMs in one place. Its inbox and automations are live on Bluesky; Facebook Pages, Instagram, X, Threads and YouTube are in testing.",
+    "",
+    "## Read these first",
+    "",
+    ...first,
     "",
     "## Pages",
     "",

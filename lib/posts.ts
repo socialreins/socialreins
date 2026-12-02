@@ -1,7 +1,27 @@
 import type { Metadata } from "next";
 import { api, failure, request, type Failure } from "@/lib/auth";
 import { CONNECT_TIMEOUT_MS } from "@/lib/connections";
+import { BLUESKY_MAX_BYTES, limits, overLimit, utf8Bytes, withinLimit, youtubeText, type Platform } from "@/lib/counts";
 import { apiUrl } from "@/lib/waitlist";
+
+// The counting rules (limits, graphemes, xWeight, charCount and the rest) live in lib/counts.ts, which the public
+// tools read too. They are re-exported here so every existing caller of lib/posts keeps working unchanged.
+export {
+  graphemes,
+  limits,
+  overLimit,
+  threadsLength,
+  utf8Bytes,
+  xWeight,
+  X_LONG_CHARS,
+  charCount,
+  charLimit,
+  youtubeText,
+  withinLimit,
+  BLUESKY_MAX_BYTES,
+  YOUTUBE_DESCRIPTION_BYTES,
+} from "@/lib/counts";
+export type { Platform } from "@/lib/counts";
 
 export type PostStatus = "draft" | "scheduled" | "queued" | "published" | "failed" | "deleted";
 // What a network reports for a published post, as brain last read it. A null number is one that network does not give.
@@ -117,7 +137,6 @@ export const setDefaultBoard = (accountId: string, boardId: string | null) =>
   });
 export const PIN_TITLE_MAX = 100;
 export const PIN_LINK_MAX = 2048;
-export type Platform = "bluesky" | "threads" | "linkedin" | "facebook" | "instagram" | "youtube" | "x" | "tiktok" | "pinterest";
 // What a post's address holds: its number. A brain from before numbers sends none, so the id stands in (it works in brain's API too).
 export const postRef = (p: Pick<Post, "id"> & Partial<Pick<Post, "number">>) => String(p.number ?? p.id);
 export type Post = {
@@ -269,26 +288,8 @@ export type PostGroupInput = Omit<PostInput, "platform"> & {
 // `limit` (1 to 2000) and `order` "desc" (newest first) keep a long history to what a screen shows; without them brain answers the oldest 2000.
 export type PostFilter = { social_set_id?: string; status?: PostStatus; from?: string; to?: string; group_id?: string; approval?: Approval; limit?: number; order?: "asc" | "desc" };
 
-// Each platform's limits, as brain's crates/core/src/post.rs checks them. `chars` counts graphemes
-// on Bluesky, X's weighted count on X (`xWeight`), UTF-16 code units on TikTok and Unicode code points elsewhere (on YouTube it is the
-// title's, the body's first line); `media` is images or videos per post (on X 4 images, or one GIF or video; on TikTok
-// one video or up to 35 photos). `comment` is the first comment's limit in characters, null where the
-// platform can't post one (brain answers first_comment_not_supported). Meta, LinkedIn and Google document
-// no comment limit through their APIs, so these are the widely reported figures. `cover` is whether the
-// platform has an API for a video's cover image (brain answers cover_not_supported elsewhere; TikTok only
-// picks a frame).
-export const limits: Record<Platform, { chars: number; media: number; thread: boolean; comment: number | null; cover: boolean }> = {
-  bluesky: { chars: 300, media: 4, thread: true, comment: null, cover: false },
-  threads: { chars: 500, media: 20, thread: true, comment: null, cover: false },
-  linkedin: { chars: 3000, media: 20, thread: false, comment: 1250, cover: false },
-  facebook: { chars: 63_206, media: 10, thread: false, comment: 8000, cover: true },
-  instagram: { chars: 2200, media: 20, thread: false, comment: 2200, cover: true },
-  youtube: { chars: 100, media: 1, thread: false, comment: 10_000, cover: true },
-  x: { chars: 280, media: 4, thread: true, comment: null, cover: false },
-  tiktok: { chars: 2200, media: 35, thread: false, comment: null, cover: false },
-  // The description; a pin takes 1 to 5 images (2 or more are a carousel) or one video.
-  pinterest: { chars: 800, media: 5, thread: false, comment: null, cover: false },
-};
+// Each platform's limits, as brain's crates/core/src/post.rs checks them. Kept in lib/counts.ts, which the public
+// tools read, and re-exported above.
 // The image types each cover platform takes: Instagram's cover_url wants a JPEG; Facebook and YouTube take JPEG or PNG.
 export const coverTypes: Partial<Record<Platform, string>> = { instagram: "a JPEG, PNG or WebP", facebook: "a JPEG or PNG", youtube: "a JPEG or PNG" };
 // The media types each platform's publisher takes (brain's media_types), and how to say them.
@@ -381,11 +382,11 @@ export function checkMediaTypes(media: string[], platform: Platform): Failure | 
   return media.length > 1 && types.some((t) => t !== null && alone(platform, t)) ? "mixed_media" : null;
 }
 
-// A YouTube video's description (the body after its first line) is limited in UTF-8 bytes.
-export const YOUTUBE_DESCRIPTION_BYTES = 5000;
+// A YouTube video's description (the body after its first line) is limited in UTF-8 bytes: see lib/counts.ts.
 export const publishing = Object.keys(limits) as Platform[];
 export const isPlatform = (p: string): p is Platform => p in limits;
-export const MAX_BYTES = 3000;
+// brain's Bluesky byte cap, kept as this name for the callers that read it here.
+export const MAX_BYTES = BLUESKY_MAX_BYTES;
 export const MAX_PARTS = 25;
 
 const enc = encodeURIComponent;
@@ -457,76 +458,7 @@ export type TakedownResult = {
 export const takeDownGroup = (groupId: string) =>
   api<{ posts: Post[]; results: TakedownResult[] }>(`/v1/post-groups/${enc(groupId)}/takedown`, "POST", undefined, CONNECT_TIMEOUT_MS);
 
-const segmenter =typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
-// What Bluesky counts as characters: user-perceived graphemes, so an emoji family is one.
-export const graphemes = (text: string) => (segmenter ? [...segmenter.segment(text)].length : [...text].length);
-export const utf8Bytes = (text: string) => new TextEncoder().encode(text).length;
-
-// What Threads counts against its 500 limit, as brain's threads_length does: each character 1, except an emoji, which
-// counts its UTF-8 bytes whole (4 for most). A grapheme is an emoji when it holds a character that shows as an emoji on
-// its own (the list is brain's emoji_base, kept the same by hand), a variation selector or a keycap; a zero width joiner
-// alone is not enough, since Bangla conjuncts use one. Text-style symbols like a check mark stay 1.
-const EMOJI =
-  /[\u{1F300}-\u{1FAFF}\u{1F1E6}-\u{1F1FF}\u{1F004}\u{1F0CF}\u{1F18E}\u{1F191}-\u{1F19A}\u{1F201}\u{1F21A}\u{1F22F}\u{1F232}-\u{1F23A}\u{1F250}-\u{1F251}\u{231A}-\u{231B}\u{23E9}-\u{23EC}\u{23F0}\u{23F3}\u{25FD}-\u{25FE}\u{2614}-\u{2615}\u{2648}-\u{2653}\u{267F}\u{2693}\u{26A1}\u{26AA}-\u{26AB}\u{26BD}-\u{26BE}\u{26C4}-\u{26C5}\u{26CE}\u{26D4}\u{26EA}\u{26F2}-\u{26F3}\u{26F5}\u{26FA}\u{26FD}\u{2705}\u{270A}-\u{270B}\u{2728}\u{274C}\u{274E}\u{2753}-\u{2755}\u{2757}\u{2795}-\u{2797}\u{27B0}\u{27BF}\u{2B1B}-\u{2B1C}\u{2B50}\u{2B55}\u{FE0F}\u{20E3}]/u;
-// Without Intl.Segmenter the text is split by code point, so a symbol joined to a variation selector counts 1, not its bytes.
-export const threadsLength = (text: string) => {
-  const parts = segmenter ? [...segmenter.segment(text)].map((s) => s.segment) : [...text];
-  return parts.reduce((n, g) => n + (EMOJI.test(g) ? utf8Bytes(g) : [...g].length), 0);
-};
-
-// A YouTube post's title (the body's first line) and description (the rest), as brain's youtube_text splits them.
-export function youtubeText(body: string) {
-  const text = body.trim();
-  const at = text.indexOf("\n");
-  return at < 0 ? { title: text, description: "" } : { title: text.slice(0, at).trim(), description: text.slice(at + 1).trim() };
-}
-
-// What X counts a post as, as brain's x_weight does: most Latin, Greek, Cyrillic and punctuation characters 1,
-// everything else (CJK, emoji) 2, and every link (http(s):// or a bare domain) 23. Conservative: a bare domain
-// counts as a link even where X would not, so a post may be refused that X would take, never the reverse.
-const X_LINK = 23;
-const xLink = (word: string) => {
-  if (/^https?:\/\//.test(word)) return true;
-  const labels = (word.split(/[/?#]/)[0] ?? "").split(".");
-  const tld = labels[labels.length - 1] ?? "";
-  return labels.length >= 2 && labels.every((l) => /^[A-Za-z0-9-]+$/.test(l)) && /^[A-Za-z]{2,}$/.test(tld);
-};
-const xCharWeight = (c: string) => {
-  const n = c.codePointAt(0)!;
-  return n <= 0x10ff || (n >= 0x2000 && n <= 0x200d) || (n >= 0x2010 && n <= 0x201f) || (n >= 0x2032 && n <= 0x2037) ? 1 : 2;
-};
-export function xWeight(text: string) {
-  let total = 0;
-  for (const piece of text.split(/(\s+)/)) {
-    // Trailing punctuation stays out of the link, as X does.
-    const bare = piece.replace(/[.,;:!?)"']+$/, "");
-    if (!/^\s*$/.test(piece) && xLink(bare)) total += X_LINK + [...piece.slice(bare.length)].reduce((n, c) => n + xCharWeight(c), 0);
-    else total += [...piece].reduce((n, c) => n + xCharWeight(c), 0);
-  }
-  return total;
-}
-
-// What X takes when every X account of the post's set is on a paid plan (brain's X_MAX_LONG_WEIGHT).
-export const X_LONG_CHARS = 25_000;
-// The most characters a post may have on `platform`; `xLong`: every X account of the set takes long posts.
-export const charLimit = (platform: Platform, xLong = false) => (platform === "x" && xLong ? X_LONG_CHARS : limits[platform].chars);
-
-// The length brain checks against limits[platform].chars.
-export const charCount = (platform: Platform, text: string) =>
-  platform === "bluesky"
-    ? graphemes(text)
-    : platform === "x"
-      ? xWeight(text)
-      : platform === "tiktok"
-        ? text.length
-        : platform === "threads"
-          ? threadsLength(text)
-          : [...(platform === "youtube" ? youtubeText(text).title : text)].length;
-
-// Whether the text is over the platform's limit; YouTube also limits its description's bytes.
-export const overLimit = (platform: Platform, text: string, xLong = false) =>
-  charCount(platform, text) > charLimit(platform, xLong) ||
-  (platform === "youtube" && utf8Bytes(youtubeText(text).description) > YOUTUBE_DESCRIPTION_BYTES);
+// The character counting rules moved to lib/counts.ts (re-exported at the top of this file).
 
 // Mirrors brain's checks, in brain's order, so most mistakes show before a request. brain stays the judge.
 export function checkPost(body: string, media: string[], platform: Platform = "bluesky", xLong = false): Failure | null {
@@ -535,7 +467,7 @@ export function checkPost(body: string, media: string[], platform: Platform = "b
   if (!body.trim() && (media.length === 0 || platform === "youtube")) return "empty_post";
   if ((platform === "instagram" || platform === "youtube" || platform === "tiktok" || platform === "pinterest") && media.length === 0) return "media_required";
   if (platform === "youtube" && /[<>]/.test(body)) return "invalid_text";
-  if (overLimit(platform, body, xLong) || (platform === "bluesky" && utf8Bytes(body) > MAX_BYTES)) return "too_long";
+  if (!withinLimit(platform, body, xLong)) return "too_long";
   if (media.length > max.media) return "too_many_images";
   if (media.some((m) => !/^https:\/\/[^\s/]+\/?\S*$/.test(m))) return "invalid_media";
   return null;

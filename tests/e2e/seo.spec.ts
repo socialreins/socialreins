@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
-const publicPages = ["/", "/contact", "/privacy", "/terms", "/data-deletion", "/post-types", "/socials", "/features", "/features/automations", "/features/inboxes", "/pricing", "/docs", "/docs/self-hosted", "/docs/self-hosted/use", "/docs/self-hosted/comments", "/docs/self-hosted/inbox", "/docs/self-hosted/ai", "/docs/self-hosted/apps", "/docs/cloud", "/docs/cloud/use", "/docs/cloud/comments", "/docs/cloud/inbox", "/docs/cloud/ai", "/docs/cloud/apps", "/guides", "/guides/schedule-post-to-several-networks", "/guides/social-media-approval-workflow", "/guides/self-hosting-a-social-media-scheduler", "/guides/social-inbox-automations", "/guides/open-source-vs-hosted-social-media-tools", "/guides/posting-cadence-small-team", "/guides/slashing-time-per-network", "/guides/instagram-facebook-posting-limits", "/guides/bluesky-for-brands", "/guides/linkedin-page-posting-what-works", "/bluesky", "/threads", "/linkedin", "/facebook", "/instagram", "/youtube", "/x", "/tiktok", "/pinterest", "/compare", "/compare/postsyncer", "/compare/manychat", "/compare/buffer", "/compare/hootsuite", "/compare/later", "/compare/postiz", "/compare/publer", "/compare/socialbee", "/compare/metricool", "/compare/sprout-social", "/compare/post-bridge", "/compare/mixpost", "/compare/ayrshare", "/compare/socialpilot", "/compare/agorapulse", "/compare/planable", "/compare/typefully", "/compare/chatfuel"];
+const publicPages = ["/", "/contact", "/privacy", "/terms", "/data-deletion", "/post-types", "/socials", "/tools", "/tools/character-counter", "/tools/thread-splitter", "/features", "/features/automations", "/features/inboxes", "/pricing", "/docs", "/docs/self-hosted", "/docs/self-hosted/use", "/docs/self-hosted/comments", "/docs/self-hosted/inbox", "/docs/self-hosted/ai", "/docs/self-hosted/apps", "/docs/cloud", "/docs/cloud/use", "/docs/cloud/comments", "/docs/cloud/inbox", "/docs/cloud/ai", "/docs/cloud/apps", "/guides", "/guides/schedule-post-to-several-networks", "/guides/social-media-approval-workflow", "/guides/self-hosting-a-social-media-scheduler", "/guides/social-inbox-automations", "/guides/open-source-vs-hosted-social-media-tools", "/guides/posting-cadence-small-team", "/guides/slashing-time-per-network", "/guides/instagram-facebook-posting-limits", "/guides/bluesky-for-brands", "/guides/linkedin-page-posting-what-works", "/bluesky", "/threads", "/linkedin", "/facebook", "/instagram", "/youtube", "/x", "/tiktok", "/pinterest", "/compare", "/compare/postsyncer", "/compare/manychat", "/compare/buffer", "/compare/hootsuite", "/compare/later", "/compare/postiz", "/compare/publer", "/compare/socialbee", "/compare/metricool", "/compare/sprout-social", "/compare/post-bridge", "/compare/mixpost", "/compare/ayrshare", "/compare/socialpilot", "/compare/agorapulse", "/compare/planable", "/compare/typefully", "/compare/chatfuel", "/compare/upload-post", "/compare/openquok"];
 const hiddenPages = ["/login", "/login/email", "/signup", "/signup/email", "/welcome", "/welcome/terms", "/admin/waitlist", "/home", "/posts"];
 const noindex = /<meta name="robots" content="noindex"/;
 // lib/seo.ts repeats this alt text (a page-level openGraph replaces the file-based image). Next uses the .alt.txt files verbatim, so they must not end with a newline.
@@ -19,7 +19,12 @@ function meta(html: string, pattern: RegExp): string {
 test("robots.txt allows the public pages, shuts the private ones and names the sitemap", async ({ request }) => {
   const body = await (await request.get("/robots.txt")).text();
   expect(body).toContain("Allow: /");
-  for (const path of ["/app", "/t", "/p", "/admin", "/login", "/invitations"]) expect(body).toContain(`Disallow: ${path}`);
+  // /t/ and /p/ end in a slash: a robots prefix is a string prefix, so "/t" would also close /tools, /terms and
+  // /threads, and "/p" would close /pricing, /post-types, /privacy and /pinterest.
+  for (const path of ["/app", "/t/", "/p/", "/admin", "/login", "/invitations"]) expect(body).toContain(`Disallow: ${path}`);
+  for (const path of ["/tools", "/pricing", "/post-types", "/privacy", "/terms", "/threads", "/pinterest", "/tiktok"]) {
+    expect(body, path).not.toContain(`Disallow: ${path}\n`);
+  }
   expect(body).toContain("Sitemap: https://socialreins.com/sitemap.xml");
 });
 

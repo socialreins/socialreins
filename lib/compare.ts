@@ -41,6 +41,12 @@ const RECUR = "Recurring posts and RSS";
 const HOSTED = "Hosted. Open source or self-hosting is not mentioned.";
 // The day the tools added on 21 November were read.
 const NEW_CHECKED = "21 November 2026";
+// The day the two tools added on 1 December were read.
+const TODAY_CHECKED = "1 December 2026";
+// What SocialReins is, in the one sentence every compare page opens with, so the page states both products before
+// it compares them (an answer engine quoting the page gets the definition, not just the rival's name). Cloud is not
+// open yet, so the sentence promises only what a reader can have today.
+export const usIntro = "SocialReins is an open-source social media manager you can run on your own server, free; SocialReins Cloud is not open yet.";
 // The SocialReins cell for each topic, so a tool's entry only holds what its own site says.
 const usCell: Record<string, string> = {
   "Networks you can post to": us.networks,
@@ -502,6 +508,56 @@ export const rivals: Rival[] = [
     pickThem: ["You want an AI agent that answers, qualifies and books through chat.", "You sell or support through WhatsApp.", "You want Instagram, Facebook or TikTok comment and DM automation today."],
     pickUs: ["You need to publish and schedule posts.", "You want open source that you can run yourself.", "You want to post to X, Bluesky, LinkedIn, Threads or YouTube."],
     sources: ["https://chatfuel.com", "https://chatfuel.com/pricing", "https://chatfuel.com/docs", "https://chatfuel.com/docs/llms.txt", "https://chatfuel.com/docs/public-api.md", "https://chatfuel.com/docs/account", "https://chatfuel.com/docs/leads.md"],
+  },
+  {
+    slug: "upload-post",
+    name: "Upload-Post",
+    description: "SocialReins and Upload-Post side by side: an open-source manager next to an API-first uploader, on networks, queue, API, inbox and price.",
+    intro: "Upload-Post is a hosted tool for uploading and scheduling posts through one API, sold by the number of profiles.",
+    checked: TODAY_CHECKED,
+    rows: rows([
+      ["Networks you can post to", "22 on its pricing page: TikTok, Instagram, YouTube, LinkedIn, Facebook, X, Threads, Pinterest, Reddit, Bluesky, Google Business, Discord, Telegram, Slack, Mastodon, Nostr, Lemmy, Dev.to, Hashnode, WordPress, Whop and Listmonk. TikTok needs a paid plan, and WhatsApp is listed for messaging."],
+      ["Open source and self-hosting", "Sold as a hosted subscription; open source or self-hosting is not mentioned on its pricing page."],
+      ["API", "REST API on every plan, Python and JavaScript SDKs, an MCP server, and n8n, Make, Zapier and Airtable integrations. Webhooks are not mentioned on its pricing page."],
+      ["Price", "Free plan: 10 uploads a month and 2 profiles, without TikTok. Basic is $24 a month, or $16 billed yearly, for 5 profiles; Professional $50 ($33) for 25; Advanced $147 ($118) for 75; Business $438 ($350) for 225. A profile is one account on each network it supports."],
+      ["Inbox", "An inbox for comments or DMs is not mentioned on its scheduler or pricing page."],
+      ["Automations", "An AI Shorts Uploader writes a video's title, description and hashtags. Comment-to-DM, keyword triggers and auto-replies are not mentioned."],
+      ["Analytics", "Views, likes, comments and engagement, listed on every plan."],
+      ["AI", "An AI Shorts Uploader that writes the title, description and hashtags for a short video, and rewrites a caption in another language, metered per plan."],
+      ["Teams", "One seat on Free and Basic, 2 on Professional, 5 on Advanced and 10 on Business; extra profile packs are sold separately. Roles are not mentioned."],
+      [QUEUE, "A calendar and a posting queue where a post takes the next free slot, on every plan. Bulk scheduling and CSV upload are not mentioned on the pages we could read."],
+      [RECUR, "Not mentioned on the pages we could read."],
+      ["Post features", "Each network's own options, such as Reels and Stories with covers and collaborators on Instagram, and a first comment posted automatically on LinkedIn. Threads are not mentioned."],
+      ["Take a published post down", "Not mentioned on the pages we could read."],
+    ]),
+    pickThem: ["You want one API for video uploads to Reddit, Mastodon, Telegram or Discord as well.", "You want a free plan with API access to try an upload today.", "You are building a product and want a white-label publishing layer."],
+    pickUs: ["You want open source that you can run yourself, with no per-profile price.", "You want comments and DMs in one inbox, with keyword automations (on Bluesky today).", "You want to pull a published post back from every network at once."],
+    sources: ["https://www.upload-post.com/", "https://www.upload-post.com/pricing", "https://www.upload-post.com/social-media-scheduler/", "https://www.upload-post.com/pricing-comparison/", "https://www.upload-post.com/social-media-api/", "https://www.upload-post.com/platforms/"],
+  },
+  {
+    slug: "openquok",
+    name: "OpenQuok",
+    description: "SocialReins and OpenQuok side by side: two schedulers with agent tools, compared on networks, approvals, plugs, API, analytics and price.",
+    intro: "OpenQuok is a social scheduler built around AI agent workspaces, with agent connections, approval before publishing and directory submissions in the same product.",
+    checked: TODAY_CHECKED,
+    rows: rows([
+      ["Networks you can post to", "11 on its channels page: Facebook, Instagram, Threads, YouTube, TikTok, LinkedIn, X, Bluesky, Reddit, Dev.to and Skool. Its home page says more channels are on the way."],
+      ["Open source and self-hosting", "Its code is on GitHub and it can be self-hosted for no software fee; its self-hosting page says you pay for your own servers, Supabase and bandwidth."],
+      ["API", "A public API, a CLI, an MCP server for each workspace and OAuth apps, on every paid plan."],
+      ["Price", "A 7-day trial with no card. Solo is $29 a month, Team $49, Ultimate $69 and 10x Max $129, with yearly billing 20% lower. Self-hosting has no software fee."],
+      ["Inbox", "An inbox for comments or DMs is not mentioned on its home or pricing page."],
+      ["Automations", "AI agents draft and schedule posts and a person approves each one; its plugs make another profile comment or repost after a post goes live. Keyword triggers for comments and DMs are not mentioned."],
+      ["Analytics", "Impressions, likes, comments and shares for social posts, and domain rating against competitor domains: 2 on Solo, more on the higher plans."],
+      ["AI", "An AI writer and summarizer on every plan, both marked experimental, and agent workspaces for OpenClaw, Hermes, Grok Bot, Cursor, Claude and others."],
+      ["Teams", "One member on Solo, up to 9 on Team and unlimited on Ultimate and 10x Max; its home page shows members invited by email, with a Member role and an Admin managing the seats."],
+      [QUEUE, "A calendar with day, week, month and list views, and a kanban board to review drafts. A queue with time slots and CSV upload are not mentioned."],
+      [RECUR, "Repeated posts and reusable templates are listed on its plan table; RSS is not mentioned."],
+      ["Post features", "One text for every target, then a version for each channel or directory, and its FAQ lists scheduling comments and threads. How a thread is written is not described on the home page."],
+      ["Take a published post down", "Not mentioned on the pages we could read."],
+    ]),
+    pickThem: ["You want AI agents to draft and schedule posts, with a person approving each one.", "You want directory submissions and domain rating next to your social schedule.", "You run several brand workspaces at once and need them kept apart."],
+    pickUs: ["You want the whole product under an open-source licence, with no paid tier to self-host.", "You want comments and DMs in one inbox, with keyword automations (on Bluesky today).", "You want a queue with time slots and bulk upload from a CSV file."],
+    sources: ["https://openquok.com", "https://openquok.com/pricing", "https://openquok.com/self-hosting", "https://openquok.com/channels", "https://openquok.com/docs", "https://github.com/Ratimon/openquok-monorepo"],
   },
 ];
 
