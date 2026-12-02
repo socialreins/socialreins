@@ -10,6 +10,7 @@ import { teamRole } from "@/lib/teams";
 import { useStatusUrl } from "@/components/command-palette";
 import { Icon, type IconName } from "@/components/ui";
 import { ThemeSwitch } from "@/components/theme";
+import { AttentionLines } from "@/components/attention";
 
 const item = "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-ink/[0.045]";
 
@@ -114,6 +115,8 @@ export function Account({ collapsed }: { collapsed: boolean }) {
             Plan: <strong className="font-semibold text-ink">{plan}</strong>
           </p>
         )}
+        {/* A phone hides the header's attention badge, so the same two lines live here. */}
+        {!inAdmin && <AttentionLines className="sm:hidden" linkClassName={item} />}
         <ul className="grid sm:hidden">
           {[
             { href: "/docs", label: "Docs", icon: "book" as const },
