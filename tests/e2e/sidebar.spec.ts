@@ -269,6 +269,9 @@ test("the profile name is saved and shows in the sidebar", async ({ page }) => {
 test("Calendar in the Publish group opens the month grid; Posts stays its own page", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page);
   await page.goto("/home");
+  // /home lands on /t/_/home and the shell swaps in the team's own address once /auth/me answers. Clicking before
+  // that followed the placeholder and stayed on /t/_/calendar, so wait for the link to carry the team first.
+  await expect(nav(page).getByRole("link", { name: "Calendar", exact: true })).toHaveAttribute("href", "/t/acme22/calendar");
   await nav(page).getByRole("link", { name: "Calendar", exact: true }).click();
   await expect(page).toHaveURL("/t/acme22/calendar");
   await expect(nav(page).getByRole("link", { name: "Calendar", exact: true })).toHaveAttribute("aria-current", "page");
