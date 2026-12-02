@@ -13,7 +13,10 @@ import {
   accountGroups,
   assignItem,
   bulkChange,
+  bulkModerate,
+  bulkModerationWords,
   bulkWords,
+  cannotModerate,
   isBulkRefusal,
   attachmentName,
   authorName,
@@ -84,6 +87,7 @@ import { ItemAutomations, automationLine, useItemAutomations } from "@/component
 import { SnippetMenu } from "@/components/library";
 import { platformName, platformOf, PlatformIcon } from "@/components/platform-icons";
 import { ShortcutsDialog } from "@/components/shortcuts-dialog";
+import { Dialog } from "@/components/dialog";
 import { TagEditor } from "@/components/tag-editor";
 import { AddAsTestimonial } from "@/components/testimonials";
 import { ReplySuggestions, useReplySuggestions, type Suggested } from "@/components/reply-suggestions";
@@ -302,6 +306,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const [sel, setSel] = useState<{ key: string; keys: ReadonlySet<string> }>({ key: "", keys: EMPTY_PICKED });
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkSaid, setBulkSaid] = useState<ReactNode>(null);
+  // The hide or show waiting on a yes: which comments, and the networks that will be left out.
+  const [bulkAsk, setBulkAsk] = useState<{ action: "hide" | "unhide"; ids: string[]; ready: number; skipped: string[] } | null>(null);
   const [outbox, setOutbox] = useState<Pending[]>([]);
   // Threads with a state PATCH on its way: a second Mark done for one waits its turn by not happening.
   const patching = useRef(new Set<string>());
@@ -731,6 +737,43 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     setSel({ key, keys: EMPTY_PICKED });
     setBulkSaid(bulkWords(what, r, who));
     // The same filters, read again, and every count with them.
+    setReloads((n) => n + 1);
+    refreshCounts();
+  }
+
+  // Hiding or showing the ticked comments: asked first, because it changes what a page's readers
+  // see. Only rows whose moderation offers the action are sent; a network that cannot hide a
+  // comment is named in the question and left as it is.
+  function askModerate(action: "hide" | "unhide") {
+    const ready = pickedRows.filter((i) => i.moderation?.can.includes(action));
+    if (!ready.length) return;
+    // Every ticked row is sent: brain skips the networks that cannot take the action and says
+    // which, so the summary matches what was asked for.
+    setBulkAsk({ action, ids: pickedRows.map((i) => i.id), ready: ready.length, skipped: cannotModerate(pickedRows, action) });
+  }
+
+  async function moderateRows() {
+    const ask = bulkAsk;
+    if (!ask || bulkBusy) return;
+    setBulkAsk(null);
+    setBulkBusy(true);
+    setBulkSaid(null);
+    const r = await bulkModerate(ask.ids, ask.action);
+    setBulkBusy(false);
+    if (typeof r === "string") {
+      setBulkSaid(`Nothing changed. ${problemText(r, inboxMessages)}`);
+      return;
+    }
+    if (isBulkRefusal(r)) {
+      const named = r.ids.map((id) => {
+        const row = items.find((i) => i.id === id);
+        return row ? authorName(row.author) : "a comment";
+      });
+      setBulkSaid(`Nothing changed: ${named.join(", ")} ${named.length === 1 ? "is" : "are"} no longer in this inbox.`);
+      return;
+    }
+    setSel({ key, keys: EMPTY_PICKED });
+    setBulkSaid(bulkModerationWords(r, ask.skipped));
     setReloads((n) => n + 1);
     refreshCounts();
   }
@@ -1344,6 +1387,24 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                 <button type="button" className="btn btn-secondary btn-sm" disabled={bulkBusy} onClick={() => bulkRows("open")}>
                   Reopen
                 </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={bulkBusy || !pickedRows.some((i) => i.moderation?.can.includes("hide"))}
+                  onClick={() => askModerate("hide")}
+                  title="Hide the selected Facebook and Instagram comments"
+                >
+                  Hide
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={bulkBusy || !pickedRows.some((i) => i.moderation?.can.includes("unhide"))}
+                  onClick={() => askModerate("unhide")}
+                  title="Show the selected Facebook and Instagram comments again"
+                >
+                  Show
+                </button>
                 <label className="flex items-center gap-1 rounded-full border border-ink/15 py-1 pr-1 pl-3 text-sm text-ink-soft">
                   Assign to
                   <select
@@ -1538,6 +1599,34 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
         </div>
       )}
       {help && <ShortcutsDialog comments={comments} onClose={() => setHelp(false)} />}
+      {bulkAsk && (
+        <Dialog
+          title={bulkAsk.action === "hide" ? "Hide these comments?" : "Show these comments?"}
+          onClose={() => setBulkAsk(null)}
+        >
+          <p className="text-sm">
+            {bulkAsk.action === "hide"
+              ? "A hidden comment stays on the post but no one but the author sees it until you show it again."
+              : "Showing them puts them back under their posts, as they were."}{" "}
+            {bulkAsk.ready} {bulkAsk.ready === 1 ? "comment" : "comments"} will be{" "}
+            {bulkAsk.action === "hide" ? "hidden" : "shown"}.
+            {bulkAsk.skipped.length > 0 && (
+              <>
+                {" "}
+                {bulkAsk.skipped.join(", ")} {bulkAsk.skipped.length === 1 ? "has" : "have"} no comment moderation here, so those are left as they are.
+              </>
+            )}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-primary" onClick={moderateRows}>
+              {bulkAsk.action === "hide" ? "Hide" : "Show"}
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => setBulkAsk(null)}>
+              Cancel
+            </button>
+          </div>
+        </Dialog>
+      )}
 
       {editing && (
         <InboxEditor

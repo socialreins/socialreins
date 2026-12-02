@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { accountGroups, actionButtons, assignItem, bulkChange, bulkWords, chatRows, countItems, dayLabel, getConversation, getThread, hasThread, inboxBadge, isActivity, itemSummary, listItems, maxFor, mergeConversation, mergeFresh, messageCount, moderateItem, readByThem, relativeTime, replyLength, replyToItem, runAction, sentAlready, setItemState, threadKey, type Inbox, type Item, windowNote } from "@/lib/inbox";
+import { accountGroups, actionButtons, assignItem, bulkChange, bulkModerate, bulkModerationWords, bulkWords, cannotModerate, chatRows, countItems, dayLabel, getConversation, getThread, hasThread, inboxBadge, isActivity, itemSummary, listItems, maxFor, mergeConversation, mergeFresh, messageCount, moderateItem, readByThem, relativeTime, replyLength, replyToItem, runAction, sentAlready, setItemState, threadKey, type Inbox, type Item, windowNote } from "@/lib/inbox";
 import { apiUrl } from "@/lib/waitlist";
 
 const call = (fetch: ReturnType<typeof vi.fn>) => fetch.mock.calls[0] as unknown as [string, RequestInit];
@@ -180,6 +180,27 @@ describe("inbox requests", () => {
     expect(bulkWords("open", made(false, false))).toBe("Nothing changed: 2 items were already open.");
     expect(bulkWords("assign", made(true, false), "Sam")).toBe("Assigned 1 item to Sam. 1 item was already theirs.");
     expect(bulkWords("assign", made(true, true), "Sam")).toBe("Assigned 2 items to Sam.");
+  });
+
+  it("says what a bulk hide or show did, and names what it could not touch", () => {
+    const row = (state: string, error?: string) => ({ id: `p${state}${error ?? ""}`, state: state as never, ...(error ? { error } : {}) });
+    expect(bulkModerationWords({ action: "hide", results: [row("hid"), row("hid")] }, [])).toBe("Hid 2 comments.");
+    expect(
+      bulkModerationWords(
+        { action: "hide", results: [row("hid"), row("unchanged", "already_hidden"), row("skipped", "not_supported"), row("failed", "meta_reconnect_required")] },
+        ["Threads"],
+      ),
+    ).toBe("Hid 1 comment. 1 comment was already hidden. 1 comment cannot be hidden here (Threads). 1 comment failed (meta_reconnect_required).");
+    expect(bulkModerationWords({ action: "unhide", results: [row("shown")] }, [])).toBe("Showed 1 comment.");
+    expect(bulkModerationWords({ action: "hide", results: [] }, [])).toBe("Nothing changed.");
+  });
+
+  it("names the networks whose comments cannot be moderated", () => {
+    const item = (platform: string, moderation: object | undefined) => ({ platform, moderation }) as unknown as Pick<Item, "platform" | "moderation">;
+    expect(cannotModerate([item("facebook", { can: ["hide"] }), item("threads", undefined), item("threads", undefined), item("bluesky", undefined)], "hide")).toEqual(["Threads", "Bluesky"]);
+    // YouTube comments carry moderation, but not this action.
+    expect(cannotModerate([item("facebook", { can: ["hide"] }), item("youtube", { can: ["hold", "reject"] })], "hide")).toEqual(["YouTube"]);
+    expect(cannotModerate([item("facebook", { can: ["hide"] })], "hide")).toEqual([]);
   });
 
   it("returns brain's code and message when a reply is not sent", async () => {

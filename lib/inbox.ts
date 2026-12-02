@@ -406,6 +406,58 @@ export function bulkWords(kind: "done" | "open" | "assign", body: BulkChanged, w
   return same ? `${did}. ${rest}.` : `${did}.`;
 }
 
+// Hiding or showing several comments at once. Each id answers `hid`, `shown`, `unchanged` (it was
+// already as asked), `skipped` (a DM, a like, or a network with no comment moderation) or `failed`
+// with the network's own code. One Meta call a comment, so a refusal on one leaves the rest done.
+export type BulkModerationState = "hid" | "shown" | "unchanged" | "skipped" | "failed";
+export type BulkModerationRow = { id: string; state: BulkModerationState; error?: string };
+export type BulkModerated = { action: "hide" | "unhide"; results: BulkModerationRow[] };
+export async function bulkModerate(
+  ids: string[],
+  action: "hide" | "unhide",
+): Promise<BulkModerated | BulkRefusal | Failure> {
+  const res = await request("/v1/inbox-items/bulk-moderate", "POST", { ids, action });
+  if (typeof res === "string") return res;
+  if (res.status === 404) {
+    const body = (await res.json().catch(() => null)) as { ids?: unknown } | null;
+    const stray = body?.ids;
+    if (Array.isArray(stray) && stray.every((id) => typeof id === "string")) return { error: "not_found", ids: stray as string[] };
+  }
+  if (!res.ok) return await failure(res);
+  return (await res.json()) as BulkModerated;
+}
+
+// What a bulk hide or show did, in one line: how many changed, how many were already as asked,
+// how many cannot be hidden at all, and why any failed. `skipped` names the networks, so a person
+// sees why half the selection stayed.
+export function bulkModerationWords(body: BulkModerated, networks: string[]): string {
+  const count = (state: BulkModerationState) => body.results.filter((r) => r.state === state).length;
+  const hid = count(body.action === "hide" ? "hid" : "shown");
+  const done = body.action === "hide" ? "Hid" : "Showed";
+  const comments = (n: number) => `${n} ${n === 1 ? "comment" : "comments"}`;
+  const parts: string[] = [];
+  parts.push(hid ? `${done} ${comments(hid)}.` : "Nothing changed.");
+  const same = count("unchanged");
+  if (same) parts.push(`${comments(same)} ${same === 1 ? "was" : "were"} already ${body.action === "hide" ? "hidden" : "visible"}.`);
+  const skipped = count("skipped");
+  if (skipped) {
+    const where = [...new Set(networks)].join(", ");
+    parts.push(`${comments(skipped)} ${skipped === 1 ? "cannot" : "cannot"} be ${body.action === "hide" ? "hidden" : "shown"} here${where ? ` (${where})` : ""}.`);
+  }
+  const failed = body.results.filter((r) => r.state === "failed");
+  if (failed.length) {
+    const why = [...new Set(failed.map((r) => r.error ?? "failed"))].join(", ");
+    parts.push(`${comments(failed.length)} failed (${why}).`);
+  }
+  return parts.join(" ");
+}
+
+// Which networks of the selected rows cannot hide or show a comment, so the page can say it
+// before anything goes out. Brain skips them and says so in the answer too.
+export function cannotModerate(items: Pick<Item, "platform" | "moderation">[], action: "hide" | "unhide"): string[] {
+  return [...new Set(items.filter((i) => !i.moderation?.can.includes(action)).map((i) => platformName(i.platform)))];
+}
+
 // A page of a DM conversation, oldest first; `before` is the id of the oldest item on screen.
 export type ConversationPage = { items: Item[]; has_more: boolean };
 export function getConversation(id: string, before?: string) {
