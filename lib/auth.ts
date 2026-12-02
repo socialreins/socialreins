@@ -283,6 +283,7 @@ export const codes = [
   "plan_limit_automation",
   "plan_limit_plan",
   "plan_limit_inboxes",
+  "plan_limit_contacts",
   "already_subscribed",
   "no_customer",
   "billing_unavailable",

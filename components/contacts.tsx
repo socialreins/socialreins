@@ -8,6 +8,7 @@ import { itemSummary, relativeTime } from "@/lib/inbox";
 import { address, moveParam } from "@/lib/ref";
 import { manages } from "@/lib/teams";
 import { useSession } from "@/components/app-shell";
+import { ContactImport } from "@/components/contact-import";
 import { AuthorAvatar, KindBadge } from "@/components/inbox";
 import { platformOf, platformName, PlatformIcon, platforms } from "@/components/platform-icons";
 import { TagEditor } from "@/components/tag-editor";
@@ -52,6 +53,7 @@ export function Contacts() {
   // Loaded contacts remember the filters they were loaded for, so new filters show loading, not stale rows.
   const [loaded, setLoaded] = useState<{ key: string; page: Loaded | Failure } | null>(null);
   const [more, setMore] = useState<Failure | "loading" | null>(null);
+  const [importing, setImporting] = useState(false);
   useSearchInUrl(search, q);
 
   // Retry asks again: a new key, so the placeholders show until the answer.
@@ -119,6 +121,10 @@ export function Contacts() {
               </option>
             ))}
           </select>
+          <button type="button" className="btn btn-secondary" onClick={() => setImporting(true)}>
+            <Icon name="upload" className="size-4" />
+            Import CSV
+          </button>
         </div>
         {tags.length > 0 && (
           <ul aria-label="Tag" className="flex flex-wrap gap-1.5">
@@ -181,7 +187,7 @@ export function Contacts() {
                 </Link>
               }
             >
-              Everyone who comments, mentions or messages one of your accounts shows up here.
+              Everyone who comments, mentions or messages one of your accounts shows up here, and a CSV can bring the rest in.
             </EmptyState>
           )
         ) : (
@@ -239,6 +245,15 @@ export function Contacts() {
         )}
       </section>
       {openId && <ContactPanel key={(page && !isFailure(page) && page.items.find(open)?.id) || openId} id={openId} suggestions={suggestions} close={href({ contact: null })} onSaved={saved} onDeleted={deleted} />}
+      {importing && (
+        <ContactImport
+          onClose={() => setImporting(false)}
+          onImported={() => {
+            setTries((n) => n + 1);
+            loadTags();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -317,6 +332,7 @@ function ContactPanel({ id, suggestions, close, onSaved, onDeleted }: { id: stri
           <h2 className="truncate font-display text-lg font-extrabold tracking-tight">{contactName(c)}</h2>
           {c.handle && c.display_name && <p className="truncate text-sm text-ink-soft">@{c.handle}</p>}
           <Network id={c.platform} />
+          {c.email && <p className="truncate text-sm text-ink-soft">{c.email}</p>}
         </div>
         {back}
       </header>

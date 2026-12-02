@@ -13,7 +13,7 @@ describe("plan limit answers", () => {
       expect(await failure(Response.json({ error: "plan_limit", limit }, { status: 402 }))).toBe(`plan_limit_${limit}`);
   });
   it("fall back to a plain plan_limit for a limit this page doesn't know", async () => {
-    expect(await failure(Response.json({ error: "plan_limit", limit: "contacts" }, { status: 402 }))).toBe("plan_limit");
+    expect(await failure(Response.json({ error: "plan_limit", limit: "seats" }, { status: 402 }))).toBe("plan_limit");
   });
 });
 

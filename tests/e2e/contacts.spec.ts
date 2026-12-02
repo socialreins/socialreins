@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 const me = { id: "u-me", email: "me@example.com", name: "Mira", username: null, current_team: { id: "t1", name: "Acme", code: "acme22", role: "owner" } };
@@ -66,6 +67,7 @@ async function brain(page: Page, role = "owner") {
     patches: [] as { path: string; body: unknown }[],
     posts: [] as unknown[],
     deleted: [] as string[],
+    imports: [] as { rows: { handle: string; display_name?: string; email?: string; tags?: string[] }[] }[],
   };
   const path = (url: string) => new URL(url).pathname;
   await page.route("**/auth/me", (route) => route.fulfill({ json: { ...me, current_team: { ...me.current_team, role } } }));
@@ -148,6 +150,11 @@ async function brain(page: Page, role = "owner") {
     return route.fulfill({ status: 201, json: { id: "a9", activated_at: "", created_by: null, created_at: "", updated_at: "", actions: [], fallback_public_reply: null, steps: null, ...req.postDataJSON() } });
   });
   await page.route(/\/v1\/automations\/a9(\/runs.*)?$/, (route) => route.fulfill({ json: route.request().url().includes("/runs") ? { runs: [], next_cursor: null } : { id: "a9", ...(state.posts.at(-1) as object) } }));
+  // After the routes above, so the import does not land on the one-contact route.
+  await page.route("**/v1/contacts/import", (route) => {
+    state.imports.push(route.request().postDataJSON());
+    return route.fulfill({ json: { created: 1, updated: 1, skipped: 0, invalid: [{ row: 3, reason: "handle_required" }] } });
+  });
   return state;
 }
 
@@ -443,4 +450,44 @@ test("an owner deletes a contact after a confirm that says what goes; a member h
   await expect(panel(member).getByRole("heading", { name: "Cara" })).toBeVisible();
   await expect(panel(member).getByLabel("Notes")).toBeVisible();
   await expect(panel(member).getByRole("button", { name: "Delete contact" })).toHaveCount(0);
+});
+
+test("a CSV is previewed, imported, and its rows with problems download", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/contacts");
+  await page.getByRole("button", { name: "Import CSV" }).click();
+  const dialog = page.getByRole("dialog", { name: "Import contacts from a CSV" });
+  await expect(dialog.getByText(/handle \(required\)/)).toBeVisible();
+
+  const csv = 'handle,display_name,email,tags\r\n@Ada,Ada Lovelace,ada@example.com,"vip, lead"\r\nGrace,Grace Hopper,,testers\r\n,No handle,,\r\n';
+  await dialog.getByLabel("CSV file").setInputFiles({ name: "contacts.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await expect(dialog.getByRole("status")).toHaveText("3 contacts ready to import.");
+  const rows = dialog.getByRole("table").getByRole("row");
+  await expect(rows).toHaveCount(4);
+  await expect(rows.nth(1)).toContainText("Ada Lovelace");
+  await expect(rows.nth(1)).toContainText("ada@example.com");
+  await expect(rows.nth(1)).toContainText("vip, lead");
+  await expect(rows.nth(3)).toContainText("(missing)");
+
+  await dialog.getByRole("button", { name: "Import 3 contacts" }).click();
+  await expect(dialog.getByRole("status")).toHaveText("1 created, 1 updated, 0 skipped, 1 with a problem.");
+  expect(state.imports).toHaveLength(1);
+  expect(state.imports[0]!.rows).toEqual([
+    { handle: "Ada", display_name: "Ada Lovelace", email: "ada@example.com", tags: ["vip", "lead"] },
+    { handle: "Grace", display_name: "Grace Hopper", tags: ["testers"] },
+    { handle: "", display_name: "No handle" },
+  ]);
+  await expect(dialog.getByText("Row 3: The handle is missing.")).toBeVisible();
+
+  // The rows brain left out come back with an error column, ready to fix and import again.
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Download the rows with problems" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("socialreins-contacts-with-problems.csv");
+  expect(readFileSync((await file.path())!, "utf8")).toBe("handle,display_name,email,tags,error\r\n,No handle,,,The handle is missing.\r\n");
+
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toHaveCount(0);
+  // The list behind asked again, so the new contacts show.
+  expect(state.contactQueries.length).toBeGreaterThan(1);
 });

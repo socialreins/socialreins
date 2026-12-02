@@ -16,7 +16,8 @@ export const platforms: Platform[] = [
 ];
 
 export const platformOf = (id: string) => platforms.find((p) => p.id === id);
-export const platformName = (id: string) => platformOf(id)?.name ?? id;
+// A contact from the team's spreadsheet has no network of its own; brain keeps it as `import`.
+export const platformName = (id: string) => platformOf(id)?.name ?? (id === "import" ? "Imported" : id);
 
 export function PlatformIcon({ platform, className }: { platform: Platform; className?: string }) {
   return (
