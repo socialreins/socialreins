@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { automationHref, commentsHref, groupByPost, inSet, setAccountIds, getCommentCounts, inboxCommentsHref, inboxFromFilters, listArguments, notInInbox, notInRule, pickedAccounts, readFilters, sameFilters, narrows } from "@/lib/comments";
+import { automationHref, commentsHref, firstToAnswer, groupByPost, inSet, setAccountIds, getCommentCounts, inboxCommentsHref, inboxFromFilters, listArguments, notInInbox, notInRule, pickedAccounts, readFilters, sameFilters, narrows } from "@/lib/comments";
 import { countItems, inboxBadge, listeningSummary, listItems, type Filters, type Inbox, type Item } from "@/lib/inbox";
 import { viewForKey, type View } from "@/lib/views";
 import type { Connection } from "@/lib/connections";
@@ -238,6 +238,18 @@ describe("group by post", () => {
       it_("done", 2, { root_remote_id: "C", state: "done" }),
     ]);
     expect(g.map((x) => x.key)).toEqual(["root:a1:B", "root:a1:A", "root:a1:C"]);
+  });
+
+  it("opens a group at its earliest unanswered comment, else its first drawn one", () => {
+    const [withOne] = groupByPost([
+      // Newest drawn, but already answered: not where a person wants to start.
+      it_("newest answered", 1, { root_remote_id: "A", replied_at: at(0) }),
+      it_("older open", 6, { root_remote_id: "A" }),
+      it_("oldest open", 9, { root_remote_id: "A" }),
+    ]);
+    expect(firstToAnswer(withOne!).id).toBe("oldest open");
+    const [allDone] = groupByPost([it_("newest answered", 1, { root_remote_id: "A", replied_at: at(0) }), it_("older", 6, { root_remote_id: "A", replied_at: at(0) })]);
+    expect(firstToAnswer(allDone!).id).toBe("newest answered");
   });
 
   it("titles a YouTube group with its video", () => {

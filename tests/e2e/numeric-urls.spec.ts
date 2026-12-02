@@ -132,7 +132,7 @@ test("the inbox, its items and their contacts go by number; old addresses move t
   expect(reads).toHaveLength(1);
   // What it links to carries numbers: the other items and the contact.
   await expect(page.getByRole("list", { name: /Inbox|items/i }).first().getByRole("link").first()).toHaveAttribute("href", /\/t\/acme22\/inbox\/3\?item=4821$/);
-  await page.getByRole("region", { name: "Item" }).getByRole("button", { name: /^Actions for / }).click();
+  await page.getByRole("region", { name: "Item" }).getByRole("tab", { name: /^Details/ }).click();
   await expect(page.getByRole("link", { name: "Open contact" })).toHaveAttribute("href", "/t/acme22/contacts?contact=33");
 
   // A contact named by its UUID moves to its number, and its row and conversations link by number.

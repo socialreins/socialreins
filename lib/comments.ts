@@ -209,6 +209,16 @@ function groupKey(i: Item) {
   return i.kind === "mention" ? "elsewhere" : `account:${i.social_account_id}`;
 }
 
+// Which comment a group opens at: the earliest unanswered one, else the first drawn. The list's post anchor and
+// the group's own link both use it, so a click on the post lands where a person would want to start.
+export function firstToAnswer(g: PostGroup): Item {
+  const open = g.rows
+    .map((r) => r.item)
+    .filter(unanswered)
+    .sort((a, b) => a.received_at.localeCompare(b.received_at));
+  return open[0] ?? g.rows[0]!.item;
+}
+
 // `items` newest first, as the list comes. Groups go by their newest unanswered item, then the ones with nothing to answer
 // by their newest item. Inside a group the top comments stay newest first and each one's replies follow it, oldest first.
 export function groupByPost(items: Item[]): PostGroup[] {
