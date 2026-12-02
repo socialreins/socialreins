@@ -807,7 +807,7 @@ const networkApps: { name: string; where: string; url: string; steps: ReactNode[
     scopes: "user.info.basic, video.upload, video.publish",
     env: ["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"],
     redirect: ["/connect/tiktok/callback"],
-    note: "Until TikTok approves your app, an unaudited app can only post privately. Submit the app for review and the audit when it is ready.",
+    note: "Until TikTok approves your app, an unaudited app can only post to an account whose own privacy is set to private in TikTok, and every post it makes stays private. Submit the app for review and the audit when it is ready.",
   },
   {
     name: "YouTube",
