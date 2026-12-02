@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openGroup } from "./nav";
 
 // Day rows and times are read in one fixed time zone.
 test.use({ timezoneId: "Europe/Berlin" });
@@ -288,6 +289,9 @@ async function brain(page: Page, role: Role, opts: { accounts?: unknown[]; items
 test("sidebar lists Home, Posts, Calendar, Lists, Library and Analytics, then Automations, Comments and Inbox, then Accounts, Sets and Team, then More", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner");
   await page.goto("/posts");
+  await openGroup(page, "Engage");
+  await openGroup(page, "Workspace");
+  await openGroup(page, "More");
   const links = page.getByRole("navigation", { name: "App" }).getByRole("link");
   await expect(links).toHaveText(["Home", "Posts", "Calendar", "Lists", "Library", "Analytics", "Automations", "Comments", "Inbox", "Accounts", "Sets", "Team", "Tasks", "Testimonials", "Contacts", "Broadcasts", "Newsletters"]);
 });

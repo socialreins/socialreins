@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openGroup } from "./nav";
 
 type Role = "owner" | "admin" | "member";
 const me = (role: Role) => ({ id: "u-me", email: "me@example.com", name: "Me", username: null, current_team: { id: "t1", name: "Acme", code: "acme22", role } });
@@ -120,6 +121,7 @@ test("the plan is read once a session, not once a page", async ({ page }) => {
   await expect(planLine(page)).toContainText("Free plan");
   expect(reads.plan).toBe(1);
   // A client-side move to another page keeps the same answer.
+  await openGroup(page, "Workspace");
   await page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Sets", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sets", level: 1 })).toBeVisible();
   expect(reads.plan).toBe(1);

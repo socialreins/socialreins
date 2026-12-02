@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openGroup } from "./nav";
 
 type Role = "owner" | "admin" | "member";
 const me = (role: Role) => ({
@@ -56,6 +57,7 @@ async function brain(page: Page, role: Role) {
 test("app and connections link to sets", async ({ page }) => {
   await brain(page, "owner");
   await page.goto("/home");
+  await openGroup(page, "Workspace");
   await expect(page.getByRole("link", { name: "Sets", exact: true })).toHaveAttribute("href", "/t/acme22/sets");
   await page.goto("/connections");
   await page.getByRole("button", { name: "Settings for Alice" }).click();

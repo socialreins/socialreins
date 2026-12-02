@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openGroup } from "./nav";
 
 const user = { id: "1", email: "someone@example.com", name: "someone", username: null, current_team: { id: "t1", name: "Acme", code: "acme22", role: "owner" } };
 const key = { id: "k1", name: "Old phone", created_at: "2026-10-01T10:00:00Z", last_used_at: null };
@@ -17,6 +18,7 @@ test("app links to the security page", async ({ page }) => {
   await expect(page).toHaveURL("/security");
   await expect(page.getByRole("heading", { name: "Sign-in and security", level: 1 })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Sign-in and security");
+  await openGroup(page, "Publish");
   await expect(nav.getByRole("link", { name: "Posts", exact: true })).not.toHaveAttribute("aria-current");
   await expect(page.locator('input[type="password"]')).toHaveCount(0);
 });

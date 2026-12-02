@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openGroup } from "./nav";
 
 type Role = "owner" | "admin" | "member";
 const me = (role: Role) => ({
@@ -83,6 +84,7 @@ test("coming back from a connect opens that network's tab", async ({ page }) => 
 test("app links to connected accounts", async ({ page }) => {
   await signedIn(page, "owner");
   await page.goto("/home");
+  await openGroup(page, "Workspace");
   await page.getByRole("link", { name: "Accounts", exact: true }).click();
   await expect(page).toHaveURL("/t/acme22/connections");
 });
