@@ -1,4 +1,4 @@
-import { charCount, withinLimit, type Platform } from "@/lib/counts";
+import { BLUESKY_MAX_BYTES, YOUTUBE_DESCRIPTION_BYTES, charCount, limits, withinLimit, type Platform } from "@/lib/counts";
 
 // The free tools of /tools: a small table for the hub page and the sitemap, and the splitting rule behind the
 // thread splitter. Each tool counts text the way the composer does (lib/counts.ts), so what a tool says fits is
@@ -29,6 +29,96 @@ export const tools: Tool[] = [
     description: "Split a long post into numbered parts for X, Bluesky or Threads. Each part is counted the way that network counts, so none goes over its limit.",
     keywords: ["thread splitter", "split text into tweets", "x thread maker", "bluesky thread splitter", "long post splitter"],
   },
+  {
+    slug: "character-limits",
+    name: "Character limits",
+    what: "Every network's limit in one table, with the counting rule behind it and the first comment limit where there is one.",
+    description: "Character limits for every network in one table: X 280 weighted, Bluesky 300, Instagram 2,200, YouTube 100, and what each limit counts.",
+    keywords: ["social media character limits", "x character limit", "instagram caption limit", "linkedin character limit", "tiktok caption limit", "youtube title character limit"],
+  },
+];
+
+// The reference table of /tools/character-limits, in the order the counter lists the networks. Every number comes from
+// limits in lib/counts.ts, so the table cannot drift from what the composer and brain enforce; tests/unit/tools.test.ts
+// checks that each network appears once and that its number is the one brain checks.
+const count = (n: number) => n.toLocaleString("en-US");
+export type LimitRow = { platform: Platform; limit: string; counts: string; comment: string };
+
+export const limitRows: LimitRow[] = [
+  { platform: "facebook", limit: `${count(limits.facebook.chars)}`, counts: "characters", comment: `${count(limits.facebook.comment!)} characters` },
+  { platform: "instagram", limit: `${count(limits.instagram.chars)}`, counts: "characters", comment: `${count(limits.instagram.comment!)} characters` },
+  { platform: "threads", limit: `${count(limits.threads.chars)}`, counts: "characters, with an emoji counting as its bytes", comment: "None" },
+  { platform: "linkedin", limit: `${count(limits.linkedin.chars)}`, counts: "characters", comment: `${count(limits.linkedin.comment!)} characters` },
+  {
+    platform: "bluesky",
+    limit: `${count(limits.bluesky.chars)}`,
+    counts: `graphemes, so an emoji family is 1, and the post is also capped at ${count(BLUESKY_MAX_BYTES)} bytes`,
+    comment: "None",
+  },
+  { platform: "x", limit: `${count(limits.x.chars)}`, counts: "weighted characters: most are 1, CJK and emoji are 2, and every link is 23", comment: "None" },
+  { platform: "tiktok", limit: `${count(limits.tiktok.chars)}`, counts: "UTF-16 code units", comment: "None" },
+  {
+    platform: "youtube",
+    limit: `${count(limits.youtube.chars)} for the title`,
+    counts: `characters, of the first line only, which becomes the title, and ${count(YOUTUBE_DESCRIPTION_BYTES)} bytes for the description`,
+    comment: `${count(limits.youtube.comment!)} characters`,
+  },
+  { platform: "pinterest", limit: `${count(limits.pinterest.chars)}`, counts: "characters, of the description", comment: "None" },
+];
+
+// The questions each tool page answers, word for word, for FAQPage structured data.
+export const counterQuestions: [string, string][] = [
+  [
+    "How do I know if my post is too long?",
+    "Paste it into the counter and every network is counted at once. A network the text is too long for says how far over it is, or that it is over the network's byte cap, and the line above the table says how many networks it fits.",
+  ],
+  [
+    "Does the counter count links?",
+    "It counts them the way each network does. X counts every link as 23 characters, so one link can take a tenth of a post. The other networks count the characters you typed.",
+  ],
+  [
+    "Is the text I paste sent anywhere?",
+    "No. The counter runs in your browser and nothing is sent to a server or saved, so a draft can be checked before it exists anywhere.",
+  ],
+];
+
+export const splitterQuestions: [string, string][] = [
+  [
+    "How do I split a long post into a thread?",
+    "Paste the text, choose the network and split it. The parts break at a paragraph first, then at a sentence, then at a word, and each one is counted the way that network counts.",
+  ],
+  [
+    "Does the splitter number the parts?",
+    "No. Each part is labelled on screen, as Part 2 of 5, but the text itself is left as you wrote it, so nothing is added to what gets posted.",
+  ],
+  [
+    "Which networks take a thread?",
+    "X, Bluesky and Threads. SocialReins posts a thread of up to 25 follow-up posts on those three, each with its own images and alt text.",
+  ],
+];
+
+// The questions the character limits page answers, word for word, for FAQPage structured data.
+export const limitQuestions: [string, string][] = [
+  [
+    "How many characters can I post on each social network?",
+    "X takes 280 weighted characters, Bluesky 300 graphemes, Threads 500, Pinterest 800 for the description, YouTube 100 for the title, Instagram 2,200, TikTok 2,200, LinkedIn 3,000 and a Facebook Page 63,206. A Bluesky post is also capped at 3,000 bytes, and a YouTube description at 5,000.",
+  ],
+  [
+    "Do links count as one character?",
+    "On X every link counts as 23 characters, whatever its real length. On the other networks a link counts as the characters you typed, so a long address takes the same room it takes anywhere.",
+  ],
+  [
+    "Why does the same text count differently on two networks?",
+    "The networks count different things. Bluesky counts what a reader sees as one character, so an emoji family is 1. X counts most characters as 1, Chinese, Japanese and Korean characters and emoji as 2, and a link as 23. TikTok counts UTF-16 code units, where an emoji is usually 2. Threads counts an emoji as its bytes, so most are 4. The rest count Unicode code points.",
+  ],
+  [
+    "Is there a limit on a YouTube description?",
+    "Yes, 5,000 UTF-8 bytes for the description. The title is the first line of the post, limited to 100 characters, so a long first line is what usually needs cutting.",
+  ],
+  [
+    "How long can an Instagram caption or a first comment be?",
+    "An Instagram caption is 2,200 characters, and so is its first comment. Facebook Page posts take 63,206 characters with a first comment of 8,000, LinkedIn 3,000 with a first comment of 1,250, and YouTube comments take 10,000.",
+  ],
 ];
 
 export const tool = (slug: string) => tools.find((t) => t.slug === slug);

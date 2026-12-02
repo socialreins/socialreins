@@ -8,9 +8,10 @@ test("the tools hub lists both tools and says what they do", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "Free social media tools", level: 1 })).toBeVisible();
   // The first paragraph is the definition the page is quotable for: what the tools do, then how.
   const lead = page.locator("main p").first();
-  await expect(lead).toContainText("Free tools that count and split your text the way each social network counts it");
-  await expect(page.getByRole("link", { name: "Character counter", exact: true })).toHaveAttribute("href", "/tools/character-counter");
-  await expect(page.getByRole("link", { name: "Thread splitter", exact: true })).toHaveAttribute("href", "/tools/thread-splitter");
+  await expect(lead).toContainText("Free tools and reference pages for how long a post can be on each social network");
+  for (const [name, path] of [["Character counter", "/tools/character-counter"], ["Thread splitter", "/tools/thread-splitter"], ["Character limits", "/tools/character-limits"]]) {
+    await expect(page.getByRole("link", { name, exact: true })).toHaveAttribute("href", path);
+  }
 });
 
 test("the character counter counts one text against every network and flags the ones it is over", async ({ page }) => {
@@ -97,9 +98,32 @@ test("the thread splitter cuts a long text into parts that each fit, and a short
   await expect(parts.nth(0).getByRole("button", { name: "Copied" })).toBeVisible();
 });
 
+test("the character limits page lists every network once with its own limit, and answers its questions", async ({ page }) => {
+  await page.goto("/tools/character-limits");
+  await expect(page.getByRole("heading", { name: "Social media character limits", level: 1 })).toBeVisible();
+  const table = page.getByRole("table");
+  for (const [network, limit] of [
+    ["X", "280"],
+    ["Bluesky", "300"],
+    ["Instagram", "2,200"],
+    ["YouTube", "100 for the title"],
+  ] as const) {
+    const row = table.getByRole("row", { name: new RegExp(`^${network}`) });
+    await expect(row).toHaveCount(1);
+    await expect(row.getByRole("cell").first()).toHaveText(limit);
+  }
+  // Nine networks, and the first comment limit where the network takes one.
+  await expect(table.getByRole("row")).toHaveCount(10);
+  await expect(table.getByRole("row", { name: /^Instagram/ }).getByRole("cell").nth(2)).toHaveText("2,200 characters");
+  await expect(table.getByRole("row", { name: /^X/ }).getByRole("cell").nth(2)).toHaveText("None");
+  // The FAQ is on the page, not only in the structured data, and it says what the table cannot.
+  await expect(page.getByRole("term").filter({ hasText: "Do links count as one character?" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "character counter" })).toHaveAttribute("href", "/tools/character-counter");
+});
+
 test("the tools pages fit a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ["/tools", "/tools/character-counter", "/tools/thread-splitter"]) {
+  for (const path of ["/tools", "/tools/character-counter", "/tools/thread-splitter", "/tools/character-limits"]) {
     await page.goto(path);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), path).toBe(true);
   }

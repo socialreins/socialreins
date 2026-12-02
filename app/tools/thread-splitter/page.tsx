@@ -3,7 +3,8 @@ import Link from "next/link";
 import { JsonLd } from "@/components/json-ld";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { ThreadSplitter } from "@/components/thread-splitter";
-import { breadcrumbSchema, pageMetadata } from "@/lib/seo";
+import { breadcrumbSchema, faqSchema, pageMetadata } from "@/lib/seo";
+import { splitterQuestions } from "@/lib/tools";
 
 export const metadata: Metadata = pageMetadata("/tools/thread-splitter");
 
@@ -20,6 +21,7 @@ export default function ThreadSplitterPage() {
           { name: "Thread splitter", path: "/tools/thread-splitter" },
         ])}
       />
+      <JsonLd data={faqSchema(splitterQuestions)} />
       <div className="grid w-full gap-8">
         <div className="grid max-w-2xl gap-3">
           <h1 className="font-display text-4xl font-extrabold tracking-tight">Thread splitter for X, Bluesky and Threads</h1>
@@ -52,12 +54,25 @@ export default function ThreadSplitterPage() {
             <Link href="/post-types" className={link}>
               post types page
             </Link>{" "}
-            says what else each network takes, and the{" "}
+            says what else each network takes, the{" "}
+            <Link href="/tools/character-limits" className={link}>
+              character limits
+            </Link>{" "}
+            are in one table, and the{" "}
             <Link href="/tools/character-counter" className={link}>
               character counter
             </Link>{" "}
             shows a single post against all nine networks.
           </p>
+          <h2>Questions</h2>
+          <dl className="grid gap-4">
+            {splitterQuestions.map(([q, a]) => (
+              <div key={q} className="grid gap-1">
+                <dt className="font-bold">{q}</dt>
+                <dd>{a}</dd>
+              </div>
+            ))}
+          </dl>
           <p>
             <Link href="/docs/self-hosted/use" className={link}>
               Read how threads are written and scheduled

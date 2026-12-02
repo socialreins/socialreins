@@ -31,6 +31,8 @@ const pages: [string, string][] = [
   ["compare buffer", "/compare/buffer"],
   ["tools", "/tools"],
   ["character counter", "/tools/character-counter"],
+  ["thread splitter", "/tools/thread-splitter"],
+  ["character limits", "/tools/character-limits"],
   ["docs", "/docs"],
   ["docs self-hosted", "/docs/self-hosted"],
   ["docs comments", "/docs/self-hosted/comments"],
