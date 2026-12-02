@@ -33,6 +33,7 @@ const pages: [string, string][] = [
   ["character counter", "/tools/character-counter"],
   ["thread splitter", "/tools/thread-splitter"],
   ["character limits", "/tools/character-limits"],
+  ["x counter", "/tools/x-character-counter"],
   ["docs", "/docs"],
   ["docs self-hosted", "/docs/self-hosted"],
   ["docs comments", "/docs/self-hosted/comments"],

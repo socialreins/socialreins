@@ -3,7 +3,7 @@ import Link from "next/link";
 import { JsonLd } from "@/components/json-ld";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { breadcrumbSchema, pageMetadata } from "@/lib/seo";
-import { tools } from "@/lib/tools";
+import { networkCounters, tools } from "@/lib/tools";
 
 export const metadata: Metadata = pageMetadata("/tools");
 
@@ -44,6 +44,22 @@ export default function Tools() {
             </li>
           ))}
         </ul>
+
+        <section aria-labelledby="counters-title" className="grid gap-3">
+          <h2 id="counters-title" className="font-display text-2xl font-extrabold tracking-tight">
+            One counter per network
+          </h2>
+          <p className="max-w-2xl text-ink-soft">The same counter with one network first, and its counting rule said in full.</p>
+          <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+            {networkCounters.map((n) => (
+              <li key={n.slug}>
+                <Link href={`/tools/${n.slug}`} className={link}>
+                  {n.name} character counter
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
 
         <div className="legal grid max-w-2xl gap-4 leading-relaxed">
           <h2>Why the numbers differ by network</h2>

@@ -98,6 +98,26 @@ test("the thread splitter cuts a long text into parts that each fit, and a short
   await expect(parts.nth(0).getByRole("button", { name: "Copied" })).toBeVisible();
 });
 
+test("a network's own counter puts that network first and says its rule", async ({ page }) => {
+  await page.goto("/tools/x-character-counter");
+  await expect(page.getByRole("heading", { name: "X character counter", level: 1 })).toBeVisible();
+  const text = page.getByLabel("Your text");
+  await expect(async () => {
+    await text.fill("Read this https://socialreins.com");
+    await expect(page.getByRole("status")).toContainText("Your text uses 33 of 280 on X", { timeout: 1000 });
+  }).toPass();
+  await expect(page.getByRole("status")).toContainText("and fits.");
+  // X is the first row, and the other eight are still there.
+  const table = page.getByRole("table");
+  await expect(table.getByRole("row").nth(1)).toContainText("X");
+  await expect(table.getByRole("row")).toHaveCount(10);
+  await expect(page.getByRole("link", { name: "Bluesky character counter" })).toHaveAttribute("href", "/tools/bluesky-character-counter");
+  // An address that is not one of the nine shows the not-found page, not an empty counter (a streamed page under
+  // Cache Components cannot set a 404 status, and the page is noindex).
+  await page.goto("/tools/nothings-character-counter");
+  await expect(page.getByRole("heading", { name: "This page could not be found" })).toBeVisible();
+});
+
 test("the character limits page lists every network once with its own limit, and answers its questions", async ({ page }) => {
   await page.goto("/tools/character-limits");
   await expect(page.getByRole("heading", { name: "Social media character limits", level: 1 })).toBeVisible();

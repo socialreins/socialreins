@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BLUESKY_MAX_BYTES, charCount, limits, utf8Bytes, withinLimit, type Platform } from "@/lib/counts";
-import { limitQuestions, limitRows, partName, splitThread, threadPlatforms, tools } from "@/lib/tools";
+import { limitQuestions, limitRows, networkCounter, networkCounters, partName, splitThread, threadPlatforms, tools } from "@/lib/tools";
 
 // The splitter behind /tools/thread-splitter. Its promise is narrow and testable: every part fits the network's own
 // count, no word is lost, and a text that already fits comes back as one part.
@@ -101,6 +101,31 @@ describe("the character limits table", () => {
     const answers = limitQuestions.map(([, a]) => a).join(" ");
     for (const row of limitRows) expect(answers).toContain(row.limit.split(" ")[0]);
     expect(limitQuestions.length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("the counters, one per network", () => {
+  it("gives every network exactly one page, at its own address", () => {
+    expect(networkCounters.map((n) => n.platform).sort()).toEqual((Object.keys(limits) as Platform[]).sort());
+    expect(new Set(networkCounters.map((n) => n.slug)).size).toBe(networkCounters.length);
+    for (const n of networkCounters) {
+      expect(n.slug, n.platform).toBe(`${n.platform}-character-counter`);
+      expect(networkCounter(n.slug)?.platform).toBe(n.platform);
+      expect(n.rule.replace(/,/g, ""), n.platform).toContain(String(limits[n.platform].chars));
+    }
+  });
+
+  it("knows no other address", () => {
+    expect(networkCounter("facebook")).toBeUndefined();
+    expect(networkCounter("signal-character-counter")).toBeUndefined();
+  });
+
+  it("says what else the network takes only where it takes something", () => {
+    const x = networkCounters.find((n) => n.platform === "x")!;
+    expect(x.more).toMatch(/reply chain/);
+    const tiktok = networkCounters.find((n) => n.platform === "tiktok")!;
+    expect(tiktok.more).toMatch(/video/);
+    for (const n of networkCounters) expect(n.more.length, n.platform).toBeGreaterThan(20);
   });
 });
 
