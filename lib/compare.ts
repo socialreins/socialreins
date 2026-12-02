@@ -549,7 +549,7 @@ export const rivals: Rival[] = [
       ["Automations", "AI agents draft and schedule posts and a person approves each one; its plugs make another profile comment or repost after a post goes live. Keyword triggers for comments and DMs are not mentioned."],
       ["Analytics", "Impressions, likes, comments and shares for social posts, and domain rating against competitor domains: 2 on Solo, more on the higher plans."],
       ["AI", "An AI writer and summarizer on every plan, both marked experimental, and agent workspaces for OpenClaw, Hermes, Grok Bot, Cursor, Claude and others."],
-      ["Teams", "One member on Solo, up to 9 on Team and unlimited on Ultimate and 10x Max, with Owner, Admin and Member roles in each workspace."],
+      ["Teams", "One member on Solo, up to 9 on Team and unlimited on Ultimate and 10x Max; its home page shows members invited by email, with a Member role and an Admin managing the seats."],
       [QUEUE, "A calendar with day, week, month and list views, and a kanban board to review drafts. A queue with time slots and CSV upload are not mentioned."],
       [RECUR, "Repeated posts and reusable templates are listed on its plan table; RSS is not mentioned."],
       ["Post features", "One text for every target, then a version for each channel or directory, and its FAQ lists scheduling comments and threads. How a thread is written is not described on the home page."],

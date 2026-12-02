@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { api, failure, request, type Failure } from "@/lib/auth";
 import { CONNECT_TIMEOUT_MS } from "@/lib/connections";
-import { limits, overLimit, utf8Bytes, youtubeText, type Platform } from "@/lib/counts";
+import { BLUESKY_MAX_BYTES, limits, overLimit, utf8Bytes, withinLimit, youtubeText, type Platform } from "@/lib/counts";
 import { apiUrl } from "@/lib/waitlist";
 
 // The counting rules (limits, graphemes, xWeight, charCount and the rest) live in lib/counts.ts, which the public
@@ -17,6 +17,8 @@ export {
   charCount,
   charLimit,
   youtubeText,
+  withinLimit,
+  BLUESKY_MAX_BYTES,
   YOUTUBE_DESCRIPTION_BYTES,
 } from "@/lib/counts";
 export type { Platform } from "@/lib/counts";
@@ -383,7 +385,8 @@ export function checkMediaTypes(media: string[], platform: Platform): Failure | 
 // A YouTube video's description (the body after its first line) is limited in UTF-8 bytes: see lib/counts.ts.
 export const publishing = Object.keys(limits) as Platform[];
 export const isPlatform = (p: string): p is Platform => p in limits;
-export const MAX_BYTES = 3000;
+// brain's Bluesky byte cap, kept as this name for the callers that read it here.
+export const MAX_BYTES = BLUESKY_MAX_BYTES;
 export const MAX_PARTS = 25;
 
 const enc = encodeURIComponent;
@@ -464,7 +467,7 @@ export function checkPost(body: string, media: string[], platform: Platform = "b
   if (!body.trim() && (media.length === 0 || platform === "youtube")) return "empty_post";
   if ((platform === "instagram" || platform === "youtube" || platform === "tiktok" || platform === "pinterest") && media.length === 0) return "media_required";
   if (platform === "youtube" && /[<>]/.test(body)) return "invalid_text";
-  if (overLimit(platform, body, xLong) || (platform === "bluesky" && utf8Bytes(body) > MAX_BYTES)) return "too_long";
+  if (!withinLimit(platform, body, xLong)) return "too_long";
   if (media.length > max.media) return "too_many_images";
   if (media.some((m) => !/^https:\/\/[^\s/]+\/?\S*$/.test(m))) return "invalid_media";
   return null;

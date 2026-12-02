@@ -1,4 +1,4 @@
-import { charCount, limits, type Platform } from "@/lib/counts";
+import { charCount, withinLimit, type Platform } from "@/lib/counts";
 
 // The free tools of /tools: a small table for the hub page and the sitemap, and the splitting rule behind the
 // thread splitter. Each tool counts text the way the composer does (lib/counts.ts), so what a tool says fits is
@@ -33,16 +33,20 @@ export const tools: Tool[] = [
 
 export const tool = (slug: string) => tools.find((t) => t.slug === slug);
 
-// The networks a post can be a reply chain on, as limits[x].thread says: these are the ones with a splitter.
+// The networks a post can be a reply chain on, the ones whose limits say `thread: true`; these get a splitter.
+
 export const threadPlatforms: Platform[] = ["x", "bluesky", "threads"];
 
 // Splits `text` into parts that each fit `platform`'s limit. A paragraph that fits a part stays whole, then a
 // sentence, then a single word, and only a word longer than a whole part is cut by characters. A text that already
 // fits comes back as one part, so a caller can say there is nothing to split.
-export function splitThread(text: string, platform: Platform, max = limits[platform].chars): string[] {
+//
+// "Fits" is brain's test, not the character count alone: a Bluesky post is also capped at 3,000 bytes, so a part full
+// of emoji can pass 300 graphemes and still be refused.
+export function splitThread(text: string, platform: Platform): string[] {
   const clean = text.replace(/\r\n/g, "\n").trim();
   if (!clean) return [];
-  const fits = (part: string) => charCount(platform, part) <= max;
+  const fits = (part: string) => withinLimit(platform, part);
   if (fits(clean)) return [clean];
 
   const parts: string[] = [];

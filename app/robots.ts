@@ -4,6 +4,10 @@ import { SITE_URL } from "@/lib/seo";
 // The public pages are open to crawlers; the app, team, public post, admin and sign-in addresses are not.
 // Their pages also carry a noindex meta tag, for a crawler that lands on one from a link anyway.
 //
+// A robots.txt prefix is a plain string prefix and the longest matching rule wins, so "/t" would also block /tools,
+// /terms, /threads and /tiktok, and "/p" would block /pricing, /post-types, /privacy and /pinterest. The two that
+// share a first letter with public pages end in a slash; tests/unit/robots.test.ts holds every public page to that.
+//
 // The AI crawlers are named one by one and allowed on the public pages, because a crawler that only matches the
 // `*` group is still one a site owner can be said not to have invited. Two kinds are named: the search crawlers
 // whose index answers a person's question (OAI-SearchBot, PerplexityBot), and the ones that fetch a page because
@@ -22,7 +26,7 @@ const aiCrawlers = [
   "Google-Extended",
 ];
 
-const privatePaths = ["/app", "/t", "/p", "/admin", "/login", "/invitations"];
+export const privatePaths = ["/app", "/t/", "/p/", "/admin", "/login", "/invitations"];
 
 export default function robots(): MetadataRoute.Robots {
   return {

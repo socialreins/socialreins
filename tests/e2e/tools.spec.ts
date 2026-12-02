@@ -39,6 +39,10 @@ test("the character counter counts one text against every network and flags the 
   await expect(table.getByRole("row", { name: /^YouTube/ }).getByRole("cell").nth(2)).toHaveText("200 over");
   await expect(page.getByRole("status")).toHaveText("7 of 9 networks fit this text.");
 
+  // 200 family emoji are 200 graphemes, inside Bluesky's 300, and about 5,000 bytes, over its other cap.
+  await type("👨‍👩‍👧‍👦".repeat(200));
+  await expect(table.getByRole("row", { name: /^Bluesky/ }).getByRole("cell").nth(2)).toHaveText("over 3,000 bytes");
+
   // Nothing typed says so, instead of nine zeroes pretending to be a count.
   await text.fill("");
   await expect(page.getByRole("status")).toHaveText("Type something to see each network's count.");

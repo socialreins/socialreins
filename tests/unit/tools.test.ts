@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { charCount, limits } from "@/lib/counts";
+import { BLUESKY_MAX_BYTES, charCount, limits, utf8Bytes, withinLimit } from "@/lib/counts";
 import { partName, splitThread, threadPlatforms, tools } from "@/lib/tools";
 
 // The splitter behind /tools/thread-splitter. Its promise is narrow and testable: every part fits the network's own
@@ -50,9 +50,37 @@ describe("the thread splitter", () => {
     expect(parts).toEqual(["a".repeat(200), "b".repeat(200)]);
   });
 
+  it("cuts a Bluesky part that is over the byte cap but inside 300 graphemes", () => {
+    // A family emoji is one grapheme and about 25 bytes, so 200 of them are 200 characters and far over 3,000 bytes.
+    const family = "👨‍👩‍👧‍👦".repeat(200);
+    expect(charCount("bluesky", family)).toBe(200);
+    expect(utf8Bytes(family)).toBeGreaterThan(BLUESKY_MAX_BYTES);
+    expect(withinLimit("bluesky", family)).toBe(false);
+
+    const parts = splitThread(family, "bluesky");
+    expect(parts.length).toBeGreaterThan(1);
+    for (const part of parts) {
+      expect(charCount("bluesky", part)).toBeLessThanOrEqual(limits.bluesky.chars);
+      expect(utf8Bytes(part)).toBeLessThanOrEqual(BLUESKY_MAX_BYTES);
+    }
+  });
+
   it("names a part by its place", () => {
     expect(partName(0, 4)).toBe("Part 1 of 4");
     expect(partName(3, 4)).toBe("Part 4 of 4");
+  });
+});
+
+describe("what the tools call a fit", () => {
+  it("matches brain for the two byte caps, not only the character count", () => {
+    expect(withinLimit("bluesky", "a".repeat(300))).toBe(true);
+    expect(withinLimit("bluesky", "a".repeat(301))).toBe(false);
+    // 300 graphemes, 7,500 bytes: over brain's 3,000 byte cap.
+    expect(withinLimit("bluesky", "👨‍👩‍👧‍👦".repeat(300))).toBe(false);
+    // A YouTube title of 90 characters with a description over 5,000 bytes is refused.
+    const video = `${"t".repeat(90)}\n${"d".repeat(5001)}`;
+    expect(withinLimit("youtube", video)).toBe(false);
+    expect(withinLimit("youtube", `${"t".repeat(90)}\n${"d".repeat(5000)}`)).toBe(true);
   });
 });
 

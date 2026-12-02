@@ -19,7 +19,12 @@ function meta(html: string, pattern: RegExp): string {
 test("robots.txt allows the public pages, shuts the private ones and names the sitemap", async ({ request }) => {
   const body = await (await request.get("/robots.txt")).text();
   expect(body).toContain("Allow: /");
-  for (const path of ["/app", "/t", "/p", "/admin", "/login", "/invitations"]) expect(body).toContain(`Disallow: ${path}`);
+  // /t/ and /p/ end in a slash: a robots prefix is a string prefix, so "/t" would also close /tools, /terms and
+  // /threads, and "/p" would close /pricing, /post-types, /privacy and /pinterest.
+  for (const path of ["/app", "/t/", "/p/", "/admin", "/login", "/invitations"]) expect(body).toContain(`Disallow: ${path}`);
+  for (const path of ["/tools", "/pricing", "/post-types", "/privacy", "/terms", "/threads", "/pinterest", "/tiktok"]) {
+    expect(body, path).not.toContain(`Disallow: ${path}\n`);
+  }
   expect(body).toContain("Sitemap: https://socialreins.com/sitemap.xml");
 });
 

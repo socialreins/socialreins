@@ -86,6 +86,10 @@ export const charLimit = (platform: Platform, xLong = false) => (platform === "x
 // A YouTube video's description (the body after its first line) is limited in UTF-8 bytes.
 export const YOUTUBE_DESCRIPTION_BYTES = 5000;
 
+// brain's MAX_BYTES (crates/core/src/post.rs): a Bluesky post is also capped in UTF-8 bytes, because one grapheme
+// can be many bytes (a family emoji is about 25), so 300 graphemes can be far over 3000 bytes and be refused.
+export const BLUESKY_MAX_BYTES = 3000;
+
 // The length brain checks against limits[platform].chars.
 export const charCount = (platform: Platform, text: string) =>
   platform === "bluesky"
@@ -102,3 +106,10 @@ export const charCount = (platform: Platform, text: string) =>
 export const overLimit = (platform: Platform, text: string, xLong = false) =>
   charCount(platform, text) > charLimit(platform, xLong) ||
   (platform === "youtube" && utf8Bytes(youtubeText(text).description) > YOUTUBE_DESCRIPTION_BYTES);
+
+// Everything brain refuses for length, in one test: the character count above, and the byte caps it checks beside it
+// (a Bluesky post's UTF-8 bytes, a YouTube description's). A tool that offers to check a post uses this, not charCount
+// alone, or it would say a post fits that brain refuses.
+export const withinLimit = (platform: Platform, text: string, xLong = false) =>
+  !overLimit(platform, text, xLong) && !(platform === "bluesky" && utf8Bytes(text) > BLUESKY_MAX_BYTES);
+

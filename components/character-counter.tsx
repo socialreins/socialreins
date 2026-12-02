@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 import { platformName, platforms } from "@/components/platform-icons";
-import { charCount, charLimit, limits, type Platform } from "@/lib/counts";
+import { BLUESKY_MAX_BYTES, YOUTUBE_DESCRIPTION_BYTES, charCount, charLimit, limits, withinLimit, type Platform } from "@/lib/counts";
 
 // The character counter of /tools/character-counter. One textarea, and the count for every network at once, using
 // the same rules as the composer (lib/counts.ts). Nothing is sent anywhere: the text stays in this component.
@@ -10,6 +10,15 @@ import { charCount, charLimit, limits, type Platform } from "@/lib/counts";
 const order = platforms.map((p) => p.id as Platform);
 const over = "text-signal-deep";
 const cell = "border-t border-ink/10 px-3 py-2 align-top";
+
+// What the status cell says. A post can be inside its character count and still be refused: brain also caps a
+// Bluesky post at 3,000 UTF-8 bytes and a YouTube description at 5,000, so say which measure it is over.
+function status(r: { platform: Platform; count: number; limit: number; fits: boolean }) {
+  if (r.fits) return "Fits";
+  if (r.count > r.limit) return `${(r.count - r.limit).toLocaleString("en-US")} over`;
+  const bytes = r.platform === "bluesky" ? BLUESKY_MAX_BYTES : YOUTUBE_DESCRIPTION_BYTES;
+  return `${r.platform === "youtube" ? "Description " : ""}over ${bytes.toLocaleString("en-US")} bytes`;
+}
 
 export function CharacterCounter() {
   const [text, setText] = useState("");
@@ -19,7 +28,7 @@ export function CharacterCounter() {
       order.map((platform) => {
         const count = charCount(platform, text);
         const limit = charLimit(platform);
-        return { platform, count, limit, fits: count <= limit };
+        return { platform, count, limit, fits: withinLimit(platform, text) };
       }),
     [text],
   );
@@ -78,18 +87,18 @@ export function CharacterCounter() {
                   </th>
                   <td className={`${cell} tabular-nums ${r.fits ? "" : over}`}>{r.count.toLocaleString("en-US")}</td>
                   <td className={`${cell} tabular-nums text-ink-soft`}>{r.limit.toLocaleString("en-US")}</td>
-                  <td className={`${cell} ${r.fits ? "text-ink-soft" : `${over} font-bold`}`}>
-                    {r.fits ? "Fits" : `${(r.count - r.limit).toLocaleString("en-US")} over`}
-                  </td>
+                  <td className={`${cell} ${r.fits ? "text-ink-soft" : `${over} font-bold`}`}>{status(r)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         <p className="hint mt-2">
-          Bluesky counts graphemes, so an emoji family is one character. X counts most characters as 1, CJK and emoji as 2, and every link as 23.
-          TikTok counts UTF-16 code units. YouTube counts only the first line, which becomes the video&apos;s title, against its{" "}
-          {limits.youtube.chars} characters.
+          Bluesky counts graphemes, so an emoji family is one character, and it also caps a post at{" "}
+          {BLUESKY_MAX_BYTES.toLocaleString("en-US")} bytes, which a text full of emoji can reach first. X counts most characters as 1, CJK and
+          emoji as 2, and every link as 23. TikTok counts UTF-16 code units. YouTube counts only the first line, which becomes the
+          video&apos;s title, against its {limits.youtube.chars} characters, and its description against{" "}
+          {YOUTUBE_DESCRIPTION_BYTES.toLocaleString("en-US")} bytes.
         </p>
       </div>
     </div>
