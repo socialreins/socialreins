@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
-const publicPages = ["/", "/contact", "/privacy", "/terms", "/data-deletion", "/post-types", "/socials", "/tools", "/tools/character-counter", "/tools/thread-splitter", "/features", "/features/automations", "/features/inboxes", "/pricing", "/docs", "/docs/self-hosted", "/docs/self-hosted/use", "/docs/self-hosted/comments", "/docs/self-hosted/inbox", "/docs/self-hosted/ai", "/docs/self-hosted/apps", "/docs/cloud", "/docs/cloud/use", "/docs/cloud/comments", "/docs/cloud/inbox", "/docs/cloud/ai", "/docs/cloud/apps", "/guides", "/guides/schedule-post-to-several-networks", "/guides/social-media-approval-workflow", "/guides/self-hosting-a-social-media-scheduler", "/guides/social-inbox-automations", "/guides/open-source-vs-hosted-social-media-tools", "/guides/posting-cadence-small-team", "/guides/slashing-time-per-network", "/guides/instagram-facebook-posting-limits", "/guides/bluesky-for-brands", "/guides/linkedin-page-posting-what-works", "/bluesky", "/threads", "/linkedin", "/facebook", "/instagram", "/youtube", "/x", "/tiktok", "/pinterest", "/compare", "/compare/postsyncer", "/compare/manychat", "/compare/buffer", "/compare/hootsuite", "/compare/later", "/compare/postiz", "/compare/publer", "/compare/socialbee", "/compare/metricool", "/compare/sprout-social", "/compare/post-bridge", "/compare/mixpost", "/compare/ayrshare", "/compare/socialpilot", "/compare/agorapulse", "/compare/planable", "/compare/typefully", "/compare/chatfuel", "/compare/upload-post", "/compare/openquok"];
+const publicPages = ["/", "/contact", "/privacy", "/terms", "/data-deletion", "/post-types", "/socials", "/tools", "/tools/character-counter", "/tools/thread-splitter", "/tools/character-limits", "/features", "/features/automations", "/features/inboxes", "/pricing", "/docs", "/docs/self-hosted", "/docs/self-hosted/use", "/docs/self-hosted/comments", "/docs/self-hosted/inbox", "/docs/self-hosted/ai", "/docs/self-hosted/apps", "/docs/cloud", "/docs/cloud/use", "/docs/cloud/comments", "/docs/cloud/inbox", "/docs/cloud/ai", "/docs/cloud/apps", "/guides", "/guides/schedule-post-to-several-networks", "/guides/social-media-approval-workflow", "/guides/self-hosting-a-social-media-scheduler", "/guides/social-inbox-automations", "/guides/open-source-vs-hosted-social-media-tools", "/guides/posting-cadence-small-team", "/guides/slashing-time-per-network", "/guides/instagram-facebook-posting-limits", "/guides/bluesky-for-brands", "/guides/linkedin-page-posting-what-works", "/bluesky", "/threads", "/linkedin", "/facebook", "/instagram", "/youtube", "/x", "/tiktok", "/pinterest", "/compare", "/compare/postsyncer", "/compare/manychat", "/compare/buffer", "/compare/hootsuite", "/compare/later", "/compare/postiz", "/compare/publer", "/compare/socialbee", "/compare/metricool", "/compare/sprout-social", "/compare/post-bridge", "/compare/mixpost", "/compare/ayrshare", "/compare/socialpilot", "/compare/agorapulse", "/compare/planable", "/compare/typefully", "/compare/chatfuel", "/compare/upload-post", "/compare/openquok"];
 const hiddenPages = ["/login", "/login/email", "/signup", "/signup/email", "/welcome", "/welcome/terms", "/admin/waitlist", "/home", "/posts"];
 const noindex = /<meta name="robots" content="noindex"/;
 // lib/seo.ts repeats this alt text (a page-level openGraph replaces the file-based image). Next uses the .alt.txt files verbatim, so they must not end with a newline.
@@ -14,6 +14,17 @@ function jsonLd(html: string): Record<string, unknown>[] {
 
 function meta(html: string, pattern: RegExp): string {
   return html.match(pattern)?.[1] ?? "";
+}
+
+// A description reaches the HTML escaped, and an apostrophe alone is five characters there. Measure what a person
+// reads, which is what the 110 to 160 rule is about (tests/unit/seo.test.ts checks the same string unescaped).
+function decoded(value: string): string {
+  return value
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
 }
 
 test("robots.txt allows the public pages, shuts the private ones and names the sitemap", async ({ request }) => {
@@ -80,7 +91,7 @@ for (const path of publicPages) {
     expect(html).toMatch(/<meta name="twitter:image" content="https:\/\/socialreins\.com\/twitter-image\.png/);
     expect(html).toContain(`<meta name="twitter:image:alt" content="${shareAlt}"`);
     expect(meta(html, /<meta name="keywords" content="([^"]*)"/).length).toBeGreaterThan(10);
-    const description = html.match(/<meta name="description" content="([^"]*)"/)?.[1] ?? "";
+    const description = decoded(html.match(/<meta name="description" content="([^"]*)"/)?.[1] ?? "");
     expect(description.length).toBeGreaterThanOrEqual(110);
     expect(description.length).toBeLessThanOrEqual(160);
     // The layout puts these on every page, one block each.

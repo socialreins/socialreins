@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BLUESKY_MAX_BYTES, charCount, limits, utf8Bytes, withinLimit } from "@/lib/counts";
-import { partName, splitThread, threadPlatforms, tools } from "@/lib/tools";
+import { BLUESKY_MAX_BYTES, charCount, limits, utf8Bytes, withinLimit, type Platform } from "@/lib/counts";
+import { limitQuestions, limitRows, partName, splitThread, threadPlatforms, tools } from "@/lib/tools";
 
 // The splitter behind /tools/thread-splitter. Its promise is narrow and testable: every part fits the network's own
 // count, no word is lost, and a text that already fits comes back as one part.
@@ -84,9 +84,29 @@ describe("what the tools call a fit", () => {
   });
 });
 
+describe("the character limits table", () => {
+  it("lists every network once, with the number brain checks", () => {
+    expect(limitRows.map((r) => r.platform).sort()).toEqual((Object.keys(limits) as Platform[]).sort());
+    for (const row of limitRows) {
+      expect(row.limit.replace(/,/g, ""), row.platform).toContain(String(limits[row.platform].chars));
+      expect(row.counts.length, row.platform).toBeGreaterThan(8);
+    }
+  });
+
+  it("says None for a first comment only where the network takes none", () => {
+    for (const row of limitRows) expect(row.comment === "None", row.platform).toBe(limits[row.platform].comment === null);
+  });
+
+  it("answers its questions with the same numbers", () => {
+    const answers = limitQuestions.map(([, a]) => a).join(" ");
+    for (const row of limitRows) expect(answers).toContain(row.limit.split(" ")[0]);
+    expect(limitQuestions.length).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe("the tools table", () => {
   it("gives every tool a page under /tools and its own words", () => {
-    expect(tools.map((t) => t.slug)).toEqual(["character-counter", "thread-splitter"]);
+    expect(tools.map((t) => t.slug)).toEqual(["character-counter", "thread-splitter", "character-limits"]);
     for (const t of tools) {
       expect(t.what.length).toBeGreaterThan(40);
       expect(t.keywords.length).toBeGreaterThanOrEqual(2);

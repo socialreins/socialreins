@@ -3,7 +3,8 @@ import Link from "next/link";
 import { CharacterCounter } from "@/components/character-counter";
 import { JsonLd } from "@/components/json-ld";
 import { SiteHeader, sitePage } from "@/components/site-header";
-import { breadcrumbSchema, pageMetadata } from "@/lib/seo";
+import { breadcrumbSchema, faqSchema, pageMetadata } from "@/lib/seo";
+import { counterQuestions } from "@/lib/tools";
 
 export const metadata: Metadata = pageMetadata("/tools/character-counter");
 
@@ -20,6 +21,7 @@ export default function CharacterCounterPage() {
           { name: "Character counter", path: "/tools/character-counter" },
         ])}
       />
+      <JsonLd data={faqSchema(counterQuestions)} />
       <div className="grid w-full gap-8">
         <div className="grid max-w-2xl gap-3">
           <h1 className="font-display text-4xl font-extrabold tracking-tight">Character counter for every network</h1>
@@ -37,6 +39,12 @@ export default function CharacterCounterPage() {
 
         <div className="legal grid max-w-2xl gap-4 leading-relaxed">
           <h2>The limits it counts against</h2>
+          <p>
+            <Link href="/tools/character-limits" className={link}>
+              Every limit in one table
+            </Link>
+            , with the counting rule behind each one and the first comment limits.
+          </p>
           <ul>
             <li>X: 280 weighted characters, links counting as 23 each.</li>
             <li>Bluesky: 300 graphemes.</li>
@@ -61,6 +69,15 @@ export default function CharacterCounterPage() {
             , or give the long version its own text on the network that takes it and a shorter one on the rest: SocialReins keeps a separate
             caption for each network.
           </p>
+          <h2>Questions</h2>
+          <dl className="grid gap-4">
+            {counterQuestions.map(([q, a]) => (
+              <div key={q} className="grid gap-1">
+                <dt className="font-bold">{q}</dt>
+                <dd>{a}</dd>
+              </div>
+            ))}
+          </dl>
           <p>
             The{" "}
             <Link href="/post-types" className={link}>

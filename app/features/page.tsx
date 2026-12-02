@@ -62,7 +62,8 @@ export default function Features() {
 
         <p>
           See <Link href="/post-types" className={link}>what you can post where</Link>, read the <Link href="/docs" className={link}>docs</Link>, or see{" "}
-          <Link href="/compare" className={link}>how SocialReins compares</Link> with other tools.
+          <Link href="/compare" className={link}>how SocialReins compares</Link> with other tools, or check a post&apos;s length with the free{" "}
+          <Link href="/tools" className={link}>tools</Link>.
         </p>
       </div>
     </main>

@@ -23,7 +23,8 @@ export default function Tools() {
         <div className="grid max-w-2xl gap-3">
           <h1 className="font-display text-4xl font-extrabold tracking-tight">Free social media tools</h1>
           <p className="text-lg text-ink-soft">
-            Free tools that count and split your text the way each social network counts it, so a post fits before you schedule it.
+            Free tools and reference pages for how long a post can be on each social network: a counter, a thread splitter and the limits
+            themselves.
           </p>
           <p className="text-ink-soft">
             They run in your browser and use the same character rules as the SocialReins composer, so what a tool says fits is what the app
@@ -57,7 +58,11 @@ export default function Tools() {
             <Link href="/post-types" className={link}>
               post types page
             </Link>{" "}
-            lists what each network accepts, images and video included.
+            lists what each network accepts, images and video included, and the{" "}
+            <Link href="/tools/character-limits" className={link}>
+              character limits table
+            </Link>{" "}
+            has every number in one place.
           </p>
           <p>
             SocialReins schedules and publishes to nine networks, with a calendar, a queue and a first comment per network.{" "}
