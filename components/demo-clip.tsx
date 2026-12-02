@@ -12,7 +12,7 @@ const POSTER = "/demo/comments-inbox-poster.jpg";
 // Four lines, so the section reads without watching the clip. No em dashes.
 const points = [
   "Filter Comments to one network, open a comment and reply under it.",
-  "Turn that comment into a task and give it to a teammate.",
+  "Open Details to turn that comment into a task and give it to a teammate.",
   "Switch to the Inbox, read a DM conversation and reply in the same box.",
   "The clip is the product itself; the studio, the comments and the orders are made up.",
 ];
@@ -51,7 +51,7 @@ export function DemoClip({ heading }: { heading: string }) {
           </video>
         </div>
         <figcaption className="mt-3 text-sm text-ink-soft">
-          SocialReins, 32 seconds: Comments, then the Inbox. No sound.
+          SocialReins, 35 seconds: Comments, then the Inbox. No sound.
         </figcaption>
       </figure>
       <div className="grid gap-3">

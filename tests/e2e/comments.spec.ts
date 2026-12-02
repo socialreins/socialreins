@@ -1046,6 +1046,8 @@ test("the tabs switch with the keyboard, keep the choice for the person, and say
   await page.keyboard.press("r");
   await expect(next.getByRole("tab", { name: "Reply" })).toHaveAttribute("aria-selected", "true");
   await expect(next.getByLabel("Reply publicly")).toBeFocused();
+  // It comes back at its full height, not the 2px a panel hidden while it measured would leave.
+  expect((await next.getByLabel("Reply publicly").boundingBox())?.height).toBeGreaterThan(40);
 });
 
 
