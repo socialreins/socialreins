@@ -7,7 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { useTeamRouter as useRouter } from "@/components/team-link";
 import type { Failure } from "@/lib/auth";
 import { listConnections, safeAvatar, type Connection } from "@/lib/connections";
-import { commentCapable, commentsHref, getCommentCounts, groupByPost, type PostGroup, inboxCommentsHref, inSet, listArguments, listOf, narrows, readFilters, setAccountIds, type CommentCounts, type Filters as CommentFilters } from "@/lib/comments";
+import { commentCapable, commentsHref, firstToAnswer, getCommentCounts, groupByPost, type PostGroup, inboxCommentsHref, inSet, listArguments, listOf, narrows, readFilters, setAccountIds, type CommentCounts, type Filters as CommentFilters } from "@/lib/comments";
 import { listContactTags, updateContact } from "@/lib/contacts";
 import {
   accountGroups,
@@ -82,7 +82,7 @@ import { DeleteReply, DmTools, ItemActionsMenu, MessageTools, useItemActions } f
 import { ModerationBar } from "@/components/inbox-moderation";
 import { ItemAutomations, automationLine, useItemAutomations } from "@/components/item-automations";
 import { SnippetMenu } from "@/components/library";
-import { platformName } from "@/components/platform-icons";
+import { platformName, platformOf, PlatformIcon } from "@/components/platform-icons";
 import { ShortcutsDialog } from "@/components/shortcuts-dialog";
 import { TagEditor } from "@/components/tag-editor";
 import { AddAsTestimonial } from "@/components/testimonials";
@@ -93,7 +93,7 @@ import { Icon } from "@/components/ui";
 import { ThreadsActions } from "@/components/threads-actions";
 import { XActions } from "@/components/x-inbox";
 import { YouTubeContext, YouTubeDeleteReply } from "@/components/youtube-inbox";
-import { hasPostCard, PostCard } from "@/components/post-card";
+import { Face as PostFace, familyOf, hasPostCard, PostCard, postCardStyle } from "@/components/post-card";
 import { ReaderNotices } from "@/components/reader-notices";
 
 // New comments arrive on brain's per-minute tick; the open list checks twice a minute.
@@ -146,6 +146,13 @@ const assignedOptions = [
 
 // How long Mark done offers Undo.
 const UNDO_MS = 5_000;
+// The reader's tabs, in the order they are drawn. Replying is the default; the last one a person picks is kept.
+type ReaderTab = "reply" | "details" | "automations";
+const READER_TABS: { key: ReaderTab; label: string }[] = [
+  { key: "reply", label: "Reply" },
+  { key: "details", label: "Details" },
+  { key: "automations", label: "Automations" },
+];
 // A done item that left the list at once: where it was, and the PATCH still on its way. Each has its own
 // line, so a second Mark done never takes the first one's Undo away.
 type Undo = { id: number; item: Item; row: Item | null; saved: Promise<Item | Failure>; problem?: Failure; undoing?: boolean };
@@ -298,8 +305,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const [outbox, setOutbox] = useState<Pending[]>([]);
   // Threads with a state PATCH on its way: a second Mark done for one waits its turn by not happening.
   const patching = useRef(new Set<string>());
-  // The reader's Assign to me, which lives in its Actions menu: the A key calls it with the menu closed.
+  // The reader's Assign to me and reply box, which live behind a tab or the Actions menu: a key reaches them.
   const assignMe = useRef<(() => void) | null>(null);
+  const replyBox = useRef<(() => void) | null>(null);
   const [help, setHelp] = useState(false);
   // The item a key press just went to, until the address has it: J pressed twice fast moves two rows.
   const heading = useRef<string | null>(null);
@@ -764,7 +772,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
         if (!e.repeat) document.getElementById("mark-done")?.click();
       }
       else if (s === "assign") assignMe.current?.();
-      else if (s === "reply") document.getElementById("reply-text")?.focus();
+      else if (s === "reply") (replyBox.current ?? (() => document.getElementById("reply-text")?.focus()))();
       else if (s === "search") document.getElementById("inbox-search")?.focus();
       else if (s === "nextInbox" || s === "previousInbox") {
         const next = comments ? null : stepInbox(list, current?.id, s === "nextInbox" ? 1 : -1);
@@ -934,58 +942,94 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const renderGroup = (g: PostGroup) => {
     const shut = folded.has(g.key);
     const acct = accountById.get(g.accountId);
+    const first = g.rows[0]?.item;
+    if (!first) return null;
     const title = g.elsewhere ? "Mentions elsewhere" : g.post?.text || (g.post?.ours ? "A post of yours" : `A ${platformName(g.platform)} post`);
     const n = g.rows.length;
+    const noun = g.elsewhere ? "mention" : "comment";
+    const at = g.post?.at ?? first.received_at;
+    const look = postCardStyle[familyOf(g.platform)];
+    const glyph = platformOf(g.platform);
+    // The post is the group's anchor: it opens the comment a person most likely came to answer, the earliest
+    // unanswered one, else the first drawn. The list calls the same address a click on that comment does.
+    const target = firstToAnswer(g);
+    // Whose post it is: the account that received it, or for a mention elsewhere, the person who wrote it.
+    const who =
+      g.elsewhere || !acct
+        ? { name: authorName(first.author), handle: first.author.handle, avatar: first.author.avatar_url }
+        : { name: accountName(acct), handle: acct.handle, avatar: acct.avatar_url };
     const link = "font-bold underline decoration-signal decoration-2 underline-offset-4";
     return (
-      <section key={g.key} aria-label={`Comments on ${excerpt(title) || title}`} className="card overflow-hidden">
-        <header className={`flex items-start gap-3 bg-ink/[0.03] px-3 py-2 ${shut ? "" : "border-b border-ink/10"}`}>
-          {g.post?.media && (
-            // eslint-disable-next-line @next/next/no-img-element -- fetched by brain, never from the network's host
-            <img src={proxiedImage(g.post.media)} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-12 shrink-0 rounded-md bg-ink/5 object-cover" />
-          )}
-          <div className="grid min-w-0 flex-1 gap-1">
-            {g.elsewhere ? <strong>Mentions elsewhere</strong> : <Caption text={title} />}
-            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
-              {!g.elsewhere && (
-                <span>
+      <section key={g.key} aria-label={`Comments on ${excerpt(title) || title}`} className="grid gap-1.5">
+        {/* The post, drawn in its network's own shape: its own surface and edge, the basic line always there,
+            the full words folding open. A click anywhere on it opens the comment the group starts at. */}
+        <article className={`relative grid gap-2 p-3 text-sm ${look.card}`}>
+          <div className="flex items-start gap-2.5">
+            <PostFace url={who.avatar} name={who.name} size="size-9" />
+            <div className="min-w-0 flex-1">
+              <Link
+                href={href({ item: address(target) })}
+                scroll={false}
+                onClick={() => setOpened(target.id)}
+                className="block min-w-0 after:absolute after:inset-0 after:content-[''] focus-visible:outline-offset-4"
+              >
+                <span className={`block truncate ${look.name}`}>{who.name}</span>
+                <span className="sr-only">, open the first comment</span>
+              </Link>
+              <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-ink-soft">
+                {who.handle && <span className="min-w-0 truncate">@{who.handle}</span>}
+                {who.handle && <span aria-hidden="true">·</span>}
+                <time dateTime={at}>{new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</time>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1">
+                  {glyph && <PlatformIcon platform={glyph} className="size-3.5 opacity-60" />}
                   {platformName(g.platform)}
-                  {acct ? `: ${accountName(acct)}` : ""}
                 </span>
-              )}
-              {g.post?.at && <time dateTime={g.post.at}>{new Date(g.post.at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</time>}
-              <span>
-                {n} {n === 1 ? "item" : "items"}, {g.unanswered} unanswered
-              </span>
-              {g.post?.url && (
-                <a href={g.post.url} target="_blank" rel="noreferrer" className={link}>
-                  Open on {platformName(g.platform)}
-                  <span className="sr-only"> (opens a new tab)</span>
-                </a>
-              )}
-              {g.post?.ours && cf.post !== g.post.ours.id && (
-                // A chip, not another link: the post chip under the filters is the one place it narrows the list.
-                <button
-                  type="button"
-                  className="badge tone font-bold hover:bg-ink/10"
-                  onClick={() => router.replace(commentsHref({ ...cf, post: g.post!.ours!.id }), { scroll: false })}
-                >
-                  Only this post
-                </button>
-              )}
-            </span>
+              </p>
+            </div>
+            {g.post?.media && (
+              // eslint-disable-next-line @next/next/no-img-element -- fetched by brain, never from the network's host
+              <img data-media src={proxiedImage(g.post.media)} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-12 shrink-0 rounded-md bg-ink/5 object-cover" />
+            )}
+            <button
+              type="button"
+              aria-expanded={!shut}
+              aria-label={`${shut ? "Show" : "Hide"} the comments on ${excerpt(title) || title}`}
+              className="relative z-10 grid size-8 shrink-0 place-items-center rounded-lg text-ink-soft hover:bg-ink/5 hover:text-ink"
+              onClick={() => setFolded((f) => (f.has(g.key) ? new Set([...f].filter((k) => k !== g.key)) : new Set([...f, g.key])))}
+            >
+              <Icon name="down" className={`size-4 transition-transform ${shut ? "-rotate-90" : ""}`} />
+            </button>
           </div>
-          <button
-            type="button"
-            aria-expanded={!shut}
-            aria-label={`${shut ? "Show" : "Hide"} the comments on ${excerpt(title) || title}`}
-            className="grid size-8 shrink-0 place-items-center rounded-lg text-ink-soft hover:bg-ink/5 hover:text-ink"
-            onClick={() => setFolded((f) => (f.has(g.key) ? new Set([...f].filter((k) => k !== g.key)) : new Set([...f, g.key])))}
-          >
-            <Icon name="down" className={`size-4 transition-transform ${shut ? "-rotate-90" : ""}`} />
-          </button>
-        </header>
-        {!shut && <ul aria-label="Comments" className="divide-y divide-ink/10">{g.rows.map((r) => renderRow(r.item, r.depth))}</ul>}
+          <Caption text={title} />
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
+            <span>
+              {n} {n === 1 ? noun : `${noun}s`}, {g.unanswered} unanswered
+            </span>
+            {g.post?.url && (
+              <a href={g.post.url} target="_blank" rel="noreferrer" className={`relative z-10 ${link}`}>
+                Open on {platformName(g.platform)}
+                <span className="sr-only"> (opens a new tab)</span>
+              </a>
+            )}
+            {g.post?.ours && cf.post !== g.post.ours.id && (
+              // A chip, not another link: the post chip under the filters is the one place it narrows the list.
+              <button
+                type="button"
+                className="badge tone relative z-10 font-bold hover:bg-ink/10"
+                onClick={() => router.replace(commentsHref({ ...cf, post: g.post!.ours!.id }), { scroll: false })}
+              >
+                Only this post
+              </button>
+            )}
+          </p>
+        </article>
+        {/* The comments under it, as one thread: a rail, replies indented further, newest first like the groups. */}
+        {!shut && (
+          <ul aria-label="Comments" className="ml-2.5 divide-y divide-ink/10 border-l-2 border-ink/10 pl-1.5">
+            {g.rows.map((r) => renderRow(r.item, r.depth))}
+          </ul>
+        )}
       </section>
     );
   };
@@ -1463,6 +1507,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             onChange={changed}
             onDone={markDone}
             onRegisterAssign={(run) => (assignMe.current = run)}
+            onRegisterReply={(run) => (replyBox.current = run)}
           />
         )}
       </section>
@@ -1601,6 +1646,7 @@ function Detail({
   onChange,
   onDone,
   onRegisterAssign,
+  onRegisterReply,
 }: {
   item: Item;
   // The list row of this item or, for a DM, of its conversation.
@@ -1619,11 +1665,33 @@ function Detail({
   setPending: (f: (l: Pending[]) => Pending[]) => void;
   onChange: (i: Item) => void;
   onDone: (i: Item) => void;
-  // Handed the reader's Assign to me, so the A key reaches it while the Actions menu is closed.
+  // Handed the reader's Assign to me, so the A key reaches it while the Details tab is closed.
   onRegisterAssign?: (run: (() => void) | null) => void;
+  // Handed the reply box, so the R key opens the Reply tab before it focuses the box.
+  onRegisterReply?: (run: (() => void) | null) => void;
 }) {
   const dm = item.kind === "dm";
   const [text, setText] = useState("");
+  // The reader's three tabs: replying, everything about the item that is not replying, and what the rules did.
+  // The last one a person picked is remembered on this device, per person.
+  const tabKey = `reader-tab:${me.id}`;
+  const remembered = useStored(tabKey);
+  const [tab, setTab] = useState<ReaderTab>(() => (remembered === "details" || remembered === "automations" ? remembered : "reply"));
+  const tabsId = useId();
+  const pickTab = (next: ReaderTab) => {
+    setTab(next);
+    store(tabKey, next);
+  };
+  // A real tablist: Left and Right go round, Home and End go to the ends, and the panel follows the focus.
+  const onTabKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const at = READER_TABS.findIndex((t) => t.key === tab);
+    const to = e.key === "ArrowRight" ? (at + 1) % READER_TABS.length : e.key === "ArrowLeft" ? (at + READER_TABS.length - 1) % READER_TABS.length : e.key === "Home" ? 0 : e.key === "End" ? READER_TABS.length - 1 : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    const next = READER_TABS[to]!.key;
+    pickTab(next);
+    document.getElementById(`${tabsId}-tab-${next}`)?.focus();
+  };
   // A generated reply on its way: the box waits, since a second send would answer the same person twice.
   const [generating, setGenerating] = useState(false);
   // A DM opens as its whole conversation: null while it loads.
@@ -1713,10 +1781,18 @@ function Detail({
       onChange(r);
       return r.assigned_to ? `Assigned to ${r.assigned_to.name}.` : "Unassigned.";
     });
-  // Assign to me stays reachable by its key while the menu that holds the button is closed.
+  // Assign to me stays reachable by its key while the Details tab is closed.
   useLayoutEffect(() => {
     onRegisterAssign?.(() => assign(me.id));
     return () => onRegisterAssign?.(null);
+  });
+  // R opens the Reply tab and puts the focus in the box, even while another tab shows.
+  useLayoutEffect(() => {
+    onRegisterReply?.(() => {
+      flushSync(() => pickTab("reply"));
+      boxRef.current?.focus();
+    });
+    return () => onRegisterReply?.(null);
   });
   const dropDraft = () =>
     meta.run("draft", () => discardDraft(item.id), (r) => {
@@ -1846,9 +1922,18 @@ function Detail({
   const messages = row?.conversation?.count;
   // The post a comment or mention answers is the reader's anchor: it comes before the thread and stays while it scrolls.
   const showsPost = hasPostCard(item);
+  // The rule builder, started from this item's account: the AI draft template for a comment, the plain one otherwise.
+  const ruleHref =
+    item.kind === "comment" || item.kind === "mention"
+      ? `/automations/new?template=comment-ai-draft&accounts=${item.social_account_id}`
+      : "/automations/new";
   return (
-    // From lg up the card fills the reader: the thread scrolls and the reply box stays at the bottom.
-    <article className={`card grid grid-cols-[minmax(0,1fr)] gap-5 p-5 lg:h-full lg:gap-4 ${showsPost ? "lg:grid-rows-[auto_auto_minmax(6rem,1fr)]" : "lg:grid-rows-[auto_minmax(6rem,1fr)]"}`}>
+    // From lg up the card fills the reader: the open tab scrolls and the footer stays at the bottom.
+    <article
+      className={`card grid grid-cols-[minmax(0,1fr)] gap-5 p-5 lg:h-full lg:gap-3 ${
+        showsPost ? "lg:grid-rows-[auto_auto_auto_minmax(6rem,1fr)_auto]" : "lg:grid-rows-[auto_auto_minmax(6rem,1fr)_auto]"
+      }`}
+    >
       <header className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <div className="flex items-start gap-2">
         <AuthorAvatar author={item.author} size="size-12" />
@@ -1864,31 +1949,56 @@ function Detail({
           </p>
         </div>
         <KindBadge kind={item.kind} />
-        <ReaderMenu
-          item={item}
-          acts={acts}
-          people={people}
-          me={me}
-          canManage={canManage}
-          tagOptions={tagOptions}
-          busy={meta.busy !== null}
-          onAssign={assign}
-          onTags={saveTags}
-          onChange={onChange}
-        />
+        <ReaderMenu item={item} acts={acts} canManage={canManage} onChange={onChange} />
         </div>
         <Status problem={meta.problem} done={meta.done} overrides={metaMessages} />
         {acts.wanted && dm && <DmTools itemId={item.id} canManage={canManage} state={acts.actions} reload={acts.reload} />}
       </header>
 
-      {/* The post first, drawn like its network, then the thread of comments under it. */}
+      {/* The post first, drawn like its network, then the tabs: replying, the item's details, the rules. */}
       {showsPost && <PostCard item={item} account={account} />}
 
+      <div role="tablist" aria-label="Sections" className="flex flex-wrap gap-1 border-b border-ink/10" onKeyDown={onTabKey}>
+        {READER_TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            id={`${tabsId}-tab-${t.key}`}
+            aria-selected={tab === t.key}
+            aria-controls={`${tabsId}-${t.key}`}
+            tabIndex={tab === t.key ? 0 : -1}
+            onClick={() => pickTab(t.key)}
+            className={`-mb-px flex items-center border-b-2 px-3 py-2 text-sm font-bold ${
+              tab === t.key ? "border-signal text-ink" : "border-transparent text-ink-soft hover:text-ink"
+            }`}
+          >
+            {t.label}
+            {/* A tab with activity carries the count it holds, or a dot when it wants a look. */}
+            {t.key === "automations" && automations && (
+              <span className="badge tone ml-1.5 tabular-nums">
+                {automations.length}
+                <span className="sr-only"> automations involved</span>
+              </span>
+            )}
+            {t.key === "details" && !item.assigned_to && (
+              <>
+                <span aria-hidden="true" className="ml-1.5 inline-block size-2 rounded-full bg-signal align-middle" />
+                <span className="sr-only"> unassigned</span>
+              </>
+            )}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid min-h-0 grid-rows-[minmax(0,1fr)]">
+      {/* Reply: the thread and the one reply box, the reader's main path. */}
+      <div role="tabpanel" id={`${tabsId}-reply`} aria-labelledby={`${tabsId}-tab-reply`} tabIndex={0} hidden={tab !== "reply"} className="flex min-h-0 flex-col gap-4">
       {/* A conversation scrolls in its own box on every screen, so it can open at the newest message. */}
       <ol
         ref={threadRef}
         aria-label={dm ? "Conversation" : "Thread"}
-        className={`grid grid-cols-[minmax(0,1fr)] content-start gap-3 lg:-m-1 lg:overflow-y-auto lg:overscroll-contain lg:p-1 ${dm ? "max-lg:max-h-[55dvh] max-lg:overflow-y-auto" : ""}`}
+        className={`grid grid-cols-[minmax(0,1fr)] content-start gap-3 lg:-m-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:p-1 ${dm ? "max-lg:max-h-[55dvh] max-lg:overflow-y-auto" : ""}`}
       >
         {dm && !convo && !convoProblem && (
           <li role="status" className="h-24 rounded-2xl bg-ink/5 motion-safe:animate-pulse">
@@ -2045,12 +2155,11 @@ function Detail({
         ))}
       </ol>
 
-      {automations && <ItemAutomations list={automations} />}
       <ReaderNotices item={item} account={account} canManage={canManage} accountsLoaded={accountsLoaded} />
 
       {deleted && <p className="text-sm text-ink-soft">This comment was {item.platform === "youtube" ? "rejected" : "deleted"} on {platform}, so it takes no reply.</p>}
       {/* A follow, like or repost has nothing to reply to, nor does a deleted comment. */}
-      <form onSubmit={onReply} hidden={isActivity(item.kind) || deleted || gone} className="grid gap-2 border-t border-ink/10 pt-4 [&[hidden]]:hidden">
+      <form onSubmit={onReply} hidden={isActivity(item.kind) || deleted || gone} className="grid shrink-0 gap-2 border-t border-ink/10 pt-4 [&[hidden]]:hidden">
         {item.ai_draft && !dm && (
           <div className="grid gap-2 rounded-lg bg-ink/5 p-3 text-sm">
             <p>
@@ -2163,6 +2272,65 @@ function Detail({
         )}
         <Status problem={null} done={sent} />
       </form>
+      </div>
+
+      {/* Details: who has it, its tags and contact, reusing it as a testimonial, and a task from it. None of
+          this is part of replying, so it is not in the way of the box. */}
+      <div role="tabpanel" id={`${tabsId}-details`} aria-labelledby={`${tabsId}-tab-details`} tabIndex={0} hidden={tab !== "details"} className="grid content-start gap-4 lg:min-h-0 lg:overflow-y-auto">
+        <label className="grid gap-1">
+          <span className="label">Assign to</span>
+          <select className="field w-auto py-1 text-sm" value={who?.id ?? ""} disabled={meta.busy !== null} onChange={(e) => assign(e.target.value || null)}>
+            <option value="">Unassigned</option>
+            {people.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {who?.id !== me.id && (
+          <button id="assign-me" type="button" className="btn btn-quiet btn-sm justify-self-start" disabled={meta.busy !== null} onClick={() => assign(me.id)}>
+            Assign to me
+          </button>
+        )}
+        {item.contact_id && (
+          <div className="grid gap-1">
+            <span className="label">Tags</span>
+            <TagEditor id="item-tags" tags={item.contact_tags ?? []} suggestions={tagOptions} disabled={meta.busy !== null} onChange={saveTags} />
+            <Link href={`/contacts?contact=${addressOf(item.contact_id, item.contact_number)}`} className="justify-self-start font-bold underline decoration-signal decoration-2 underline-offset-4">
+              Open contact
+            </Link>
+          </div>
+        )}
+        {(item.kind === "comment" || item.kind === "mention") && (
+          <div className="grid gap-2 border-t border-ink/10 pt-4">
+            <h3 className="label">Reuse it</h3>
+            <p className="text-sm text-ink-soft">A quote is reused only when its person said yes. Its permission is on its card in Testimonials.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <AddAsTestimonial itemId={item.id} kind={item.kind} permission />
+              <CreateTask itemId={item.id} summary={taskTitle(itemSummary(item))} />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Automations: the rules that had a say in this item, what ran, and for each that did not, why. It used
+          to fold under the thread; the rule builder is one link away. */}
+      <div role="tabpanel" id={`${tabsId}-automations`} aria-labelledby={`${tabsId}-tab-automations`} tabIndex={0} hidden={tab !== "automations"} className="grid content-start gap-3 lg:min-h-0 lg:overflow-y-auto">
+        {automations ? (
+          <ItemAutomations list={automations} />
+        ) : (
+          <p className="text-sm text-ink-soft">No automation had a say in this one: none was on when it came, or it is older than 14 days.</p>
+        )}
+        <p className="text-sm text-ink-soft">
+          {dm ? "A rule can answer a message as it arrives." : "A rule can answer a comment as it arrives."}{" "}
+          <Link href={ruleHref} className="font-bold underline decoration-signal decoration-2 underline-offset-4">
+            Open the rule builder
+          </Link>
+          .
+        </p>
+      </div>
+      </div>
 
       <div className="flex flex-wrap items-center gap-3 border-t border-ink/10 pt-4">
         {isOpen ? (
@@ -2181,30 +2349,19 @@ function Detail({
   );
 }
 
-// Everything about an item apart from its reply, in one menu beside the author: assignment, tags, the contact,
-// keeping it as a testimonial or a task, and what its network allows. It stays open while it is used, so the
-// confirmation or the saved line is read where it was made; Escape, a click elsewhere or a link closes it.
+// The network's own actions on an item, in one menu beside the author: what its platform allows (hide, like,
+// report, block, and on X its own row). Everything about the item that is not the platform lives in the Details
+// tab. It stays open while it is used, so a confirmation or the line it says is read where it was made; Escape,
+// a click elsewhere or a link closes it.
 function ReaderMenu({
   item,
   acts,
-  people,
-  me,
   canManage,
-  tagOptions,
-  busy,
-  onAssign,
-  onTags,
   onChange,
 }: {
   item: Item;
   acts: ReturnType<typeof useItemActions>;
-  people: Person[];
-  me: Person;
   canManage: boolean;
-  tagOptions: string[];
-  busy: boolean;
-  onAssign: (id: string | null) => void;
-  onTags: (tags: string[]) => void;
   onChange: (i: Item) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -2233,8 +2390,14 @@ function ReaderMenu({
       document.removeEventListener("mousedown", away);
     };
   }, [open]);
-  const who = item.assigned_to ?? null;
   const label = `Actions for ${authorName(item.author)}`;
+  // A menu with nothing in it is no menu: no platform has an action here and moderation holds nothing.
+  const shown =
+    acts.wanted ||
+    Boolean(item.moderation) ||
+    (item.platform === "threads" && item.kind === "comment") ||
+    (item.platform === "x" && (item.kind === "comment" || item.kind === "mention"));
+  if (!shown) return null;
   return (
     <div className="relative shrink-0">
       <button
@@ -2259,41 +2422,6 @@ function ReaderMenu({
         // Its keys stay its own: a letter typed here is not the page's shortcut.
         onKeyDown={(e) => e.stopPropagation()}
         className="z-30 grid grid-cols-[minmax(0,1fr)] content-start gap-3 overflow-x-hidden overflow-y-auto rounded-xl bg-paper p-3 text-sm shadow-[0_0_0_1px_var(--line),0_10px_30px_rgb(0_0_0/0.12)] max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:max-h-[75dvh] sm:absolute sm:right-0 sm:mt-1 sm:max-h-[70vh] sm:w-80">
-        <label className="grid gap-1">
-          <span className="label">Assign to</span>
-          <select className="field w-auto py-1 text-sm" value={who?.id ?? ""} disabled={busy} onChange={(e) => onAssign(e.target.value || null)}>
-            <option value="">Unassigned</option>
-            {people.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {who?.id !== me.id && (
-          <button id="assign-me" type="button" className="btn btn-quiet btn-sm justify-self-start" disabled={busy} onClick={() => onAssign(me.id)}>
-            Assign to me
-          </button>
-        )}
-        {item.contact_id && (
-          <div className="grid gap-1">
-            <span className="label">Tags</span>
-            <TagEditor id="item-tags" tags={item.contact_tags ?? []} suggestions={tagOptions} disabled={busy} onChange={onTags} />
-            <Link
-              href={`/contacts?contact=${addressOf(item.contact_id, item.contact_number)}`}
-              className="justify-self-start font-bold underline decoration-signal decoration-2 underline-offset-4"
-              onClick={() => setOpen(false)}
-            >
-              Open contact
-            </Link>
-          </div>
-        )}
-        {(item.kind === "comment" || item.kind === "mention") && (
-          <div className="flex flex-wrap items-center gap-2">
-            <AddAsTestimonial itemId={item.id} kind={item.kind} />
-            <CreateTask itemId={item.id} summary={taskTitle(itemSummary(item))} />
-          </div>
-        )}
         {acts.wanted && <ItemActionsMenu item={item} canManage={canManage} state={acts.actions} loading={acts.loading} failed={acts.failed} reload={acts.reload} />}
         <ThreadsActions item={item} canManage={canManage} />
         <XActions item={item} />
@@ -2304,15 +2432,15 @@ function ReaderMenu({
   );
 }
 
-// A post's text in a group's header: two lines, and the rest behind Show more.
+// A post's text in its group's anchor: the first line, and the rest behind Show more.
 function Caption({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
-  const long = text.length > 140 || text.split("\n").length > 2;
+  const long = text.length > 90 || text.includes("\n");
   return (
     <span className="grid gap-0.5">
-      <strong className={`min-w-0 whitespace-pre-line break-words ${open ? "" : "line-clamp-2"}`}>{text}</strong>
+      <strong className={`min-w-0 whitespace-pre-line break-words ${open ? "" : "line-clamp-1"}`}>{text}</strong>
       {long && (
-        <button type="button" aria-expanded={open} className="justify-self-start text-xs font-bold text-ink-soft underline underline-offset-4 hover:text-ink" onClick={() => setOpen(!open)}>
+        <button type="button" aria-expanded={open} className="relative z-10 justify-self-start text-xs font-bold text-ink-soft underline underline-offset-4 hover:text-ink" onClick={() => setOpen(!open)}>
           {open ? "Show less" : "Show more"}
         </button>
       )}

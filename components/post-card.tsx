@@ -15,11 +15,11 @@ import { proxiedImage } from "@/lib/posts";
 // this app changes a post from its own page, never through a comment.
 type Family = "bluesky" | "x" | "meta" | "threads";
 
-const familyOf = (platform: string): Family =>
+export const familyOf = (platform: string): Family =>
   platform === "facebook" || platform === "instagram" ? "meta" : platform === "x" ? "x" : platform === "threads" ? "threads" : "bluesky";
 
 // One set of small variations per family: the corner, the weight of the name and how the actions read.
-const style: Record<Family, { card: string; name: string; body: string; media: string; actions: string; labels: boolean }> = {
+export const postCardStyle: Record<Family, { card: string; name: string; body: string; media: string; actions: string; labels: boolean }> = {
   bluesky: {
     card: "rounded-3xl border border-ink/10 bg-paper",
     name: "font-bold",
@@ -81,7 +81,7 @@ function actionsFor(family: Family, post: PostSummary): Action[] {
 
 // The author of the post: our account when the post is ours, the person who mentioned us otherwise. A cached
 // post of ours that brain did not publish still belongs to the account that received the comment.
-function postAuthor(item: Item, account?: Connection): { name: string; handle: string | null; avatar: string | null } {
+export function postAuthor(item: Item, account?: Connection): { name: string; handle: string | null; avatar: string | null } {
   const post = item.post!;
   if (item.kind === "mention" && post.id === null) {
     return { name: authorName(item.author), handle: item.author.handle, avatar: item.author.avatar_url };
@@ -98,7 +98,7 @@ export function hasPostCard(item: Pick<Item, "post" | "platform" | "kind">) {
 }
 
 // The author's picture, with the initial when the network's link has expired, as in the list.
-function Face({ url, name, size = "size-10" }: { url: string | null; name: string; size?: string }) {
+export function Face({ url, name, size = "size-10" }: { url: string | null; name: string; size?: string }) {
   const [broken, setBroken] = useState(false);
   const src = broken ? null : safeAvatar(url);
   return src ? (
@@ -115,7 +115,7 @@ export function PostCard({ item, account }: { item: Item; account?: Connection }
   const post = item.post;
   if (!post || !hasPostCard(item)) return null;
   const family = familyOf(item.platform);
-  const look = style[family];
+  const look = postCardStyle[family];
   // Facebook writes its actions out; Instagram and the rest keep the icons alone.
   const labels = look.labels && item.platform === "facebook";
   const network = platformName(item.platform);

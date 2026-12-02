@@ -30,36 +30,32 @@ export function automationLine(list: Verdict[]): string {
   return `${ran} of ${n} automations ran`;
 }
 
-// Under the thread: a small Why? that opens the reasons, folded away by default. Nothing shows when every
-// automation ran, since there is nothing to explain.
+// The reader's Automations tab: which rules have a say in this item, what ran, and for every one that did not,
+// why. It used to sit under the thread behind a Why? fold; the content is the same, now one place to read it.
 export function ItemAutomations({ list }: { list: Verdict[] }) {
   const ran = list.filter((v) => v.outcome === "ran");
   // A run that failed, was held back, or never started: each with its reasons.
   const not = list.filter((v) => v.outcome !== "ran");
-  if (not.length === 0) return null;
   const link = (v: Verdict) => (
     <Link href={`/automations/${addressOf(v.automation_id, v.automation_number)}`} className="font-bold underline decoration-signal decoration-2 underline-offset-4">
       {v.name}
     </Link>
   );
   return (
-    <details className="grid gap-1 text-sm">
-      <summary className="cursor-pointer list-none justify-self-start text-xs font-bold text-ink-soft underline decoration-signal decoration-2 underline-offset-4 hover:text-ink [&::-webkit-details-marker]:hidden">
-        Why?
-      </summary>
-      <section aria-label="Automations" className="grid gap-1 rounded-xl bg-canvas px-3 py-2">
-        {ran.length > 0 && (
-          <p>
-            {ran.map((v, i) => (
-              <span key={v.automation_id}>
-                {i > 0 && ", "}
-                {link(v)}
-              </span>
-            ))}{" "}
-            ran.
-          </p>
-        )}
-        <ul className="grid gap-0.5 text-ink-soft">
+    <section aria-label="Automations" className="grid gap-2 rounded-xl bg-canvas px-3 py-2 text-sm">
+      {ran.length > 0 && (
+        <p>
+          {ran.map((v, i) => (
+            <span key={v.automation_id}>
+              {i > 0 && ", "}
+              {link(v)}
+            </span>
+          ))}{" "}
+          ran.
+        </p>
+      )}
+      {not.length > 0 && (
+        <ul className="grid gap-1 text-ink-soft">
           {not.map((v) => (
             <li key={v.automation_id}>
               {link(v)}: {v.outcome === "failed" && "it failed. "}
@@ -67,7 +63,7 @@ export function ItemAutomations({ list }: { list: Verdict[] }) {
             </li>
           ))}
         </ul>
-      </section>
-    </details>
+      )}
+    </section>
   );
 }

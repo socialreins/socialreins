@@ -450,23 +450,28 @@ test("an account filter that hides everything names it and offers Clear filters"
   await expect(list.getByRole("list", { name: "Items" }).getByRole("listitem")).toHaveCount(2);
 });
 
-test("an item says which automations ran on it and, when none did, why", { tag: "@cross-browser" }, async ({ page }) => {
+test("the Automations tab says which automations ran on an item and, when none did, why", { tag: "@cross-browser" }, async ({ page }) => {
   const state = await brain(page, "owner");
   await page.goto("/inbox/i2?item=p1");
   const detail = page.getByRole("region", { name: "Item" });
   await expect(detail.getByLabel("Reply publicly")).toBeVisible();
-  // No automation had a say: nothing is shown.
+  // No automation had a say: the tab says so, and offers the rule builder.
+  await detail.getByRole("tab", { name: /^Automations/ }).click();
+  const none = detail.getByRole("tabpanel", { name: /^Automations/ });
+  await expect(none).toContainText("No automation had a say in this one");
+  await expect(none.getByRole("link", { name: "Open the rule builder" })).toBeVisible();
   await expect(detail.getByRole("region", { name: "Automations" })).toHaveCount(0);
+  await detail.getByRole("tab", { name: "Reply" }).click();
   state.verdicts = [
     { automation_id: "a1", name: "Price to DM", outcome: "not_matched", reasons: ["no_keyword", "wrong_post"] },
     { automation_id: "a2", name: "Thanks", outcome: "skipped", reasons: ["cooldown"] },
     { automation_id: "a3", name: "Welcome", outcome: "not_matched", reasons: ["wrong_trigger"] },
   ];
   await page.goto("/inbox/i2?item=p2");
-  // The count is in the metadata line; the reasons are one small Why? away, folded by default.
+  // The count is in the metadata line and on the tab; the reasons wait in the tab, not under the thread.
   await expect(detail.getByText("none of 3 automations ran")).toBeVisible();
   await expect(detail.getByRole("region", { name: "Automations" })).toHaveCount(0);
-  await detail.getByText("Why?").click();
+  await detail.getByRole("tab", { name: /^Automations/ }).click();
   const note = detail.getByRole("region", { name: "Automations" });
   await expect(note).toContainText("Price to DM: The text has none of the keywords; It is not on one of the posts this automation is limited to");
   await expect(note).toContainText("Welcome: It is for a different kind of item");
@@ -478,7 +483,7 @@ test("an item says which automations ran on it and, when none did, why", { tag: 
   await page.goto("/inbox?item=p3");
   const ran = page.getByRole("region", { name: "Item" });
   await expect(ran.getByText("1 of 2 automations ran")).toBeVisible();
-  await ran.getByText("Why?").click();
+  await ran.getByRole("tab", { name: /^Automations/ }).click();
   const some = ran.getByRole("region", { name: "Automations" });
   await expect(some).toContainText("Price to DM ran.");
   await expect(some).toContainText("Welcome: It is for a different kind of item");
@@ -1211,8 +1216,8 @@ test.describe("conversations", () => {
     ]);
     await expect(line).toHaveCount(0);
 
-    // Assign covers the conversation too.
-    await reader(page).getByRole("button", { name: /^Actions for / }).click();
+    // Assign covers the conversation too, from the reader's Details tab.
+    await reader(page).getByRole("tab", { name: "Details" }).click();
     await reader(page).getByRole("button", { name: "Assign to me" }).click();
     await expect(reader(page).getByRole("status").filter({ hasText: "Assigned to Me." })).toBeVisible();
     expect(state.patches.at(-1)).toEqual({ id: "b4", body: { assigned_to: "u-me", conversation: true } });

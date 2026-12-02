@@ -228,8 +228,8 @@ test("a contact opens in a panel where tags and notes are edited and its convers
 test("the inbox reader shows the contact's tags, adds one and opens the contact", async ({ page }) => {
   const state = await brain(page);
   await page.goto("/inbox/i2?item=p1");
-  // The tags and the contact live in the reader's one Actions menu.
-  await reader(page).getByRole("button", { name: /^Actions for / }).click();
+  // The tags and the contact live in the reader's Details tab.
+  await reader(page).getByRole("tab", { name: /^Details/ }).click();
   await expect(reader(page).getByRole("list", { name: "Tags" }).getByRole("listitem")).toHaveText(["vip"]);
   await reader(page).getByLabel("New tag").fill("Lead");
   await reader(page).getByRole("button", { name: "Add tag" }).click();
@@ -247,8 +247,8 @@ test("the inbox reader shows the contact's tags, adds one and opens the contact"
 test("an item is assigned to a member, to me and to nobody, and its row shows the initial", async ({ page }) => {
   const state = await brain(page);
   await page.goto("/inbox/i2?item=p1");
-  await reader(page).getByRole("button", { name: /^Actions for / }).click();
-  const assign = reader(page).getByLabel("Assign");
+  await reader(page).getByRole("tab", { name: /^Details/ }).click();
+  const assign = reader(page).getByRole("tabpanel", { name: /^Details/ }).getByLabel("Assign to");
   const row = page.getByRole("list", { name: "Items" }).getByRole("link", { name: /What is the price/ });
   await expect(assign).toHaveValue("");
   await expect(assign.getByRole("option")).toHaveText(["Unassigned", "Mira", "Noor"]);

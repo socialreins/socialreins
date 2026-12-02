@@ -519,7 +519,7 @@ test("saves the filters as a view, as the default, renames it and deletes it", {
   expect(b.views).toHaveLength(0);
 });
 
-test("groups comments by post, on by default: the post's text, picture, network, date, link and counts, replies nested, a group folds", { tag: "@cross-browser" }, async ({ page }) => {
+test("groups comments by post, on by default: the post's author, words, picture, network, date, link and counts, replies nested, a group folds", { tag: "@cross-browser" }, async ({ page }) => {
   const b = await brain(page);
   // A reply under Alice's comment, already answered: nested under it.
   b.rows.push(item("c5", "bsky1", "bluesky", "comment", "Agreed!", 4, { post_id: "post-1", post: ourPost, parent_remote_id: "r-c1", replied_at: ago(1) }));
@@ -531,23 +531,30 @@ test("groups comments by post, on by default: the post's text, picture, network,
   await expect(groups.first()).toHaveAccessibleName("Comments on Our new summer range is here");
   await expect(groups.last()).toHaveAccessibleName("Comments on Mentions elsewhere");
   const card = groups.first();
-  await expect(card).toContainText("Bluesky: Alice");
-  await expect(card).toContainText("3 items, 1 unanswered");
-  await expect(card.locator("header time")).toHaveAttribute("datetime", "2026-11-20T10:00:00Z");
-  await expect(card.locator("header img")).toHaveAttribute("src", /\/v1\/public\/image\?url=https%3A%2F%2Fimg\.test%2Fsummer\.jpg/);
+  // The post is the group's anchor, drawn in its network's own shape: its author, the account, the time.
+  const post = card.locator("article");
+  await expect(post).toContainText("Alice");
+  await expect(post).toContainText("@bsky1");
+  await expect(post).toContainText("Bluesky");
+  await expect(post).toContainText("Our new summer range is here");
+  await expect(card).toContainText("3 comments, 1 unanswered");
+  await expect(post.locator("time")).toHaveAttribute("datetime", "2026-11-20T10:00:00Z");
+  await expect(post.locator("img[data-media]")).toHaveAttribute("src", /\/v1\/public\/image\?url=https%3A%2F%2Fimg\.test%2Fsummer\.jpg/);
   await expect(card.getByRole("link", { name: /Open on Bluesky/ })).toHaveAttribute("href", "https://bsky.app/profile/alice/post/root-1");
   // One link to the post, not two.
   await expect(card.getByRole("link", { name: "Open the post" })).toHaveCount(0);
-  // The reply sits right under the comment it answers, indented.
+  // The reply sits right under the comment it answers, indented, under the post's own rail.
   const rows = card.locator("ul > li");
   await expect(rows.nth(0)).toContainText("Love this post");
   await expect(rows.nth(1)).toContainText("Agreed!");
   await expect(rows.nth(1)).toHaveClass(/ml-6/);
   await expect(rows.nth(2)).toContainText("Great shop");
-  await expect(page.getByRole("region", { name: "Comments on How we pack orders" })).toContainText("1 item, 1 unanswered");
+  await expect(card.locator("ul")).toHaveClass(/border-l-2/);
+  await expect(page.getByRole("region", { name: "Comments on How we pack orders" })).toContainText("1 comment, 1 unanswered");
   // A group folds, and J skips what is folded.
   await card.getByRole("button", { name: /^Hide the comments on/ }).click();
   await expect(card.locator("ul")).toHaveCount(0);
+  await expect(post).toBeVisible();
   await card.getByRole("button", { name: /^Show the comments on/ }).click();
   await expect(rows).toHaveCount(3);
   // One post's comments only: a chip that seeds the Post chip under the filters.
@@ -557,7 +564,7 @@ test("groups comments by post, on by default: the post's text, picture, network,
   await expect(list(page)).toHaveCount(3);
 });
 
-test("a long caption shows two lines and the rest behind Show more", async ({ page }) => {
+test("a long caption keeps one line and the rest folds open behind Show more", async ({ page }) => {
   const b = await brain(page);
   const long = "A long caption. ".repeat(20);
   for (const r of b.rows) if (r.post_id === "post-1") (r as unknown as { post: typeof ourPost }).post = { ...ourPost, text: long };
@@ -685,8 +692,10 @@ test("the post is drawn first like Bluesky, with its author, words, picture and 
   await expect(post.locator("img")).toHaveAttribute("src", /\/v1\/public\/image\?url=https%3A%2F%2Fimg\.test%2Fsummer\.jpg/);
   await expect(post.locator("time")).toHaveAttribute("datetime", "2026-11-20T10:00:00Z");
   await expect(post.getByRole("link", { name: /Open on Bluesky/ })).toHaveAttribute("href", "https://bsky.app/profile/alice/post/root-1");
-  // It comes before the thread and never scrolls away with it.
-  expect(await post.evaluate((el) => el.nextElementSibling?.getAttribute("aria-label"))).toBe("Thread");
+  // It comes before the tabs, and the thread stays in the Reply tab.
+  expect(await post.evaluate((el) => el.nextElementSibling?.getAttribute("role"))).toBe("tablist");
+  await expect(reader.getByRole("tablist", { name: "Sections" })).toBeVisible();
+  await expect(reader.getByRole("list", { name: "Thread" })).toBeVisible();
   // The network's row is read only, with the counts brain read and no buttons.
   const actions = post.getByRole("group", { name: "Bluesky actions, read only" });
   await expect(actions).toBeVisible();
@@ -954,27 +963,119 @@ test("Generate replies is not offered while the team's Comment replies are off",
   await expect(page.getByRole("region", { name: "Reply suggestions" })).toHaveCount(0);
 });
 
-test("the reader's actions fold into one menu that assigns, and Escape closes it", { tag: "@cross-browser" }, async ({ page }) => {
+test("the reader's tabs hold the reply, the item's own details and its automations, and the Actions menu keeps the network's", { tag: "@cross-browser" }, async ({ page }) => {
   const b = await brain(page);
   await page.goto("/comments?item=c1");
   const detail = page.getByRole("region", { name: "Item" });
-  // Assignment, tags, the contact, a testimonial, a task and the network's own actions are one menu, closed
-  // until it is asked for: the reply box is the reader's one path.
-  await expect(detail.getByLabel("Assign to")).toHaveCount(0);
-  const opener = detail.getByRole("button", { name: "Actions for Fan c1" });
-  await opener.click();
+  const tabs = detail.getByRole("tablist", { name: "Sections" });
+  // Reply is the one that opens: the box and the thread are the main path.
+  await expect(tabs.getByRole("tab", { name: "Reply" })).toHaveAttribute("aria-selected", "true");
+  await expect(detail.getByLabel("Reply publicly")).toBeVisible();
+  // Assignment, tags, the contact, a testimonial and a task are not part of replying: they are in Details.
+  await expect(detail.getByLabel("Assign to")).toBeHidden();
+  await tabs.getByRole("tab", { name: "Details" }).click();
   await expect(detail.getByLabel("Assign to")).toBeVisible();
+  await expect(detail.getByLabel("Reply publicly")).toBeHidden();
   await expect(detail.getByRole("button", { name: "Add as testimonial" })).toBeVisible();
-  // Escape closes it and hands the focus back to the button that opened it, without clearing a filter.
-  await page.keyboard.press("Escape");
-  await expect(detail.getByLabel("Assign to")).toHaveCount(0);
-  await expect(detail.getByRole("group", { name: "Actions for Fan c1" })).toHaveCount(0);
-  await expect(opener).toBeFocused();
-  // Assign from it, which keeps it open for the line it says.
-  await opener.click();
+  await expect(detail.getByRole("button", { name: "Create task" })).toBeVisible();
+  // Assign from it; the line is read over the tabs wherever it was made.
   await detail.getByRole("button", { name: "Assign to me" }).click();
   await expect(detail.getByRole("status").filter({ hasText: "Assigned to Me." })).toBeVisible();
   expect(b.patches).toEqual([{ assigned_to: "u-me" }]);
+  // The Actions menu keeps the network's own actions, closed until it is asked for.
+  const opener = detail.getByRole("button", { name: "Actions for Fan c1" });
+  await opener.click();
+  await expect(detail.getByRole("group", { name: "Actions for Fan c1" })).toBeVisible();
+  // Escape closes it and hands the focus back to the button that opened it, without clearing a filter.
+  await page.keyboard.press("Escape");
+  await expect(detail.getByRole("group", { name: "Actions for Fan c1" })).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
+
+test("a comment row opens that comment, and the post opens the first unanswered comment of its group", { tag: "@cross-browser" }, async ({ page }) => {
+  const b = await brain(page);
+  // A newer comment on the same post, already answered: the group's first drawn comment, but not the one to answer.
+  b.rows.push(item("c6", "bsky1", "bluesky", "comment", "Already answered here", 2, { post_id: "post-1", post: ourPost, parent_remote_id: "root-1", replied_at: ago(1) }));
+  await page.goto("/comments");
+  const card = page.getByRole("region", { name: /^Comments on Our new summer range/ });
+  await expect(card.locator("ul > li").first()).toContainText("Already answered here");
+  // The post's own line is a link to that comment, so a middle click opens it in a new tab like any link.
+  await expect(card.getByRole("link", { name: /open the first comment/ })).toHaveAttribute("href", /\/comments\?item=1$/);
+  await card.getByRole("link", { name: /open the first comment/ }).click();
+  await expect(page).toHaveURL(/item=1$/);
+  await expect(page.getByRole("region", { name: "Item" })).toContainText("Love this post");
+  // A comment row opens that comment.
+  await page.goto("/comments");
+  const again = page.getByRole("region", { name: /^Comments on Our new summer range/ });
+  await again.getByRole("link", { name: /Great shop/ }).click();
+  await expect(page).toHaveURL(/item=3$/);
+  await expect(page.getByRole("region", { name: "Item" })).toContainText("Great shop");
+  // With nothing left unanswered, the post opens the first comment drawn.
+  for (const r of b.rows) if (r.post_id === "post-1") r.replied_at = ago(1);
+  await page.goto("/comments");
+  await page.getByRole("region", { name: /^Comments on Our new summer range/ }).getByRole("link", { name: /open the first comment/ }).click();
+  await expect(page).toHaveURL(/item=6$/);
+});
+
+test("the tabs switch with the keyboard, keep the choice for the person, and say what each holds", { tag: "@cross-browser" }, async ({ page }) => {
+  await brain(page);
+  await page.goto("/comments?item=c1");
+  const detail = page.getByRole("region", { name: "Item" });
+  const tabs = detail.getByRole("tablist", { name: "Sections" });
+  const reply = tabs.getByRole("tab", { name: "Reply" });
+  const details = tabs.getByRole("tab", { name: "Details" });
+  const automations = tabs.getByRole("tab", { name: /^Automations/ });
+  // The tablist is one stop: arrows, Home and End move the choice and the focus with it.
+  await reply.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(details).toHaveAttribute("aria-selected", "true");
+  await expect(details).toBeFocused();
+  await expect(detail.getByRole("tabpanel", { name: /^Details/ })).toBeVisible();
+  await page.keyboard.press("End");
+  await expect(automations).toHaveAttribute("aria-selected", "true");
+  await expect(detail.getByRole("tabpanel", { name: /^Automations/ })).toBeVisible();
+  await page.keyboard.press("Home");
+  await expect(reply).toHaveAttribute("aria-selected", "true");
+  // The last tab is remembered per person, on the next item too.
+  await page.keyboard.press("ArrowLeft");
+  await expect(automations).toHaveAttribute("aria-selected", "true");
+  await page.goto("/comments?item=c2");
+  const next = page.getByRole("region", { name: "Item" });
+  await expect(next.getByRole("tablist", { name: "Sections" }).getByRole("tab", { name: /^Automations/ })).toHaveAttribute("aria-selected", "true");
+  // R brings the box back from any tab.
+  await page.keyboard.press("r");
+  await expect(next.getByRole("tab", { name: "Reply" })).toHaveAttribute("aria-selected", "true");
+  await expect(next.getByLabel("Reply publicly")).toBeFocused();
+});
+
+
+test("the Automations tab says what ran and, for the rest, why, and links the rule builder", { tag: "@cross-browser" }, async ({ page }) => {
+  await brain(page);
+  await page.route(/\/v1\/inbox-items\/c1\/automations$/, (route) =>
+    route.fulfill({
+      json: {
+        automations: [
+          { automation_id: "a1", automation_number: 7, name: "Price to DM", outcome: "ran", reasons: [] },
+          { automation_id: "a2", automation_number: 8, name: "Welcome", outcome: "not_matched", reasons: ["wrong_trigger"] },
+        ],
+      },
+    }),
+  );
+  await page.goto("/comments?item=c1");
+  const detail = page.getByRole("region", { name: "Item" });
+  const tab = detail.getByRole("tab", { name: /^Automations/ });
+  // The tab carries a count, and the reasons are no longer a fold under the thread.
+  await expect(tab).toContainText("2");
+  await expect(detail.getByText("1 of 2 automations ran")).toBeVisible();
+  await expect(detail.getByRole("region", { name: "Automations" })).toHaveCount(0);
+  await tab.click();
+  const panel = detail.getByRole("region", { name: "Automations" });
+  await expect(panel.getByText("Price to DM")).toBeVisible();
+  await expect(panel).toContainText("ran.");
+  await expect(panel.getByRole("link", { name: "Welcome" })).toHaveAttribute("href", /\/automations\/8$/);
+  await expect(panel).toContainText("It is for a different kind of item");
+  // The rule builder starts from this item's account.
+  await expect(detail.getByRole("link", { name: "Open the rule builder" })).toHaveAttribute("href", /\/automations\/new\?template=comment-ai-draft&accounts=bsky1/);
 });
 
 test("the reply box sends from its own toolbar, the count beside Send", { tag: "@cross-browser" }, async ({ page }) => {

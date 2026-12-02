@@ -97,8 +97,9 @@ function AskStatus({ ask }: { ask: ReturnType<typeof useAsk> }) {
 }
 
 // "Add as testimonial" in the Comments reader: keeps the open comment or mention as a quote.
-// `added` is the one already made from this item, when the list knows it.
-export function AddAsTestimonial({ itemId, kind, added }: { itemId: string; kind: string; added?: Testimonial }) {
+// `added` is the one already made from this item, when the list knows it; `permission` says out loud which
+// answer to reuse it carries, since only a granted quote may be reused.
+export function AddAsTestimonial({ itemId, kind, added, permission }: { itemId: string; kind: string; added?: Testimonial; permission?: boolean }) {
   const ask = useAsk();
   const [made, setMade] = useState<Testimonial | null>(added ?? null);
   // A DM or a follow, like or repost has nothing to quote.
@@ -111,9 +112,12 @@ export function AddAsTestimonial({ itemId, kind, added }: { itemId: string; kind
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {made ? (
-        <Link href="/testimonials" className="text-sm font-bold underline decoration-signal decoration-2 underline-offset-4">
-          In Testimonials
-        </Link>
+        <>
+          <Link href="/testimonials" className="text-sm font-bold underline decoration-signal decoration-2 underline-offset-4">
+            In Testimonials
+          </Link>
+          {permission && <span className="text-sm text-ink-soft">{permissionName[made.permission]}, set there.</span>}
+        </>
       ) : (
         <button
           id="add-testimonial"

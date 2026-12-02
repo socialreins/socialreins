@@ -276,8 +276,8 @@ await page.getByText("Reply sent.").waitFor();
 await beat(page, 2000);
 await shot(page, "05-replied");
 
-// A task from the comment, from the reader's Actions menu: the dialog opens with the comment's own words.
-await page.getByRole("region", { name: "Item" }).getByRole("button", { name: /^Actions for / }).click();
+// A task from the comment, from the reader's Details tab: the dialog opens with the comment's own words.
+await page.getByRole("region", { name: "Item" }).getByRole("tab", { name: /^Details/ }).click();
 await beat(page, 900);
 await page.getByRole("button", { name: "Create task" }).click();
 const dialog = page.getByRole("dialog");

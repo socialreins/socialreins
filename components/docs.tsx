@@ -474,10 +474,16 @@ function Comments({ mode }: { mode: Mode }) {
 
       <h2 id="default">The default view</h2>
       <p>
-        Comments opens on Open items, newest first, with comments and mentions together. The Open and Done switch shows what you have marked done. A row shows the text, the person, the network, the account and a link to the post. Opening a row shows the
-        thread, and the reply box under it answers that item.
+        Comments opens on Open items, newest first, with comments and mentions together. The Open and Done switch shows what you have marked done. A row shows the text, the person, the network, the account and a link to the post. With Group by post on, the post
+        itself is the anchor of each group: drawn in its network&apos;s own shape, with its author, its account and the time, its first line and how many comments and unanswered it holds. A click anywhere on it opens the first unanswered comment, or the first one
+        when all are answered; a click on a comment opens that comment. The comments sit under the post as one thread.
       </p>
-      <p>Mark done, assign the item to a teammate, give the contact a tag and insert a saved reply, all in the reader. An old link to a comment in the Inbox opens here instead.</p>
+      <p>
+        The open item is one reader with three tabs. Reply is the thread and the box that answers it. Details holds who the item is assigned to, its tags and contact, keeping it as a testimonial and making a task from it. Automations holds the rules that had a
+        say in the item, what ran and what did not, and why, with a link to the rule builder. The tablist takes the arrow keys, Home and End, and the tab you picked last is the one that opens next time. The Actions menu beside the author keeps the network&apos;s own
+        actions: hide, like, report, block.
+      </p>
+      <p>Mark done and Reopen sit under every tab, next to the answered line. An old link to a comment in the Inbox opens here instead.</p>
 
       <h2 id="filters">Filters</h2>
       <ul>
@@ -500,6 +506,7 @@ function Comments({ mode }: { mode: Mode }) {
       <p>Delete asks first. Views are yours, for this team and this page: at most 20, and a Comments view never appears in the Inbox.</p>
 
       <h2 id="actions">Add as testimonial, Create task</h2>
+      <p>Both sit in the reader&apos;s Details tab, since neither is part of replying.</p>
       <p>
         Add as testimonial copies the words, the author, the network and the link into Testimonials, where the quote stays even if the item is later deleted. It carries a permission of Not asked, Granted or Declined. Copy quote, Copy for newsletter and Post it are
         for a Granted quote only, and the page repeats that line. Editing, exporting and the public wall are on Testimonials.
@@ -507,7 +514,7 @@ function Comments({ mode }: { mode: Mode }) {
       <p>Create task opens a task with the item&apos;s summary as the title and a link back to it, and says Task created when it is saved.</p>
 
       <h2 id="moderation">Moderation actions</h2>
-      <p>A moderation bar under a comment offers what the network allows on that item:</p>
+      <p>The Actions menu beside the author offers what the network allows on that item:</p>
       <ul>
         <li>Facebook: hide and show again, like, and delete for owners and admins.</li>
         <li>Instagram: hide and show again, and delete for owners and admins. Instagram&apos;s API has no like for comments.</li>
