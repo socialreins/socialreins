@@ -25,6 +25,8 @@ export type Picture = {
   name: string;
   // An object URL for the thumbnail, made from the file on this device.
   preview: string;
+  // The file on this device, to upload again.
+  file?: File;
   state: "uploading" | "ready" | "failed";
   url?: string;
   alt: string;

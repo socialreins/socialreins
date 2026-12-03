@@ -36,7 +36,7 @@ export function useReplyPictures() {
     const added = accepted.map((file) => {
       const key = ++last.current;
       files.current.set(key, file);
-      return { key, name: file.name, preview: URL.createObjectURL(file), state: "uploading", alt: "" } satisfies Picture;
+      return { key, name: file.name, file, preview: URL.createObjectURL(file), state: "uploading", alt: "" } satisfies Picture;
     });
     if (!added.length) return;
     setPictures((l) => [...l, ...added]);
@@ -58,19 +58,33 @@ export function useReplyPictures() {
     setPictures([]);
     setProblems([]);
   };
-  // A not sent reply taken back into the box: only pictures that had uploaded ever reach a send.
-  const restore = (list: Picture[]) => {
-    setPictures(list);
+  // A not sent reply taken back into the box: only pictures that had uploaded ever reach a send. With `stale`
+  // (brain no longer has one of them, and does not say which) each is marked to upload again from its file.
+  const restore = (list: Picture[], stale = false) => {
+    list.forEach((p) => p.file && files.current.set(p.key, p.file));
+    setPictures(stale ? list.map((p) => ({ ...p, state: "failed", url: undefined, error: STALE })) : list);
     setProblems([]);
   };
 
+  // What the box still holds when it goes away: its previews and uploads end with it. A reply handed on
+  // (`clear`) leaves the box empty, so the row that took the pictures keeps its previews.
+  const held = useRef(pictures);
+  useEffect(() => {
+    held.current = pictures;
+  });
   useEffect(() => {
     const pending = aborts.current;
-    return () => pending.forEach((c) => c.abort());
+    return () => {
+      pending.forEach((c) => c.abort());
+      held.current.forEach((p) => URL.revokeObjectURL(p.preview));
+    };
   }, []);
 
   return { pictures, problems, add, remove, retry: send, setAlt: (key: number, alt: string) => patch(key, { alt }), clear, restore };
 }
+
+// Brain answered `image_gone`: an upload it no longer holds. It does not say which one.
+export const STALE = "Not stored any more. Try again uploads it again.";
 
 export type ReplyPictures = ReturnType<typeof useReplyPictures>;
 
@@ -124,9 +138,12 @@ export function ReplyImages({ pictures: r, platform, dm, describedBy }: { pictur
                     className="btn btn-quiet btn-sm ml-auto shrink-0"
                     aria-label={`Remove image ${n + 1}, ${p.name}`}
                     onClick={() => {
+                      const next = r.pictures[n + 1] ?? r.pictures[n - 1];
                       r.remove(p.key);
                       setSaid(`Image ${n + 1} removed.`);
-                      addButton.current?.focus();
+                      // Add image is disabled until the list re-renders with room, so focus a thumbnail's alt text
+                      // that stays, else Add image (enabled with none left).
+                      (next ? document.getElementById(`reply-alt-${next.key}`) : addButton.current)?.focus();
                     }}
                   >
                     <Icon name="close" className="size-4" />

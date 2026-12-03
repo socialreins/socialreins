@@ -21,6 +21,9 @@ function Harness({ platform = "bluesky", dm = false }: { platform?: string; dm?:
   const pictures = useReplyPictures();
   return (
     <>
+      <button type="button" onClick={() => pictures.restore(pictures.pictures, true)}>
+        mark stale
+      </button>
       <p id="reply-count">count</p>
       <ReplyImages pictures={pictures} platform={platform} dm={dm} describedBy="reply-count" />
       <output data-testid="block">{picturesBlock(pictures.pictures) ?? "ok"}</output>
@@ -102,5 +105,36 @@ describe("ReplyImages", () => {
     pick(new File(["x"], "clip.mp4", { type: "video/mp4" }));
     expect(screen.getByRole("alert").textContent).toContain("clip.mp4 was left out");
     expect(upload).not.toHaveBeenCalled();
+  });
+
+  it("moves the focus to an image that stays when one goes from a full list, not to a disabled button", async () => {
+    render(<Harness />);
+    pick(png("1.png"), png("2.png"), png("3.png"), png("4.png"));
+    await waitFor(() => expect(screen.getByTestId("block").textContent).toBe("ok"));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Remove image 2, 2.png" })));
+    expect(document.activeElement).toBe(screen.getByLabelText("Alt text for image 2"));
+    // The last one goes: the one before it takes the focus.
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Remove image 3, 4.png" })));
+    expect(document.activeElement).toBe(screen.getByLabelText("Alt text for image 2"));
+  });
+
+  it("marks every picture to upload again from its file when brain no longer holds them, and holds the reply back", async () => {
+    render(<Harness />);
+    pick(png("cat.png"));
+    await waitFor(() => expect(screen.getByTestId("block").textContent).toBe("ok"));
+    fireEvent.click(screen.getByRole("button", { name: "mark stale" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Not stored any more");
+    expect(screen.getByTestId("block").textContent).toMatch(/did not upload/);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.getByTestId("block").textContent).toBe("ok"));
+    expect(upload).toHaveBeenCalledTimes(2);
+  });
+
+  it("revokes the previews of what it still holds when it goes away", async () => {
+    const { unmount } = render(<Harness />);
+    pick(png("cat.png"));
+    await waitFor(() => expect(screen.getByTestId("block").textContent).toBe("ok"));
+    unmount();
+    expect(URL.revokeObjectURL).toHaveBeenCalled();
   });
 });

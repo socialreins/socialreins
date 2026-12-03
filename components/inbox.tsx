@@ -206,7 +206,7 @@ type Undo = { id: number; item: Item; row: Item | null; saved: Promise<Item | Fa
 // A reply shown in the thread before brain answered: on its way, refused (`failed` says why), or `unsure`,
 // when no clear answer came and it may have gone out. Kept by the Inbox per thread, so it survives opening another item.
 // `pictures` are the ones attached (all uploaded: a reply with one still uploading or failed is never sent).
-type Pending = { id: number; thread: string; itemId: string; itemNo?: number; name: string; text: string; pictures?: Picture[]; failed?: ReactNode; unsure?: boolean };
+type Pending = { id: number; thread: string; itemId: string; itemNo?: number; name: string; text: string; pictures?: Picture[]; failed?: ReactNode; unsure?: boolean; stale?: boolean };
 const settled = (p: Pending) => p.failed !== undefined || p.unsure === true;
 let lastId = 0;
 // No row ticked: one set for every empty selection, so it never reads as a change on render.
@@ -358,6 +358,12 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     if (bulkSaid) document.getElementById("bulk-said")?.focus();
   }, [bulkSaid]);
   const [outbox, setOutbox] = useState<Pending[]>([]);
+  // Replies not yet confirmed keep their pictures' previews; they go when the Inbox does.
+  const outboxRef = useRef(outbox);
+  useEffect(() => {
+    outboxRef.current = outbox;
+  });
+  useEffect(() => () => outboxRef.current.forEach((p) => p.pictures?.forEach((x) => URL.revokeObjectURL(x.preview))), []);
   // Threads with a state PATCH on its way: a second Mark done for one waits its turn by not happening.
   const patching = useRef(new Set<string>());
   // The reader's Assign to me and reply box, which live behind a tab or the Actions menu: a key reaches them.
@@ -2081,7 +2087,8 @@ function Detail({
     const r = await replyToItem(latest.id, p.text, dm, replyImages(p.pictures ?? []));
     if (!isFailure(r) && "id" in r) return wentOut(p, r);
     if (isFailure(r)) return change(p.id, { failed: problemText(r, replyMessages) });
-    if ("code" in r) return change(p.id, { failed: sendMessages[r.code] ?? r.message });
+    // An upload brain no longer holds: a plain Retry would send the same dead link, so Edit puts the pictures back to upload again.
+    if ("code" in r) return change(p.id, { failed: sendMessages[r.code] ?? r.message, stale: r.code === "image_gone" });
     const again = dm ? await getConversation(item.id) : await getItem(item.id);
     const got = isFailure(again) ? [] : "items" in again ? again.items : [again];
     const there = sentAlready(got, p.text);
@@ -2360,7 +2367,7 @@ function Detail({
             {settled(p) ? (
               <div className="grid max-w-[90%] justify-items-end gap-1 text-right text-xs">
                 <p role="alert" className="font-bold text-signal-deep">
-                  {p.unsure ? "This may have been sent. Check the conversation before sending again." : <>Not sent. {p.failed}</>}
+                  {p.unsure ? "This may have been sent. Check the conversation before sending again." : <>Not sent. {p.failed}{p.stale && " Choose Edit: each image is marked to upload again, and Send stays off until they have."}</>}
                 </p>
                 {confirming === p.id ? (
                   <p className="flex flex-wrap items-center justify-end gap-3">
@@ -2375,9 +2382,11 @@ function Detail({
                 ) : (
                   <p className="flex gap-3">
                     {/* Only a refusal gets a plain Retry. */}
-                    <button type="button" className={linkButton} disabled={sending} onClick={() => (p.unsure ? setConfirming(p.id) : send(p))}>
-                      {p.unsure ? "Send again" : "Retry"}
-                    </button>
+                    {!p.stale && (
+                      <button type="button" className={linkButton} disabled={sending} onClick={() => (p.unsure ? setConfirming(p.id) : send(p))}>
+                        {p.unsure ? "Send again" : "Retry"}
+                      </button>
+                    )}
                     {/* Back into the box, pictures and all, to change what a refusal named. */}
                     {!!p.pictures?.length && !text.trim() && attached.pictures.length === 0 && (
                       <button
@@ -2385,7 +2394,7 @@ function Detail({
                         className="font-bold text-ink-soft hover:text-ink"
                         onClick={() => {
                           setText(p.text);
-                          attached.restore(p.pictures ?? []);
+                          attached.restore(p.pictures ?? [], p.stale);
                           drop(p.id);
                           boxRef.current?.focus();
                         }}
