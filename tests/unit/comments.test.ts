@@ -231,13 +231,27 @@ describe("group by post", () => {
     expect(g[2]!.elsewhere).toBe(true);
   });
 
+  it("shows the post's own counts when brain sent them, not the rows this page holds", () => {
+    const list = [it_("a", 1, { post_id: "p1", post: ours }), it_("b", 2, { post_id: "p1", post: ours })];
+    const [withCounts] = groupByPost(list, { p1: { comments: 40, unanswered: 3 } });
+    expect([withCounts!.total, withCounts!.unanswered]).toEqual([40, 3]);
+    // Without one, the loaded rows are counted as before.
+    const [loaded] = groupByPost(list);
+    expect([loaded!.total, loaded!.unanswered]).toEqual([2, 2]);
+    // A count for another post is not used here.
+    const [other] = groupByPost(list, { p9: { comments: 5, unanswered: 1 } });
+    expect([other!.total, other!.unanswered]).toEqual([2, 2]);
+  });
+
   it("puts the group with the newest unanswered item first, and answered-only groups after", () => {
     const g = groupByPost([
       it_("answered", 1, { root_remote_id: "A", replied_at: at(0) }),
       it_("old open", 9, { root_remote_id: "B" }),
+      // Marked done without a reply: still unanswered, as brain's filter reads it, so its group
+      // comes by its newest such comment.
       it_("done", 2, { root_remote_id: "C", state: "done" }),
     ]);
-    expect(g.map((x) => x.key)).toEqual(["root:a1:B", "root:a1:A", "root:a1:C"]);
+    expect(g.map((x) => x.key)).toEqual(["root:a1:C", "root:a1:B", "root:a1:A"]);
   });
 
   it("opens a group at its earliest unanswered comment, else its first drawn one", () => {

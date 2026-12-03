@@ -126,7 +126,12 @@ async function brain(page: Page, opts: { views?: View[]; accounts?: typeof accou
     state.through.push(new URL(route.request().url()).pathname.split("/")[3]!);
     const match = matching(q);
     const rows = state.rows.filter((i) => match(i) && (q.get("kind") === "activity" || i.state === q.get("state")));
-    return route.fulfill({ json: { items: rows.sort((a, b) => b.received_at.localeCompare(a.received_at)).map((i) => ({ ...i, conversation: null })), next_cursor: null } });
+    const items = rows.sort((a, b) => b.received_at.localeCompare(a.received_at)).map((i) => ({ ...i, conversation: null }));
+    // brain counts each post over the whole post, not the page: the numbers here are deliberately
+    // larger than the rows this mock returns, so a header using them is visible.
+    const posts = [...new Set(items.map((i) => i.post_id).filter(Boolean))];
+    const post_counts = Object.fromEntries(posts.map((id) => [id, id === "post-1" ? { comments: 40, unanswered: 7 } : { comments: 1, unanswered: 1 }]));
+    return route.fulfill({ json: { items, next_cursor: null, ...(posts.length ? { post_counts } : {}) } });
   });
   await page.route(/\/v1\/inboxes\/[^/]+\/count/, (route) => {
     const q = new URL(route.request().url()).searchParams;
@@ -655,7 +660,8 @@ test("groups comments by post, on by default: the post's author, words, picture,
   await expect(post).toContainText("@bsky1");
   await expect(post).toContainText("Bluesky");
   await expect(post).toContainText("Our new summer range is here");
-  await expect(card).toContainText("3 comments, 1 unanswered");
+  // The post's own counts, not the three rows this page holds.
+  await expect(card).toContainText("40 comments, 7 unanswered");
   await expect(post.locator("time")).toHaveAttribute("datetime", "2026-11-20T10:00:00Z");
   await expect(post.locator("img[data-media]")).toHaveAttribute("src", /\/v1\/public\/image\?url=https%3A%2F%2Fimg\.test%2Fsummer\.jpg/);
   await expect(card.getByRole("link", { name: /Open on Bluesky/ })).toHaveAttribute("href", "https://bsky.app/profile/alice/post/root-1");

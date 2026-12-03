@@ -197,10 +197,15 @@ export type PostGroup = {
   accountId: string;
   // In the order they are drawn; depth 1 is a reply under the comment above it.
   rows: { item: Item; depth: 0 | 1 }[];
+  // How many the post holds under the filters, and how many of those are unanswered. Both come
+  // from brain's count over the whole post when it sent one; otherwise they count the loaded rows.
+  total: number;
   unanswered: number;
 };
 
-const unanswered = (i: Item) => i.state === "open" && !i.replied_at;
+// "Nobody answered", as brain's `unanswered=true` filter reads it: `replied_at` alone, so a
+// comment marked done without a reply still counts as unanswered here and in the list.
+const unanswered = (i: Item) => !i.replied_at;
 function groupKey(i: Item) {
   if (i.post_id) return `post:${i.post_id}`;
   if (i.video) return `video:${i.social_account_id}:${i.video.id}`;
@@ -221,7 +226,7 @@ export function firstToAnswer(g: PostGroup): Item {
 
 // `items` newest first, as the list comes. Groups go by their newest unanswered item, then the ones with nothing to answer
 // by their newest item. Inside a group the top comments stay newest first and each one's replies follow it, oldest first.
-export function groupByPost(items: Item[]): PostGroup[] {
+export function groupByPost(items: Item[], counts?: Record<string, { comments: number; unanswered: number }>): PostGroup[] {
   const byKey = new Map<string, Item[]>();
   for (const i of items) byKey.set(groupKey(i), [...(byKey.get(groupKey(i)) ?? []), i]);
   const sortAt = new Map<string, [number, string]>();
@@ -250,6 +255,8 @@ export function groupByPost(items: Item[]): PostGroup[] {
     for (const i of list) place(i, 0);
     const open = list.filter(unanswered);
     sortAt.set(key, open.length ? [1, open[0]!.received_at] : [0, first.received_at]);
+    // Brain's count covers the post, not this page; it is used whenever it came.
+    const counted = key.startsWith("post:") ? counts?.[key.slice(5)] : undefined;
     return {
       key,
       post,
@@ -257,7 +264,8 @@ export function groupByPost(items: Item[]): PostGroup[] {
       platform: first.platform,
       accountId: first.social_account_id,
       rows,
-      unanswered: open.length,
+      total: counted?.comments ?? list.length,
+      unanswered: counted?.unanswered ?? open.length,
     };
   });
   const at = (g: PostGroup) => sortAt.get(g.key)!;

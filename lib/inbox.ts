@@ -159,7 +159,9 @@ export function itemSummary(i: Pick<Item, "text" | "attachments"> & { kind?: Ite
   return rest.length ? `${attachmentName[first.kind]} and ${rest.length} more` : attachmentName[first.kind];
 }
 export type Conversation = { count: number; open_count: number; first_at: string; last_at: string };
-export type ItemPage = { items: Item[]; next_cursor: string | null };
+// What a post holds under the filters sent, counted over the whole post rather than the page.
+export type PostCount = { comments: number; unanswered: number };
+export type ItemPage = { items: Item[]; next_cursor: string | null; post_counts?: Record<string, PostCount> };
 
 // Bluesky's limits as brain checks them: a public reply is a post, a DM is a chat message.
 export const MAX_PUBLIC = 300;
@@ -281,7 +283,7 @@ export function listItems(inboxId: string, state: ItemState, cursor?: string | n
   if (cursor) q.set("cursor", cursor);
   return api<ItemPage>(`/v1/inboxes/${enc(inboxId)}/items?${q}`);
 }
-export type Page = { items: Item[]; next: string | null };
+export type Page = { items: Item[]; next: string | null; counts?: Record<string, PostCount> };
 
 // The count of what the list would show under the same filters, one number instead of a page:
 // the badge of the inbox being viewed. "All" keeps its own `open_count` total, so it never asks.
@@ -344,14 +346,21 @@ export function accountGroups(accountIds: string[], accounts: FilterAccount[]): 
 // for Load more, so the order and its cursor stay right.
 export function mergeFresh(loaded: Page, fresh: ItemPage): Page {
   const known = new Set(loaded.items.map((i) => i.id));
-  if (!fresh.next_cursor || !fresh.items.some((i) => known.has(i.id))) return { items: fresh.items, next: fresh.next_cursor };
+  if (!fresh.next_cursor || !fresh.items.some((i) => known.has(i.id))) {
+    return { items: fresh.items, next: fresh.next_cursor, ...(fresh.post_counts ? { counts: fresh.post_counts } : {}) };
+  }
   const byId = new Map(fresh.items.map((i) => [i.id, i]));
   const newest = loaded.items[0]!.received_at;
   const oldest = fresh.items.at(-1)!.received_at;
   // A conversation whose latest DM changed has a new row id: its old row goes, wherever it sits.
   const threads = new Set(fresh.items.map(threadKey));
   const kept = loaded.items.flatMap((i) => (byId.has(i.id) ? [byId.get(i.id)!] : i.received_at >= oldest || threads.has(threadKey(i)) ? [] : [i]));
-  return { items: [...fresh.items.filter((i) => !known.has(i.id) && i.received_at > newest), ...kept], next: loaded.next };
+  const counts = fresh.post_counts ? { ...loaded.counts, ...fresh.post_counts } : loaded.counts;
+  return {
+    items: [...fresh.items.filter((i) => !known.has(i.id) && i.received_at > newest), ...kept],
+    next: loaded.next,
+    ...(counts ? { counts } : {}),
+  };
 }
 
 export const getItem = (id: string) => api<Item>(`/v1/inbox-items/${enc(id)}`);
