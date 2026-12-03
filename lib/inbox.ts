@@ -406,6 +406,72 @@ export function bulkWords(kind: "done" | "open" | "assign", body: BulkChanged, w
   return same ? `${did}. ${rest}.` : `${did}.`;
 }
 
+// Hiding or showing several comments at once. Each id answers `hid`, `shown`, `unchanged` (it was
+// already as asked), `skipped` (a DM, a like, or a network with no comment moderation) or `failed`
+// with the network's own code. One Meta call a comment, so a refusal on one leaves the rest done.
+export type BulkModerationState = "hid" | "shown" | "unchanged" | "skipped" | "failed";
+export type BulkModerationRow = { id: string; state: BulkModerationState; error?: string };
+export type BulkModerated = { action: "hide" | "unhide"; results: BulkModerationRow[] };
+export async function bulkModerate(
+  ids: string[],
+  action: "hide" | "unhide",
+): Promise<BulkModerated | BulkRefusal | Failure> {
+  const res = await request("/v1/inbox-items/bulk-moderate", "POST", { ids, action });
+  if (typeof res === "string") return res;
+  if (res.status === 404) {
+    const body = (await res.json().catch(() => null)) as { ids?: unknown } | null;
+    const stray = body?.ids;
+    if (Array.isArray(stray) && stray.every((id) => typeof id === "string")) return { error: "not_found", ids: stray as string[] };
+  }
+  if (!res.ok) return await failure(res);
+  return (await res.json()) as BulkModerated;
+}
+
+// What a bulk hide or show will do, worked out before anything is sent: how many comments the
+// network will take, how many already are as asked, and the networks that cannot do this at all.
+// Only Facebook and Instagram comments carry comment moderation here; a YouTube comment is held,
+// not hidden, and a DM or a like is not a comment.
+export type ModerationPlan = { ready: number; already: number; cannot: string[] };
+export function moderatePlan(
+  items: Pick<Item, "platform" | "kind" | "moderation">[],
+  action: "hide" | "unhide",
+): ModerationPlan {
+  const moderable = (i: Pick<Item, "platform" | "kind" | "moderation">) =>
+    (i.platform === "facebook" || i.platform === "instagram") && (i.kind === "comment" || i.kind === "mention") && Boolean(i.moderation);
+  const ready = items.filter((i) => moderable(i) && i.moderation!.can.includes(action)).length;
+  const already = items.filter((i) => moderable(i) && !i.moderation!.can.includes(action)).length;
+  const cannot = [...new Set(items.filter((i) => !moderable(i)).map((i) => platformName(i.platform)))];
+  return { ready, already, cannot };
+}
+
+// What a bulk hide or show did, in one line: how many changed, how many were already as asked,
+// which networks could not take it, and why anything failed. The networks come from the answer,
+// not from what was ticked, so a comment deleted in between is reported as it is.
+export function bulkModerationWords(body: BulkModerated, networks: Record<string, string>): string {
+  const count = (state: BulkModerationState) => body.results.filter((r) => r.state === state).length;
+  const done = count(body.action === "hide" ? "hid" : "shown");
+  const verb = body.action === "hide" ? "hidden" : "visible";
+  const comments = (n: number) => `${n} ${n === 1 ? "comment" : "comments"}`;
+  const parts: string[] = [];
+  parts.push(done ? `${body.action === "hide" ? "Hid" : "Showed"} ${comments(done)}.` : "Nothing changed.");
+  const same = count("unchanged");
+  if (same) parts.push(`${comments(same)} ${same === 1 ? "was" : "were"} already ${verb}.`);
+  const skipped = body.results.filter((r) => r.state === "skipped");
+  const deleted = skipped.filter((r) => r.error === "already_deleted").length;
+  if (deleted) parts.push(`${comments(deleted)} ${deleted === 1 ? "was" : "were"} deleted on the network.`);
+  const unsupported = skipped.filter((r) => r.error !== "already_deleted");
+  if (unsupported.length) {
+    const where = [...new Set(unsupported.map((r) => networks[r.id]).filter(Boolean))].join(", ");
+    parts.push(`${comments(unsupported.length)} could not be ${body.action === "hide" ? "hidden" : "shown"}${where ? ` (${where})` : ""}.`);
+  }
+  const failed = body.results.filter((r) => r.state === "failed");
+  if (failed.length) {
+    const why = [...new Set(failed.map((r) => r.error ?? "failed"))].join(", ");
+    parts.push(`${comments(failed.length)} failed (${why}).`);
+  }
+  return parts.join(" ");
+}
+
 // A page of a DM conversation, oldest first; `before` is the id of the oldest item on screen.
 export type ConversationPage = { items: Item[]; has_more: boolean };
 export function getConversation(id: string, before?: string) {

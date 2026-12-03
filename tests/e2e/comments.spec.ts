@@ -59,7 +59,7 @@ const ourPost = { id: "post-1", number: 42, remote_id: "root-1", text: "Our new 
 const items = (): Row[] => [
   item("c1", "bsky1", "bluesky", "comment", "Love this post", 5, { post_id: "post-1", post: ourPost, parent_remote_id: "root-1" }),
   item("c2", "bsky2", "bluesky", "comment", "Where is my refund?", 10),
-  item("c3", "fb1", "facebook", "comment", "Great shop", 15, { post_id: "post-1", post: ourPost, parent_remote_id: "root-1", replied_at: ago(3), replies: [] }),
+  item("c3", "fb1", "facebook", "comment", "Great shop", 15, { post_id: "post-1", post: ourPost, parent_remote_id: "root-1", replied_at: ago(3), replies: [], moderation: { hidden: false, liked: false, deleted: false, can: ["hide", "delete", "like"] } }),
   item("c4", "yt1", "youtube", "comment", "Nice video", 20, { video: { id: "v1", title: "How we pack orders", thumbnail_url: null, url: "https://youtube.test/v1" } }),
   item("m1", "bsky1", "bluesky", "mention", "Thanks @alice for the tip", 25),
   item("d1", "bsky1", "bluesky", "dm", "Hi, can we talk?", 30),
@@ -82,6 +82,8 @@ async function brain(page: Page, opts: { views?: View[]; accounts?: typeof accou
     patches: [] as unknown[],
     // Every bulk change, and the ids a test asks brain to refuse.
     bulk: [] as { ids: string[]; state?: string; assigned_to?: string | null }[],
+    // Every bulk hide or show, with what it answered.
+    moderated: [] as { ids: string[]; action: string }[],
     refuse: [] as string[],
     // Every reply sent from the reader, by the item it answered.
     replies: [] as { id: string; text: string }[],
@@ -188,7 +190,19 @@ async function brain(page: Page, opts: { views?: View[]; accounts?: typeof accou
     return route.fulfill({ json: { changed: results.filter((r) => r.changed).length, results } });
   });
   await page.route("**/v1/team/members", (route) => route.fulfill({ json: [{ id: "u-me", email: "me@example.com", name: "Me", role: "owner" }] }));
-  await page.route(/\/v1\/inbox-items\/[^/]+\/reply$/, (route) => {
+  // Bulk hide or show: a Facebook comment changes, anything else is skipped as brain would.
+  await page.route("**/v1/inbox-items/bulk-moderate", (route) => {
+    const body = route.request().postDataJSON() as { ids: string[]; action: "hide" | "unhide" };
+    state.moderated.push(body);
+    const results = body.ids.map((id) => {
+      const found = state.rows.find((i) => i.id === id);
+      if (!found || found.platform !== "facebook") return { id, state: "skipped", error: "not_supported" };
+      const row = found as typeof found & { moderation?: { hidden: boolean } };
+      row.moderation = { ...row.moderation, hidden: body.action === "hide" };
+      return { id, state: body.action === "hide" ? "hid" : "shown" };
+    });
+    return route.fulfill({ json: { action: body.action, results } });
+  });  await page.route(/\/v1\/inbox-items\/[^/]+\/reply$/, (route) => {
     const id = new URL(route.request().url()).pathname.split("/")[3]!;
     const found = state.rows.find((i) => i.id === id)!;
     const body = route.request().postDataJSON();
@@ -364,6 +378,39 @@ test("bulk: space ticks a row, Escape drops the ticks, and Mark done moves the l
   // Clear puts the ticks away.
   await page.getByRole("button", { name: "Clear" }).click();
   await expect(page.getByTestId("picked-count")).toHaveCount(0);
+});
+
+test("bulk: Hide asks first, names what it cannot touch, and reports each comment", { tag: "@cross-browser" }, async ({ page }) => {
+  const b = await brain(page);
+  await page.goto("/comments");
+  await page.getByRole("checkbox", { name: "Group by post" }).uncheck();
+  await page.reload();
+  await expect(list(page)).toHaveCount(5);
+
+  // A Facebook comment can be hidden, a Bluesky one cannot: ticking both names the gap first.
+  await page.getByRole("checkbox", { name: "Select the comment from Fan c3" }).check();
+  await page.getByRole("checkbox", { name: "Select the comment from Fan c1" }).check();
+  await page.getByRole("button", { name: "Hide", exact: true }).click();
+  const ask = page.getByRole("dialog");
+  await expect(ask).toContainText("Hide these comments?");
+  await expect(ask).toContainText("1 comment will be hidden, up to 60 a minute.");
+  await expect(ask).toContainText("Bluesky has no comment moderation here");
+  await ask.getByTestId("bulk-moderate-confirm").click();
+
+  await expect(page.getByTestId("bulk-said")).toContainText("Hid 1 comment.");
+  await expect(page.getByTestId("bulk-said")).toContainText("1 comment could not be hidden (Bluesky).");
+  // Both ticked rows went; brain answers what it could not do.
+  expect(b.moderated).toHaveLength(1);
+  expect(b.moderated[0]!.action).toBe("hide");
+  expect([...b.moderated[0]!.ids].sort()).toEqual(["c1", "c3"]);
+  await expect(page.getByTestId("picked-count")).toHaveCount(0);
+
+  // Cancelling sends nothing and keeps the line from before.
+  await page.getByRole("checkbox", { name: "Select the comment from Fan c3" }).check();
+  await page.getByRole("button", { name: "Hide", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByTestId("bulk-said")).toContainText("Hid 1 comment.");
+  expect(b.moderated).toHaveLength(1);
 });
 
 test("follows the set picked in the header: the list, the counts and the address", { tag: "@cross-browser" }, async ({ page }) => {

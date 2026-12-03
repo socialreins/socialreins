@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { accountGroups, actionButtons, assignItem, bulkChange, bulkWords, chatRows, countItems, dayLabel, getConversation, getThread, hasThread, inboxBadge, isActivity, itemSummary, listItems, maxFor, mergeConversation, mergeFresh, messageCount, moderateItem, readByThem, relativeTime, replyLength, replyToItem, runAction, sentAlready, setItemState, threadKey, type Inbox, type Item, windowNote } from "@/lib/inbox";
+import { accountGroups, actionButtons, assignItem, bulkChange, bulkModerationWords, bulkWords, moderatePlan, chatRows, countItems, dayLabel, getConversation, getThread, hasThread, inboxBadge, isActivity, itemSummary, listItems, maxFor, mergeConversation, mergeFresh, messageCount, moderateItem, readByThem, relativeTime, replyLength, replyToItem, runAction, sentAlready, setItemState, threadKey, type Inbox, type Item, windowNote } from "@/lib/inbox";
 import { apiUrl } from "@/lib/waitlist";
 
 const call = (fetch: ReturnType<typeof vi.fn>) => fetch.mock.calls[0] as unknown as [string, RequestInit];
@@ -180,6 +180,39 @@ describe("inbox requests", () => {
     expect(bulkWords("open", made(false, false))).toBe("Nothing changed: 2 items were already open.");
     expect(bulkWords("assign", made(true, false), "Sam")).toBe("Assigned 1 item to Sam. 1 item was already theirs.");
     expect(bulkWords("assign", made(true, true), "Sam")).toBe("Assigned 2 items to Sam.");
+  });
+
+  it("says what a bulk hide or show did, and what the answer could not touch", () => {
+    const row = (id: string, state: string, error?: string) => ({ id, state: state as never, ...(error ? { error } : {}) });
+    expect(bulkModerationWords({ action: "hide", results: [row("a", "hid"), row("b", "hid")] }, {})).toBe("Hid 2 comments.");
+    expect(
+      bulkModerationWords(
+        {
+          action: "hide",
+          results: [row("a", "hid"), row("b", "unchanged", "already_hidden"), row("c", "skipped", "not_supported"), row("d", "failed", "meta_reconnect_required")],
+        },
+        { c: "Threads" },
+      ),
+    ).toBe("Hid 1 comment. 1 comment was already hidden. 1 comment could not be hidden (Threads). 1 comment failed (meta_reconnect_required).");
+    // A comment deleted between the load and the confirm is reported as deleted, not as a network.
+    expect(
+      bulkModerationWords({ action: "hide", results: [row("a", "skipped", "already_deleted")] }, { a: "Facebook" }),
+    ).toBe("Nothing changed. 1 comment was deleted on the network.");
+    expect(bulkModerationWords({ action: "unhide", results: [row("a", "shown")] }, {})).toBe("Showed 1 comment.");
+    expect(bulkModerationWords({ action: "hide", results: [] }, {})).toBe("Nothing changed.");
+  });
+
+  it("works out what a hide will do before anything is sent", () => {
+    const item = (platform: string, kind: string, moderation?: object) => ({ platform, kind, moderation }) as unknown as Parameters<typeof moderatePlan>[0][number];
+    const visible = { hidden: false, liked: false, deleted: false, can: ["hide", "delete", "like"] };
+    const hidden = { hidden: true, liked: false, deleted: false, can: ["unhide", "delete", "like"] };
+    expect(moderatePlan([item("facebook", "comment", visible), item("instagram", "comment", visible)], "hide")).toEqual({ ready: 2, already: 0, cannot: [] });
+    // Already hidden counts as as-asked, not as a network that cannot do it.
+    expect(moderatePlan([item("facebook", "comment", visible), item("facebook", "comment", hidden)], "hide")).toEqual({ ready: 1, already: 1, cannot: [] });
+    // A YouTube comment, a DM and a Bluesky comment are all out, named once each.
+    expect(
+      moderatePlan([item("facebook", "comment", visible), item("youtube", "comment", { hidden: false, liked: false, deleted: false, can: ["hold", "reject"] }), item("facebook", "dm", undefined), item("bluesky", "comment", undefined)], "hide"),
+    ).toEqual({ ready: 1, already: 0, cannot: ["YouTube", "Facebook", "Bluesky"] });
   });
 
   it("returns brain's code and message when a reply is not sent", async () => {
