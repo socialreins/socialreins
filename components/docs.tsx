@@ -499,7 +499,7 @@ function Comments({ mode }: { mode: Mode }) {
         <li>Dates: from and to, in your own time zone, with the whole end day included.</li>
         <li>Hidden or held comments, for the networks that report them.</li>
         <li>Activity, which shows follows, likes and reposts instead of comments.</li>
-        <li>Group by post (on by default): one group per post with its comments, replies nested, and the unanswered count of what is loaded.</li>
+        <li>Group by post (on by default): one group per post with its comments, replies nested, and how many comments the post holds and how many of those are unanswered, counted over the whole post under the filters on screen rather than only the rows on this page.</li>
       </ul>
       <p>Every filter is in the address, so a link shares exactly what you see.</p>
 

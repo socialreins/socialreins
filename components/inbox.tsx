@@ -459,7 +459,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const groupPref = `comments-by-post:${user.id}`;
   const groupOff = useStored(groupPref) === "0";
   const byPost = comments && cf.show !== "activity" && !groupOff;
-  const postGroups = byPost ? groupByPost(items) : [];
+  const postGroups = byPost ? groupByPost(items, page && !isFailure(page) ? page.counts : undefined) : [];
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   // J and K walk the rows in the order they are drawn, skipping folded groups.
   const ordered = byPost ? postGroups.flatMap((g) => (folded.has(g.key) ? [] : g.rows.map((r) => r.item))) : items;
@@ -664,7 +664,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     setMore(null);
     // A refresh that replaced the list meanwhile has its own cursor; this page no longer follows it.
     const cursor = page.next;
-    setPage((p) => (p && !isFailure(p) && p.next === cursor ? { items: [...p.items, ...r.items], next: r.next_cursor } : p));
+    setPage((p) => (p && !isFailure(p) && p.next === cursor ? { items: [...p.items, ...r.items], next: r.next_cursor, counts: { ...p.counts, ...r.post_counts } } : p));
   }
 
   // A changed item: the detail shows it, the list keeps its row only while it fits the tab.
@@ -1047,7 +1047,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     const first = g.rows[0]?.item;
     if (!first) return null;
     const title = g.elsewhere ? "Mentions elsewhere" : g.post?.text || (g.post?.ours ? "A post of yours" : `A ${platformName(g.platform)} post`);
-    const n = g.rows.length;
+    // The post's own count when brain sent one: the page may hold only some of its comments.
+    const n = g.total;
     const noun = g.elsewhere ? "mention" : "comment";
     const at = g.post?.at ?? first.received_at;
     const look = postCardStyle[familyOf(g.platform)];
