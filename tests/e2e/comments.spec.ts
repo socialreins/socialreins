@@ -816,10 +816,17 @@ test("the post is drawn first like Bluesky, with its author, words, picture and 
   await expect(post.locator("img")).toHaveAttribute("src", /\/v1\/public\/image\?url=https%3A%2F%2Fimg\.test%2Fsummer\.jpg/);
   await expect(post.locator("time")).toHaveAttribute("datetime", "2026-11-20T10:00:00Z");
   await expect(post.getByRole("link", { name: /Open on Bluesky/ })).toHaveAttribute("href", "https://bsky.app/profile/alice/post/root-1");
-  // It comes before the tabs, and the thread stays in the Reply tab.
-  expect(await post.evaluate((el) => el.nextElementSibling?.getAttribute("role"))).toBe("tablist");
+  // It comes before the author and the tabs, and the thread stays in the Reply tab: the post is
+  // the anchor, the comment under it.
+  const postAt = await post.boundingBox();
+  const nameAt = await reader.getByRole("heading", { level: 2 }).boundingBox();
+  expect(postAt!.y).toBeLessThan(nameAt!.y);
   await expect(reader.getByRole("tablist", { name: "Sections" })).toBeVisible();
   await expect(reader.getByRole("list", { name: "Thread" })).toBeVisible();
+  // A post with a picture starts folded, so the comment is on screen; the toggle opens it.
+  await expect(reader.getByRole("button", { name: "Show the whole post" })).toBeVisible();
+  await reader.getByRole("button", { name: "Show the whole post" }).click();
+  await expect(reader.getByRole("button", { name: "Show less of the post" })).toBeVisible();
   // The network's row is read only, with the counts brain read and no buttons.
   const actions = post.getByRole("group", { name: "Bluesky actions, read only" });
   await expect(actions).toBeVisible();

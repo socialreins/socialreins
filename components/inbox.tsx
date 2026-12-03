@@ -1869,6 +1869,9 @@ function Detail({
   // The last one a person picked is remembered on this device, per person.
   const tabKey = `reader-tab:${me.id}`;
   const remembered = useStored(tabKey);
+  // The post card starts folded so the comment is on screen; this remembers a person's choice.
+  const postOpenPref = `comment-post-open:${me.id}`;
+  const [postOpen, setPostOpen] = useState(useStored(postOpenPref) === "1");
   const [tab, setTab] = useState<ReaderTab>(() => (remembered === "details" || remembered === "automations" ? remembered : "reply"));
   const tabsId = useId();
   const pickTab = (next: ReaderTab) => {
@@ -2086,8 +2089,8 @@ function Detail({
         settle(r, false);
         return { state: "sent" };
       }
-      if (isFailure(r)) return { state: "failed", line: problemText(r, replyMessages) };
-      if ("code" in r) return { state: "failed", line: sendMessages[r.code] ?? r.message };
+      if (isFailure(r)) return { state: "failed", line: `${problemText(r, replyMessages)} (${r})` };
+      if ("code" in r) return { state: "failed", line: `${sendMessages[r.code] ?? r.message} (${r.code})` };
       const again = dm ? await getConversation(item.id) : await getItem(item.id);
       const got = isFailure(again) ? [] : "items" in again ? again.items : [again];
       const there = sentAlready(got, text);
@@ -2130,6 +2133,27 @@ function Detail({
         showsPost ? "lg:grid-rows-[auto_auto_auto_minmax(6rem,1fr)_auto]" : "lg:grid-rows-[auto_auto_minmax(6rem,1fr)_auto]"
       }`}
     >
+      {/* The post first, drawn like its network: the reader's anchor. Folded to a few lines by
+          default, since its picture can be taller than the screen and the comment is what a person
+          came to answer; a post with no picture is never folded, and the choice is remembered. */}
+      {showsPost && (
+        <div className="grid justify-items-start gap-1">
+          <div className={postOpen || !item.post?.media_url ? "" : "max-h-48 overflow-hidden"}>
+            <PostCard item={item} account={account} />
+          </div>
+          {item.post?.media_url && (
+            <button
+              type="button"
+              aria-expanded={postOpen}
+              className="text-xs font-bold text-ink-soft hover:text-ink"
+              onClick={() => setPostOpen((o) => { store(postOpenPref, o ? "0" : "1"); return !o; })}
+            >
+              {postOpen ? "Show less of the post" : "Show the whole post"}
+            </button>
+          )}
+        </div>
+      )}
+
       <header className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <div className="flex items-start gap-2">
         <AuthorAvatar author={item.author} size="size-12" />
@@ -2151,8 +2175,7 @@ function Detail({
         {acts.wanted && dm && <DmTools itemId={item.id} canManage={canManage} state={acts.actions} reload={acts.reload} />}
       </header>
 
-      {/* The post first, drawn like its network, then the tabs: replying, the item's details, the rules. */}
-      {showsPost && <PostCard item={item} account={account} />}
+      {/* Then the tabs: replying, the item's details, the rules. */}
 
       <div role="tablist" aria-label="Sections" className="flex flex-wrap gap-1 border-b border-ink/10" onKeyDown={onTabKey}>
         {READER_TABS.map((t) => (
