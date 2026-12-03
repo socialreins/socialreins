@@ -46,7 +46,7 @@ function isoDate(printed: string): string {
 }
 
 export type Mode = "self-hosted" | "cloud";
-export type Guide = "start" | "use" | "comments" | "inbox" | "ai" | "apps";
+export type Guide = "start" | "use" | "comments" | "inbox" | "networks" | "ai" | "apps";
 
 export const docPath = (mode: Mode, guide: Guide) => `/docs/${mode}${guide === "start" ? "" : `/${guide}`}`;
 
@@ -56,6 +56,7 @@ export const docTitles: Record<Guide, Record<Mode, string>> = {
   use: { "self-hosted": "Connect accounts and publish, self-hosted", cloud: "Connect accounts and publish on SocialReins Cloud" },
   comments: { "self-hosted": "Comments: answer comments and mentions, self-hosted", cloud: "Comments on SocialReins Cloud: comments and mentions" },
   inbox: { "self-hosted": "Inbox: DMs and conversations, self-hosted", cloud: "Inbox on SocialReins Cloud: DMs and conversations" },
+  networks: { "self-hosted": "Which networks do what in your own SocialReins", cloud: "Which networks do what on SocialReins Cloud" },
   ai: { "self-hosted": "Connect an AI assistant to your own SocialReins", cloud: "Connect an AI assistant to SocialReins Cloud" },
   apps: { "self-hosted": "Create the network apps for your own SocialReins", cloud: "Network apps on SocialReins Cloud" },
 };
@@ -76,6 +77,10 @@ const docDescriptions: Record<Guide, Record<Mode, string>> = {
   inbox: {
     "self-hosted": "How the Inbox works in your own SocialReins install: DMs as conversations, custom inboxes, Meta reply windows, the X inbox budget and when to reconnect.",
     cloud: "How the Inbox works on SocialReins Cloud: DMs as conversations, custom inboxes, Meta reply windows, the X inbox budget and when to reconnect an account.",
+  },
+  networks: {
+    "self-hosted": "What each network lets your own SocialReins do: publishing, DMs in the Inbox, comments and mentions, and automations, plus why some are missing.",
+    cloud: "What each network lets SocialReins Cloud do: publishing, DMs in the Inbox, comments and mentions, and automations, and why some of them are missing.",
   },
   ai: {
     "self-hosted": "Connect Claude or another AI assistant to your own SocialReins install through its MCP server, using an API token you create in the app.",
@@ -103,6 +108,10 @@ const docKeywords: Record<Guide, Record<Mode, string[]>> = {
   inbox: {
     "self-hosted": ["social media dm inbox", "social media conversations", "x inbox cost"],
     cloud: ["social media dm inbox", "social media conversations", "x inbox cost"],
+  },
+  networks: {
+    "self-hosted": ["social networks supported", "which networks send dms", "social media automation networks"],
+    cloud: ["social networks supported", "which networks send dms", "social media automation networks"],
   },
   ai: {
     "self-hosted": ["social media mcp server", "ai social media assistant", "socialreins api token"],
