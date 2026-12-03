@@ -175,7 +175,7 @@ const askCopy: Record<BulkModerationAction, { title: string; about: string; done
   },
   hold: {
     title: "Hold these comments for review?",
-    about: "A held YouTube comment is hidden from everyone until you publish it, and holding costs 50 quota units a comment.",
+    about: "A held YouTube comment is hidden from viewers until you publish it, and holding costs 50 of the channel's 40 write calls a day.",
     done: "held",
     was: "held",
     yes: "Hold",
@@ -807,7 +807,12 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     const r = await bulkModerate(ask.ids, ask.action);
     setBulkBusy(false);
     if (typeof r === "string") {
-      setBulkSaid(`Nothing changed. ${problemText(r, inboxMessages)}`);
+      // A member's delete is refused by brain whatever the page shows; say what it means here.
+      setBulkSaid(
+        r === "forbidden"
+          ? `Nothing changed. Only team owners and admins can ${ask.action === "delete" ? "delete comments" : "do that"}.`
+          : `Nothing changed. ${problemText(r, inboxMessages)}`,
+      );
       return;
     }
     if (isBulkRefusal(r)) {
@@ -1480,7 +1485,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                 {canManage && (
                   <button
                     type="button"
-                    className="btn btn-secondary btn-sm"
+                    className="btn btn-danger btn-sm"
                     disabled={bulkBusy || moderatePlan(pickedRows, "delete").ready === 0}
                     onClick={() => askModerate("delete")}
                     title="Delete the selected Facebook and Instagram comments for good"
@@ -1690,8 +1695,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
           <p className="text-sm">
             {askCopy[bulkAsk.action].about}{" "}
             {bulkAsk.plan.ready} {bulkAsk.plan.ready === 1 ? "comment" : "comments"} will be{" "}
-            {askCopy[bulkAsk.action].done}
-            {bulkAsk.action === "hide" || bulkAsk.action === "unhide" ? ", up to 60 a minute" : ""}.
+            {askCopy[bulkAsk.action].done}, up to 60 a minute.
             {bulkAsk.plan.already > 0 && (
               <> {bulkAsk.plan.already} {bulkAsk.plan.already === 1 ? "is" : "are"} already {askCopy[bulkAsk.action].was} and will be left alone.</>
             )}

@@ -144,7 +144,7 @@ export type PostSummary = {
 };
 // Facebook and Instagram: hide, unhide, delete, like, unlike. YouTube: hold (for review), publish again, reject (for good), ban the author too.
 export type ModerationAction = "hide" | "unhide" | "delete" | "like" | "unlike" | "hold" | "publish" | "reject" | "ban";
-export type Moderation = { hidden: boolean; liked: boolean; deleted: boolean; can: ModerationAction[]; held?: boolean; rejected?: boolean };
+export type Moderation = { hidden: boolean; liked: boolean; deleted: boolean; can: ModerationAction[]; rejected?: boolean };
 export type ReplyWindow = { last_message_at: string; closes_at: string; human_agent_until: string | null; open: boolean };
 export type Attachment = { kind: "image" | "video" | "sticker" | "gif" | "audio" | "file" | "link"; url: string; preview_url?: string };
 export const attachmentName: Record<Attachment["kind"], string> = { image: "Photo", video: "Video", sticker: "Sticker", gif: "GIF", audio: "Audio", file: "File", link: "Link" };
@@ -432,8 +432,9 @@ export async function bulkModerate(
 
 // What a bulk moderation will do, worked out before anything is sent: how many comments the
 // network will take, how many already are as asked, and the networks that cannot do this at all.
-// Hiding, showing and deleting are Facebook and Instagram calls; holding and publishing are
-// YouTube ones. A DM or a like is not a comment, and a YouTube comment is held, never hidden.
+// Brain's `can` list is the truth for each item: a hidden comment offers unhide, a held YouTube
+// comment offers publish, a deleted one offers nothing. Hiding, showing and deleting are Facebook
+// and Instagram calls; holding and publishing are YouTube ones.
 export type ModerationPlan = { ready: number; already: number; cannot: string[] };
 const youtubeAction = (action: BulkModerationAction) => action === "hold" || action === "publish";
 export function moderatePlan(
@@ -441,32 +442,18 @@ export function moderatePlan(
   action: BulkModerationAction,
 ): ModerationPlan {
   const supported = (i: Pick<Item, "platform" | "kind" | "moderation">) => {
-    const comment = (i.kind === "comment" || i.kind === "mention") && Boolean(i.moderation);
+    const comment = i.kind === "comment" && Boolean(i.moderation);
     if (!comment) return false;
     return youtubeAction(action)
       ? i.platform === "youtube"
       : i.platform === "facebook" || i.platform === "instagram";
   };
-  // Already as asked, so brain would answer unchanged and the network is not asked.
-  const alreadyThere = (i: Pick<Item, "platform" | "kind" | "moderation">) => {
-    const m = i.moderation;
-    if (!m) return false;
-    switch (action) {
-      case "hide":
-        return m.hidden;
-      case "unhide":
-        return !m.hidden;
-      case "delete":
-        return m.deleted;
-      case "hold":
-        return Boolean(m.held);
-      case "publish":
-        return !m.held;
-    }
-  };
-  const ready = items.filter((i) => supported(i) && !alreadyThere(i)).length;
-  const already = items.filter((i) => supported(i) && alreadyThere(i)).length;
-  const cannot = [...new Set(items.filter((i) => !supported(i)).map((i) => platformName(i.platform)))];
+  // Gone on the network (deleted on Meta, rejected on YouTube): no action applies.
+  const gone = (i: Pick<Item, "platform" | "kind" | "moderation">) =>
+    Boolean(i.moderation?.deleted || i.moderation?.rejected);
+  const ready = items.filter((i) => supported(i) && !gone(i) && i.moderation!.can.includes(action)).length;
+  const already = items.filter((i) => supported(i) && !gone(i) && !i.moderation!.can.includes(action)).length;
+  const cannot = [...new Set(items.filter((i) => !supported(i) || gone(i)).map((i) => platformName(i.platform)))];
   return { ready, already, cannot };
 }
 

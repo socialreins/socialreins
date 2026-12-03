@@ -60,7 +60,7 @@ const items = (): Row[] => [
   item("c1", "bsky1", "bluesky", "comment", "Love this post", 5, { post_id: "post-1", post: ourPost, parent_remote_id: "root-1" }),
   item("c2", "bsky2", "bluesky", "comment", "Where is my refund?", 10),
   item("c3", "fb1", "facebook", "comment", "Great shop", 15, { post_id: "post-1", post: ourPost, parent_remote_id: "root-1", replied_at: ago(3), replies: [], moderation: { hidden: false, liked: false, deleted: false, can: ["hide", "delete", "like"] } }),
-  item("c4", "yt1", "youtube", "comment", "Nice video", 20, { video: { id: "v1", title: "How we pack orders", thumbnail_url: null, url: "https://youtube.test/v1" }, moderation: { hidden: false, liked: false, deleted: false, held: false, can: ["hold", "reject", "ban"] } }),
+  item("c4", "yt1", "youtube", "comment", "Nice video", 20, { video: { id: "v1", title: "How we pack orders", thumbnail_url: null, url: "https://youtube.test/v1" }, moderation: { hidden: false, liked: false, deleted: false, can: ["hold", "reject", "ban"] } }),
   item("m1", "bsky1", "bluesky", "mention", "Thanks @alice for the tip", 25),
   item("d1", "bsky1", "bluesky", "dm", "Hi, can we talk?", 30),
   item("f1", "bsky1", "bluesky", "follow", "", 35, { state: "done" }),
@@ -199,17 +199,26 @@ async function brain(page: Page, opts: { views?: View[]; accounts?: typeof accou
     const results = body.ids.map((id) => {
       const found = state.rows.find((i) => i.id === id);
       if (!found) return { id, state: "skipped", error: "not_supported" };
-      const row = found as typeof found & { moderation?: { hidden: boolean; held?: boolean; deleted?: boolean } };
+      const row = found as typeof found & { moderation?: { hidden: boolean; deleted?: boolean; can: string[] } };
       if (meta && found.platform === "facebook") {
         if (body.action === "delete") {
-          row.moderation = { ...row.moderation!, deleted: true };
+          row.moderation = { ...row.moderation!, deleted: true, can: [] };
           return { id, state: "deleted" };
         }
-        row.moderation = { ...row.moderation!, hidden: body.action === "hide" };
+        // `can` flips with the state, as brain sends it: hidden offers unhide, visible offers hide.
+        row.moderation = {
+          ...row.moderation!,
+          hidden: body.action === "hide",
+          can: body.action === "hide" ? ["unhide", "delete", "like"] : ["hide", "delete", "like"],
+        };
         return { id, state: body.action === "hide" ? "hid" : "shown" };
       }
       if (!meta && found.platform === "youtube") {
-        row.moderation = { ...row.moderation!, held: body.action === "hold" };
+        // Brain's `can` flips: a held comment offers publish, a published one offers hold.
+        row.moderation = {
+          ...row.moderation!,
+          can: body.action === "hold" ? ["publish", "reject", "ban"] : ["hold", "reject", "ban"],
+        };
         return { id, state: body.action === "hold" ? "held" : "published" };
       }
       return { id, state: "skipped", error: "not_supported" };

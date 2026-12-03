@@ -209,8 +209,10 @@ describe("inbox requests", () => {
     const item = (platform: string, kind: string, moderation?: object) => ({ platform, kind, moderation }) as unknown as Parameters<typeof moderatePlan>[0][number];
     const visible = { hidden: false, liked: false, deleted: false, can: ["hide", "delete", "like"] };
     const hidden = { hidden: true, liked: false, deleted: false, can: ["unhide", "delete", "like"] };
-    const yt = { hidden: false, liked: false, deleted: false, held: false, can: ["hold", "reject", "ban"] };
-    const held = { ...yt, held: true, can: ["publish", "reject", "ban"] };
+    // Brain's `can` is the truth: a held YouTube comment offers publish, a published one hold.
+    const yt = { hidden: false, liked: false, deleted: false, can: ["hold", "reject", "ban"] };
+    const held = { ...yt, can: ["publish", "reject", "ban"] };
+    const gone = { hidden: false, liked: false, deleted: true, can: [] };
     expect(moderatePlan([item("facebook", "comment", visible), item("instagram", "comment", visible)], "hide")).toEqual({ ready: 2, already: 0, cannot: [] });
     // Already hidden counts as as-asked, not as a network that cannot do it.
     expect(moderatePlan([item("facebook", "comment", visible), item("facebook", "comment", hidden)], "hide")).toEqual({ ready: 1, already: 1, cannot: [] });
@@ -220,6 +222,8 @@ describe("inbox requests", () => {
     ).toEqual({ ready: 1, already: 0, cannot: ["YouTube", "Facebook", "Bluesky"] });
     // Delete is Meta's, hold and publish are YouTube's, and each knows what is already as asked.
     expect(moderatePlan([item("facebook", "comment", visible), item("youtube", "comment", yt)], "delete")).toEqual({ ready: 1, already: 0, cannot: ["YouTube"] });
+    // A comment gone on the network is neither ready nor already: it cannot be touched.
+    expect(moderatePlan([item("facebook", "comment", gone)], "hide")).toEqual({ ready: 0, already: 0, cannot: ["Facebook"] });
     expect(moderatePlan([item("youtube", "comment", yt), item("youtube", "comment", held)], "hold")).toEqual({ ready: 1, already: 1, cannot: [] });
     expect(moderatePlan([item("youtube", "comment", yt), item("youtube", "comment", held)], "publish")).toEqual({ ready: 1, already: 1, cannot: [] });
   });
