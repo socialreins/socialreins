@@ -165,26 +165,41 @@ test("the Inboxes and Automations pages link to the new guides, and the sitemap 
 });
 
 test("the which-networks guide says what each network can do, for both versions", async ({ page }) => {
+  // A phone first, so the table is measured where it overflows.
+  await page.setViewportSize({ width: 320, height: 844 });
   for (const mode of ["self-hosted", "cloud"]) {
     await page.goto(`/docs/${mode}/networks`);
     const article = page.getByRole("article");
     await expect(article.getByRole("heading", { level: 1 })).toHaveText(
       mode === "self-hosted" ? "Which networks do what in your own SocialReins" : "Which networks do what on SocialReins Cloud",
     );
-    const table = article.getByRole("table");
-    await expect(table).toBeVisible();
-    for (const [network, dms] of [
-      ["Bluesky", "Yes, live."],
-      ["Threads", "No. Threads gives apps no messages."],
-      ["YouTube", "No. YouTube has no messages."],
-      ["TikTok", "No."],
-    ]) {
-      const row = table.locator("tbody tr").filter({ has: page.getByRole("rowheader", { name: network, exact: true }) });
-      await expect(row).toContainText(dms);
+    // The table is a named region a keyboard can scroll on a phone.
+    const region = article.getByRole("region", { name: "What works on each network" });
+    await expect(region).toHaveAttribute("tabindex", "0");
+    const table = region.getByRole("table");
+    await expect(table.getByRole("columnheader")).toHaveText(["Network", "Publish", "DMs in the Inbox", "Comments and mentions", "Automations"]);
+    await expect(table.getByRole("rowheader")).toHaveText(["Bluesky", "Facebook Pages", "Instagram", "Threads", "X", "YouTube", "LinkedIn", "TikTok", "Pinterest"]);
+    // A cell holds its own network's answer, in its own column.
+    const rowFor = (name: string) => table.locator("tbody tr").filter({ has: page.getByRole("rowheader", { name, exact: true }) });
+    await expect(rowFor("YouTube").locator("td").nth(2)).toHaveText("In testing: comments on your videos and Shorts, and replies under them.");
+    await expect(rowFor("Facebook Pages").locator("td").nth(2)).toHaveText("In testing.");
+    await expect(rowFor("Threads").locator("td").nth(1)).toHaveText("No. Threads gives apps no messages.");
+    await expect(rowFor("TikTok").locator("td").nth(0)).toHaveText("Yes, private until TikTok approves the app.");
+    await expect(rowFor("Pinterest").locator("td").nth(0)).toHaveText("Yes, visible only to you until Pinterest approves the app.");
+    await expect(rowFor("LinkedIn").locator("td").nth(2)).toContainText("after LinkedIn approves the app");
+    // The two sections under it say why, per network.
+    const testing = article.getByRole("heading", { level: 2, name: 'What "in testing" means' });
+    await expect(testing).toBeVisible();
+    await expect(article).toContainText("X bills for every post, user and message");
+    await expect(article).toContainText("YouTube counts every read and write against Google");
+    await expect(article.getByRole("heading", { level: 2, name: "Why some of these are missing" })).toBeVisible();
+    if (mode === "self-hosted") {
+      await expect(article.getByRole("link", { name: "Network apps" })).toHaveAttribute("href", "/docs/self-hosted/apps");
+    } else {
+      await expect(article).toContainText("we register the developer apps with each network for you");
     }
-    await expect(article).toContainText("Network");
-    await expect(article.getByRole("heading", { level: 2, name: "What \"in testing\" means" })).toBeVisible();
+    // The page still fits a phone; the table scrolls inside its own region.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `fits at 320 on ${mode}`).toBe(true);
+    expect(await region.evaluate((el) => el.scrollWidth > el.clientWidth), `the table overflows its region on ${mode}`).toBe(true);
   }
-  await page.setViewportSize({ width: 320, height: 844 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

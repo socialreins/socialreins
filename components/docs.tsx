@@ -909,28 +909,28 @@ function Apps({ mode }: { mode: Mode }) {
 function Networks({ mode }: { mode: Mode }) {
   const rows: [string, string, string, string, string][] = [
     ["Bluesky", "Yes.", "Yes, live.", "Yes, replies to your posts and mentions.", "Yes, live."],
-    ["Facebook Pages", "Yes.", "In testing.", "Yes, comments and their replies.", "In testing."],
-    ["Instagram", "Yes.", "In testing.", "Yes, comments and their replies.", "In testing."],
+    ["Facebook Pages", "Yes.", "In testing.", "In testing.", "In testing."],
+    ["Instagram", "Yes.", "In testing.", "In testing.", "In testing."],
     [
       "Threads",
       "Yes.",
       "No. Threads gives apps no messages.",
-      "Yes, replies and mentions, in testing.",
+      "In testing: replies and mentions.",
       "In testing: a public reply, hiding a reply or tagging the person.",
     ],
     [
       "X",
       "Yes.",
-      "In testing, with the account's X inbox on.",
-      "Mentions only. A reply that does not mention the account is not returned.",
+      "In testing, and off until an owner turns the account's X inbox on.",
+      "Mentions only, with the account's X inbox on.",
       "In testing. X has no private reply, so keep a public one as the fallback.",
     ],
     [
       "YouTube",
       "Yes.",
       "No. YouTube has no messages.",
-      "Yes, comments on your videos and Shorts, and replies under them.",
-      "A comment can start one, and it can answer with a public reply. No DM.",
+      "In testing: comments on your videos and Shorts, and replies under them.",
+      "In testing: a comment can start one and it can answer with a public reply. No DM.",
     ],
     [
       "LinkedIn",
@@ -939,17 +939,22 @@ function Networks({ mode }: { mode: Mode }) {
       "A Page's comments, after LinkedIn approves the app. Never a personal profile's.",
       "Off until that approval.",
     ],
-    ["TikTok", "Yes.", "No.", "No. TikTok's posting API has no comment calls.", "No."],
-    ["Pinterest", "Yes.", "No.", "No. We found no comments or messages API at Pinterest.", "No."],
+    ["TikTok", "Yes, private until TikTok approves the app.", "No.", "No. TikTok's posting API has no comment calls.", "No."],
+    ["Pinterest", "Yes, visible only to you until Pinterest approves the app.", "No.", "No. We found no comments or messages API at Pinterest.", "No."],
   ];
 
   return (
     <>
       <p>
-        The four things you can do with an account are not available on every network. Publishing is the widest: every network above takes a post. DMs, comments and
+        The four things you can do with an account are not available on every network. Publishing is the widest, with the limits the table names. DMs, comments and
         automations follow what each network lets an app read and write.
       </p>
-      <div className="overflow-x-auto">
+      <div
+        className="min-w-0 overflow-x-auto"
+        role="region"
+        aria-label="What works on each network"
+        tabIndex={0}
+      >
         <table className="w-full border-collapse text-sm">
           <caption className="sr-only">What works on each network</caption>
           <thead>
@@ -978,11 +983,16 @@ function Networks({ mode }: { mode: Mode }) {
       </div>
 
       <h2 id="in-testing">What &quot;in testing&quot; means</h2>
-      <p>
-        Facebook, Instagram, X and Threads have their inbox and automations code built, but each of those networks reviews an app before it may be used by anyone
-        outside it. Until that review finishes, only people with a role on the app (admin, developer or tester) can use those parts; everyone else sees the account
-        as not ready and is told to reconnect later. Bluesky reviews nothing, so its inbox and automations are live.
-      </p>
+      <p>Four networks have the code built but gated, each for its own reason:</p>
+      <ul className="list-disc pl-6">
+        <li>
+          Facebook Pages, Instagram and Threads review an app before anyone outside it may read messages and comments. Until that review finishes, only people with
+          a role on the app (admin, developer or tester) can use those parts.
+        </li>
+        <li>X bills for every post, user and message it returns, so an owner turns the X inbox on for the account and sets the most it may spend a month.</li>
+        <li>YouTube counts every read and write against Google&apos;s daily quota, so its inbox stays off until it is turned on for a channel.</li>
+      </ul>
+      <p>Bluesky reviews nothing and charges nothing, so its inbox and automations are live.</p>
       {mode === "self-hosted" ? (
         <p>
           On your own server a network also needs your own developer app and its keys before it appears at all, which the{" "}
@@ -1000,7 +1010,7 @@ function Networks({ mode }: { mode: Mode }) {
       <ul className="list-disc pl-6">
         <li>TikTok&apos;s posting API has no calls for comments, so there is no TikTok inbox and no TikTok comment automation.</li>
         <li>Pinterest has no comments or messages API for tools, so there is no Pinterest inbox.</li>
-        <li>Threads gives apps no messages, so it has no DMs, no private reply, no like, repost, follow, mute or block.</li>
+        <li>Threads gives apps no messages, so it has no DMs, no private reply, no like, repost or follow.</li>
         <li>Instagram has no way for an app to like a comment, so a comment on Instagram gets hide and delete, not a like.</li>
         <li>X has no private reply, and its mention read is paid, which is why its inbox needs the account&apos;s X inbox switched on.</li>
         <li>LinkedIn reads and answers a Page&apos;s comments only after it approves the app for its Community Management API, and gives apps no messages.</li>
