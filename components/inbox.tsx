@@ -16,6 +16,7 @@ import {
   bulkModerate,
   bulkModerationWords,
   moderatePlan,
+  type BulkModerationAction,
   type ModerationPlan,
   bulkWords,
   isBulkRefusal,
@@ -148,6 +149,45 @@ const assignedOptions = [
   { value: "me", label: "Me" },
   { value: "none", label: "Unassigned" },
 ];
+
+// What the confirm dialog says for each bulk moderation, so the wording is in one place.
+const askCopy: Record<BulkModerationAction, { title: string; about: string; done: string; was: string; yes: string }> = {
+  hide: {
+    title: "Hide these comments?",
+    about: "A hidden comment stays on the post but no one but the author sees it until you show it again.",
+    done: "hidden",
+    was: "hidden",
+    yes: "Hide",
+  },
+  unhide: {
+    title: "Show these comments?",
+    about: "Showing them puts them back under their posts, as they were.",
+    done: "shown",
+    was: "visible",
+    yes: "Show",
+  },
+  delete: {
+    title: "Delete these comments?",
+    about: "Deleting removes them from the post for good, and they cannot be answered here. This cannot be undone.",
+    done: "deleted",
+    was: "deleted",
+    yes: "Delete",
+  },
+  hold: {
+    title: "Hold these comments for review?",
+    about: "A held YouTube comment is hidden from viewers until you publish it, and holding costs 50 of the channel's 40 write calls a day.",
+    done: "held",
+    was: "held",
+    yes: "Hold",
+  },
+  publish: {
+    title: "Publish these comments?",
+    about: "Publishing puts a held YouTube comment back under its video.",
+    done: "published",
+    was: "published",
+    yes: "Publish",
+  },
+};
 
 // How long Mark done offers Undo.
 const UNDO_MS = 5_000;
@@ -308,7 +348,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkSaid, setBulkSaid] = useState<ReactNode>(null);
   // The hide or show waiting on a yes: which comments, and what the page already knows it will do.
-  const [bulkAsk, setBulkAsk] = useState<{ action: "hide" | "unhide"; ids: string[]; plan: ModerationPlan } | null>(null);
+  const [bulkAsk, setBulkAsk] = useState<{ action: BulkModerationAction; ids: string[]; plan: ModerationPlan } | null>(null);
   // After a bulk change the bar goes with the ticks, so the line that says what happened takes
   // the focus rather than dropping it on the page body.
   useEffect(() => {
@@ -750,7 +790,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   // Hiding or showing the ticked comments: asked first, because it changes what a page's readers
   // see. Only rows whose moderation offers the action are sent; a network that cannot hide a
   // comment is named in the question and left as it is.
-  function askModerate(action: "hide" | "unhide") {
+  function askModerate(action: BulkModerationAction) {
     const plan = moderatePlan(pickedRows, action);
     if (!plan.ready) return;
     // Every ticked row is sent: brain skips the ones it cannot touch and names them, so the
@@ -767,7 +807,12 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     const r = await bulkModerate(ask.ids, ask.action);
     setBulkBusy(false);
     if (typeof r === "string") {
-      setBulkSaid(`Nothing changed. ${problemText(r, inboxMessages)}`);
+      // A member's delete is refused by brain whatever the page shows; say what it means here.
+      setBulkSaid(
+        r === "forbidden"
+          ? `Nothing changed. Only team owners and admins can ${ask.action === "delete" ? "delete comments" : "do that"}.`
+          : `Nothing changed. ${problemText(r, inboxMessages)}`,
+      );
       return;
     }
     if (isBulkRefusal(r)) {
@@ -1404,7 +1449,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
-                  disabled={bulkBusy || !pickedRows.some((i) => i.moderation?.can.includes("hide"))}
+                  disabled={bulkBusy || moderatePlan(pickedRows, "hide").ready === 0}
                   onClick={() => askModerate("hide")}
                   title="Hide the selected Facebook and Instagram comments"
                 >
@@ -1413,12 +1458,41 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
-                  disabled={bulkBusy || !pickedRows.some((i) => i.moderation?.can.includes("unhide"))}
+                  disabled={bulkBusy || moderatePlan(pickedRows, "unhide").ready === 0}
                   onClick={() => askModerate("unhide")}
                   title="Show the selected Facebook and Instagram comments again"
                 >
                   Show
                 </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={bulkBusy || moderatePlan(pickedRows, "hold").ready === 0}
+                  onClick={() => askModerate("hold")}
+                  title="Hold the selected YouTube comments for review"
+                >
+                  Hold
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={bulkBusy || moderatePlan(pickedRows, "publish").ready === 0}
+                  onClick={() => askModerate("publish")}
+                  title="Publish the selected YouTube comments again"
+                >
+                  Publish
+                </button>
+                {canManage && (
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    disabled={bulkBusy || moderatePlan(pickedRows, "delete").ready === 0}
+                    onClick={() => askModerate("delete")}
+                    title="Delete the selected Facebook and Instagram comments for good"
+                  >
+                    Delete
+                  </button>
+                )}
                 <label className="flex items-center gap-1 rounded-full border border-ink/15 py-1 pr-1 pl-3 text-sm text-ink-soft">
                   Assign to
                   <select
@@ -1615,22 +1689,20 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       {help && <ShortcutsDialog comments={comments} onClose={() => setHelp(false)} />}
       {bulkAsk && (
         <Dialog
-          title={bulkAsk.action === "hide" ? "Hide these comments?" : "Show these comments?"}
+          title={askCopy[bulkAsk.action].title}
           onClose={() => setBulkAsk(null)}
         >
           <p className="text-sm">
-            {bulkAsk.action === "hide"
-              ? "A hidden comment stays on the post but no one but the author sees it until you show it again."
-              : "Showing them puts them back under their posts, as they were."}{" "}
+            {askCopy[bulkAsk.action].about}{" "}
             {bulkAsk.plan.ready} {bulkAsk.plan.ready === 1 ? "comment" : "comments"} will be{" "}
-            {bulkAsk.action === "hide" ? "hidden" : "shown"}, up to 60 a minute.
+            {askCopy[bulkAsk.action].done}, up to 60 a minute.
             {bulkAsk.plan.already > 0 && (
-              <> {bulkAsk.plan.already} {bulkAsk.plan.already === 1 ? "is" : "are"} already {bulkAsk.action === "hide" ? "hidden" : "visible"} and will be left alone.</>
+              <> {bulkAsk.plan.already} {bulkAsk.plan.already === 1 ? "is" : "are"} already {askCopy[bulkAsk.action].was} and will be left alone.</>
             )}
             {bulkAsk.plan.cannot.length > 0 && (
               <>
                 {" "}
-                {bulkAsk.plan.cannot.join(", ")} {bulkAsk.plan.cannot.length === 1 ? "has" : "have"} no comment moderation here, so those are left as they are.
+                {bulkAsk.plan.cannot.join(", ")} {bulkAsk.plan.cannot.length === 1 ? "has" : "have"} no such moderation here, so those are left as they are.
               </>
             )}
           </p>
@@ -1638,8 +1710,13 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             <button type="button" className="btn btn-secondary" onClick={() => setBulkAsk(null)}>
               Cancel
             </button>
-            <button type="button" className="btn btn-primary" onClick={moderateRows} data-testid="bulk-moderate-confirm">
-              {bulkAsk.action === "hide" ? "Hide" : "Show"} {bulkAsk.plan.ready} {bulkAsk.plan.ready === 1 ? "comment" : "comments"}
+            <button
+              type="button"
+              className={`btn ${bulkAsk.action === "delete" ? "btn-danger" : "btn-primary"}`}
+              onClick={moderateRows}
+              data-testid="bulk-moderate-confirm"
+            >
+              {askCopy[bulkAsk.action].yes} {bulkAsk.plan.ready} {bulkAsk.plan.ready === 1 ? "comment" : "comments"}
             </button>
           </div>
         </Dialog>

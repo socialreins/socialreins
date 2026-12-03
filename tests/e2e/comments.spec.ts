@@ -60,7 +60,7 @@ const items = (): Row[] => [
   item("c1", "bsky1", "bluesky", "comment", "Love this post", 5, { post_id: "post-1", post: ourPost, parent_remote_id: "root-1" }),
   item("c2", "bsky2", "bluesky", "comment", "Where is my refund?", 10),
   item("c3", "fb1", "facebook", "comment", "Great shop", 15, { post_id: "post-1", post: ourPost, parent_remote_id: "root-1", replied_at: ago(3), replies: [], moderation: { hidden: false, liked: false, deleted: false, can: ["hide", "delete", "like"] } }),
-  item("c4", "yt1", "youtube", "comment", "Nice video", 20, { video: { id: "v1", title: "How we pack orders", thumbnail_url: null, url: "https://youtube.test/v1" } }),
+  item("c4", "yt1", "youtube", "comment", "Nice video", 20, { video: { id: "v1", title: "How we pack orders", thumbnail_url: null, url: "https://youtube.test/v1" }, moderation: { hidden: false, liked: false, deleted: false, can: ["hold", "reject", "ban"] } }),
   item("m1", "bsky1", "bluesky", "mention", "Thanks @alice for the tip", 25),
   item("d1", "bsky1", "bluesky", "dm", "Hi, can we talk?", 30),
   item("f1", "bsky1", "bluesky", "follow", "", 35, { state: "done" }),
@@ -190,16 +190,38 @@ async function brain(page: Page, opts: { views?: View[]; accounts?: typeof accou
     return route.fulfill({ json: { changed: results.filter((r) => r.changed).length, results } });
   });
   await page.route("**/v1/team/members", (route) => route.fulfill({ json: [{ id: "u-me", email: "me@example.com", name: "Me", role: "owner" }] }));
-  // Bulk hide or show: a Facebook comment changes, anything else is skipped as brain would.
+  // Bulk moderation: Meta comments take hide, show and delete, YouTube ones hold and publish,
+  // anything else is skipped as brain would.
   await page.route("**/v1/inbox-items/bulk-moderate", (route) => {
-    const body = route.request().postDataJSON() as { ids: string[]; action: "hide" | "unhide" };
+    const body = route.request().postDataJSON() as { ids: string[]; action: string };
     state.moderated.push(body);
+    const meta = body.action === "hide" || body.action === "unhide" || body.action === "delete";
     const results = body.ids.map((id) => {
       const found = state.rows.find((i) => i.id === id);
-      if (!found || found.platform !== "facebook") return { id, state: "skipped", error: "not_supported" };
-      const row = found as typeof found & { moderation?: { hidden: boolean } };
-      row.moderation = { ...row.moderation, hidden: body.action === "hide" };
-      return { id, state: body.action === "hide" ? "hid" : "shown" };
+      if (!found) return { id, state: "skipped", error: "not_supported" };
+      const row = found as typeof found & { moderation?: { hidden: boolean; deleted?: boolean; can: string[] } };
+      if (meta && found.platform === "facebook") {
+        if (body.action === "delete") {
+          row.moderation = { ...row.moderation!, deleted: true, can: [] };
+          return { id, state: "deleted" };
+        }
+        // `can` flips with the state, as brain sends it: hidden offers unhide, visible offers hide.
+        row.moderation = {
+          ...row.moderation!,
+          hidden: body.action === "hide",
+          can: body.action === "hide" ? ["unhide", "delete", "like"] : ["hide", "delete", "like"],
+        };
+        return { id, state: body.action === "hide" ? "hid" : "shown" };
+      }
+      if (!meta && found.platform === "youtube") {
+        // Brain's `can` flips: a held comment offers publish, a published one offers hold.
+        row.moderation = {
+          ...row.moderation!,
+          can: body.action === "hold" ? ["publish", "reject", "ban"] : ["hold", "reject", "ban"],
+        };
+        return { id, state: body.action === "hold" ? "held" : "published" };
+      }
+      return { id, state: "skipped", error: "not_supported" };
     });
     return route.fulfill({ json: { action: body.action, results } });
   });  await page.route(/\/v1\/inbox-items\/[^/]+\/reply$/, (route) => {
@@ -390,11 +412,11 @@ test("bulk: Hide asks first, names what it cannot touch, and reports each commen
   // A Facebook comment can be hidden, a Bluesky one cannot: ticking both names the gap first.
   await page.getByRole("checkbox", { name: "Select the comment from Fan c3" }).check();
   await page.getByRole("checkbox", { name: "Select the comment from Fan c1" }).check();
-  await page.getByRole("button", { name: "Hide", exact: true }).click();
+  await page.getByRole("group", { name: "Bulk actions" }).getByRole("button", { name: "Hide", exact: true }).click();
   const ask = page.getByRole("dialog");
   await expect(ask).toContainText("Hide these comments?");
   await expect(ask).toContainText("1 comment will be hidden, up to 60 a minute.");
-  await expect(ask).toContainText("Bluesky has no comment moderation here");
+  await expect(ask).toContainText("Bluesky has no such moderation here");
   await ask.getByTestId("bulk-moderate-confirm").click();
 
   await expect(page.getByTestId("bulk-said")).toContainText("Hid 1 comment.");
@@ -405,12 +427,61 @@ test("bulk: Hide asks first, names what it cannot touch, and reports each commen
   expect([...b.moderated[0]!.ids].sort()).toEqual(["c1", "c3"]);
   await expect(page.getByTestId("picked-count")).toHaveCount(0);
 
-  // Cancelling sends nothing and keeps the line from before.
+  // Cancelling sends nothing and keeps the line from before. c3 is hidden now, so Show is the one
+  // that is offered.
   await page.getByRole("checkbox", { name: "Select the comment from Fan c3" }).check();
-  await page.getByRole("button", { name: "Hide", exact: true }).click();
+  await page.getByRole("group", { name: "Bulk actions" }).getByRole("button", { name: "Show", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByTestId("bulk-said")).toContainText("Hid 1 comment.");
   expect(b.moderated).toHaveLength(1);
+});
+
+test("bulk: Hold and Publish work on YouTube comments and skip the rest", { tag: "@cross-browser" }, async ({ page }) => {
+  const b = await brain(page);
+  await page.goto("/comments");
+  await page.getByRole("checkbox", { name: "Group by post" }).uncheck();
+  await page.reload();
+
+  // A YouTube comment can be held, a Facebook one cannot: the dialog says so first.
+  await page.getByRole("checkbox", { name: "Select the comment from Fan c4" }).check();
+  await page.getByRole("checkbox", { name: "Select the comment from Fan c3" }).check();
+  await page.getByRole("group", { name: "Bulk actions" }).getByRole("button", { name: "Hold", exact: true }).click();
+  const ask = page.getByRole("dialog");
+  await expect(ask).toContainText("Hold these comments for review?");
+  await expect(ask).toContainText("1 comment will be held");
+  await expect(ask).toContainText("Facebook has no such moderation here");
+  await ask.getByTestId("bulk-moderate-confirm").click();
+  await expect(page.getByTestId("bulk-said")).toContainText("Held 1 comment.");
+  await expect(page.getByTestId("bulk-said")).toContainText("1 comment could not be held (Facebook).");
+  expect(b.moderated).toHaveLength(1);
+  expect(b.moderated[0]!.action).toBe("hold");
+  expect([...b.moderated[0]!.ids].sort()).toEqual(["c3", "c4"]);
+
+  // Held now, so the same comment offers Publish instead of Hold.
+  await page.getByRole("checkbox", { name: "Select the comment from Fan c4" }).check();
+  await page.getByRole("group", { name: "Bulk actions" }).getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("Publish these comments?");
+  await page.getByTestId("bulk-moderate-confirm").click();
+  await expect(page.getByTestId("bulk-said")).toContainText("Published 1 comment.");
+  expect(b.moderated[1]!.action).toBe("publish");
+});
+
+test("bulk: Delete asks first, warns it cannot be undone, and sends the selection", { tag: "@cross-browser" }, async ({ page }) => {
+  const b = await brain(page);
+  await page.goto("/comments");
+  await page.getByRole("checkbox", { name: "Group by post" }).uncheck();
+  await page.reload();
+
+  await page.getByRole("checkbox", { name: "Select the comment from Fan c3" }).check();
+  await page.getByRole("group", { name: "Bulk actions" }).getByRole("button", { name: "Delete", exact: true }).click();
+  const ask = page.getByRole("dialog");
+  await expect(ask).toContainText("Delete these comments?");
+  await expect(ask).toContainText("cannot be undone");
+  await expect(ask).toContainText("1 comment will be deleted");
+  await ask.getByTestId("bulk-moderate-confirm").click();
+  await expect(page.getByTestId("bulk-said")).toContainText("Deleted 1 comment.");
+  expect(b.moderated).toHaveLength(1);
+  expect(b.moderated[0]).toEqual({ ids: ["c3"], action: "delete" });
 });
 
 test("follows the set picked in the header: the list, the counts and the address", { tag: "@cross-browser" }, async ({ page }) => {
