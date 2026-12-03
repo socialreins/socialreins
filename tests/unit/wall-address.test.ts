@@ -70,6 +70,8 @@ describe("bioExists", () => {
     live = true;
     expect(await bioExists("acme", brain, ask(f), 74_000)).toBe(false);
     expect(await bioExists("acme", brain, ask(f), 75_002)).toBe(true);
+    // Asked at 0, at 60 s (the "exists" answer ran out) and at 75 s (the miss ran out): nothing in between.
+    expect(f).toHaveBeenCalledTimes(3);
   });
 
   it("does not ask about a handle that cannot be one", async () => {
