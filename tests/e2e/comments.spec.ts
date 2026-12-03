@@ -823,7 +823,8 @@ test("the post is drawn first like Bluesky, with its author, words, picture and 
   expect(postAt!.y).toBeLessThan(nameAt!.y);
   await expect(reader.getByRole("tablist", { name: "Sections" })).toBeVisible();
   await expect(reader.getByRole("list", { name: "Thread" })).toBeVisible();
-  // A post with a picture starts folded, so the comment is on screen; the toggle opens it.
+  // The post starts folded, so the comment being answered is on screen rather than pushed out.
+  await expect(reader.getByRole("list", { name: "Thread" }).locator("li").first()).toBeInViewport();
   await expect(reader.getByRole("button", { name: "Show the whole post" })).toBeVisible();
   await reader.getByRole("button", { name: "Show the whole post" }).click();
   await expect(reader.getByRole("button", { name: "Show less of the post" })).toBeVisible();
