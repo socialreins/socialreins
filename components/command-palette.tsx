@@ -23,6 +23,7 @@ const account: Command[] = [
 const team: Command[] = [
   { id: "p-tokens", group: "Pages", label: "API tokens", href: "/team/tokens", keywords: "settings developers key", manage: true },
   { id: "p-webhooks", group: "Pages", label: "Webhooks", href: "/team/webhooks", keywords: "settings developers events", manage: true },
+  { id: "p-chat", group: "Pages", label: "Chat alerts", href: "/team/chat", keywords: "slack discord notifications channel team alerts", manage: true },
 ];
 const actions: Command[] = [
   { id: "a-post", group: "Actions", label: "New post", href: "/posts/new", keywords: "write compose create" },

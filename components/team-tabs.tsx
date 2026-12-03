@@ -35,6 +35,7 @@ const groups: { label: string; tabs: Tab[] }[] = [
     tabs: [
       { href: "/team/tokens", label: "API tokens", manage: true },
       { href: "/team/webhooks", label: "Webhooks", manage: true },
+      { href: "/team/chat", label: "Chat alerts", manage: true },
     ],
   },
   { label: "", tabs: [{ href: "/team/danger", label: "Danger zone", owner: true }] },

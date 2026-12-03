@@ -433,7 +433,7 @@ test("Team is tabbed: each tab has its own address, and Back goes to the tab bef
   await page.goto("/team");
   const tabs = page.getByRole("navigation", { name: "Team" });
   await expect(tabs.getByRole("link")).toHaveText([
-    "General", "Members", "Accounts", "Plans", "Approvals", "Link tags", "Public pages", "Pause automations", "AI", "API tokens", "Webhooks", "Danger zone",
+    "General", "Members", "Accounts", "Plans", "Approvals", "Link tags", "Public pages", "Pause automations", "AI", "API tokens", "Webhooks", "Chat alerts", "Danger zone",
   ]);
   await expect(tabs.getByRole("link", { name: "General" })).toHaveAttribute("aria-current", "page");
   for (const [name, url] of [
