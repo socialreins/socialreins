@@ -2134,7 +2134,7 @@ function Detail({
   return (
     // From lg up the card fills the reader: the open tab scrolls and the footer stays at the bottom.
     <article
-      className={`card grid grid-cols-[minmax(0,1fr)] gap-5 p-5 lg:h-full lg:gap-3 ${
+      className={`card grid grid-cols-[minmax(0,1fr)] gap-5 p-5 lg:min-h-full lg:gap-3 ${
         showsPost ? "lg:grid-rows-[auto_auto_auto_minmax(10rem,1fr)_auto]" : "lg:grid-rows-[auto_auto_minmax(10rem,1fr)_auto]"
       }`}
     >
@@ -2215,7 +2215,7 @@ function Detail({
         ))}
       </div>
 
-      <div className="grid min-h-0 grid-rows-[minmax(0,1fr)]">
+      <div className="grid grid-rows-[minmax(10rem,1fr)]">
       {/* Reply: the thread and the one reply box, the reader's main path. */}
       <div role="tabpanel" id={`${tabsId}-reply`} aria-labelledby={`${tabsId}-tab-reply`} tabIndex={0} hidden={tab !== "reply"} className="flex min-h-0 flex-col gap-4">
       {/* A conversation scrolls in its own box on every screen, so it can open at the newest message. */}
