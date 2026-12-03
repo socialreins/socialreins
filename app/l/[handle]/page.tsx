@@ -14,10 +14,11 @@ import { LogoMark } from "@/components/logo";
 type Params = { params: Promise<{ handle: string }> };
 
 // brain limits its public route per IP and every server fetch comes from the web server's address, so a
-// minute is what keeps it under the limit and what an edit takes to show. An outage throws past the cache.
+// minute is what keeps it under the limit and what an edit takes to show. An outage throws past the cache, and an
+// entry the cache still holds then is shown for at most 5 minutes.
 async function readPage(handle: string) {
   "use cache";
-  cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
+  cacheLife({ stale: 60, revalidate: 60, expire: 300 });
   const page = await getPublicBio(handle, brainUrl(), 5000);
   if (page === "error") throw new Error("brain unavailable");
   return page;

@@ -59,6 +59,21 @@ describe("bioExists", () => {
     expect(f).toHaveBeenCalledTimes(2);
   });
 
+  it("shows a page that was deleted or switched off as missing within a minute, and a new one within 15 seconds", async () => {
+    let live = true;
+    const f = vi.fn(async () => (live ? Response.json({ title: "Acme" }) : new Response(null, { status: 404 })));
+    expect(await bioExists("acme", brain, ask(f), 0)).toBe(true);
+    live = false;
+    expect(await bioExists("acme", brain, ask(f), 59_000)).toBe(true);
+    expect(await bioExists("acme", brain, ask(f), 60_001)).toBe(false);
+    // A page switched on after a miss is found by the next ask after 15 seconds.
+    live = true;
+    expect(await bioExists("acme", brain, ask(f), 74_000)).toBe(false);
+    expect(await bioExists("acme", brain, ask(f), 75_002)).toBe(true);
+    // Asked at 0, at 60 s (the "exists" answer ran out) and at 75 s (the miss ran out): nothing in between.
+    expect(f).toHaveBeenCalledTimes(3);
+  });
+
   it("does not ask about a handle that cannot be one", async () => {
     const f = reply(200);
     expect(await bioExists("a", brain, ask(f), 0)).toBe(false);
