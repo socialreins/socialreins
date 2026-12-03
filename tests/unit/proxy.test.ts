@@ -76,3 +76,25 @@ describe("proxy and a wall that is no team's", () => {
     expect(res.headers.get("x-middleware-rewrite")).toBeNull();
   });
 });
+
+describe("proxy and a link in bio page that is none's", () => {
+  it("answers a handle brain does not know with the not-found page, marked for the bio words", async () => {
+    forgetWalls();
+    const get = vi.fn(async () => new Response(null, { status: 404 }));
+    vi.stubGlobal("fetch", get);
+    const res = await run("/l/nobody-here");
+    expect(res.headers.get("x-middleware-rewrite")).toBe("http://localhost:3000/_not-found");
+    expect(res.headers.get("x-middleware-request-x-bio-missing")).toBe("1");
+    expect(res.headers.get("x-middleware-request-x-wall-missing")).toBeNull();
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect((get.mock.calls[0] as unknown as [string])[0]).toMatch(/\/v1\/public\/bio\/nobody-here$/);
+  });
+
+  it("leaves a page that is there to the page", async () => {
+    forgetWalls();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ handle: "acme-coffee", title: "Acme", bio: "", avatar_url: null, links: [] })));
+    const res = await run("/l/acme-coffee");
+    expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+    expect(res.status).toBe(200);
+  });
+});

@@ -5,7 +5,7 @@
 // First path segments of the pages that belong to a team. Profile, security, /admin and the
 // sign-in pages are about the person, so they stay outside /t/.
 // The moved ones (MOVED below) stay listed, so their old addresses still count as team pages.
-export const TEAM_PAGES = ["home", "posts", "calendar", "queue", "lists", "library", "feeds", "analytics", "inbox", "comments", "tasks", "testimonials", "contacts", "broadcasts", "newsletters", "automations", "connections", "sets", "team", "settings", "ai", "api-tokens", "billing"];
+export const TEAM_PAGES = ["home", "posts", "calendar", "queue", "lists", "library", "feeds", "analytics", "inbox", "comments", "tasks", "testimonials", "bio", "contacts", "broadcasts", "newsletters", "automations", "connections", "sets", "team", "settings", "ai", "api-tokens", "billing"];
 
 // Pages that folded into another when the sidebar got lean: old first segment to its new place.
 // The rest of the address (/feeds/3) and the query follow, so old links and mails still land.

@@ -4,7 +4,7 @@ import { gaId } from "@/lib/ga";
 import { permissionsPolicy } from "@/lib/security";
 import { retiredAddress, retiredRedirect } from "@/lib/slug-redirect";
 import { legacyRedirect, splitTeamPath } from "@/lib/team-path";
-import { wallExists } from "@/lib/wall-address";
+import { bioExists, wallExists } from "@/lib/wall-address";
 
 const dev = process.env.NODE_ENV === "development";
 
@@ -81,6 +81,18 @@ export async function proxy(req: NextRequest) {
       requestHeaders.set("x-wall-missing", "1");
       const res = NextResponse.rewrite(new URL("/_not-found", req.url), { request: { headers: requestHeaders } });
       // Not kept: a team that makes its wall public soon is found on the next visit.
+      res.headers.set("Cache-Control", "no-store");
+      return harden(res, policy());
+    }
+  }
+
+  // /l/<handle that is no page's or is off>: the same, for a link in bio page.
+  if (path.startsWith("/l/")) {
+    const handle = path.slice("/l/".length).replace(/\/+$/, "");
+    if (!(await bioExists(handle, brainUrl()))) {
+      const requestHeaders = new Headers(req.headers);
+      requestHeaders.set("x-bio-missing", "1");
+      const res = NextResponse.rewrite(new URL("/_not-found", req.url), { request: { headers: requestHeaders } });
       res.headers.set("Cache-Control", "no-store");
       return harden(res, policy());
     }

@@ -75,6 +75,7 @@ const nav: NavGroup[] = [
     items: [
       { href: "/tasks", label: "Tasks", icon: "check" },
       { href: "/testimonials", label: "Testimonials", icon: "quote" },
+      { href: "/bio", label: "Link in bio", icon: "share", set: true },
       { href: "/contacts", label: "Contacts", icon: "user" },
       { href: "/broadcasts", label: "Broadcasts", icon: "send" },
       { href: "/newsletters", label: "Newsletters", icon: "mention", manage: true },

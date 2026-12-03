@@ -237,6 +237,8 @@ export const codes = [
   "too_many_snippets",
   "invalid_snippet",
   "invalid_testimonial",
+  "invalid_bio",
+  "handle_taken",
   "not_a_comment",
   // A DM that cannot take a reply or a generated suggestion, worded in the reader.
   "no_dm_access",
