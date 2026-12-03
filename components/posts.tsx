@@ -49,6 +49,7 @@ export const postMessages: Partial<Record<Failure, ReactNode>> = {
   media_required: "Instagram and Pinterest need at least one image or video, and YouTube and TikTok need a video (TikTok also takes photos).",
   invalid_text: "YouTube doesn't allow < or > in a title or description.",
   thread_not_supported: "LinkedIn, Facebook, Instagram, YouTube, TikTok and Pinterest can't post threads.",
+  invalid_utm: "The link tags aren't valid: use letters and digits in the campaign.",
   first_comment_not_supported: "Only Facebook, Instagram, LinkedIn and YouTube can post a first comment.",
   first_comment_too_long: "The first comment is too long: at most 8000 characters on Facebook, 2200 on Instagram, 1250 on LinkedIn, 10000 on YouTube.",
   cover_not_supported: "Only Instagram, Facebook and YouTube take a cover image. TikTok can only pick a frame of the video.",
