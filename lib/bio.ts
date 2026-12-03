@@ -56,8 +56,12 @@ export const deleteBio = (setId: string) => api(`/v1/bio${withSet(setId)}`, "DEL
 
 // The public page for the server, with brain's own address (BRAIN_URL).
 export async function getPublicBio(handle: string, base: string, timeoutMs = 5000): Promise<PublicBio | null | "error"> {
+  const name = handle.trim().toLowerCase();
+  // Not an address anyone can have: no page, and brain is not asked.
+  if (!/^[a-z0-9-]{3,32}$/.test(name)) return null;
+  const key = process.env.WEB_SERVER_KEY?.trim();
   try {
-    const res = await fetch(`${base}/v1/public/bio/${enc(handle.trim().toLowerCase())}`, { signal: AbortSignal.timeout(timeoutMs) });
+    const res = await fetch(`${base}/v1/public/bio/${enc(name)}`, { signal: AbortSignal.timeout(timeoutMs), ...(key && { headers: { "x-web-key": key } }) });
     if (res.status === 404) return null;
     return res.ok ? ((await res.json()) as PublicBio) : "error";
   } catch {

@@ -97,4 +97,13 @@ describe("proxy and a link in bio page that is none's", () => {
     expect(res.headers.get("x-middleware-rewrite")).toBeNull();
     expect(res.status).toBe(200);
   });
+
+  it("sends a handle that was renamed to its new address", async () => {
+    forgetWalls();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "not_found", moved_to: "acme-coffee" }, { status: 404 })));
+    const res = await run("/l/old-handle");
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe("http://localhost:3000/l/acme-coffee");
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+  });
 });

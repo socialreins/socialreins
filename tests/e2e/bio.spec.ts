@@ -22,7 +22,7 @@ test.beforeAll(async () => {
     const handle = decodeURIComponent((req.url ?? "").split("/public/bio/")[1]?.split("/")[0] ?? "");
     const found = handle === "acme-coffee";
     res.writeHead(found ? 200 : 404, { "content-type": "application/json" });
-    res.end(JSON.stringify(found ? published : { error: "not_found" }));
+    res.end(JSON.stringify(found ? published : handle === "old-coffee" ? { error: "not_found", moved_to: "acme-coffee" } : { error: "not_found" }));
   });
   // Another spec binds the same port for its own server, so wait for it to be free.
   for (let tries = 0; ; tries++) {
@@ -86,6 +86,15 @@ test("an address that is no page's is a real 404 with its own words", async ({ p
   const res = await page.goto("/l/nobody-here");
   expect(res?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "No page at this address" })).toBeVisible();
+});
+
+test("a handle that was renamed leads to the new address", async ({ page }) => {
+  await page.goto("/l/old-coffee");
+  await expect(page).toHaveURL(/\/l\/acme-coffee$/);
+  await expect(page.getByRole("heading", { name: "Acme Coffee", level: 1 })).toBeVisible();
+  // Upper case is the same page.
+  await page.goto("/l/ACME-COFFEE");
+  await expect(page.getByRole("heading", { name: "Acme Coffee", level: 1 })).toBeVisible();
 });
 
 const me = (role: string) => ({ id: "u-me", email: "me@example.com", name: "Me", username: null, current_team: { id: "t1", name: "Acme", code: "acme22", role } });

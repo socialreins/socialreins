@@ -26,7 +26,7 @@ async function readPage(handle: string) {
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const robots = { index: false, follow: false };
   try {
-    const page = await readPage((await params).handle);
+    const page = await readPage((await params).handle.toLowerCase());
     return page ? { title: `${page.title} | links`, description: page.bio || `Links from ${page.title}.`, robots } : { title: "No page at this address", robots };
   } catch {
     return { title: "Links", robots };
@@ -34,7 +34,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 export default async function BioPage({ params }: Params) {
-  const { handle } = await params;
+  // Lower case, so /l/ACME and /l/acme are one cache entry and one question to brain.
+  const handle = (await params).handle.toLowerCase();
   // proxy.ts has already answered a missing page with a 404; this covers a visit from inside the app.
   const page = await readPage(handle).catch(() => "error" as const);
   if (page === null) notFound();

@@ -22,6 +22,18 @@ describe("link in bio helpers", () => {
     expect(bioAddress("acme")).toBe("https://socialreins.com/l/acme");
   });
 
+  it("sends the web server's key, and asks brain nothing for a handle that cannot exist", async () => {
+    vi.stubEnv("WEB_SERVER_KEY", "secret-key-of-the-web-server-00000");
+    const f = vi.fn(async () => new Response(null, { status: 404 }));
+    vi.stubGlobal("fetch", f);
+    expect(await getPublicBio("ACME", "http://b")).toBeNull();
+    expect((f.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toEqual({ "x-web-key": "secret-key-of-the-web-server-00000" });
+    expect(await getPublicBio("../etc", "http://b")).toBeNull();
+    expect(await getPublicBio("ab", "http://b")).toBeNull();
+    expect(f).toHaveBeenCalledTimes(1);
+    vi.unstubAllEnvs();
+  });
+
   it("reads the public page: 404 is none, an outage is an error", async () => {
     const page = { handle: "acme", title: "Acme", bio: "", avatar_url: null, links: [] };
     vi.stubGlobal("fetch", vi.fn(async () => Response.json(page)));
