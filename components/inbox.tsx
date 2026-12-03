@@ -2222,7 +2222,7 @@ function Detail({
       <ol
         ref={threadRef}
         aria-label={dm ? "Conversation" : "Thread"}
-        className={`grid grid-cols-[minmax(0,1fr)] content-start gap-3 lg:-m-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:p-1 ${dm ? "max-lg:max-h-[55dvh] max-lg:overflow-y-auto" : ""}`}
+        className={`grid grid-cols-[minmax(0,1fr)] content-start gap-3 lg:-m-1 lg:min-h-24 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:p-1 ${dm ? "max-lg:max-h-[55dvh] max-lg:overflow-y-auto" : ""}`}
       >
         {dm && !convo && !convoProblem && (
           <li role="status" className="h-24 rounded-2xl bg-ink/5 motion-safe:animate-pulse">
