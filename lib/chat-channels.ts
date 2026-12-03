@@ -2,7 +2,7 @@ import { api } from "@/lib/auth";
 
 export type ChatKind = "slack" | "discord";
 // The incoming webhook URL is never sent back: brain shows its host and the last 4 characters.
-export type ChatChannel = { id: string; kind: ChatKind; name: string; host: string; last4: string; events: string[]; snippets: boolean; created_at: string };
+export type ChatChannel = { id: string; kind: ChatKind; name: string; host: string; last4: string; events: string[]; snippets: boolean; needs_reconnect: boolean; created_at: string };
 export type NewChannel = { kind: ChatKind; name: string; url: string; events: string[]; snippets: boolean };
 // The platform's HTTP status, or why it wasn't reached: blocked_address, timeout or unreachable.
 export type ChannelTest = { status: number | null; error: string | null };
@@ -15,7 +15,7 @@ export const urlExample: Record<ChatKind, string> = {
 
 // In brain's order. `on`: ticked for a new channel.
 export const chatEvents: { id: string; label: string; hint: string; on: boolean }[] = [
-  { id: "post_failed", label: "A post failed", hint: "One message for each account it failed on.", on: true },
+  { id: "post_failed", label: "A post failed", hint: "One message for each account it failed on. The platform's error text is added only if snippets are on.", on: true },
   { id: "post_published", label: "A post was published", hint: "One message for each account. Busy teams may find it noisy.", on: false },
   { id: "account_reconnect", label: "An account needs reconnecting", hint: "Its connection ended, was refused, or ends within 7 days.", on: true },
   { id: "approval_requested", label: "A post waits for approval", hint: "A member asked an owner or admin to approve it.", on: true },

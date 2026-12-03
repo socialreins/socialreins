@@ -8,7 +8,7 @@ const me = (role: Role) => ({
   username: null,
   current_team: { id: "t1", name: "Acme", code: "acme22", role },
 });
-type Channel = { id: string; kind: string; name: string; host: string; last4: string; events: string[]; snippets: boolean; created_at: string };
+type Channel = { id: string; kind: string; name: string; host: string; last4: string; events: string[]; snippets: boolean; needs_reconnect: boolean; created_at: string };
 const SECRET_URL = "https://hooks.slack.com/services/T000/B000/abcdWXYZ";
 
 // A small in-memory brain for the team's chat channels, so reloads see each change.
@@ -43,7 +43,7 @@ async function brain(page: Page, role: Role, channels: Channel[] = []) {
       if (state.reauth) return route.fulfill({ status: 403, json: { error: "reauth_required" } });
       if (state.refuse) return route.fulfill({ status: 422, json: { error: "channel_unreachable" } });
       // Brain never answers the URL: only its host and the end.
-      const made = { id: `ch${state.channels.length + 1}`, kind: body.kind, name: body.name, host: new URL(body.url).host, last4: body.url.slice(-4), events: body.events, snippets: body.snippets, created_at: "2026-12-02T10:00:00Z" };
+      const made = { id: `ch${state.channels.length + 1}`, kind: body.kind, name: body.name, host: new URL(body.url).host, last4: body.url.slice(-4), events: body.events, snippets: body.snippets, needs_reconnect: false, created_at: "2026-12-02T10:00:00Z" };
       state.channels = [...state.channels, made];
       return route.fulfill({ status: 201, json: made });
     }
@@ -51,7 +51,7 @@ async function brain(page: Page, role: Role, channels: Channel[] = []) {
   });
   return state;
 }
-const slack: Channel = { id: "ch1", kind: "slack", name: "#social-alerts", host: "hooks.slack.com", last4: "WXYZ", events: ["post_failed", "inbox_digest"], snippets: false, created_at: "2026-12-01T10:00:00Z" };
+const slack: Channel = { id: "ch1", kind: "slack", name: "#social-alerts", host: "hooks.slack.com", last4: "WXYZ", events: ["post_failed", "inbox_digest"], snippets: false, needs_reconnect: false, created_at: "2026-12-01T10:00:00Z" };
 const region = (page: Page, name: string) => page.getByRole("region", { name });
 
 test("add asks in a dialog, shows only the end of the URL and never the URL", async ({ page }) => {
@@ -171,4 +171,17 @@ test("a member is told only owners and admins can manage it", async ({ page }) =
   await expect(page.getByText("Only team owners and admins can manage chat alerts.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Chat alerts" })).toHaveCount(0);
   expect(read).toBe(false);
+});
+
+test("a channel the platform dropped says it needs reconnecting, and a test that works clears it", async ({ page }) => {
+  const state = await brain(page, "owner", [{ ...slack, needs_reconnect: true }]);
+  await page.goto("/team/chat");
+  const card = region(page, "#social-alerts");
+  await expect(card.getByRole("alert")).toContainText("Channel needs reconnecting");
+  await card.getByRole("button", { name: "Send test to #social-alerts" }).click();
+  await expect(page.getByText("The channel answered 200. Test message sent.")).toBeVisible();
+  await expect(card.getByText("Channel needs reconnecting")).toHaveCount(0);
+  state.test = { status: 404, error: null };
+  await card.getByRole("button", { name: "Send test to #social-alerts" }).click();
+  await expect(card.getByRole("alert").filter({ hasText: "Channel needs reconnecting" })).toBeVisible();
 });

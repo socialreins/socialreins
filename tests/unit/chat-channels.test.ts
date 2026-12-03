@@ -5,7 +5,7 @@ import { apiUrl } from "@/lib/waitlist";
 const reply = (status: number, body?: unknown) =>
   vi.fn(async () => (body === undefined ? new Response(null, { status }) : Response.json(body, { status })));
 const call = (fetch: ReturnType<typeof vi.fn>) => fetch.mock.calls[0] as unknown as [string, RequestInit];
-const channel = { id: "c1", kind: "slack", name: "#alerts", host: "hooks.slack.com", last4: "WXYZ", events: ["post_failed"], snippets: false, created_at: "2026-12-01T10:00:00Z" };
+const channel = { id: "c1", kind: "slack", name: "#alerts", host: "hooks.slack.com", last4: "WXYZ", events: ["post_failed"], snippets: false, needs_reconnect: false, created_at: "2026-12-01T10:00:00Z" };
 
 afterEach(() => vi.unstubAllGlobals());
 

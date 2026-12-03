@@ -138,6 +138,11 @@ function Channel({
 }) {
   const id = `chat-${c.id}`;
   const failed = main.failedKey === `change:${c.id}` || main.failedKey === `test:${c.id}`;
+  // Brain marks the channel dead on a 404 or 410 and alive again on a 2xx: show the same without a reload.
+  const onTested = (status: number | null) => {
+    if (status !== null && status >= 200 && status < 300 && c.needs_reconnect) onChange({ ...c, needs_reconnect: false });
+    if (status === 404 || status === 410) onChange({ ...c, needs_reconnect: true });
+  };
   const change = (patch: Partial<Pick<ChatChannel, "events" | "snippets">>) =>
     main.run(`change:${c.id}`, () => changeChannel(c.id, patch), (r) => void onChange(r));
   const toggle = (event: string, on: boolean) => change({ events: on ? [...c.events, event] : c.events.filter((e) => e !== event) });
@@ -153,7 +158,10 @@ function Channel({
           </p>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <button type="button" className="btn btn-secondary btn-sm" disabled={main.busy !== null} onClick={() => main.run(`test:${c.id}`, () => testChannel(c.id), testText)}>
+          <button type="button" className="btn btn-secondary btn-sm" disabled={main.busy !== null} onClick={() => main.run(`test:${c.id}`, () => testChannel(c.id), (t) => {
+              onTested(t.status);
+              return testText(t);
+            })}>
             {main.busy === `test:${c.id}` ? "Sending..." : "Send test"}
             <span className="sr-only"> to {c.name}</span>
           </button>
@@ -162,6 +170,11 @@ function Channel({
           </button>
         </div>
       </div>
+      {c.needs_reconnect && (
+        <p role="alert" className="waitlist-error">
+          Channel needs reconnecting: {kindName[c.kind]} says this webhook no longer exists, so nothing is sent. Remove it and add the channel again, or Send test if you restored the webhook.
+        </p>
+      )}
       {failed && <Status problem={main.problem} done={null} overrides={overrides} />}
       <fieldset className="grid gap-3" disabled={main.busy !== null}>
         <legend className="mb-1 font-medium">Post here when</legend>

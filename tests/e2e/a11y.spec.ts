@@ -249,7 +249,7 @@ async function appBrain(page: Page) {
     if (/\/v1\/team\/credits$/.test(p)) return r.fulfill({ json: { x: 120, ai: 40 } });
     if (/\/v1\/team\/ai$/.test(p)) return r.fulfill({ json: { source: "ours", tone: "Friendly and short", features: { comment_replies: { mode: "suggest", skip_handled: true } }, ours_available: true, metered: true, usage: null, key: { provider: "openai", base_url: null, model: null, last4: "9f2c", updated_at: "2026-11-02T10:00:00Z" }, auto_automation: null } });
     if (/\/v1\/team\/webhook$/.test(p)) return r.fulfill({ json: { url: "https://hooks.example.test/socialreins", created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-05T10:00:00Z" } });
-    if (/\/v1\/team\/chat-channels$/.test(p)) return r.fulfill({ json: [{ id: "ch1", kind: "slack", name: "#social-alerts", host: "hooks.slack.com", last4: "WXYZ", events: ["post_failed", "inbox_digest"], snippets: false, created_at: "2026-12-01T10:00:00Z" }] });
+    if (/\/v1\/team\/chat-channels$/.test(p)) return r.fulfill({ json: [{ id: "ch1", kind: "slack", name: "#social-alerts", host: "hooks.slack.com", last4: "WXYZ", events: ["post_failed", "inbox_digest"], snippets: false, needs_reconnect: false, created_at: "2026-12-01T10:00:00Z" }] });
     if (/\/v1\/api-tokens$/.test(p)) return r.fulfill({ json: [{ id: "at1", name: "Zapier", social_set_id: null, read_only: false, prefix_hint: "sr_live_7f2", created_by: "u-me", last_used_at: "2026-11-09T09:00:00Z", expires_at: null, created_at: "2026-11-01T10:00:00Z" }] });
     if (/\/v1\/subscribers$/.test(p)) return r.fulfill({ json: { subscribers: [], total: 0 } });
     if (/\/v1\/tasks(\?.*)?$/.test(p)) return r.fulfill({ json: { items: [], next_cursor: null } });
