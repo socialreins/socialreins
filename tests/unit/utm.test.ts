@@ -19,6 +19,16 @@ describe("utmSlug, as brain keeps a tag value", () => {
   });
 });
 
+describe("utmOut for a post that already has a template", () => {
+  it("sends it whole, so the API's source and medium survive an edit", () => {
+    const kept = { on: true, source: "newsletter", medium: "email", campaign: "old" };
+    expect(utmOut(true, "old", { on: true }, kept)).toEqual({ on: true, campaign: "old", source: "newsletter", medium: "email" });
+  });
+  it("keeps a switch that matches the team's today as the post's own", () => {
+    expect(utmOut(true, "", { on: true }, { on: false })).toEqual({ on: true, campaign: undefined });
+  });
+});
+
 describe("utmOut", () => {
   it("sends nothing while the post matches the team's setting", () => {
     expect(utmOut(false, "", {})).toBeUndefined();

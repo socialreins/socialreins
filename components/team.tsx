@@ -375,7 +375,7 @@ function LinkTags({ team, onChanged }: { team: Team; onChanged: (t: Team) => voi
             setSource(u.source ?? "");
             setMedium(u.medium ?? "");
             setCampaign(u.campaign ?? "");
-            return t.utm?.on ? "Links in new and scheduled posts will be tagged when they publish." : "Links go out as written.";
+            return t.utm?.on ? "Links in posts you make from now on will be tagged when they publish. Posts already made or scheduled keep what they had." : "Links go out as written.";
           });
         }}
       >

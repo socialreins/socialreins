@@ -29,10 +29,13 @@ export type UtmPreview = { previews: Record<string, string> };
 export const previewUtm = (input: { text: string; platforms: string[]; utm?: UtmTemplate; list_id?: string }) =>
   api<UtmPreview>("/v1/team/utm-preview", "POST", input);
 
-// What a composer sends as the post's own template: nothing while it matches the team's (so the team's later changes
-// still apply), else `on` and the campaign typed.
-export function utmOut(on: boolean, campaign: string, team: UtmTemplate): UtmTemplate | undefined {
+// What a composer sends as the post's own template: for a new post, nothing while it matches the team's (brain then
+// takes the team's as it is today), else `on` and the campaign typed. A post that already has a template (brain settles
+// one when a post is made, so a later change of the team's never reaches it) sends it whole: its source and medium,
+// which only the API sets, are kept, and a switch that matches the team's today is still the post's own.
+export function utmOut(on: boolean, campaign: string, team: UtmTemplate, kept?: UtmTemplate | null): UtmTemplate | undefined {
   const typed = campaign.trim();
+  if (kept) return { on, campaign: typed || undefined, ...(kept.source ? { source: kept.source } : {}), ...(kept.medium ? { medium: kept.medium } : {}) };
   if (on === !!team.on && !typed) return undefined;
   return { on, campaign: typed || undefined };
 }

@@ -419,7 +419,7 @@ test("link tags are off until the team turns them on, and save as typed with the
   await on.check();
   await page.getByLabel("Campaign").fill("Spring Launch");
   await save.click();
-  await expect(page.getByText("Links in new and scheduled posts will be tagged when they publish.")).toBeVisible();
+  await expect(page.getByText("Links in posts you make from now on will be tagged when they publish. Posts already made or scheduled keep what they had.")).toBeVisible();
   expect(saved).toEqual([{ utm: { on: true, source: null, medium: null, campaign: "Spring Launch" } }]);
   await expect(page.getByLabel("Campaign")).toHaveValue("spring-launch");
   // Text a tag cannot carry is caught before brain is asked.
