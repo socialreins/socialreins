@@ -32,6 +32,7 @@ import {
   type Subscribers,
 } from "@/lib/teams";
 import { reachable, subscribersCsv } from "@/lib/newsletter";
+import { setUtm, teamUtm, utmValueOk } from "@/lib/utm";
 import { TeamLink as Link, useTeamRouter } from "@/components/team-link";
 import { SlugField, slugOk, useSlugCheck } from "@/components/slug-field";
 import { isFailure, linkButton, problemText, roleName, Status, useAction } from "@/components/team-ui";
@@ -132,6 +133,12 @@ export const TeamApprovals = () => (
         <LikesAnswer team={team} onChanged={set} />
       </>
     )}
+  </ManagedTab>
+);
+
+export const TeamLinkTags = () => (
+  <ManagedTab intro="Add UTM tags to the links in your posts, so your analytics can tell which network sent a visit.">
+    {(team, set) => <LinkTags team={team} onChanged={set} />}
   </ManagedTab>
 );
 
@@ -329,6 +336,68 @@ function PublicPages({ team, onChanged }: { team: Team; onChanged: (t: Team) => 
       </label>
       <p className="hint pl-6">Each post is switched on by itself, from its page.</p>
       <Status problem={problem} done={done} />
+    </Card>
+  );
+}
+
+// The team's UTM template: off by default, then each network's links get utm_source (the network), utm_medium and a campaign.
+function LinkTags({ team, onChanged }: { team: Team; onChanged: (t: Team) => void }) {
+  const { busy, problem, done, run } = useAction();
+  const now = teamUtm(team);
+  const [on, setOn] = useState(!!now.on);
+  const [source, setSource] = useState(now.source ?? "");
+  const [medium, setMedium] = useState(now.medium ?? "");
+  const [campaign, setCampaign] = useState(now.campaign ?? "");
+  const valid = [source, medium, campaign].every(utmValueOk);
+  const changed = on !== !!now.on || source.trim() !== (now.source ?? "") || medium.trim() !== (now.medium ?? "") || campaign.trim() !== (now.campaign ?? "");
+  const field = (id: string, label: string, value: string, set: (v: string) => void, placeholder: string, help: string) => (
+    <div className="grid gap-1">
+      <label htmlFor={id} className="label">
+        {label}
+      </label>
+      <input id={id} className="field" value={value} placeholder={placeholder} maxLength={100} disabled={busy !== null} aria-invalid={!utmValueOk(value) || undefined} aria-describedby={`${id}-help`} onChange={(e) => set(e.target.value)} />
+      <p id={`${id}-help`} className="hint">
+        {utmValueOk(value) ? help : "Use letters or digits."}
+      </p>
+    </div>
+  );
+  return (
+    <Card id="link-tags-heading" title="Link tags" help="Off by default. Each post can turn them on or off, or use its own campaign, in the composer.">
+      <form
+        className="grid gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!valid || !changed) return;
+          const out = { on, source: source.trim() || null, medium: medium.trim() || null, campaign: campaign.trim() || null };
+          void run("tags", () => setUtm(out), (t) => {
+            onChanged(t);
+            const u = teamUtm(t);
+            setSource(u.source ?? "");
+            setMedium(u.medium ?? "");
+            setCampaign(u.campaign ?? "");
+            return t.utm?.on ? "Links in new and scheduled posts will be tagged when they publish." : "Links go out as written.";
+          });
+        }}
+      >
+        <label className="flex cursor-pointer items-center gap-2 font-medium">
+          <input type="checkbox" checked={on} disabled={busy !== null} onChange={(e) => setOn(e.target.checked)} />
+          Tag the links in posts with UTM parameters
+        </label>
+        <p className="hint pl-6">
+          Added when a post publishes, to each web link in its text, thread and first comment. A link that already has a utm_ parameter, a shortened link
+          (bit.ly, t.co) and your text are left as they are.
+        </p>
+        {field("utm-source", "Source", source, setSource, "The network, such as x or linkedin", "Leave it empty to use the network's name, so each network is tagged on its own.")}
+        {field("utm-medium", "Medium", medium, setMedium, "social", "Leave it empty for social.")}
+        {field("utm-campaign", "Campaign", campaign, setCampaign, "The name of the post's list, if it has one", "Leave it empty to use the name of the post's list. A post can set its own.")}
+        <p className="hint">Saved in lower case with dashes, as analytics tools expect.</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" className="btn btn-primary btn-sm" disabled={busy !== null || !valid || !changed}>
+            {busy ? "Saving..." : "Save link tags"}
+          </button>
+        </div>
+        <Status problem={problem} done={done} />
+      </form>
     </Card>
   );
 }

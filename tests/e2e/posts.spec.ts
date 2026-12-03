@@ -762,6 +762,39 @@ test("a first comment is offered on LinkedIn, counted and sent with the post", a
   expect(sent).toMatchObject({ platform: "linkedin", body: "A claim", first_comment: "Sources: example.org" });
 });
 
+test("link tags: off by default, the preview shows each link as the network gets it, and the post saves its own choice", async ({ page }) => {
+  await brain(page, { accounts: [linkedinAcc] });
+  let sent: Record<string, unknown> | undefined;
+  const previews: Record<string, unknown>[] = [];
+  await page.route("**/v1/posts", (route) => {
+    sent = route.request().postDataJSON();
+    return route.fulfill({ status: 201, json: post("p1", sent) });
+  });
+  await page.route("**/v1/team/utm-preview", (route) => {
+    const body = route.request().postDataJSON();
+    previews.push(body);
+    const tagged = String(body.text).replace("https://example.com/a", "https://example.com/a?utm_source=linkedin&utm_medium=social&utm_campaign=spring");
+    return route.fulfill({ json: { previews: Object.fromEntries(body.platforms.map((p: string) => [p, tagged])) } });
+  });
+  await page.goto("/posts/new");
+  await page.getByLabel("Post", { exact: true }).fill("Read https://example.com/a now");
+  const on = page.getByRole("checkbox", { name: "Tag links with UTM parameters" });
+  await expect(on).not.toBeChecked();
+  expect(previews).toEqual([]);
+  await on.check();
+  await page.getByLabel("Campaign for this post").fill("Spring");
+  await expect(page.getByText("Links as each network gets them")).toBeVisible();
+  await expect(page.getByText("https://example.com/a?utm_source=linkedin&utm_medium=social&utm_campaign=spring")).toBeVisible();
+  expect(previews.at(-1)).toMatchObject({ text: "Read https://example.com/a now", platforms: ["linkedin"], utm: { on: true, campaign: "Spring" } });
+  // Text a tag cannot carry is caught here.
+  await page.getByLabel("Campaign for this post").fill("???");
+  await expect(page.getByText("Use letters or digits.")).toBeVisible();
+  await page.getByLabel("Campaign for this post").fill("Spring");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page).toHaveURL("/t/acme22/posts/p1");
+  expect(sent).toMatchObject({ platform: "linkedin", utm: { on: true, campaign: "Spring" } });
+});
+
 test("a platform without first comments hides the box and a group sends empty overrides there", async ({ page }) => {
   await brain(page, { accounts: [alice, linkedinAcc] });
   let sent: Record<string, unknown> | undefined;

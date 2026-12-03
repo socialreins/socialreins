@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { api, failure, request, type Failure } from "@/lib/auth";
 import { CONNECT_TIMEOUT_MS } from "@/lib/connections";
 import { BLUESKY_MAX_BYTES, limits, overLimit, utf8Bytes, withinLimit, youtubeText, type Platform } from "@/lib/counts";
+import type { UtmTemplate } from "@/lib/utm";
 import { apiUrl } from "@/lib/waitlist";
 
 // The counting rules (limits, graphemes, xWeight, charCount and the rest) live in lib/counts.ts, which the public
@@ -162,6 +163,8 @@ export type Post = {
   youtube?: { privacy?: YouTubePrivacy | null } | null;
   // A Pinterest pin's settings; null for none (the account's default board, no title or link).
   pinterest?: PinterestSettings | null;
+  // The post's own UTM template over the team's (see lib/utm.ts); null for none.
+  utm?: UtmTemplate | null;
   status: PostStatus;
   scheduled_at: string | null;
   published_at: string | null;
@@ -272,6 +275,8 @@ export type PostInput = {
   youtube?: { privacy: YouTubePrivacy };
   // Pinterest settings: only a Pinterest post takes them, and a group gives them to its Pinterest post.
   pinterest?: PinterestSettings;
+  // The post's own UTM template over the team's; absent on an edit clears it, so send it back as it was.
+  utm?: UtmTemplate;
   // ISO time to publish; null keeps the post a draft. A past time means now. Left out with `queue`.
   scheduled_at?: string | null;
   // New posts only: brain schedules the post at the set's earliest free queue slot.
@@ -697,6 +702,7 @@ export function editInput(p: Post, scheduled_at: string | null): PostInput {
     tiktok: p.platform === "tiktok" ? (p.tiktok ?? undefined) : undefined,
     youtube: p.platform === "youtube" ? { privacy: p.youtube?.privacy ?? "private" } : undefined,
     pinterest: p.platform === "pinterest" ? (p.pinterest ?? undefined) : undefined,
+    utm: p.utm ?? undefined,
     scheduled_at,
   };
 }
