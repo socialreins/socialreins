@@ -157,6 +157,7 @@ async function brain(page: Page) {
     if (/\/v1\/team\/credits$/.test(p)) return r.fulfill({ json: { x: 120, ai: 40 } });
     if (/\/v1\/team\/ai$/.test(p)) return r.fulfill({ json: { source: "ours", tone: "Friendly and short", features: { comment_replies: { mode: "suggest", skip_handled: true } }, ours_available: true, metered: true, usage: null, key: { provider: "openai", base_url: null, model: null, last4: "9f2c", updated_at: "2026-11-02T10:00:00Z" }, auto_automation: null } });
     if (/\/v1\/team\/webhook$/.test(p)) return r.fulfill({ json: { url: "https://hooks.example.test/socialreins", created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-05T10:00:00Z" } });
+    if (/\/v1\/team\/chat-channels$/.test(p)) return r.fulfill({ json: [{ id: "ch1", kind: "slack", name: "#social-alerts", host: "hooks.slack.com", last4: "WXYZ", events: ["post_failed", "inbox_digest"], snippets: false, created_at: "2026-12-01T10:00:00Z" }] });
     if (/\/v1\/api-tokens$/.test(p)) return r.fulfill({ json: [{ id: "at1", name: "Zapier", social_set_id: null, read_only: false, prefix_hint: "sr_live_7f2", created_by: "u-me", last_used_at: "2026-11-09T09:00:00Z", expires_at: null, created_at: "2026-11-01T10:00:00Z" }] });
     if (/\/v1\/admin\/page-reports$/.test(p)) return r.fulfill({ json: { reports: [
       { id: "r2", kind: "wall", target: "acme", team_id: "t1", team: "Acme", reason: "spam", message: "A quote nobody said", contact: "me@example.com", created_at: "2026-11-09T08:00:00Z", reports: 1, taken_down: false },
@@ -310,6 +311,7 @@ const pages: { name: string; url: string; ready: (page: Page) => Promise<void> }
   { name: "Team plans", url: "/billing", ready: async (page) => expect(page.getByRole("heading", { name: "Plans", level: 1 })).toBeVisible() },
   { name: "Team API tokens", url: "/team/tokens", ready: async (page) => expect(page.getByRole("heading", { name: "API tokens", level: 1 })).toBeVisible() },
   { name: "Team webhooks", url: "/team/webhooks", ready: async (page) => expect(page.getByRole("heading", { name: "Webhooks", level: 1 })).toBeVisible() },
+  { name: "Team chat alerts", url: "/team/chat", ready: async (page) => expect(page.getByRole("heading", { name: "Chat alerts", level: 1 })).toBeVisible() },
   { name: "Team danger zone", url: "/team/danger", ready: async (page) => expect(page.getByRole("heading", { name: "Danger zone", level: 1 })).toBeVisible() },
   { name: "Wall", url: "/wall/acme", ready: async (page) => expect(page.getByRole("heading", { name: "Acme Co.", level: 1 })).toBeVisible() },
   { name: "Guides", url: "/guides", ready: async (page) => expect(page.getByRole("heading", { name: "Guides", level: 1 })).toBeVisible() },
@@ -511,6 +513,11 @@ test("dialogs fit a phone and their buttons are in reach", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Webhooks", level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await fits("dialog", "Edit webhook");
+  await page.keyboard.press("Escape");
+
+  await page.goto("/team/chat");
+  await page.getByRole("button", { name: "Add channel" }).click();
+  await fits("dialog", "Add channel");
   await page.keyboard.press("Escape");
 
   await page.goto("/team/danger");

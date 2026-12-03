@@ -207,6 +207,10 @@ export const codes = [
   "invalid_description",
   "invalid_privacy",
   "invalid_url",
+  // Slack and Discord alert channels: an unknown kind, a URL the platform refused the test message for, five channels already.
+  "invalid_kind",
+  "channel_unreachable",
+  "limit",
   "invalid_pick",
   "nothing_picked",
   "tiktok_not_supported",
