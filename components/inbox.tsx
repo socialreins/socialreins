@@ -96,6 +96,8 @@ import { ReplySuggestions, useReplySuggestions, type Suggested } from "@/compone
 import { CreateTask } from "@/components/tasks";
 import { isFailure, linkButton, planLimit, problemText, Status, useAction, useSearchInUrl } from "@/components/team-ui";
 import { Icon } from "@/components/ui";
+import { ReplyImages, useReplyPictures } from "@/components/reply-images";
+import { picturesBlock, replyImages, replyImageSupport, type Picture } from "@/lib/reply-images";
 import { ThreadsActions } from "@/components/threads-actions";
 import { XActions } from "@/components/x-inbox";
 import { YouTubeContext, YouTubeDeleteReply } from "@/components/youtube-inbox";
@@ -203,7 +205,8 @@ const READER_TABS: { key: ReaderTab; label: string }[] = [
 type Undo = { id: number; item: Item; row: Item | null; saved: Promise<Item | Failure>; problem?: Failure; undoing?: boolean };
 // A reply shown in the thread before brain answered: on its way, refused (`failed` says why), or `unsure`,
 // when no clear answer came and it may have gone out. Kept by the Inbox per thread, so it survives opening another item.
-type Pending = { id: number; thread: string; itemId: string; itemNo?: number; name: string; text: string; failed?: ReactNode; unsure?: boolean };
+// `pictures` are the ones attached (all uploaded: a reply with one still uploading or failed is never sent).
+type Pending = { id: number; thread: string; itemId: string; itemNo?: number; name: string; text: string; pictures?: Picture[]; failed?: ReactNode; unsure?: boolean };
 const settled = (p: Pending) => p.failed !== undefined || p.unsure === true;
 let lastId = 0;
 // No row ticked: one set for every empty selection, so it never reads as a change on render.
@@ -1865,6 +1868,8 @@ function Detail({
 }) {
   const dm = item.kind === "dm";
   const [text, setText] = useState("");
+  // The pictures on the reply being written (a public Bluesky reply only).
+  const attached = useReplyPictures();
   // The reader's three tabs: replying, everything about the item that is not replying, and what the rules did.
   // The last one a person picked is remembered on this device, per person.
   const tabKey = `reader-tab:${me.id}`;
@@ -1958,6 +1963,10 @@ function Detail({
   const platform = platformName(account?.provider ?? "bluesky");
   const count = replyLength(account?.provider, text);
   const sending = generating || pending.some((p) => !settled(p));
+  // Pictures on a reply: Bluesky comments only. A picture still uploading or failed holds the reply back, so
+  // it never goes out as text alone.
+  const imagesOn = replyImageSupport(item.platform, dm).supported;
+  const block = imagesOn ? picturesBlock(attached.pictures) : null;
   // Meta: how long a DM can still be answered (never for Bluesky), and a deleted comment takes no reply.
   const win = dm ? (latest.reply_window ?? item.reply_window) : null;
   // The note counts down while the item stays open.
@@ -2058,6 +2067,7 @@ function Detail({
     onChange(r);
   }
   function wentOut(p: Pending, r: Item) {
+    p.pictures?.forEach((x) => URL.revokeObjectURL(x.preview));
     drop(p.id);
     settle(r);
   }
@@ -2068,7 +2078,7 @@ function Detail({
     setSent(null);
     setConfirming(null);
     setPending((l) => (l.some((x) => x.id === p.id) ? l.map((x) => (x.id === p.id ? { ...x, failed: undefined, unsure: false } : x)) : [...l, p]));
-    const r = await replyToItem(latest.id, p.text, dm);
+    const r = await replyToItem(latest.id, p.text, dm, replyImages(p.pictures ?? []));
     if (!isFailure(r) && "id" in r) return wentOut(p, r);
     if (isFailure(r)) return change(p.id, { failed: problemText(r, replyMessages) });
     if ("code" in r) return change(p.id, { failed: sendMessages[r.code] ?? r.message });
@@ -2111,9 +2121,10 @@ function Detail({
   function onReply(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     // Ctrl+Enter submits even while the button is disabled.
-    if (sending || !text.trim() || count > max || note?.blocked) return;
-    send({ id: ++lastId, thread: threadKey(item), itemId: item.id, itemNo: item.number, name: authorName(item.author), text });
+    if (sending || !text.trim() || count > max || note?.blocked || block) return;
+    send({ id: ++lastId, thread: threadKey(item), itemId: item.id, itemNo: item.number, name: authorName(item.author), text, pictures: imagesOn && attached.pictures.length ? attached.pictures : undefined });
     setText("");
+    attached.clear();
   }
 
   const reopen = () =>
@@ -2342,7 +2353,10 @@ function Detail({
         )}
         {pending.map((p) => (
           <li key={p.id} data-row="us" className="grid justify-items-end gap-1">
-            <p className={`max-w-[90%] whitespace-pre-wrap break-words rounded-2xl rounded-tr-md px-4 py-3 ${settled(p) ? "bg-ink/10 text-ink" : "bg-ink/60 text-paper"}`}>{p.text}</p>
+            <p className={`max-w-[90%] whitespace-pre-wrap break-words rounded-2xl rounded-tr-md px-4 py-3 ${settled(p) ? "bg-ink/10 text-ink" : "bg-ink/60 text-paper"}`}>
+              {p.text}
+              {!!p.pictures?.length && <span className="mt-1 block text-xs opacity-80">{p.pictures.length === 1 ? "1 image attached" : `${p.pictures.length} images attached`}</span>}
+            </p>
             {settled(p) ? (
               <div className="grid max-w-[90%] justify-items-end gap-1 text-right text-xs">
                 <p role="alert" className="font-bold text-signal-deep">
@@ -2364,7 +2378,22 @@ function Detail({
                     <button type="button" className={linkButton} disabled={sending} onClick={() => (p.unsure ? setConfirming(p.id) : send(p))}>
                       {p.unsure ? "Send again" : "Retry"}
                     </button>
-                    <button type="button" className="font-bold text-ink-soft hover:text-ink" onClick={() => drop(p.id)}>
+                    {/* Back into the box, pictures and all, to change what a refusal named. */}
+                    {!!p.pictures?.length && !text.trim() && attached.pictures.length === 0 && (
+                      <button
+                        type="button"
+                        className="font-bold text-ink-soft hover:text-ink"
+                        onClick={() => {
+                          setText(p.text);
+                          attached.restore(p.pictures ?? []);
+                          drop(p.id);
+                          boxRef.current?.focus();
+                        }}
+                      >
+                        Edit
+                      </button>
+                    )}
+                    <button type="button" className="font-bold text-ink-soft hover:text-ink" onClick={() => { p.pictures?.forEach((x) => URL.revokeObjectURL(x.preview)); drop(p.id); }}>
                       Discard
                     </button>
                   </p>
@@ -2422,6 +2451,7 @@ function Detail({
             {note.text}
           </p>
         )}
+        <ReplyImages pictures={attached} platform={item.platform} dm={dm} describedBy="reply-count" />
         {/* The reply box's one toolbar: Generate replies, a saved reply, the count and Send. */}
         <div className="flex flex-wrap items-center gap-2">
           {suggests.on && suggests.list.length === 0 && (
@@ -2445,11 +2475,16 @@ function Detail({
           <p id="reply-count" className={`hint ml-auto ${count > max ? "font-bold text-signal-deep" : ""}`}>
             {count} of {max} characters
           </p>
-          <button type="submit" className="btn btn-primary" disabled={sending || !text.trim() || count > max || note?.blocked}>
+          <button type="submit" className="btn btn-primary" disabled={sending || !text.trim() || count > max || note?.blocked || !!block} aria-describedby={block ? "reply-block" : undefined}>
             <Icon name="send" className="size-4" />
             {dm ? "Send DM" : "Reply publicly"}
           </button>
         </div>
+        {block && (
+          <p id="reply-block" className="text-sm text-ink-soft">
+            {block}
+          </p>
+        )}
         <ReplySuggestions
           suggestions={suggests}
           onReply={replyWithSuggestion}
