@@ -163,3 +163,28 @@ test("the Inboxes and Automations pages link to the new guides, and the sitemap 
     expect(body).toContain(`<loc>https://socialreins.com${path}</loc>`);
   }
 });
+
+test("the which-networks guide says what each network can do, for both versions", async ({ page }) => {
+  for (const mode of ["self-hosted", "cloud"]) {
+    await page.goto(`/docs/${mode}/networks`);
+    const article = page.getByRole("article");
+    await expect(article.getByRole("heading", { level: 1 })).toHaveText(
+      mode === "self-hosted" ? "Which networks do what in your own SocialReins" : "Which networks do what on SocialReins Cloud",
+    );
+    const table = article.getByRole("table");
+    await expect(table).toBeVisible();
+    for (const [network, dms] of [
+      ["Bluesky", "Yes, live."],
+      ["Threads", "No. Threads gives apps no messages."],
+      ["YouTube", "No. YouTube has no messages."],
+      ["TikTok", "No."],
+    ]) {
+      const row = table.locator("tbody tr").filter({ has: page.getByRole("rowheader", { name: network, exact: true }) });
+      await expect(row).toContainText(dms);
+    }
+    await expect(article).toContainText("Network");
+    await expect(article.getByRole("heading", { level: 2, name: "What \"in testing\" means" })).toBeVisible();
+  }
+  await page.setViewportSize({ width: 320, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

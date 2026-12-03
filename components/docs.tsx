@@ -25,11 +25,12 @@ const short: Record<Guide, Record<Mode, string>> = {
   use: { "self-hosted": "Connect and publish", cloud: "Connect and publish" },
   comments: { "self-hosted": "Comments", cloud: "Comments" },
   inbox: { "self-hosted": "Inbox", cloud: "Inbox" },
+  networks: { "self-hosted": "Which networks do what", cloud: "Which networks do what" },
   ai: { "self-hosted": "AI setup", cloud: "AI setup" },
   apps: { "self-hosted": "Network apps", cloud: "Network apps" },
 };
 
-export const guides: Guide[] = ["start", "use", "comments", "inbox", "ai", "apps"];
+export const guides: Guide[] = ["start", "use", "comments", "inbox", "networks", "ai", "apps"];
 export const docModes: Mode[] = ["self-hosted", "cloud"];
 export const docTitle = (mode: Mode, guide: Guide) => short[guide][mode];
 
@@ -905,7 +906,122 @@ function Apps({ mode }: { mode: Mode }) {
   );
 }
 
-const bodies: Record<Guide, (props: { mode: Mode }) => ReactNode> = { start: Start, use: Use, comments: Comments, inbox: Inbox, ai: Ai, apps: Apps };
+function Networks({ mode }: { mode: Mode }) {
+  const rows: [string, string, string, string, string][] = [
+    ["Bluesky", "Yes.", "Yes, live.", "Yes, replies to your posts and mentions.", "Yes, live."],
+    ["Facebook Pages", "Yes.", "In testing.", "Yes, comments and their replies.", "In testing."],
+    ["Instagram", "Yes.", "In testing.", "Yes, comments and their replies.", "In testing."],
+    [
+      "Threads",
+      "Yes.",
+      "No. Threads gives apps no messages.",
+      "Yes, replies and mentions, in testing.",
+      "In testing: a public reply, hiding a reply or tagging the person.",
+    ],
+    [
+      "X",
+      "Yes.",
+      "In testing, with the account's X inbox on.",
+      "Mentions only. A reply that does not mention the account is not returned.",
+      "In testing. X has no private reply, so keep a public one as the fallback.",
+    ],
+    [
+      "YouTube",
+      "Yes.",
+      "No. YouTube has no messages.",
+      "Yes, comments on your videos and Shorts, and replies under them.",
+      "A comment can start one, and it can answer with a public reply. No DM.",
+    ],
+    [
+      "LinkedIn",
+      "Yes.",
+      "No. LinkedIn gives apps no messages.",
+      "A Page's comments, after LinkedIn approves the app. Never a personal profile's.",
+      "Off until that approval.",
+    ],
+    ["TikTok", "Yes.", "No.", "No. TikTok's posting API has no comment calls.", "No."],
+    ["Pinterest", "Yes.", "No.", "No. We found no comments or messages API at Pinterest.", "No."],
+  ];
+
+  return (
+    <>
+      <p>
+        The four things you can do with an account are not available on every network. Publishing is the widest: every network above takes a post. DMs, comments and
+        automations follow what each network lets an app read and write.
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-sm">
+          <caption className="sr-only">What works on each network</caption>
+          <thead>
+            <tr>
+              {["Network", "Publish", "DMs in the Inbox", "Comments and mentions", "Automations"].map((h) => (
+                <th key={h} scope="col" className="border-b border-ink/15 p-3 text-left align-bottom font-bold">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([name, publish, dms, comments, automations]) => (
+              <tr key={name}>
+                <th scope="row" className="border-t border-r border-ink/10 p-3 align-top text-left font-bold">
+                  {name}
+                </th>
+                <td className="border-t border-ink/10 p-3 align-top">{publish}</td>
+                <td className="border-t border-ink/10 p-3 align-top">{dms}</td>
+                <td className="border-t border-ink/10 p-3 align-top">{comments}</td>
+                <td className="border-t border-ink/10 p-3 align-top">{automations}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="in-testing">What &quot;in testing&quot; means</h2>
+      <p>
+        Facebook, Instagram, X and Threads have their inbox and automations code built, but each of those networks reviews an app before it may be used by anyone
+        outside it. Until that review finishes, only people with a role on the app (admin, developer or tester) can use those parts; everyone else sees the account
+        as not ready and is told to reconnect later. Bluesky reviews nothing, so its inbox and automations are live.
+      </p>
+      {mode === "self-hosted" ? (
+        <p>
+          On your own server a network also needs your own developer app and its keys before it appears at all, which the{" "}
+          <Link href={docPath("self-hosted", "apps")} className={link}>
+            Network apps
+          </Link>{" "}
+          guide walks through.
+        </p>
+      ) : (
+        <p>On SocialReins Cloud we register the developer apps with each network for you, so you only pick an account to connect.</p>
+      )}
+
+      <h2 id="why">Why some of these are missing</h2>
+      <p>Each gap is the network&apos;s own limit, not a page we have not built yet:</p>
+      <ul className="list-disc pl-6">
+        <li>TikTok&apos;s posting API has no calls for comments, so there is no TikTok inbox and no TikTok comment automation.</li>
+        <li>Pinterest has no comments or messages API for tools, so there is no Pinterest inbox.</li>
+        <li>Threads gives apps no messages, so it has no DMs, no private reply, no like, repost, follow, mute or block.</li>
+        <li>Instagram has no way for an app to like a comment, so a comment on Instagram gets hide and delete, not a like.</li>
+        <li>X has no private reply, and its mention read is paid, which is why its inbox needs the account&apos;s X inbox switched on.</li>
+        <li>LinkedIn reads and answers a Page&apos;s comments only after it approves the app for its Community Management API, and gives apps no messages.</li>
+      </ul>
+      <p>
+        A custom inbox can still hold several kinds at once. A network that cannot do one of them simply never sends that kind, and a comment automation planned on
+        such an account is refused with the reason when you save it or test it.
+      </p>
+    </>
+  );
+}
+
+const bodies: Record<Guide, (props: { mode: Mode }) => ReactNode> = {
+  start: Start,
+  use: Use,
+  comments: Comments,
+  inbox: Inbox,
+  networks: Networks,
+  ai: Ai,
+  apps: Apps,
+};
 
 // The self-hosted / cloud switcher: the same guide in the other version.
 function Switcher({ mode, guide }: { mode: Mode; guide: Guide }) {
