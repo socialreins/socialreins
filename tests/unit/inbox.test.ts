@@ -199,20 +199,29 @@ describe("inbox requests", () => {
       bulkModerationWords({ action: "hide", results: [row("a", "skipped", "already_deleted")] }, { a: "Facebook" }),
     ).toBe("Nothing changed. 1 comment was deleted on the network.");
     expect(bulkModerationWords({ action: "unhide", results: [row("a", "shown")] }, {})).toBe("Showed 1 comment.");
+    expect(bulkModerationWords({ action: "delete", results: [row("a", "deleted")] }, {})).toBe("Deleted 1 comment.");
+    expect(bulkModerationWords({ action: "hold", results: [row("a", "held"), row("b", "unchanged", "already_held")] }, {})).toBe("Held 1 comment. 1 comment was already held.");
+    expect(bulkModerationWords({ action: "publish", results: [row("a", "published")] }, {})).toBe("Published 1 comment.");
     expect(bulkModerationWords({ action: "hide", results: [] }, {})).toBe("Nothing changed.");
   });
 
-  it("works out what a hide will do before anything is sent", () => {
+  it("works out what a bulk moderation will do before anything is sent", () => {
     const item = (platform: string, kind: string, moderation?: object) => ({ platform, kind, moderation }) as unknown as Parameters<typeof moderatePlan>[0][number];
     const visible = { hidden: false, liked: false, deleted: false, can: ["hide", "delete", "like"] };
     const hidden = { hidden: true, liked: false, deleted: false, can: ["unhide", "delete", "like"] };
+    const yt = { hidden: false, liked: false, deleted: false, held: false, can: ["hold", "reject", "ban"] };
+    const held = { ...yt, held: true, can: ["publish", "reject", "ban"] };
     expect(moderatePlan([item("facebook", "comment", visible), item("instagram", "comment", visible)], "hide")).toEqual({ ready: 2, already: 0, cannot: [] });
     // Already hidden counts as as-asked, not as a network that cannot do it.
     expect(moderatePlan([item("facebook", "comment", visible), item("facebook", "comment", hidden)], "hide")).toEqual({ ready: 1, already: 1, cannot: [] });
-    // A YouTube comment, a DM and a Bluesky comment are all out, named once each.
+    // A YouTube comment, a DM and a Bluesky comment are all out of a hide, named once each.
     expect(
-      moderatePlan([item("facebook", "comment", visible), item("youtube", "comment", { hidden: false, liked: false, deleted: false, can: ["hold", "reject"] }), item("facebook", "dm", undefined), item("bluesky", "comment", undefined)], "hide"),
+      moderatePlan([item("facebook", "comment", visible), item("youtube", "comment", yt), item("facebook", "dm", undefined), item("bluesky", "comment", undefined)], "hide"),
     ).toEqual({ ready: 1, already: 0, cannot: ["YouTube", "Facebook", "Bluesky"] });
+    // Delete is Meta's, hold and publish are YouTube's, and each knows what is already as asked.
+    expect(moderatePlan([item("facebook", "comment", visible), item("youtube", "comment", yt)], "delete")).toEqual({ ready: 1, already: 0, cannot: ["YouTube"] });
+    expect(moderatePlan([item("youtube", "comment", yt), item("youtube", "comment", held)], "hold")).toEqual({ ready: 1, already: 1, cannot: [] });
+    expect(moderatePlan([item("youtube", "comment", yt), item("youtube", "comment", held)], "publish")).toEqual({ ready: 1, already: 1, cannot: [] });
   });
 
   it("returns brain's code and message when a reply is not sent", async () => {
