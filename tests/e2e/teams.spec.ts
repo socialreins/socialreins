@@ -401,17 +401,45 @@ test("the likes answer comments switch saves through the team update and reads t
   expect(saved[1]).toEqual({ likes_answer: false });
 });
 
+test("link tags are off until the team turns them on, and save as typed with the saved slugs read back", async ({ page }) => {
+  await signedIn(page, "owner");
+  const saved: unknown[] = [];
+  await page.route("**/v1/team", (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    const body = route.request().postDataJSON();
+    saved.push(body);
+    const { campaign, ...rest } = body.utm;
+    return route.fulfill({ json: { ...acme("owner"), utm: { ...rest, campaign: campaign?.toLowerCase().replace(/\s+/g, "-") ?? null } } });
+  });
+  await page.goto("/team/link-tags");
+  const on = page.getByRole("checkbox", { name: /Tag the links in posts with UTM parameters/ });
+  await expect(on).not.toBeChecked();
+  const save = page.getByRole("button", { name: "Save link tags" });
+  await expect(save).toBeDisabled();
+  await on.check();
+  await page.getByLabel("Campaign").fill("Spring Launch");
+  await save.click();
+  await expect(page.getByText("Links in posts you make from now on will be tagged when they publish. Posts already made or scheduled keep what they had.")).toBeVisible();
+  expect(saved).toEqual([{ utm: { on: true, source: null, medium: null, campaign: "Spring Launch" } }]);
+  await expect(page.getByLabel("Campaign")).toHaveValue("spring-launch");
+  // Text a tag cannot carry is caught before brain is asked.
+  await page.getByLabel("Source").fill("???");
+  await expect(page.getByText("Use letters or digits.")).toBeVisible();
+  await expect(save).toBeDisabled();
+});
+
 test("Team is tabbed: each tab has its own address, and Back goes to the tab before", { tag: "@cross-browser" }, async ({ page }) => {
   await signedIn(page, "owner");
   await page.goto("/team");
   const tabs = page.getByRole("navigation", { name: "Team" });
   await expect(tabs.getByRole("link")).toHaveText([
-    "General", "Members", "Accounts", "Plans", "Approvals", "Public pages", "Pause automations", "AI", "API tokens", "Webhooks", "Chat alerts", "Danger zone",
+    "General", "Members", "Accounts", "Plans", "Approvals", "Link tags", "Public pages", "Pause automations", "AI", "API tokens", "Webhooks", "Chat alerts", "Danger zone",
   ]);
   await expect(tabs.getByRole("link", { name: "General" })).toHaveAttribute("aria-current", "page");
   for (const [name, url] of [
     ["Members", "/t/acme22/team/members"],
     ["Approvals", "/t/acme22/team/approvals"],
+    ["Link tags", "/t/acme22/team/link-tags"],
     ["Public pages", "/t/acme22/team/public-pages"],
     ["Pause automations", "/t/acme22/team/automations"],
     ["API tokens", "/t/acme22/team/tokens"],
@@ -455,7 +483,7 @@ test("the Add member dialog closes on Escape and Cancel, and gives the focus bac
 
 test("a member who opens a managers' tab by its address is told who can change it", async ({ page }) => {
   await signedIn(page, "member");
-  for (const path of ["/team/approvals", "/team/public-pages", "/team/automations"]) {
+  for (const path of ["/team/approvals", "/team/link-tags", "/team/public-pages", "/team/automations"]) {
     await page.goto(path);
     await expect(page.getByText("Only team owners and admins can change this."), path).toBeVisible();
     await expect(page.getByRole("checkbox"), path).toHaveCount(0);

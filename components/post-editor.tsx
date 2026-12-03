@@ -87,6 +87,8 @@ import { hasStats } from "@/lib/analytics";
 import { useCurrentSet, useSession } from "@/components/app-shell";
 import { ReconnectNotice } from "@/components/connections";
 import { TikTokConsent, TikTokPanel } from "@/components/tiktok-settings";
+import { UtmPanel, type UtmForm } from "@/components/utm-panel";
+import { teamUtm, utmOut, type UtmTemplate } from "@/lib/utm";
 import { noPin, PinterestPanel, pinForm, pinLinkOk, pinNeedsBoard, pinOut, pinTitleOk, type PinForm } from "@/components/pinterest-settings";
 import { listMembers, manages } from "@/lib/teams";
 import { Icon } from "@/components/ui";
@@ -152,6 +154,10 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
   const [thread, setThread] = useState<ThreadPart[]>([]);
   // The first comment, and per-platform text that replaces it on that platform.
   const [comment, setComment] = useState("");
+  // Link tags: the team's switch to start with; a post that differs saves its own.
+  const [utm, setUtm] = useState<UtmForm>(() => ({ on: !!teamUtm(user.current_team).on, campaign: "" }));
+  // The template the post being edited already has, sent back whole (utmOut).
+  const [utmKept, setUtmKept] = useState<UtmTemplate | null>(null);
   const [commentCustom, setCommentCustom] = useState<Partial<Record<Platform, string>>>({});
   // The cover image link of the post's one video.
   const [cover, setCover] = useState("");
@@ -228,6 +234,8 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
     setThread(p.thread ?? []);
     setComment(p.first_comment ?? "");
     setCommentCustom({});
+    setUtm({ on: p.utm?.on ?? !!teamUtm(user.current_team).on, campaign: p.utm?.campaign ?? "" });
+    setUtmKept(p.utm ?? null);
     setCover(p.cover ?? "");
     setTikTok(p.tiktok ?? noTikTok);
     setYtPrivacy(p.youtube?.privacy ?? "private");
@@ -429,6 +437,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
       // brain picks the time for a queued post and refuses one sent with scheduled_at.
       ...(mode === "queue" ? { queue: true as const } : { scheduled_at: mode === "schedule" ? at : null }),
       list_id: listChoices.some((l) => l.id === listId) ? listId : undefined,
+      utm: utmOut(utm.on, utm.campaign, teamUtm(user.current_team), utmKept),
     };
     const input: PostInput = { ...shared, platform: selected[0]!, ...entry(selected[0]!) };
     // Customized text, and an empty thread where the platform can't post one, so brain takes the rest.
@@ -1262,6 +1271,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
           </p>
         </div>
       )}
+      <UtmPanel form={utm} onChange={setUtm} team={teamUtm(user.current_team)} texts={selected.map((p) => ({ platform: p, text: customFor(p) ?? body }))} listId={listChoices.some((l) => l.id === listId) ? listId : undefined} />
       {threadable.length > 0 && (
         <fieldset className="grid gap-2">
           <legend className="label">Thread</legend>
