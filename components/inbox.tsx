@@ -565,7 +565,16 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   useEffect(() => {
     if (!ready || !currentId) return;
     let live = true;
-    fetchItems(currentId).then((r) => live && setLoaded({ key, page: isFailure(r) ? r : { items: r.items, next: r.next_cursor } }));
+    fetchItems(currentId).then(
+      (r) =>
+        live &&
+        setLoaded({
+          key,
+          // The counts come with the page: without them the header falls back to the loaded rows
+          // until the next poll, which is exactly the number this change is about.
+          page: isFailure(r) ? r : { items: r.items, next: r.next_cursor, ...(r.post_counts ? { counts: r.post_counts } : {}) },
+        }),
+    );
     return () => {
       live = false;
     };

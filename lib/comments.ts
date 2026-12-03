@@ -203,8 +203,8 @@ export type PostGroup = {
   unanswered: number;
 };
 
-// "Nobody answered", as brain's `unanswered=true` filter reads it: a comment marked done
-// without a reply is still unanswered, and one a network deleted is not counted twice.
+// "Nobody answered", as brain's `unanswered=true` filter reads it: `replied_at` alone, so a
+// comment marked done without a reply still counts as unanswered here and in the list.
 const unanswered = (i: Item) => !i.replied_at;
 function groupKey(i: Item) {
   if (i.post_id) return `post:${i.post_id}`;
