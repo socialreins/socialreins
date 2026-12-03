@@ -1869,6 +1869,10 @@ function Detail({
   // The last one a person picked is remembered on this device, per person.
   const tabKey = `reader-tab:${me.id}`;
   const remembered = useStored(tabKey);
+  // The post card starts folded so the comment is on screen; this remembers a person's choice.
+  const postOpenPref = `comment-post-open:${me.id}`;
+  const postFoldId = `post-fold-${item.id}`;
+  const [postOpen, setPostOpen] = useState(useStored(postOpenPref) === "1");
   const [tab, setTab] = useState<ReaderTab>(() => (remembered === "details" || remembered === "automations" ? remembered : "reply"));
   const tabsId = useId();
   const pickTab = (next: ReaderTab) => {
@@ -2087,7 +2091,11 @@ function Detail({
         return { state: "sent" };
       }
       if (isFailure(r)) return { state: "failed", line: problemText(r, replyMessages) };
-      if ("code" in r) return { state: "failed", line: sendMessages[r.code] ?? r.message };
+      if ("code" in r)
+        return {
+          state: "failed",
+          line: sendMessages[r.code] ? `${sendMessages[r.code]} (${r.code})` : r.message,
+        };
       const again = dm ? await getConversation(item.id) : await getItem(item.id);
       const got = isFailure(again) ? [] : "items" in again ? again.items : [again];
       const there = sentAlready(got, text);
@@ -2127,9 +2135,30 @@ function Detail({
     // From lg up the card fills the reader: the open tab scrolls and the footer stays at the bottom.
     <article
       className={`card grid grid-cols-[minmax(0,1fr)] gap-5 p-5 lg:h-full lg:gap-3 ${
-        showsPost ? "lg:grid-rows-[auto_auto_auto_minmax(6rem,1fr)_auto]" : "lg:grid-rows-[auto_auto_minmax(6rem,1fr)_auto]"
+        showsPost ? "lg:grid-rows-[auto_auto_auto_minmax(10rem,1fr)_auto]" : "lg:grid-rows-[auto_auto_minmax(10rem,1fr)_auto]"
       }`}
     >
+      {/* The post first, drawn like its network: the reader's anchor. Folded to a few lines by
+          default, since its picture can be taller than the screen and the comment is what a person
+          came to answer; a post with no picture is never folded, and the choice is remembered. */}
+      {showsPost && (
+        <div className="grid gap-1">
+          {/* Folded whatever the post carries: a long caption takes the room the comment needs. */}
+          <div id={postFoldId} className={postOpen ? "" : "max-h-40 overflow-hidden"}>
+            <PostCard item={item} account={account} />
+          </div>
+          <button
+            type="button"
+            aria-expanded={postOpen}
+            aria-controls={postFoldId}
+            className="justify-self-start text-xs font-bold text-ink-soft hover:text-ink"
+            onClick={() => setPostOpen((o) => { store(postOpenPref, o ? "0" : "1"); return !o; })}
+          >
+            {postOpen ? "Show less of the post" : "Show the whole post"}
+          </button>
+        </div>
+      )}
+
       <header className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <div className="flex items-start gap-2">
         <AuthorAvatar author={item.author} size="size-12" />
@@ -2151,8 +2180,7 @@ function Detail({
         {acts.wanted && dm && <DmTools itemId={item.id} canManage={canManage} state={acts.actions} reload={acts.reload} />}
       </header>
 
-      {/* The post first, drawn like its network, then the tabs: replying, the item's details, the rules. */}
-      {showsPost && <PostCard item={item} account={account} />}
+      {/* Then the tabs: replying, the item's details, the rules. */}
 
       <div role="tablist" aria-label="Sections" className="flex flex-wrap gap-1 border-b border-ink/10" onKeyDown={onTabKey}>
         {READER_TABS.map((t) => (
