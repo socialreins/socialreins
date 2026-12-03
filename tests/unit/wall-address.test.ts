@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { forgetWalls, wallExists } from "@/lib/wall-address";
+import { bioExists, bioPage, forgetWalls, wallExists } from "@/lib/wall-address";
 
 const brain = "http://brain.test";
 const reply = (status: number) => vi.fn(async () => (status === 200 ? Response.json({ team: "Acme Co.", items: [] }) : new Response(null, { status })));
@@ -44,5 +44,61 @@ describe("wallExists", () => {
     expect(await wallExists("acme", brain, ask(down), 0)).toBe(true);
     expect(await wallExists("acme", brain, ask(down), 4000)).toBe(true);
     expect(down).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("bioExists", () => {
+  it("asks the bio route and keeps its answer apart from a wall of the same name", async () => {
+    const f = vi.fn(async (url: string) => (url.includes("/bio/") ? new Response(null, { status: 404 }) : Response.json({ team: "Acme", items: [] })));
+    expect(await wallExists("acme", brain, ask(f), 0)).toBe(true);
+    expect(await bioExists("acme", brain, ask(f), 0)).toBe(false);
+    expect(f.mock.calls.map((c) => (c as unknown as [string])[0])).toEqual([`${brain}/v1/public/testimonials/acme`, `${brain}/v1/public/bio/acme`]);
+    // Each is remembered on its own.
+    expect(await bioExists("acme", brain, ask(f), 1000)).toBe(false);
+    expect(await wallExists("acme", brain, ask(f), 1000)).toBe(true);
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not ask about a handle that cannot be one", async () => {
+    const f = reply(200);
+    expect(await bioExists("a", brain, ask(f), 0)).toBe(false);
+    expect(await bioExists("has_underscore", brain, ask(f), 0)).toBe(false);
+    expect(f).not.toHaveBeenCalled();
+  });
+});
+
+describe("bioPage", () => {
+  it("reads where a renamed handle went, and remembers it like any other answer", async () => {
+    const f = vi.fn(async () => Response.json({ error: "not_found", moved_to: "new-name" }, { status: 404 }));
+    expect(await bioPage("Old-Name", brain, ask(f), 0)).toMatchObject({ exists: false, to: "new-name" });
+    expect(await bioPage("old-name", brain, ask(f), 10_000)).toMatchObject({ to: "new-name" });
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes a moved_to that is no address for none", async () => {
+    const f = vi.fn(async () => Response.json({ moved_to: "../admin" }, { status: 404 }));
+    expect((await bioPage("old-name", brain, ask(f), 0)).to).toBeUndefined();
+  });
+
+  it("sends the web server's key to the bio route and to no other", async () => {
+    vi.stubEnv("WEB_SERVER_KEY", "secret-key-of-the-web-server-00000");
+    const f = vi.fn(async (_url: string, _init?: RequestInit) => new Response(null, { status: 404 }));
+    await bioExists("acme", brain, ask(f), 0);
+    await wallExists("acme", brain, ask(f), 0);
+    const sent = f.mock.calls.map((c) => (c[1]?.headers as Record<string, string> | undefined)?.["x-web-key"]);
+    expect(sent).toEqual(["secret-key-of-the-web-server-00000", undefined]);
+    vi.unstubAllEnvs();
+  });
+
+  it("asks nothing for text that cannot be an address, however many probes", async () => {
+    const f = reply(200);
+    for (const probe of ["a", "has space", "UP/../x", "x".repeat(33), "ünï-code", ""]) expect(await bioExists(probe, brain, ask(f), 0)).toBe(false);
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("asks once for the same handle in any case", async () => {
+    const f = reply(404);
+    await Promise.all(["Acme", "ACME", "acme"].map((h) => bioExists(h, brain, ask(f), 0)));
+    expect(f).toHaveBeenCalledTimes(1);
   });
 });
