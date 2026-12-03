@@ -825,6 +825,9 @@ test("the post is drawn first like Bluesky, with its author, words, picture and 
   await expect(reader.getByRole("list", { name: "Thread" })).toBeVisible();
   // The post starts folded, so the comment being answered is on screen rather than pushed out.
   await expect(reader.getByRole("list", { name: "Thread" }).locator("li").first()).toBeInViewport();
+  // And the thread has room, not a sliver: the panel's own row used to allow zero.
+  const threadBox = await reader.getByRole("list", { name: "Thread" }).boundingBox();
+  expect(threadBox!.height).toBeGreaterThan(100);
   await expect(reader.getByRole("button", { name: "Show the whole post" })).toBeVisible();
   await reader.getByRole("button", { name: "Show the whole post" }).click();
   await expect(reader.getByRole("button", { name: "Show less of the post" })).toBeVisible();
