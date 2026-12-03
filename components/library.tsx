@@ -845,7 +845,7 @@ export function SaveToLibrary({ url, label, onResult }: { url: string; label: st
 // cursor and focus returns to the box. `value` and `onChange` are the box's own state. With `replies`
 // (the inbox's reply box) it lists the saved replies instead.
 const menuKinds: Record<"snippets" | "replies", SnippetKind[]> = { snippets: ["caption", "hashtags"], replies: ["reply"] };
-export function SnippetMenu({ target, label, value, onChange, replies = false, onSave }: { target: string; label: string; value: string; onChange: (v: string) => void; replies?: boolean; onSave?: () => void }) {
+export function SnippetMenu({ target, label, value, onChange, replies = false, short = false, onSave }: { target: string; label: string; value: string; onChange: (v: string) => void; replies?: boolean; short?: boolean; onSave?: () => void }) {
   const kinds = menuKinds[replies ? "replies" : "snippets"];
   const many = replies ? "saved replies" : "snippets";
   const [open, setOpen] = useState(false);
@@ -932,7 +932,8 @@ export function SnippetMenu({ target, label, value, onChange, replies = false, o
         aria-controls={open ? menuId : undefined}
         onClick={() => (open ? close() : show())}
       >
-        Insert {replies ? "saved reply" : "snippet"}<span className="sr-only"> into {label}</span>
+        {short && replies ? "Saved reply" : `Insert ${replies ? "saved reply" : "snippet"}`}
+        <span className="sr-only"> into {label}</span>
         <Icon name="down" className="size-3.5" />
       </button>
       {open && (

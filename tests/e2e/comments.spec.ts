@@ -688,6 +688,19 @@ test("groups comments by post, on by default: the post's author, words, picture,
   await expect(list(page)).toHaveCount(3);
 });
 
+test("the reply toolbar fits the reader and its labels say what they are", async ({ page }) => {
+  await brain(page);
+  await page.setViewportSize({ width: 1140, height: 720 });
+  await page.goto("/comments?item=c1");
+  const reader = page.getByRole("region", { name: "Item" });
+  // The saved reply control reads as a menu, not a formatting button, and the row does not push
+  // the card wide: the send button stays inside the reader.
+  await expect(reader.getByRole("button", { name: /Saved reply/ })).toBeVisible();
+  await expect(reader.getByRole("button", { name: /Reply publicly/ })).toBeInViewport();
+  const form = reader.locator("form").first();
+  expect(await form.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+});
+
 test("a long caption keeps one line and the rest folds open behind Show more", async ({ page }) => {
   const b = await brain(page);
   const long = "A long caption. ".repeat(20);
@@ -1220,7 +1233,7 @@ test("the reply box sends from its own toolbar, the count beside Send", { tag: "
   await page.goto("/comments?item=c2");
   const detail = page.getByRole("region", { name: "Item" });
   const box = detail.getByLabel("Reply publicly");
-  await expect(detail.getByRole("button", { name: "Insert saved reply into the reply" })).toBeVisible();
+  await expect(detail.getByRole("button", { name: "Saved reply into the reply" })).toBeVisible();
   await box.fill("A new pair is on its way.");
   await expect(detail.getByText("25 of 300 characters")).toBeVisible();
   await detail.getByRole("button", { name: "Reply publicly" }).click();

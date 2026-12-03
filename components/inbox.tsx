@@ -2215,7 +2215,7 @@ function Detail({
         ))}
       </div>
 
-      <div className="grid grid-rows-[minmax(10rem,1fr)]">
+      <div className="grid min-w-0 grid-rows-[minmax(10rem,1fr)]">
       {/* Reply: the thread and the one reply box, the reader's main path. */}
       <div role="tabpanel" id={`${tabsId}-reply`} aria-labelledby={`${tabsId}-tab-reply`} tabIndex={0} hidden={tab !== "reply"} className="flex min-h-0 flex-col gap-4">
       {/* A conversation scrolls in its own box on every screen, so it can open at the newest message. */}
@@ -2383,7 +2383,7 @@ function Detail({
 
       {deleted && <p className="text-sm text-ink-soft">This comment was {item.platform === "youtube" ? "rejected" : "deleted"} on {platform}, so it takes no reply.</p>}
       {/* A follow, like or repost has nothing to reply to, nor does a deleted comment. */}
-      <form onSubmit={onReply} hidden={isActivity(item.kind) || deleted || gone} className="grid shrink-0 gap-2 border-t border-ink/10 pt-4 [&[hidden]]:hidden">
+      <form onSubmit={onReply} hidden={isActivity(item.kind) || deleted || gone} className="grid min-w-0 shrink-0 gap-2 border-t border-ink/10 pt-4 [&[hidden]]:hidden">
         {item.ai_draft && !dm && (
           <div className="grid gap-2 rounded-lg bg-ink/5 p-3 text-sm">
             <p>
@@ -2423,7 +2423,7 @@ function Detail({
           </p>
         )}
         {/* The reply box's one toolbar: Generate replies, a saved reply, the count and Send. */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {suggests.on && suggests.list.length === 0 && (
             <button type="button" className="btn btn-secondary btn-sm" disabled={suggests.busy} onClick={suggests.ask}>
               <Icon name="sparkle" className="size-4" />
@@ -2436,6 +2436,7 @@ function Detail({
             value={text}
             onChange={setText}
             replies
+            short
             onSave={() => {
               setKept(null);
               flushSync(() => setNaming(""));
