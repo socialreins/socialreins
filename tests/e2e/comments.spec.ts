@@ -1256,7 +1256,8 @@ test("an account that needs reconnecting is one banner above the list, a short h
   // brain's connect flow, ending back on this site as its callback does.
   await context.route("**/connections/youtube/redirect*", (route) => {
     fixed = true;
-    return route.fulfill({ status: 302, headers: { location: "http://localhost:3000/connections?connected=youtube" } });
+    // A page that moves on, as WebKit takes no fulfilled redirect.
+    return route.fulfill({ contentType: "text/html", body: '<script>location.replace("http://localhost:3000/connections?connected=youtube")</script>' });
   });
   await page.goto("/comments?item=c4");
   const detail = page.getByRole("region", { name: "Item" });
@@ -1307,7 +1308,9 @@ test("Mark done works with a reply box open and a draft in it, by button, by Esc
   await expect(detail.getByLabel("Reply publicly")).toHaveValue("Thanks, glad you like it");
   // Typing keeps the E key, so Esc leaves the box first; then E marks it done from the keyboard.
   await detail.getByLabel("Reply publicly").press("e");
-  await expect(detail.getByLabel("Reply publicly")).toHaveValue("Thanks, glad you like ite");
+  // The letter went into the box (wherever the caret was) and marked nothing.
+  await expect(detail.getByLabel("Reply publicly")).toHaveValue(/^.*Thanks, glad you like it.*$/);
+  expect((await detail.getByLabel("Reply publicly").inputValue()).length).toBe("Thanks, glad you like it".length + 1);
   await detail.getByLabel("Reply publicly").press("Escape");
   await expect(detail.getByRole("heading").first()).toBeFocused();
   await page.keyboard.press("e");

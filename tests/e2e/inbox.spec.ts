@@ -1302,7 +1302,9 @@ test.describe("conversations", () => {
     await expect(rows(page)).toHaveCount(4);
     await expect.poll(item).toBe("k2");
     expect(state.patches.at(-1)).toEqual({ id: "b4", body: { state: "done", conversation: true } });
-    await expect(reader(page).getByRole("heading", { name: "Cara" })).toBeFocused();
+    // The next row holds the focus and the reader shows it.
+    await expect(reader(page).getByRole("heading", { name: "Cara" })).toBeVisible();
+    await expect(page.locator('li[data-row-id] a[aria-current="true"]')).toBeFocused();
 
     await page.keyboard.press("?");
     const help = page.getByRole("dialog", { name: "Keyboard shortcuts" });
@@ -1317,7 +1319,7 @@ test.describe("conversations", () => {
     // Escape closes it and the focus goes back to where it was.
     await page.keyboard.press("Escape");
     await expect(help).toHaveCount(0);
-    await expect(reader(page).getByRole("heading", { name: "Cara" })).toBeFocused();
+    await expect(page.locator('li[data-row-id] a[aria-current="true"]')).toBeFocused();
     // The filter bar's Keyboard button opens it too, and closing it puts the focus back on the button.
     const keyboard = page.getByRole("button", { name: "Keyboard shortcuts" });
     await keyboard.click();
@@ -1497,7 +1499,9 @@ test.describe("conversations", () => {
     await page.keyboard.down("e");
     await page.keyboard.up("e");
     await expect(rows(page)).toHaveCount(4);
-    await expect(reader(page).getByRole("heading", { name: "Cara" })).toBeFocused();
+    // The next row holds the focus and the reader shows it.
+    await expect(reader(page).getByRole("heading", { name: "Cara" })).toBeVisible();
+    await expect(page.locator('li[data-row-id] a[aria-current="true"]')).toBeFocused();
     // The keys after it were handled too, and marked nothing.
     await page.keyboard.press("?");
     await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
