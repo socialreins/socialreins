@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { compact, engagement, getAnalytics, hasStats, parseRange, postTotals, rangeDates, refreshMetrics, statWords } from "@/lib/analytics";
+import { compact, engagement, getAnalytics, getBestTimes, hasStats, nextSlot, parseRange, postTotals, rangeDates, refreshMetrics, slotName, statWords } from "@/lib/analytics";
 import { apiUrl } from "@/lib/waitlist";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -64,5 +64,32 @@ describe("requests", () => {
     await getAnalytics("s1", 7, Date.parse("2026-11-10T12:00:00Z"), "l 1");
     const calls = fetch.mock.calls as unknown as [string][];
     expect(calls[0]![0].replace(apiUrl, "")).toBe("/v1/analytics?social_set_id=s1&label_id=l+1&from=2026-11-04&to=2026-11-10");
+  });
+});
+
+describe("nextSlot", () => {
+  // Wed 2026-12-02 12:00 UTC.
+  const now = Date.UTC(2026, 11, 2, 12, 0);
+  it("is today when the hour is still ahead in the zone, else next week", () => {
+    expect(nextSlot(3, 15, "UTC", now)).toBe("2026-12-02T15:00:00.000Z");
+    expect(nextSlot(3, 12, "UTC", now)).toBe("2026-12-09T12:00:00.000Z");
+  });
+  it("reads the weekday and hour in the zone, not UTC", () => {
+    // Tuesday 08:00 in Tokyo (UTC+9) is Monday 23:00 UTC.
+    expect(nextSlot(2, 8, "Asia/Tokyo", now)).toBe("2026-12-07T23:00:00.000Z");
+  });
+});
+
+describe("best times", () => {
+  it("asks for one network in the picker's zone and set", async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ posts: 0, suggestions: [] }), { status: 200 }));
+    vi.stubGlobal("fetch", fetch);
+    await getBestTimes("facebook", "Asia/Dhaka", "set-1");
+    const calls = fetch.mock.calls as unknown as [string, RequestInit][];
+    expect(calls[0]![0].replace(apiUrl, "")).toBe("/v1/analytics/best-times?platform=facebook&tz=Asia%2FDhaka&social_set_id=set-1");
+  });
+  it("names a slot", () => {
+    expect(slotName({ weekday: 2, hour: 9, posts: 3, average: 4 })).toBe("Tuesday 9 AM");
+    expect(slotName({ weekday: 7, hour: 18, posts: 3, average: 4 })).toBe("Sunday 6 PM");
   });
 });

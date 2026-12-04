@@ -1,5 +1,5 @@
 import { api } from "@/lib/auth";
-import type { Platform, Post } from "@/lib/posts";
+import { fromZoneInput, toZoneInput, type Platform, type Post } from "@/lib/posts";
 
 // Post analytics: the numbers brain reads from each network for a published post (`targets[].metrics`),
 // and their sums from GET /v1/analytics.
@@ -51,3 +51,35 @@ export function statWords(n: Numbers, keys: readonly Stat[] = STATS) {
   return keys.filter((k) => n[k] !== null).map((k) => `${compact(n[k]!)} ${n[k] === 1 ? k.slice(0, -1) : k}`).join(", ");
 }
 export const engagement = (n: Numbers) => (n.likes ?? 0) + (n.comments ?? 0) + (n.shares ?? 0);
+
+// Best time to post (GET /v1/analytics/best-times): the team's own posts' likes, comments and shares by day and hour in `tz`.
+export type Slot = { weekday: number; hour: number; posts: number; average: number };
+export type BestTimes = {
+  platform: string;
+  tz: string;
+  posts: number;
+  from: string | null;
+  to: string | null;
+  min_posts: number;
+  suggestions: Slot[];
+  // too_few_posts: under min_posts. no_clear_time: enough posts, but no day and hour stands out.
+  reason: "too_few_posts" | "no_clear_time" | null;
+};
+export const getBestTimes = (platform: string, tz: string, setId: string) =>
+  api<BestTimes>(`/v1/analytics/best-times?${new URLSearchParams({ platform, tz, ...(setId && { social_set_id: setId }) })}`);
+
+const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+// "Tuesday 9 AM". English on purpose, like the rest of the app's words.
+export const slotName = (s: Slot) => `${WEEKDAYS[s.weekday - 1]} ${new Intl.DateTimeFormat("en", { hour: "numeric", timeZone: "UTC" }).format(Date.UTC(2000, 0, 1, s.hour))}`;
+
+// The next time that weekday (1 Monday to 7 Sunday) and hour come round in `zone`, at least 5 minutes from `now`, as ISO.
+export function nextSlot(weekday: number, hour: number, zone: string, now = Date.now()): string | null {
+  const [y, m, d] = toZoneInput(new Date(now).toISOString(), zone).slice(0, 10).split("-").map(Number);
+  for (let i = 0; i < 8; i++) {
+    const day = new Date(Date.UTC(y!, m! - 1, d! + i));
+    if ((day.getUTCDay() || 7) !== weekday) continue;
+    const iso = fromZoneInput(`${day.toISOString().slice(0, 10)}T${String(hour).padStart(2, "0")}:00`, zone);
+    if (iso && Date.parse(iso) >= now + 300_000) return iso;
+  }
+  return null;
+}

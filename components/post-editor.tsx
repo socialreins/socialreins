@@ -76,6 +76,7 @@ import {
 import { fitsList, listLists, partLabel, type PostList } from "@/lib/lists";
 import { listSets, type SocialSet } from "@/lib/sets";
 import { getQueue, startZone, type Queue } from "@/lib/queue";
+import { BestTimeSuggestions } from "@/components/best-times";
 import { WritingHelp } from "@/components/writing-help";
 import { isStorageFull, storageFullText, UPLOAD_ACCEPT, uploadFile, uploadRefusal } from "@/lib/uploads";
 import { accountName } from "@/components/connections";
@@ -1792,6 +1793,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
                 {!zoneKnown ? "Loading time zone..." : setQueue ? `In this set's time zone, ${zone}.` : `In your time zone, ${zone}.`}
                 {zoneKnown && skipped && at && ` ${skipped} does not exist that day (the clocks go forward), so it is ${toZoneInput(at, zone).slice(11)}.`}
               </p>
+              {zoneKnown && editable && <BestTimeSuggestions setId={setId} zone={zone} platforms={selected} onPick={(iso) => { setAt(iso); setSkipped(""); }} />}
               <div className="flex basis-full flex-wrap items-center gap-x-2 gap-y-1">
                 {hasTikTok ? (
                   <p className="hint text-xs">A post that goes to TikTok can&apos;t repeat: TikTok needs a person to confirm each post.</p>
