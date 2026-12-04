@@ -2,15 +2,21 @@
 
 <h1 align="center">SocialReins</h1>
 
-SocialReins is an open-source social media manager. It is in development, and these work today,
-along with sign-in, teams and self-hosting:
+SocialReins is an open-source, self-hosted social media manager for teams. It schedules one post to
+Facebook, Instagram, Threads, LinkedIn, Bluesky, X, TikTok, YouTube and Pinterest, and can hold a
+team member's post for approval before it goes live. Run it on your own server with Docker, free,
+under AGPL-3.0.
 
-- Publish and schedule posts to Facebook, Instagram, Threads, LinkedIn, Bluesky, X, TikTok, YouTube and Pinterest.
+It is in development, and these work today, along with sign-in, teams and self-hosting:
+
+- Publish and schedule one post to several networks at once, with its own text and media for each network, from a shared calendar and queue.
+- Approvals: hold a member's scheduled post until an owner or admin approves it or asks for changes. Owners' and admins' own posts go out as before.
+- Inbox and automations for comments and direct messages: live on Bluesky, in testing on Facebook Pages, Instagram, X, Threads and YouTube.
 - Take down published posts.
 - Group accounts into sets, and posts into ordered lists.
 - Drive it all from a REST API or an MCP server.
 
-Self-host it free today: see the [docs](https://socialreins.com/docs). SocialReins Cloud is not open yet; join the waitlist at [socialreins.com](https://socialreins.com).
+Self-host it free today: see the [docs](https://socialreins.com/docs), the [self-hosting guide](https://socialreins.com/guides/self-hosting-a-social-media-scheduler) and the [approvals guide](https://socialreins.com/guides/social-media-approval-workflow). SocialReins Cloud is not open yet; join the waitlist at [socialreins.com](https://socialreins.com).
 
 This repo is the starting point: the website and the app, built with Next.js. One clone gets everything:
 
