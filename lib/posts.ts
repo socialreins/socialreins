@@ -3,6 +3,7 @@ import { api, failure, request, type Failure } from "@/lib/auth";
 import { CONNECT_TIMEOUT_MS } from "@/lib/connections";
 import { BLUESKY_MAX_BYTES, limits, overLimit, utf8Bytes, withinLimit, youtubeText, type Platform } from "@/lib/counts";
 import type { Label } from "@/lib/labels";
+import type { ClientReview } from "@/lib/review";
 import type { UtmTemplate } from "@/lib/utm";
 import { apiUrl } from "@/lib/waitlist";
 
@@ -195,6 +196,8 @@ export type Post = {
   repeat?: Repeat | null;
   // The team's labels on the post (lib/labels.ts), by name; absent from a brain before labels.
   labels?: Label[];
+  // What a client said on a review link (lib/review.ts), while it still matches the post; null once the post was edited. Advice only.
+  client_review?: ClientReview | null;
 };
 // brain's repeat rule: every `interval` (1 to 12) days, weeks or months, until a date (YYYY-MM-DD), for
 // `remaining` (1 to 100) more posts, or for good when both are null. When the post goes out brain schedules

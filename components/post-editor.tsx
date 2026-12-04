@@ -91,6 +91,7 @@ import { TikTokConsent, TikTokPanel } from "@/components/tiktok-settings";
 import { UtmPanel, type UtmForm } from "@/components/utm-panel";
 import { LabelPicker, useLabels } from "@/components/labels";
 import { setPostLabels, unionLabels } from "@/lib/labels";
+import { decisionName } from "@/lib/review";
 import { teamUtm, utmOut, type UtmTemplate } from "@/lib/utm";
 import { noPin, PinterestPanel, pinForm, pinLinkOk, pinNeedsBoard, pinOut, pinTitleOk, type PinForm } from "@/components/pinterest-settings";
 import { listMembers, manages } from "@/lib/teams";
@@ -1523,6 +1524,17 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
                 </button>
               </div>
             )}
+          </section>
+        )}
+        {post && (group.length ? group : [post]).some((g) => g.client_review) && (
+          <section aria-label="Client review" className="card grid gap-2 p-4">
+            <p className="text-sm text-ink-soft">What the client said on a review link. It is advice: it does not approve the post or change when it goes out.</p>
+            {(group.length ? group : [post]).filter((g) => g.client_review).map((g) => (
+              <p key={g.id} className="text-sm">
+                <strong>{decisionName[g.client_review!.decision]}</strong> ({platformName(g.platform)}) on {new Date(g.client_review!.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.
+                {g.client_review!.comment && <span className="block whitespace-pre-wrap break-words">{g.client_review!.comment}</span>}
+              </p>
+            ))}
           </section>
         )}
         {rejecting && post && (

@@ -119,8 +119,14 @@ export async function proxy(req: NextRequest) {
   const value = policy();
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", value);
-  const res = NextResponse.next({ request: { headers: requestHeaders } });
-  return harden(res, value);
+  const res = harden(NextResponse.next({ request: { headers: requestHeaders } }), value);
+  // A client's review page (app/r/[token]): the token in the address is the whole secret, so the page is never kept, indexed or sent on as a referrer.
+  if (path.startsWith("/r/")) {
+    res.headers.set("Cache-Control", "no-store");
+    res.headers.set("X-Robots-Tag", "noindex, nofollow");
+    res.headers.set("Referrer-Policy", "no-referrer");
+  }
+  return res;
 }
 
 export const config = { matcher: "/((?!_next/static|_next/image).*)" };

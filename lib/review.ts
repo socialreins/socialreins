@@ -1,0 +1,113 @@
+import { api } from "@/lib/auth";
+import { apiUrl } from "@/lib/waitlist";
+import type { Platform } from "@/lib/counts";
+import type { ThreadPart } from "@/lib/posts";
+
+// Client review links (brain's /v1/review-links, decision 0032): a team shares some drafts or scheduled posts with a client who has no
+// account. The client's answer is advice shown on the post; it never approves, edits or publishes anything.
+export const MAX_REVIEW_POSTS = 50;
+export const MAX_REVIEW_NAME = 60;
+export const MAX_COMMENT = 1000;
+export const REVIEW_DAYS = [3, 7, 14, 30, 90] as const;
+
+export type ReviewLink = {
+  id: string;
+  name: string;
+  created_at: string;
+  expires_at: string;
+  revoked_at: string | null;
+  status: "open" | "expired" | "revoked";
+  posts: number;
+  approved: number;
+  changes: number;
+};
+export type ReviewPost = {
+  post_id: string;
+  number: number;
+  platform: Platform;
+  body: string;
+  status: string;
+  scheduled_at: string | null;
+  decision: "approved" | "changes" | null;
+  comment: string | null;
+  decided_at: string | null;
+  stale: boolean;
+};
+export type ReviewDetail = ReviewLink & { items: ReviewPost[] };
+export type ClientReview = { decision: "approved" | "changes"; comment: string | null; at: string };
+
+const enc = encodeURIComponent;
+export const listReviewLinks = () => api<ReviewLink[]>("/v1/review-links");
+export const getReviewLink = (id: string) => api<ReviewDetail>(`/v1/review-links/${enc(id)}`);
+export const createReviewLink = (input: { name: string; post_ids: string[]; expires_in_days: number }) => api<{ link: ReviewLink; token: string }>("/v1/review-links", "POST", input);
+export const revokeReviewLink = (id: string) => api(`/v1/review-links/${enc(id)}`, "DELETE");
+
+// What the team sends a client: the page lives on this site, the token is the whole secret.
+export const reviewUrl = (origin: string, token: string) => `${origin}/r/${token}`;
+export const decisionName = { approved: "Client approved", changes: "Client asked for changes" } as const;
+
+// The words for a link's counts: "2 approved, 1 asked for changes, 3 waiting".
+export function reviewSummary(l: Pick<ReviewLink, "posts" | "approved" | "changes">): string {
+  const waiting = Math.max(0, l.posts - l.approved - l.changes);
+  const parts = [l.approved && `${l.approved} approved`, l.changes && `${l.changes} asked for changes`, waiting && `${waiting} waiting`].filter(Boolean);
+  return parts.join(", ") || "No posts";
+}
+
+// ---- The client's page: read in the browser from brain with no cookie, so the limits count the client's own address. ----
+export type PublicReviewPost = {
+  id: string;
+  open: boolean;
+  platform: Platform | null;
+  body: string | null;
+  media: string[];
+  media_alt: string[];
+  thread: ThreadPart[];
+  first_comment: string | null;
+  scheduled_at: string | null;
+  version: string | null;
+  decision: "approved" | "changes" | null;
+  comment: string | null;
+  decided_at: string | null;
+  changed: boolean;
+};
+export type PublicReview = { name: string; expires_at: string; posts: PublicReviewPost[] };
+export type ReviewRead = { page: PublicReview } | "gone" | "rate_limited" | "error";
+export type ReviewAnswer = "ok" | "changed" | "gone" | "too_many" | "rate_limited" | "invalid" | "error";
+
+// A token as brain makes it: 64 lower-case hex characters. Anything else is not asked about.
+export const tokenShape = /^[0-9a-f]{64}$/;
+
+const call = { credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" } as const;
+
+export async function readReview(token: string): Promise<ReviewRead> {
+  if (!tokenShape.test(token)) return "gone";
+  try {
+    const res = await fetch(`${apiUrl}/v1/public/review/${enc(token)}`, { ...call, signal: AbortSignal.timeout(10_000) });
+    if (res.status === 404) return "gone";
+    if (res.status === 429) return "rate_limited";
+    return res.ok ? { page: (await res.json()) as PublicReview } : "error";
+  } catch {
+    return "error";
+  }
+}
+
+export async function answerReview(token: string, item: string, body: { decision: "approved" | "changes"; version: string; comment: string }): Promise<ReviewAnswer> {
+  try {
+    const res = await fetch(`${apiUrl}/v1/public/review/${enc(token)}/posts/${enc(item)}/decision`, {
+      ...call,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (res.ok) return "ok";
+    const code = ((await res.json().catch(() => null)) as { error?: string } | null)?.error;
+    if (res.status === 404) return "gone";
+    if (res.status === 409) return "changed";
+    if (res.status === 422) return "invalid";
+    if (res.status === 429) return code === "too_many_answers" ? "too_many" : "rate_limited";
+    return "error";
+  } catch {
+    return "error";
+  }
+}

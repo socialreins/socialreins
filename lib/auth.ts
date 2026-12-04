@@ -244,6 +244,9 @@ export const codes = [
   "label_name_taken",
   "invalid_label",
   "too_many_labels",
+  // Client review links (lib/review.ts).
+  "invalid_link",
+  "too_many_links",
   "invalid_labels",
   "invalid_testimonial",
   "invalid_bio",
