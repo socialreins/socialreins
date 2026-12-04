@@ -46,7 +46,7 @@ it("never fires while typing", () => {
     "<div contenteditable data-t></div>",
     "<div contenteditable='true'><b data-t>deep</b></div>",
   ])
-    for (const key of ["j", "k", "e", "r", "a", "/", "?", "[", "]"]) expect(press(add(html), key), `${key} in ${html}`).toBeNull();
+    for (const key of ["j", "k", "e", "z", "r", "a", "/", "?", "[", "]"]) expect(press(add(html), key), `${key} in ${html}`).toBeNull();
 });
 
 it("never fires with a modifier key, in a dialog or in a menu", () => {
@@ -59,7 +59,7 @@ it("never fires with a modifier key, in a dialog or in a menu", () => {
 
 // Every Shortcut a key press gives the page: the handlers' own list, which the help must name.
 const handled = new Set(
-  ["j", "k", "e", "r", "a", "/", "?", "[", "]", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "Escape"]
+  ["j", "k", "e", "z", "r", "a", "/", "?", "[", "]", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "Escape"]
     .map((key) => press(document.body, key))
     .filter((s) => s !== null) as Shortcut[],
 );

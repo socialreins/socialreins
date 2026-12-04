@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
+import { Notice, noticeButton, noticeClass } from "@/components/notices";
 import { flushSync } from "react-dom";
 import { TeamLink as Link } from "@/components/team-link";
 import { useSearchParams } from "next/navigation";
@@ -205,6 +206,44 @@ const READER_TABS: { key: ReaderTab; label: string }[] = [
 // A done item that left the list at once: where it was, and the PATCH still on its way. Each has its own
 // line, so a second Mark done never takes the first one's Undo away.
 type Undo = { id: number; item: Item; row: Item | null; saved: Promise<Item | Failure>; problem?: Failure; undoing?: boolean; draft?: boolean };
+
+// One Marked done line in the notice stack. It goes after UNDO_MS, a failure stays until dismissed; a pointer or focus
+// on it holds it, and it counts again from when that lets go.
+function UndoNotice({ u, who, why, setUndos, onUndo }: { u: Undo; who: string; why: ReactNode; setUndos: Dispatch<SetStateAction<Undo[]>>; onUndo: () => void }) {
+  const [held, setHeld] = useState(false);
+  const failed = !!u.problem;
+  useEffect(() => {
+    if (held || failed) return;
+    const timer = setTimeout(() => setUndos((l) => l.filter((x) => x.id !== u.id)), UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [held, failed, u.id, setUndos]);
+  return (
+    <Notice>
+      <div role={failed ? "alert" : "status"} className={`${noticeClass} rounded-full`} onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
+        {failed ? (
+          <span>
+            {who} {u.undoing ? "couldn't be reopened, so it is still done." : "couldn't be marked done, so it is back in the list."} {why}
+          </span>
+        ) : (
+          <span>
+            Marked done. <span className="font-normal opacity-80">{who}</span>
+            {u.draft && <span className="font-normal opacity-80">. Your draft is kept.</span>}
+          </span>
+        )}
+        <button
+          type="button"
+          className={noticeButton}
+          aria-label={failed ? undefined : `Undo marking ${who} done`}
+          aria-keyshortcuts={failed ? undefined : "Z"}
+          onClick={() => (failed ? setUndos((l) => l.filter((x) => x.id !== u.id)) : onUndo())}
+        >
+          {failed ? "Dismiss" : "Undo"}
+          {!failed && <kbd aria-hidden="true" className="ml-1.5 hidden font-normal opacity-70 md:inline">Z</kbd>}
+        </button>
+      </div>
+    </Notice>
+  );
+}
 // A reply shown in the thread before brain answered: on its way, refused (`failed` says why), or `unsure`,
 // when no clear answer came and it may have gone out. Kept by the Inbox per thread, so it survives opening another item.
 // `pictures` are the ones attached (all uploaded: a reply with one still uploading or failed is never sent).
@@ -747,8 +786,6 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     if (i.kind === "dm" && i.platform === "bluesky") void runAction(i.id, { action: "mark_read" });
     const u: Undo = { id: ++lastId, item: i, row, saved, draft: drafts.has(k) };
     setUndos((l) => [...l, u]);
-    // A line that turned into a failure stays until dismissed.
-    setTimeout(() => setUndos((l) => l.filter((x) => x.id !== u.id || x.problem)), UNDO_MS);
     if (row) {
       setPage((p) => (p && !isFailure(p) ? { ...p, items: p.items.filter((x) => x.id !== row.id) } : p));
       advance(at);
@@ -920,6 +957,10 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       } else if (s === "done") {
         // A held key marks one item, not the whole list.
         if (!e.repeat) document.getElementById("mark-done")?.click();
+      }
+      else if (s === "undo") {
+        const last = [...undos].reverse().find((x) => !x.problem);
+        if (last) undoDone(last);
       }
       else if (s === "assign") assignMe.current?.();
       else if (s === "reply") (replyBox.current ?? (() => document.getElementById("reply-text")?.focus()))();
@@ -1709,32 +1750,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
         )}
       </section>
 
-      {undos.length > 0 && (
-        <div className="fixed inset-x-0 bottom-4 z-40 mx-auto grid w-fit max-w-[calc(100vw-2rem)] justify-items-center gap-2">
-          {undos.map((u) => (
-            <div key={u.id} role={u.problem ? "alert" : "status"} className="flex items-center gap-3 rounded-full bg-ink py-1.5 pr-1.5 pl-4 text-sm font-bold text-paper shadow-lg">
-              {u.problem ? (
-                <span>
-                  {authorName(u.item.author)} {u.undoing ? "couldn't be reopened, so it is still done." : "couldn't be marked done, so it is back in the list."} {problemText(u.problem, inboxMessages)}
-                </span>
-              ) : (
-                <span>
-                  Marked done. <span className="font-normal opacity-80">{authorName(u.item.author)}</span>
-                  {u.draft && <span className="font-normal opacity-80">. Your draft is kept.</span>}
-                </span>
-              )}
-              <button
-                type="button"
-                className="rounded-full bg-paper/15 px-3 py-1 hover:bg-paper/25"
-                aria-label={u.problem ? undefined : `Undo marking ${authorName(u.item.author)} done`}
-                onClick={() => (u.problem ? setUndos((l) => l.filter((x) => x.id !== u.id)) : undoDone(u))}
-              >
-                {u.problem ? "Dismiss" : "Undo"}
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
+      {undos.map((u) => (
+        <UndoNotice key={u.id} u={u} who={authorName(u.item.author)} why={u.problem ? problemText(u.problem, inboxMessages) : null} setUndos={setUndos} onUndo={() => undoDone(u)} />
+      ))}
       {help && <ShortcutsDialog comments={comments} onClose={() => setHelp(false)} />}
       {bulkAsk && (
         <Dialog

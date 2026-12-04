@@ -1232,6 +1232,39 @@ test.describe("conversations", () => {
     await expect(page.getByRole("alert").filter({ hasText: "marked done" })).toHaveCount(0);
   });
 
+  test("the Undo line sits at the top right, below the header, on desktop and on a phone", async ({ page }) => {
+    for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+      await brain(page, "owner", { items: mixed() });
+      await page.setViewportSize(size);
+      await page.goto("/inbox/i2?item=b4");
+      await reader(page).getByRole("button", { name: "Mark done" }).click();
+      const line = page.getByRole("status").filter({ hasText: "Marked done." });
+      await expect(line).toBeVisible();
+      const box = (await line.boundingBox())!;
+      const bar = (await page.getByRole("banner").first().boundingBox())!;
+      expect(box.x + box.width).toBeCloseTo(size.width - 16, 0);
+      expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+      expect(box.y).toBeLessThan(size.width < 768 ? 130 : 80);
+    }
+  });
+
+  test("Z undoes the last Mark done, and hovering the line holds it past five seconds", async ({ page }) => {
+    await page.clock.install({ time: new Date(NOW) });
+    await brain(page, "owner", { items: mixed() });
+    await page.goto("/inbox/i2?item=b4");
+    await expect(bubbles(page).last()).toContainText("I would like two of them.");
+    await reader(page).getByRole("button", { name: "Mark done" }).click();
+    const line = page.getByRole("status").filter({ hasText: "Marked done." });
+    await expect(line).toBeVisible();
+    await line.hover();
+    await page.clock.runFor(8_000);
+    await expect(line).toBeVisible();
+    await page.mouse.move(0, 400);
+    await page.keyboard.press("z");
+    await expect(line).toHaveCount(0);
+    await expect(rows(page)).toHaveText([/What is the price/, /I would like two of them/, /For 50 euros/, /Great post/, /Where is the shop/]);
+  });
+
   test("the Undo line goes after five seconds", { tag: "@cross-browser" }, async ({ page }) => {
     await page.clock.install({ time: new Date(NOW) });
     await brain(page, "owner", { items: mixed() });

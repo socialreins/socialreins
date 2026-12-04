@@ -576,6 +576,28 @@ test("a failed post is read-only with its error and target statuses", async ({ p
   await expect(page.getByRole("button", { name: /Delete|Take down|Save draft/ })).toHaveCount(0);
 });
 
+test("the Saved notice is at the top right, under the header, and Dismiss clears it", async ({ page }) => {
+  await brain(page);
+  await page.route("**/v1/posts/p6", (route) =>
+    route.fulfill({ json: post("p6", { body: route.request().method() === "PUT" ? route.request().postDataJSON().body : "Old words" }) }),
+  );
+  await page.route(/\/v1\/posts(\?.*)?$/, (route) => route.fulfill({ json: [] }));
+  await page.goto("/posts/p6");
+  await page.getByLabel("Post", { exact: true }).fill("New words");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  const saved = page.getByRole("status").filter({ hasText: "Draft saved." });
+  await expect(saved).toBeVisible();
+  const box = (await page.locator("#notices > div").first().boundingBox())!;
+  const bar = (await page.getByRole("banner").first().boundingBox())!;
+  const size = page.viewportSize()!;
+  expect(box.x + box.width).toBeCloseTo(size.width - 16, 0);
+  expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  // Not in the sticky bottom bar beside the buttons.
+  await expect(page.locator("#notices").getByText("Draft saved.")).toBeVisible();
+  await page.locator("#notices").getByRole("button", { name: "Dismiss" }).click();
+  await expect(saved).toHaveCount(0);
+});
+
 test("a draft can be edited and deleted", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page);
   const calls: string[] = [];
