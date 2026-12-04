@@ -665,6 +665,7 @@ export function shortcutGroups(comments: boolean): ShortcutGroup[] {
         { keys: "A", what: "Assign to me", acts: ["assign"] },
         { keys: "Space", what: "Tick the row in focus for a bulk change", acts: [] },
         { keys: "Ctrl or Cmd + Enter", what: "Send the reply", acts: [] },
+        { keys: "Esc in the reply box", what: "Leave the box, draft kept, so E and A work", acts: [] },
       ],
     },
     {

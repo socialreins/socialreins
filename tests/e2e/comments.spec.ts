@@ -1249,24 +1249,72 @@ test("an item whose account was removed folds its notice open, takes no reply, a
   await expect(page.getByRole("status").filter({ hasText: "Marked done." })).toBeVisible();
 });
 
-test("an account whose sign-in expired folds into one line that opens a dialog with the way to reconnect", { tag: "@cross-browser" }, async ({ page }) => {
-  const expired = accounts.map((a) => (a.id === "bsky1" ? { ...a, status: "reconnect" } : a));
-  await brain(page, { accounts: expired as unknown as typeof accounts });
-  await page.goto("/comments?item=c1");
+test("an account that needs reconnecting is one banner above the list, a short hint in its comments, and Reconnect opens a popup", { tag: "@cross-browser" }, async ({ page, context }) => {
+  let fixed = false;
+  await brain(page);
+  await page.route("**/v1/connections", (route) => route.fulfill({ json: accounts.map((a) => (a.id === "yt1" && !fixed ? { ...a, status: "reconnect" } : a)) }));
+  // brain's connect flow, ending back on this site as its callback does.
+  await context.route("**/connections/youtube/redirect*", (route) => {
+    fixed = true;
+    return route.fulfill({ status: 302, headers: { location: "http://localhost:3000/connections?connected=youtube" } });
+  });
+  await page.goto("/comments?item=c4");
   const detail = page.getByRole("region", { name: "Item" });
-  // One quiet line, not a banner over the thread; the explanation waits for a click.
-  const line = detail.getByRole("button", { name: "Bluesky needs reconnecting" });
-  await expect(line).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await line.click();
-  const dialog = page.getByRole("dialog", { name: "Bluesky needs reconnecting" });
-  await expect(dialog).toContainText("Its sign-in expired or was refused");
-  await expect(dialog.getByRole("link", { name: "Open Accounts" })).toHaveAttribute("href", "/t/acme22/connections");
-  await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
-  await expect(line).toBeFocused();
-  // The reply box stays: a send that fails says why, and this line says what to do first.
+  const banner = page.getByRole("status").filter({ hasText: "Reconnect Acme Channel to reply" });
+  // Once on the page, between the filters and the list; the comment says it in the same short words and nothing longer.
+  await expect(banner).toHaveCount(1);
+  await expect(page.getByText("Reconnect Acme Channel to reply")).toHaveCount(2);
+  await expect(detail.getByRole("button", { name: "Reconnect Acme Channel to reply" })).toBeVisible();
+  await expect(page.getByText(/sign-in expired|connected before SocialReins/)).toHaveCount(0);
+  const above = await banner.evaluate((el) => {
+    const filters = document.querySelector('[aria-label="Views and filters"]')!;
+    const rows = document.querySelector("li[data-row-id]")!;
+    return Boolean(filters.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) && Boolean(el.compareDocumentPosition(rows) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  expect(above).toBe(true);
+  // The reply box stays: a send that fails says why, and the hint says what to do first.
   await expect(detail.getByLabel("Reply publicly")).toBeVisible();
+  // The button opens the connect flow in a popup; when it comes back the page asks again and the banner is gone.
+  const popup = page.waitForEvent("popup");
+  await banner.getByRole("button", { name: "Reconnect Acme Channel" }).click();
+  await popup;
+  await expect(banner).toHaveCount(0);
+  await expect(page.getByText("Reconnect Acme Channel to reply")).toHaveCount(0);
+});
+
+test("a member sees the reconnect banner without a button, and says who can", { tag: "@cross-browser" }, async ({ page }) => {
+  await brain(page, { role: "member", accounts: accounts.map((a) => (a.id === "bsky1" ? { ...a, status: "reconnect" } : a)) as unknown as typeof accounts });
+  await page.goto("/comments");
+  const banner = page.getByRole("status").filter({ hasText: "Reconnect Alice to reply" });
+  await expect(banner).toContainText("Ask a team owner or admin.");
+  await expect(banner.getByRole("button")).toHaveCount(0);
+});
+
+test("Mark done works with a reply box open and a draft in it, by button, by Esc then E, and keeps the draft", { tag: "@cross-browser" }, async ({ page }) => {
+  const b = await brain(page);
+  await page.goto("/comments?item=c1");
+  await page.getByRole("checkbox", { name: "Group by post" }).uncheck();
+  const detail = page.getByRole("region", { name: "Item" });
+  await detail.getByLabel("Reply publicly").fill("Thanks, glad you like it");
+  // The button is not behind the box and not disabled by it.
+  await detail.getByRole("button", { name: "Mark done" }).click();
+  expect(b.patches.at(-1)).toMatchObject({ state: "done" });
+  await expect(page.locator("#row-c1")).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Your draft is kept." })).toBeVisible();
+  // Nothing was sent, and the draft is still on its comment when it comes back (Undo puts the row back and opens it).
+  expect(b.replies).toHaveLength(0);
+  await page.getByRole("button", { name: /^Undo marking/ }).click();
+  await expect(detail.getByLabel("Reply publicly")).toHaveValue("Thanks, glad you like it");
+  // Typing keeps the E key, so Esc leaves the box first; then E marks it done from the keyboard.
+  await detail.getByLabel("Reply publicly").press("e");
+  await expect(detail.getByLabel("Reply publicly")).toHaveValue("Thanks, glad you like ite");
+  await detail.getByLabel("Reply publicly").press("Escape");
+  await expect(detail.getByRole("heading").first()).toBeFocused();
+  await page.keyboard.press("e");
+  await expect(page.locator("#row-c1")).toHaveCount(0);
+  expect(b.patches.filter((p) => (p as { state?: string }).state === "done")).toHaveLength(2);
+  // The reader's Mark done is in reach however tall the reply area is.
+  await expect(detail.getByRole("button", { name: "Mark done" })).toBeInViewport();
 });
 
 test("an empty search names the words and Clear brings every comment back", { tag: "@cross-browser" }, async ({ page }) => {
@@ -1352,3 +1400,41 @@ test("a reply written on the network itself shows under the comment as answered 
   await expect(reader).toContainText("Thank you!");
   await expect(reader).toContainText("Answered on Facebook, public reply");
 });
+
+// Mark done on the first, a middle and the last row, with the answer filter off and on: the reader and the list agree afterwards.
+// The next row in the order drawn (the one before it for the last) is highlighted, scrolled to, focused and open.
+for (const grouped of [false, true]) for (const answer of ["off", "on"] as const) {
+  for (const place of ["first", "middle", "last"] as const) {
+    test(`Mark done on the ${place} row, ${grouped ? "grouped by post" : "flat"}, with the answer filter ${answer} moves to the next one, highlighted and open`, { tag: "@cross-browser" }, async ({ page }) => {
+      const b = await brain(page);
+      // The mock numbers an item by the digits of its id, so m1 would share c1's address.
+      b.rows.find((i) => i.id === "m1")!.number = 5;
+      await page.goto(answer === "on" ? "/comments?answer=unanswered" : "/comments");
+      if (!grouped) await page.getByRole("checkbox", { name: "Group by post" }).uncheck();
+      await expect(list(page).first()).toBeVisible();
+      const rows = page.locator("li[data-row-id]");
+      const ids = await rows.evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.rowId!));
+      expect(ids.length).toBeGreaterThanOrEqual(3);
+      const at = place === "first" ? 0 : place === "last" ? ids.length - 1 : 1;
+      const link = (id: string) => page.locator(`#row-${id} a`).first();
+      await link(ids[at]!).click();
+      const detail = page.getByRole("region", { name: "Item" });
+      await expect(link(ids[at]!)).toHaveAttribute("aria-current", "true");
+      await detail.getByRole("button", { name: "Mark done" }).click();
+      const next = ids[at + 1] ?? ids[at - 1]!;
+      expect(b.patches.at(-1)).toMatchObject({ state: "done" });
+      await expect(page.locator(`#row-${ids[at]}`)).toHaveCount(0);
+      // One highlighted row, the next one, and it holds the focus; the reader shows the same comment.
+      await expect(page.locator('li[data-row-id] a[aria-current="true"]')).toHaveCount(1);
+      await expect(link(next)).toHaveAttribute("aria-current", "true");
+      await expect(link(next)).toBeFocused();
+      await expect(link(next)).toBeInViewport();
+      await expect(page).toHaveURL(new RegExp(`item=${next.replace(/\D/g, "")}$`));
+      await expect(detail.getByRole("heading").first()).toContainText(`Fan ${next}`);
+      // The key does the same from the new row.
+      await page.keyboard.press("e");
+      await expect(page.locator(`#row-${next}`)).toHaveCount(0);
+      await expect(page.locator('li[data-row-id] a[aria-current="true"]')).toHaveCount(1);
+    });
+  }
+}

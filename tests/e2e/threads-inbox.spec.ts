@@ -155,8 +155,11 @@ test("a member sees that only owners and admins hide replies", async ({ page }) 
 test("an account connected before replies is asked to reconnect, in the inbox and under Accounts", async ({ page }) => {
   await brain(page, "owner", { account: { replies_denied: true } });
   await page.goto("/comments");
-  await expect(page.getByText("Reconnect to enable replies").first()).toBeVisible();
-  await expect(page.getByRole("link", { name: "Reconnect it under Accounts" })).toBeVisible();
+  // One short banner on the page, not a paragraph.
+  const banner = page.getByRole("status").filter({ hasText: /^Reconnect .* to reply/ });
+  await expect(banner).toHaveCount(1);
+  await expect(banner.getByRole("button", { name: /^Reconnect / })).toBeVisible();
+  await expect(page.getByText("connected before SocialReins could read")).toHaveCount(0);
   await page.goto("/connections");
   await expect(page.getByText("Reconnect to enable replies").first()).toBeVisible();
   await page.getByRole("button", { name: "Settings for The Nomadic Dev" }).click();
