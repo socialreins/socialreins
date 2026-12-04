@@ -30,7 +30,7 @@ export const guides: Guide[] = [
       "The steps to schedule one post to several social networks in SocialReins, with a separate caption and media for each, and the limits to plan for.",
     keywords: ["schedule a post to multiple networks", "cross-posting social media", "social media scheduler", "per-network captions"],
     intro:
-      "One post can go to several networks at once, and each network can get its own text and media. This is the core flow, with the limits to plan for.",
+      "One post goes to several of the nine networks SocialReins supports (Facebook, Instagram, Threads, LinkedIn, Bluesky, X, TikTok, YouTube and Pinterest) at once, and each can get its own text and media. This is the core flow, with the limits to plan for.",
     updated: "2026-11-28",
     related: ["posting-cadence-small-team", "social-media-approval-workflow"],
     faq: [
@@ -58,7 +58,7 @@ export const guides: Guide[] = [
       "How to run a post approval workflow in SocialReins: the roles, the switch on the Team page, what a reviewer sees, and a rhythm that keeps work moving.",
     keywords: ["social media approval workflow", "post approvals", "content review process", "small marketing team"],
     intro:
-      "Approvals hold a member's scheduled post until an owner or admin says yes. Here is how the switch, the badges and the review work, and how to keep it from becoming a bottleneck.",
+      "SocialReins is a self-hosted, open-source scheduler that can hold a team member's post for review: it stays unpublished until an owner or admin approves it or asks for changes. Here is how the switch, the badges and the review work, and how to keep it from becoming a bottleneck.",
     updated: "2026-11-28",
     related: ["schedule-post-to-several-networks", "posting-cadence-small-team"],
     faq: [
@@ -84,7 +84,7 @@ export const guides: Guide[] = [
       "What self-hosting a social media scheduler takes: Docker, Postgres, media storage, network apps, TLS, mail, backups, and the work that stays yours.",
     keywords: ["self-hosted social media scheduler", "open source social media tool", "Docker Compose", "social media server"],
     intro:
-      "SocialReins runs on your own server as three containers. This guide covers what you need, what you must register, what to back up, and what nobody will do for you.",
+      "SocialReins is an open-source social media scheduler you run on your own server, free, as three containers with Docker: Postgres, brain (the API) and web. This guide covers what you need, what you must register, what to back up, and what nobody will do for you.",
     updated: "2026-11-28",
     related: ["open-source-vs-hosted-social-media-tools", "social-inbox-automations"],
     faq: [
