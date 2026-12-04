@@ -25,7 +25,7 @@ export const author = "The SocialReins team";
 export const guides: Guide[] = [
   {
     slug: "schedule-post-to-several-networks",
-    title: "Schedule one post to several social networks",
+    title: "Post to several social networks at once",
     description:
       "The steps to schedule one post to several social networks in SocialReins, with a separate caption and media for each, and the limits to plan for.",
     keywords: ["schedule a post to multiple networks", "cross-posting social media", "social media scheduler", "per-network captions"],
@@ -53,7 +53,7 @@ export const guides: Guide[] = [
   },
   {
     slug: "social-media-approval-workflow",
-    title: "Social media approvals for small teams",
+    title: "Self-hosted approvals before team posts go live",
     description:
       "How to run a post approval workflow in SocialReins: the roles, the switch on the Team page, what a reviewer sees, and a rhythm that keeps work moving.",
     keywords: ["social media approval workflow", "post approvals", "content review process", "small marketing team"],
@@ -79,7 +79,7 @@ export const guides: Guide[] = [
   },
   {
     slug: "self-hosting-a-social-media-scheduler",
-    title: "Self-hosting a social media scheduler",
+    title: "Self-hosted social media scheduler setup",
     description:
       "What self-hosting a social media scheduler takes: Docker, Postgres, media storage, network apps, TLS, mail, backups, and the work that stays yours.",
     keywords: ["self-hosted social media scheduler", "open source social media tool", "Docker Compose", "social media server"],

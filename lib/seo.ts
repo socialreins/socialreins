@@ -134,6 +134,15 @@ const docs: SeoPage[] = (["self-hosted", "cloud"] as Mode[]).flatMap((mode) =>
   })),
 );
 
+// What each compared tool is searched for, so its page title says why the page matches. Missing slugs keep the plain title with the site name.
+const compareFocus: Record<string, string> = {
+  postiz: "open-source schedulers",
+  mixpost: "self-hosted schedulers",
+  planable: "team post approvals",
+  buffer: "self-hosted alternative",
+  publer: "open-source alternative",
+};
+
 export const seoPages: SeoPage[] = [
   {
     path: "/",
@@ -297,7 +306,7 @@ export const seoPages: SeoPage[] = [
   ...rivals.map(
     (r): SeoPage => ({
       path: `/compare/${r.slug}`,
-      title: `SocialReins vs ${r.name}: SocialReins`,
+      title: compareFocus[r.slug] ? `SocialReins vs ${r.name}: ${compareFocus[r.slug]}` : `SocialReins vs ${r.name}: SocialReins`,
       description: r.description,
       keywords: [`socialreins vs ${r.name.toLowerCase()}`, `${r.name} alternative`, "social media manager comparison"],
       priority: 0.5,
