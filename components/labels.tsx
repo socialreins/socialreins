@@ -19,6 +19,7 @@ import {
   MAX_LABEL_NAME,
   MAX_POST_LABELS,
   setPostLabels,
+  unionLabels,
   updateLabel,
   type Label,
   type LabelColor,
@@ -89,7 +90,7 @@ export function LabelPicker({ labels, picked, onChange, disabled }: { labels: La
         const on = picked.includes(l.id);
         return (
           <li key={l.id}>
-            <label className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-semibold ${on ? "border-ink bg-ink/[0.06]" : "border-ink/15"}`}>
+            <label className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ${on ? "border-ink bg-ink/[0.06]" : "border-ink/15"}`}>
               <input type="checkbox" className="sr-only" checked={on} disabled={disabled || (!on && full)} onChange={() => onChange(on ? picked.filter((x) => x !== l.id) : [...picked, l.id])} />
               <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: labelHue[l.color] }} />
               {l.name}
@@ -102,13 +103,23 @@ export function LabelPicker({ labels, picked, onChange, disabled }: { labels: La
   );
 }
 
-// The Labels block of the post's page: tick or untick, then Save. It sets only the labels (PUT /v1/posts/{id}/labels), so the
-// post's text, time and approval stay as they are.
-export function PostLabels({ post, onSaved }: { post: Post; onSaved: (p: Post) => void }) {
+// The Labels block of the post's page: tick or untick, then Save. Labels belong to the whole group, so the one Save labels every
+// version of a post made for several networks. It sets only the labels (PUT /v1/posts/{id}/labels), so the post's text, time and
+// approval stay as they are.
+export function PostLabels({ posts, onSaved }: { posts: Post[]; onSaved: (p: Post) => void }) {
   const { labels } = useLabels();
-  const [picked, setPicked] = useState((post.labels ?? []).map((l) => l.id));
+  const [picked, setPicked] = useState(unionLabels(posts).map((l) => l.id));
   const { busy, problem, done, run } = useAction();
-  const saved = (post.labels ?? []).map((l) => l.id).sort().join();
+  const saved = unionLabels(posts).map((l) => l.id).sort().join();
+  // One call per version; the first refusal stops it and is said, and the versions saved so far show their new labels.
+  async function save() {
+    for (const p of posts) {
+      const r = await setPostLabels(p.id, picked);
+      if (isFailure(r)) return r;
+      onSaved(r);
+    }
+    return posts[0]!;
+  }
   if (labels === undefined || isFailure(labels) || (labels.length === 0 && picked.length === 0)) return null;
   return (
     <section aria-labelledby="post-labels" className="card grid gap-2 p-4 sm:p-5">
@@ -121,7 +132,7 @@ export function PostLabels({ post, onSaved }: { post: Post; onSaved: (p: Post) =
           type="button"
           className="btn btn-secondary btn-sm"
           disabled={busy !== null || [...picked].sort().join() === saved}
-          onClick={() => run("labels", () => setPostLabels(post.id, picked), (p) => (onSaved(p), "Labels saved. The post itself is unchanged."))}
+          onClick={() => run("labels", save, () => (posts.length > 1 ? `Labels saved on all ${posts.length} versions. The posts themselves are unchanged.` : "Labels saved. The post itself is unchanged."))}
         >
           {busy ? "Saving..." : "Save labels"}
         </button>
@@ -242,7 +253,7 @@ function LabelDialog({ label, busy, problem, onSave, onClose }: { label: Label |
           <legend className="label">Colour</legend>
           <div className="flex flex-wrap gap-2">
             {LABEL_COLORS.map((c) => (
-              <label key={c} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-semibold ${color === c ? "border-ink bg-ink/[0.06]" : "border-ink/15"}`}>
+              <label key={c} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ${color === c ? "border-ink bg-ink/[0.06]" : "border-ink/15"}`}>
                 <input type="radio" name={`${id}-color`} className="sr-only" checked={color === c} onChange={() => setColor(c)} />
                 <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: labelHue[c] }} />
                 {colorName(c)}

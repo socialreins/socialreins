@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiUrl } from "@/lib/waitlist";
-import { createLabel, deleteLabel, labelsOf, setPostLabels, updateLabel } from "@/lib/labels";
+import { createLabel, deleteLabel, labelsOf, setPostLabels, unionLabels, updateLabel } from "@/lib/labels";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -25,5 +25,12 @@ describe("labels", () => {
   it("reads none from a brain that sends no labels", () => {
     expect(labelsOf({})).toEqual([]);
     expect(labelsOf({ labels: [{ id: "l1", name: "A", color: "red" }] })).toHaveLength(1);
+  });
+
+  it("takes the union of a group's labels, once each, by name", () => {
+    const a = { id: "1", name: "B", color: "red" as const };
+    const b = { id: "2", name: "A", color: "blue" as const };
+    expect(unionLabels([{ labels: [a] }, { labels: [a, b] }, {}]).map((l) => l.id)).toEqual(["2", "1"]);
+    expect(unionLabels([])).toEqual([]);
   });
 });

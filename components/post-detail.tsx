@@ -314,7 +314,7 @@ export function PostDetail({ statusRef, ...d }: DetailProps) {
             </div>
           )}
         </header>
-        {shown.status !== "deleted" && <PostLabels key={shown.id} post={shown} onSaved={d.onPost} />}
+        {shown.status !== "deleted" && <PostLabels key={post.group_id ?? post.id} posts={members.filter((m) => m.status !== "deleted")} onSaved={d.onPost} />}
 
         <section aria-labelledby={`${panelId}-h`} className="card min-w-0 overflow-hidden">
           <h2 id={`${panelId}-h`} className="sr-only">

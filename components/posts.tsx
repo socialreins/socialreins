@@ -42,7 +42,7 @@ import { useCurrentSet, useSession } from "@/components/app-shell";
 import { EmptyState, Icon, LoadFailed, Skeleton, SkeletonRows } from "@/components/ui";
 import { postTotals, statWords } from "@/lib/analytics";
 import { LabelChips, LabelDots, useLabels } from "@/components/labels";
-import { labelsOf } from "@/lib/labels";
+import { labelsOf, unionLabels } from "@/lib/labels";
 
 export const postMessages: Partial<Record<Failure, ReactNode>> = {
   too_long:
@@ -51,6 +51,7 @@ export const postMessages: Partial<Record<Failure, ReactNode>> = {
   media_required: "Instagram and Pinterest need at least one image or video, and YouTube and TikTok need a video (TikTok also takes photos).",
   invalid_text: "YouTube doesn't allow < or > in a title or description.",
   thread_not_supported: "LinkedIn, Facebook, Instagram, YouTube, TikTok and Pinterest can't post threads.",
+  invalid_labels: "A label on this post is gone or is not the team's. Reload the page and pick the labels again.",
   invalid_utm: "The link tags aren't valid: use letters and digits in the campaign.",
   first_comment_not_supported: "Only Facebook, Instagram, LinkedIn and YouTube can post a first comment.",
   first_comment_too_long: "The first comment is too long: at most 8000 characters on Facebook, 2200 on Instagram, 1250 on LinkedIn, 10000 on YouTube.",
@@ -319,7 +320,7 @@ function PostChip({ posts }: { posts: Post[] }) {
         ))}{" "}
         <span className="text-ink-soft"><Stamp post={p} /></span> {snippet(p)}
       </Link>
-      <LabelDots labels={p.labels} />
+      <LabelDots labels={unionLabels(posts)} />
       <span className="sr-only">{stateName(p)}</span>
       {remote.map((t) => (
         <a
@@ -384,7 +385,7 @@ function GridChip({ posts, onDrag, onMove }: { posts: Post[]; onDrag: (posts: Po
             </span>
           )}
           {p.lists.length > 0 && <span className="min-w-0 truncate font-bold text-ink">{p.lists.map(partLabel).join(", ")}</span>}
-          <LabelDots labels={p.labels} />
+          <LabelDots labels={unionLabels(posts)} />
         </span>
         <span className="truncate">{p.body.trim().slice(0, 200) || "(images only)"}</span>
       </Link>
@@ -600,7 +601,7 @@ function PostRow({ posts, onMove, review }: { posts: Post[]; onMove?: (posts: Po
           {p.body.trim().slice(0, 200) || "(images only)"}
         </span>
       </Link>
-      <LabelChips labels={p.labels} />
+      <LabelChips labels={unionLabels(posts)} />
       {stats && (
         <span className="text-xs text-ink-soft tabular-nums" data-row-stats>
           {stats}
@@ -890,7 +891,9 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
   const parsed = parseFilters(useSearchParams());
   const filters: PostFilters = requires ? parsed : { ...parsed, approval: "all" };
   // The calendar has one filter, the label; the list has them all and filters its own rows.
-  const calendarPosts = view === "calendar" && filters.label !== "all" ? allCalendarPosts.filter((p) => p.labels?.some((l) => l.id === filters.label)) : allCalendarPosts;
+  // A group stays whole: one of its versions carrying the label keeps them all, so a drag still moves the group.
+  const withLabel = new Set(allCalendarPosts.filter((p) => labelsOf(p).some((l) => l.id === filters.label)).map((p) => p.group_id ?? p.id));
+  const calendarPosts = view === "calendar" && filters.label !== "all" ? allCalendarPosts.filter((p) => withLabel.has(p.group_id ?? p.id)) : allCalendarPosts;
   const teamPath = useTeamPath();
   const search = useRef<HTMLInputElement>(null);
   const setFilters = (f: PostFilters) => window.history.replaceState(null, "", teamPath(`/${view === "list" ? "posts" : "calendar"}${filterQuery(f)}`));
@@ -1208,7 +1211,7 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
                   {snippet(p)}
                 </Link>
                 {p.lists.length > 0 && <p className="text-sm font-bold">{p.lists.map(partLabel).join(", ")}</p>}
-                <LabelChips labels={p.labels} />
+                <LabelChips labels={unionLabels(v)} />
                 {/* Why brain put it back, e.g. it was over an hour late. */}
                 {p.error && <p className="text-sm text-signal-deep">{p.error}</p>}
                 {approvalState(p) && (

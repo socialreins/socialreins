@@ -33,3 +33,6 @@ export const setPostLabels = (postId: string, label_ids: string[]) => api<Post>(
 // The labels of a post, by name; none for a brain from before labels.
 export const labelsOf = (p: { labels?: Label[] | null }): Label[] => p.labels ?? [];
 export const byName = (a: Label, b: Label) => a.name.localeCompare(b.name);
+// The labels of a post made for several networks: one set for the whole group, so the union of its versions' (they match unless
+// a version was labelled alone through the API).
+export const unionLabels = (posts: { labels?: Label[] | null }[]): Label[] => [...new Map(posts.flatMap(labelsOf).map((l) => [l.id, l])).values()].sort(byName);
