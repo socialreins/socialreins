@@ -26,7 +26,7 @@ const aiCrawlers = [
   "Google-Extended",
 ];
 
-export const privatePaths = ["/app", "/t/", "/p/", "/admin", "/login", "/invitations"];
+export const privatePaths = ["/app", "/t/", "/p/", "/r/", "/admin", "/login", "/invitations"];
 
 export default function robots(): MetadataRoute.Robots {
   return {
