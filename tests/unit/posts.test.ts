@@ -907,6 +907,7 @@ describe("the page of a saved post", () => {
   it("says what to do about a failure", () => {
     const e = (error: string, extra: object = {}) => ({ error, retry_at: null, retried: false, ...extra });
     expect(failureAdvice(e("The token expired."), true, "UTC")).toMatchObject({ link: "accounts" });
+    expect(failureAdvice(e("Instagram did not take this as a trial reel (Meta: Application does not have permission for this action)."), true, "UTC")).not.toHaveProperty("link");
     expect(failureAdvice(e("X is rate limiting this account (429)."), true, "UTC").text).toContain("Wait a few minutes");
     expect(failureAdvice(e("It may have posted."), false, "UTC").text).toContain("Check the account");
     expect(failureAdvice(e("Image aspect ratio refused."), true, "UTC").text).toContain("Duplicate");

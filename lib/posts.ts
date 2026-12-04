@@ -893,6 +893,8 @@ export function failureAdvice(t: Pick<Target, "error" | "retry_at" | "retried">,
     const at = new Date(t.retry_at).toLocaleString("en", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone });
     return { text: `SocialReins sends it again by itself on ${at}. You do not need to do anything.` };
   }
+  // Instagram's refusal of a trial reel says what to do itself; the account is fine.
+  if (e.includes("as a trial reel")) return { text: "Instagram does not let this app post trial reels for the account. Use Duplicate, turn Trial reel off in the copy and publish it as a normal Reel, or post the trial reel in the Instagram app." };
   if (mayHavePosted(t.error)) return { text: "Check the account on the network first: the post may be live. If it is not, use Duplicate and publish the copy. Retry is not offered, since it could post twice." };
   // The network refused the content: sending it again changes nothing.
   if (/aspect|too large|too long|too many (images|files|characters|hashtags)|size|format|not supported|unsupported|dimension|resolution|duration|\b(image|video|media)\b/.test(e)) return { text: "The network refused the content. Use Duplicate, change the text or media as the message says, and publish the copy." };
