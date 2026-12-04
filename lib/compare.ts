@@ -46,7 +46,8 @@ const TODAY_CHECKED = "1 December 2026";
 // What SocialReins is, in the one sentence every compare page opens with, so the page states both products before
 // it compares them (an answer engine quoting the page gets the definition, not just the rival's name). Cloud is not
 // open yet, so the sentence promises only what a reader can have today.
-export const usIntro = "SocialReins is an open-source social media manager you can run on your own server, free; SocialReins Cloud is not open yet.";
+export const usIntro =
+  "SocialReins is an open-source, self-hosted social media manager for teams: one post can go to several of nine networks, and a team member's post can wait for approval before it goes live. You run it on your own server, free; SocialReins Cloud is not open yet.";
 // The SocialReins cell for each topic, so a tool's entry only holds what its own site says.
 const usCell: Record<string, string> = {
   "Networks you can post to": us.networks,
