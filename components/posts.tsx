@@ -18,6 +18,7 @@ import {
   monthRange,
   monthWeeks,
   inZone,
+  isTrialReel,
   moveToZoneDay,
   NOTE_MAX,
   parseFilters,
@@ -58,6 +59,7 @@ export const postMessages: Partial<Record<Failure, ReactNode>> = {
   cover_not_supported: "Only Instagram, Facebook and YouTube take a cover image. TikTok can only pick a frame of the video.",
   invalid_cover: "The cover image needs a public https link.",
   cover_needs_one_video: "A cover image goes with exactly one video: add one link to the video.",
+  trial_reel_needs_one_video: "A trial reel is an Instagram Reel: the post needs exactly one video. Turn Trial reel off or use one video.",
   media_type_not_supported: "A media file is a type this platform doesn't take. Bluesky and X take JPEG, PNG, WebP or GIF images or an MP4 or MOV video, Instagram JPEG, PNG or WebP images or videos, TikTok a video or JPEG, PNG or WebP photos, Pinterest JPEG, PNG or WebP images or one video, YouTube one MP4 or MOV video, and only LinkedIn takes a PDF.",
   mixed_media: "A video goes on its own on Bluesky, Facebook, LinkedIn, X, TikTok and Pinterest (a PDF on LinkedIn and a GIF on X too): post it without the other images.",
   media_too_large: "A media file is too large: images of at most 1 MB on Bluesky, 5 MB on X (a GIF 15 MB), and no file over 100 MB.",
@@ -223,6 +225,14 @@ export function RepeatBadge({ post }: { post: Post }) {
       <Icon name="repeat" className="size-3" />
       Repeats
       <span className="sr-only">: {repeatSummary(post.repeat)}</span>
+    </span>
+  ) : null;
+}
+// "Trial reel" on a post whose Instagram version is shown first only to non-followers.
+export function TrialBadge({ posts }: { posts: Post[] }) {
+  return isTrialReel(posts) ? (
+    <span className="badge tone" title="Instagram trial reel: shown first only to people who don't follow the account">
+      Trial reel
     </span>
   ) : null;
 }
@@ -610,6 +620,7 @@ function PostRow({ posts, onMove, review }: { posts: Post[]; onMove?: (posts: Po
       <StatusBadge status={p.status} />
       <ApprovalBadge post={p} />
       <RepeatBadge post={p} />
+      <TrialBadge posts={posts} />
       {retryAt && (
         <span className="text-xs text-ink-soft" title="Sending again once by itself, after an error that posted nothing">
           Retrying at {retryAt.toLocaleTimeString(undefined, { timeStyle: "short", timeZone: zoneFor(p.social_set_id) })}

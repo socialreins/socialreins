@@ -8,14 +8,14 @@ import { platformName } from "@/components/platform-icons";
 import { fileName, Preview } from "@/components/post-preview";
 import { PostPagePanel } from "@/components/post-page-panel";
 import { RefreshStats, TargetStats } from "@/components/post-analytics";
-import { PlatformMark, eventText } from "@/components/posts";
+import { PlatformMark, TrialBadge, eventText } from "@/components/posts";
 import { isFailure } from "@/components/team-ui";
 import { Icon } from "@/components/ui";
 import { address } from "@/lib/ref";
 import { hasStats } from "@/lib/analytics";
 import { PostLabels } from "@/components/labels";
 import type { Connection } from "@/lib/connections";
-import { canRetry, charCount, charLimit, failureAdvice, isImageLink, limits, listPostEvents, overallName, overallStatus, postRef, privacyName, proxiedImage, timeline, youtubePrivacyName, youtubeText, type Overall, type Post, type PostEvent, type PostEventPage, type Target, type TakedownResult, type ThreadPart } from "@/lib/posts";
+import { canRetry, charCount, charLimit, failureAdvice, isImageLink, limits, listPostEvents, overallName, overallStatus, postRef, privacyName, proxiedImage, timeline, trialReelName, youtubePrivacyName, youtubeText, type Overall, type Post, type PostEvent, type PostEventPage, type Target, type TakedownResult, type ThreadPart } from "@/lib/posts";
 
 const names = (list: string[]) => new Intl.ListFormat("en", { type: "conjunction" }).format(list.map(platformName));
 // A moment in the set's zone, with the zone's short name ("Nov 25, 2026, 7:11 PM GMT+6").
@@ -202,6 +202,7 @@ export function PostDetail({ statusRef, ...d }: DetailProps) {
             <div className="grid min-w-0 flex-1 basis-72 gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <OverallBadge overall={overall} />
+                <TrialBadge posts={members} />
                 <span className="text-sm text-ink-soft">Post {postRef(post)}</span>
               </div>
               <h2 className="break-words font-display text-xl font-extrabold leading-snug tracking-tight">{title}</h2>
@@ -670,6 +671,15 @@ function Settings({ v }: { v: Post }) {
     ]);
   }
   if (v.platform === "youtube") rows.push(["YouTube visibility", youtubePrivacyName[v.youtube?.privacy ?? "private"]]);
+  const trial = v.platform === "instagram" ? v.instagram?.trial_reel : null;
+  if (trial)
+    rows.push([
+      "Trial reel",
+      <>
+        Shown first only to people who don&apos;t follow the account. {trialReelName[trial]}.
+        {trial === "MANUAL" && " Share it to followers in the Instagram app: Instagram has no way to do that from here."}
+      </>,
+    ]);
   if (v.platform === "pinterest")
     rows.push([
       "Pinterest settings",
@@ -701,6 +711,7 @@ export function PostSummary({ post, zone, setName, author, repeat }: { post: Pos
     <div className="grid gap-1.5" aria-label="About this post" role="group">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <OverallBadge overall={post.status} />
+        <TrialBadge posts={[post]} />
         <span className="text-sm text-ink-soft">Post {postRef(post)}</span>
         <p className="font-bold">{post.scheduled_at ? `${post.status === "scheduled" ? "Scheduled for" : "Planned for"} ${at(post.scheduled_at, zone)}.` : "Not scheduled."}</p>
       </div>

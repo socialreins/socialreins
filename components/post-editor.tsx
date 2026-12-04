@@ -72,6 +72,8 @@ import {
   type TikTokSettings,
   type YouTubePrivacy,
   youtubePrivacyName,
+  type TrialReel,
+  trialReelName,
 } from "@/lib/posts";
 import { fitsList, listLists, partLabel, type PostList } from "@/lib/lists";
 import { listSets, type SocialSet } from "@/lib/sets";
@@ -179,6 +181,8 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
   const [queueRead, setQueueRead] = useState<{ key: string; value: Queue | Failure } | null>(null);
   // The YouTube video's visibility: private unless chosen.
   const [ytPrivacy, setYtPrivacy] = useState<YouTubePrivacy>("private");
+  // An Instagram trial reel's way to followers; null is a normal post (the default).
+  const [trial, setTrial] = useState<TrialReel | null>(null);
   // The Pinterest pin's board, title and link.
   const [pin, setPin] = useState<PinForm>(noPin);
   // The open tab, and whether the action bar lists the issues.
@@ -251,6 +255,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
     setCover(p.cover ?? "");
     setTikTok(p.tiktok ?? noTikTok);
     setYtPrivacy(p.youtube?.privacy ?? "private");
+    setTrial(p.instagram?.trial_reel ?? null);
     setPin(pinForm(p.pinterest));
     setCustom({});
     setMediaCustom({});
@@ -288,6 +293,8 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
     if (tk) setTikTok(tk.tiktok ?? noTikTok);
     const yt = all.find((g) => g.platform === "youtube");
     if (yt) setYtPrivacy(yt.youtube?.privacy ?? "private");
+    const ig = all.find((g) => g.platform === "instagram");
+    if (ig) setTrial(ig.instagram?.trial_reel ?? null);
     const pn = all.find((g) => g.platform === "pinterest");
     if (pn) setPin(pinForm(pn.pinterest));
     setPicked(Object.fromEntries(all.filter((g) => g.account_ids).map((g) => [g.platform, g.account_ids!])));
@@ -541,7 +548,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
       // Only the platforms with some unticked: brain gives the others every account, later ones too.
       const picked = selected.flatMap((p) => accountIdsFor(p) ?? []);
       const picks = picked.length ? picked : undefined;
-      const g = await createPostGroup({ ...shared, platforms: selected, account_ids: picks, body, media: images, media_alt: altOut(images, alts, false), thread: parts, first_comment: comment.trim() ? comment : undefined, tiktok: selected.includes("tiktok") ? tiktokOut : undefined, youtube: selected.includes("youtube") ? { privacy: ytPrivacy } : undefined, pinterest: selected.includes("pinterest") ? pinOut(pinFor) : undefined, overrides });
+      const g = await createPostGroup({ ...shared, platforms: selected, account_ids: picks, body, media: images, media_alt: altOut(images, alts, false), thread: parts, first_comment: comment.trim() ? comment : undefined, tiktok: selected.includes("tiktok") ? tiktokOut : undefined, youtube: selected.includes("youtube") ? { privacy: ytPrivacy } : undefined, pinterest: selected.includes("pinterest") ? pinOut(pinFor) : undefined, instagram: selected.includes("instagram") ? trialFor("instagram") : undefined, overrides });
       if (isFailure(g)) return g;
       const posts = g.posts;
       made = posts.length;
@@ -776,6 +783,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
     tiktok: p === "tiktok" ? tiktokOut : undefined,
     youtube: p === "youtube" ? { privacy: ytPrivacy } : undefined,
     pinterest: p === "pinterest" ? pinOut(pinFor) : undefined,
+    instagram: trialFor(p),
   });
   // Pinterest: the accounts the pin goes to, and the settings as sent. A board is picked only for one account:
   // a board belongs to an account, so with several each pin goes to its account's default board.
@@ -817,6 +825,9 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
   const covered = coverable.filter((p) => oneVideo(mediaFor(p)));
   const noVideo = coverable.filter((p) => !covered.includes(p));
   const coverShown = covered.length > 0;
+  // A trial reel is an Instagram Reel: offered, and sent, only while Instagram's media is one video.
+  const reel = selected.includes("instagram") && oneVideo(mediaFor("instagram"));
+  const trialFor = (p: Platform) => (p === "instagram" && reel && trial ? { trial_reel: trial } : undefined);
   const coverFor = (p: Platform) => (cover.trim() && limits[p].cover && oneVideo(mediaFor(p)) ? cover.trim() : undefined);
   // The first comment goes where the platform can post one; customized text counts only while its box shows.
   const commentable = selected.filter((p) => limits[p].comment !== null);
@@ -1385,6 +1396,28 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
             Until Google has audited the YouTube API project behind this server, YouTube keeps new uploads private.
           </p>
         </div>
+      )}
+      {p === "instagram" && reel && (
+        <fieldset className="grid gap-1.5" aria-describedby="trial-reel-note">
+          <legend className="sr-only">Instagram trial reel</legend>
+          <label className="flex items-center gap-2 font-bold">
+            <input type="checkbox" checked={trial !== null} onChange={(e) => setTrial(e.target.checked ? "SS_PERFORMANCE" : null)} />
+            Trial reel
+          </label>
+          <p id="trial-reel-note" className="hint">
+            Instagram shows a trial reel first only to people who don&apos;t follow the account.
+          </p>
+          {trial !== null &&
+            (Object.keys(trialReelName) as TrialReel[]).map((v) => (
+              <label key={v} className="flex items-start gap-2.5 text-sm">
+                <input type="radio" name="trial-reel" className="mt-1" checked={trial === v} onChange={() => setTrial(v)} />
+                <span>
+                  {trialReelName[v]}
+                  {v === "MANUAL" && <span className="hint block">Share it to followers in the Instagram app: Instagram has no way to do that from here.</span>}
+                </span>
+              </label>
+            ))}
+        </fieldset>
       )}
       {p === "pinterest" && <PinterestPanel accounts={pinAccounts} settings={pin} onChange={setPin} />}
       {p === "tiktok" && <TikTokPanel creator={creator} settings={tiktokOut} onChange={setTikTok} photosOnly={photosOnly} onRetry={() => setCreatorTry((n) => n + 1)} />}

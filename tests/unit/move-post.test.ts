@@ -70,4 +70,10 @@ describe("editInput", () => {
   it("keeps YouTube private when no privacy was saved", () => {
     expect(editInput({ ...post, platform: "youtube", tiktok: null }, null).youtube).toEqual({ privacy: "private" });
   });
+
+  it("keeps an Instagram trial reel, and only on Instagram", () => {
+    const trial = { trial_reel: "MANUAL" as const };
+    expect(editInput({ ...post, platform: "instagram", tiktok: null, instagram: trial }, null).instagram).toEqual(trial);
+    expect(editInput({ ...post, platform: "instagram", tiktok: null, instagram: null }, null).instagram).toBeUndefined();
+  });
 });
