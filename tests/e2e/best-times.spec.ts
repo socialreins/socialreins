@@ -9,9 +9,9 @@ const account = (id: string, provider: string) => ({ id, provider, external_id: 
 const answer = (extra: Record<string, unknown>) => ({ platform: "bluesky", tz: "Europe/Berlin", posts: 7, from: null, to: null, min_posts: 20, suggestions: [], reason: null, ...extra });
 
 // A mock brain; `best` is what GET /v1/analytics/best-times answers, and `asked` collects the URLs asked.
-async function brain(page: Page, best: { status?: number; json: unknown }, accounts = [account("c1", "bluesky"), account("c2", "threads")]) {
+async function brain(page: Page, best: { status?: number; json: unknown }, accounts = [account("c1", "bluesky"), account("c2", "threads")], now = "2026-11-10T12:00:00Z") {
   const asked: URL[] = [];
-  await page.clock.setFixedTime(new Date("2026-11-10T12:00:00Z"));
+  await page.clock.setFixedTime(new Date(now));
   await page.addInitScript(() => localStorage.setItem("passkey-prompt-snoozed-at", String(Date.now())));
   await page.route("http://localhost:8080/**", (r) => r.fulfill({ status: 404, json: { error: "not_found" } }));
   await page.route("**/auth/me", (r) => r.fulfill({ json: me }));
@@ -26,17 +26,38 @@ async function brain(page: Page, best: { status?: number; json: unknown }, accou
 }
 
 test("a suggestion fills the time in the picker's zone, and a network with no numbers says so", async ({ page }) => {
-  const slot = { weekday: 4, hour: 18, posts: 4, average: 12.5 };
+  const slot = { weekday: 4, hour: 18, posts: 4, median: 12.5 };
   const asked = await brain(page, { json: answer({ posts: 34, from: "2026-09-03", to: "2026-11-05", suggestions: [slot] }) });
   await page.goto("/posts/new");
   const box = page.getByRole("group", { name: "Best times to post" });
-  await expect(box.getByRole("button", { name: "Thursday 6 PM" })).toBeVisible();
-  await expect(box).toContainText("from 34 of your posts, Sep 3, 2026 to Nov 5, 2026");
+  await expect(box.getByRole("button", { name: "Thursday 6 PM, 4 posts, median 12.5" })).toBeVisible();
+  await expect(box).toContainText("Based on 34 of your posts, Sep 3, 2026 to Nov 5, 2026");
+  await expect(box).toContainText("Past results, not a promise");
   await expect(box).toContainText("No suggestion for Threads");
   expect(asked.map((u) => [u.searchParams.get("platform"), u.searchParams.get("tz"), u.searchParams.get("social_set_id")])).toEqual([["bluesky", "Europe/Berlin", "d"]]);
   await box.getByRole("button", { name: "Thursday 6 PM" }).click();
   // Tuesday 10 Nov 2026 at 13:00 in Berlin: the next Thursday is the 12th.
   await expect(page.getByLabel("Publish at")).toHaveValue("2026-11-12T18:00");
+  await expect(box.getByRole("button", { name: /Thursday 6 PM/ })).toHaveAttribute("aria-pressed", "true");
+  // Typing another time lets the chip go.
+  await page.getByLabel("Publish at").fill("2026-11-13T09:00");
+  await expect(box.getByRole("button", { name: /Thursday 6 PM/ })).toHaveAttribute("aria-pressed", "false");
+});
+
+test("an hour the clocks skip is moved to the first one after, and the picker says so", async ({ page }) => {
+  // Berlin, Sunday 28 March 2027: 02:00 does not exist.
+  await brain(page, { json: answer({ posts: 34, suggestions: [{ weekday: 7, hour: 2, posts: 3, median: 9 }] }) }, [account("c1", "bluesky")], "2027-03-25T12:00:00Z");
+  await page.goto("/posts/new");
+  await page.getByRole("button", { name: /Sunday 2 AM/ }).click();
+  await expect(page.getByLabel("Publish at")).toHaveValue("2027-03-28T03:00");
+  await expect(page.locator("#post-at-note")).toContainText("02:00 does not exist that day");
+});
+
+test("a set in a zone far ahead of UTC keeps brain's dates as they are", async ({ page }) => {
+  await brain(page, { json: answer({ posts: 34, from: "2026-09-03", to: "2026-11-05", tz: "Pacific/Auckland", suggestions: [] , reason: "no_clear_time" }) }, [account("c1", "bluesky")]);
+  await page.route(/\/queue$/, (r) => r.fulfill({ json: { time_zone: "Pacific/Auckland", slots: [], next: [] } }));
+  await page.goto("/posts/new");
+  await expect(page.getByRole("group", { name: "Best times to post" })).toContainText("Sep 3, 2026 to Nov 5, 2026");
 });
 
 test("with too few posts no time is suggested and the count is said", async ({ page }) => {
@@ -58,7 +79,7 @@ test("a failed read says so and the picker still works", async ({ page }) => {
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   test("a suggestion is thumb-sized and the page does not scroll sideways", async ({ page }) => {
-    await brain(page, { json: answer({ posts: 34, from: "2026-09-03", to: "2026-11-05", suggestions: [{ weekday: 4, hour: 18, posts: 4, average: 12.5 }] }) });
+    await brain(page, { json: answer({ posts: 34, from: "2026-09-03", to: "2026-11-05", suggestions: [{ weekday: 4, hour: 18, posts: 4, median: 12.5 }] }) });
     await page.goto("/posts/new");
     await page.getByRole("button", { name: "Schedule", exact: true }).first().click();
     const b = (await page.getByRole("button", { name: "Thursday 6 PM" }).boundingBox())!;

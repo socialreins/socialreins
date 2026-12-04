@@ -53,7 +53,7 @@ export function statWords(n: Numbers, keys: readonly Stat[] = STATS) {
 export const engagement = (n: Numbers) => (n.likes ?? 0) + (n.comments ?? 0) + (n.shares ?? 0);
 
 // Best time to post (GET /v1/analytics/best-times): the team's own posts' likes, comments and shares by day and hour in `tz`.
-export type Slot = { weekday: number; hour: number; posts: number; average: number };
+export type Slot = { weekday: number; hour: number; posts: number; median: number };
 export type BestTimes = {
   platform: string;
   tz: string;

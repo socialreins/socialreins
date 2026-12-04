@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { compact, engagement, getAnalytics, getBestTimes, hasStats, nextSlot, parseRange, postTotals, rangeDates, refreshMetrics, slotName, statWords } from "@/lib/analytics";
+import { toZoneInput } from "@/lib/posts";
 import { apiUrl } from "@/lib/waitlist";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -80,6 +81,30 @@ describe("nextSlot", () => {
   });
 });
 
+describe("nextSlot edges", () => {
+  it("keeps 5 minutes of lead, measured from the moment it is asked", () => {
+    expect(nextSlot(3, 12, "UTC", Date.UTC(2026, 11, 2, 11, 54))).toBe("2026-12-02T12:00:00.000Z");
+    expect(nextSlot(3, 12, "UTC", Date.UTC(2026, 11, 2, 11, 55))).toBe("2026-12-02T12:00:00.000Z");
+    expect(nextSlot(3, 12, "UTC", Date.UTC(2026, 11, 2, 11, 56))).toBe("2026-12-09T12:00:00.000Z");
+  });
+  it("moves an hour the clocks skip to the first one after the gap", () => {
+    // Berlin, Sunday 28 March 2027: 02:00 does not exist, 03:00 CEST is 01:00 UTC.
+    const iso = nextSlot(7, 2, "Europe/Berlin", Date.UTC(2027, 2, 25, 12))!;
+    expect(iso).toBe("2027-03-28T01:00:00.000Z");
+    expect(toZoneInput(iso, "Europe/Berlin").slice(11)).toBe("03:00");
+  });
+  it("takes the first of an hour the clocks repeat", () => {
+    // Berlin, Sunday 31 October 2027: 02:00 happens twice; the first is CEST, 00:00 UTC.
+    const iso = nextSlot(7, 2, "Europe/Berlin", Date.UTC(2027, 9, 28, 12))!;
+    expect(iso).toBe("2027-10-31T00:00:00.000Z");
+    expect(toZoneInput(iso, "Europe/Berlin").slice(11)).toBe("02:00");
+  });
+  it("finds the day in zones far ahead of UTC", () => {
+    // 20:00 UTC on Wed 2 Dec is Thu 3 Dec 09:00 in Auckland (UTC+13): Thursday 18:00 there is 05:00 UTC the same day.
+    expect(nextSlot(4, 18, "Pacific/Auckland", Date.UTC(2026, 11, 2, 20))).toBe("2026-12-03T05:00:00.000Z");
+  });
+});
+
 describe("best times", () => {
   it("asks for one network in the picker's zone and set", async () => {
     const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ posts: 0, suggestions: [] }), { status: 200 }));
@@ -89,7 +114,7 @@ describe("best times", () => {
     expect(calls[0]![0].replace(apiUrl, "")).toBe("/v1/analytics/best-times?platform=facebook&tz=Asia%2FDhaka&social_set_id=set-1");
   });
   it("names a slot", () => {
-    expect(slotName({ weekday: 2, hour: 9, posts: 3, average: 4 })).toBe("Tuesday 9 AM");
-    expect(slotName({ weekday: 7, hour: 18, posts: 3, average: 4 })).toBe("Sunday 6 PM");
+    expect(slotName({ weekday: 2, hour: 9, posts: 3, median: 4 })).toBe("Tuesday 9 AM");
+    expect(slotName({ weekday: 7, hour: 18, posts: 3, median: 4 })).toBe("Sunday 6 PM");
   });
 });

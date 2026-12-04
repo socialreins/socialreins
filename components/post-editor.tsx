@@ -1793,7 +1793,20 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
                 {!zoneKnown ? "Loading time zone..." : setQueue ? `In this set's time zone, ${zone}.` : `In your time zone, ${zone}.`}
                 {zoneKnown && skipped && at && ` ${skipped} does not exist that day (the clocks go forward), so it is ${toZoneInput(at, zone).slice(11)}.`}
               </p>
-              {zoneKnown && editable && <BestTimeSuggestions setId={setId} zone={zone} platforms={selected} onPick={(iso) => { setAt(iso); setSkipped(""); }} />}
+              {zoneKnown && editable && (
+                <BestTimeSuggestions
+                  setId={setId}
+                  zone={zone}
+                  platforms={selected}
+                  open={scheduleOpen || !!at}
+                  at={at}
+                  onPick={(iso, wanted) => {
+                    setAt(iso);
+                    // A wall time a spring-forward change skips moves to the first one after it: the same note as a typed time.
+                    setSkipped(toZoneInput(iso, zone).slice(11) !== wanted ? wanted : "");
+                  }}
+                />
+              )}
               <div className="flex basis-full flex-wrap items-center gap-x-2 gap-y-1">
                 {hasTikTok ? (
                   <p className="hint text-xs">A post that goes to TikTok can&apos;t repeat: TikTok needs a person to confirm each post.</p>
