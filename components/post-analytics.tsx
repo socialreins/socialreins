@@ -12,6 +12,7 @@ import { platformName } from "@/components/platform-icons";
 import { PlatformMark, postMessages, snippet } from "@/components/posts";
 import { isFailure, problemText } from "@/components/team-ui";
 import { EmptyState, LoadFailed, Skeleton, SkeletonRows } from "@/components/ui";
+import { LabelChips, useLabels } from "@/components/labels";
 
 const statName: Record<Stat | "posts", string> = { posts: "Posts", likes: "Likes", comments: "Comments", shares: "Shares", views: "Views" };
 const names = (ids: string[]) => new Intl.ListFormat("en-GB").format(ids.map(platformName));
@@ -26,19 +27,25 @@ const Num = ({ n }: { n: number | null }) => (n === null ? <span title="Not give
 // The Analytics page: what the picked set's published posts got in the last 7, 30 or 90 days (?range=).
 export function PostAnalytics() {
   const [setId] = useCurrentSet();
-  const range = parseRange(useSearchParams().get("range"));
+  const params = useSearchParams();
+  const range = parseRange(params.get("range"));
+  // One label (?label=<id>): only the posts that carry it are counted.
+  const label = params.get("label") ?? "";
+  const { labels } = useLabels();
+  const labelList = Array.isArray(labels) ? labels : [];
+  const href = (r: number, l: string) => `/analytics?range=${r}${l ? `&label=${encodeURIComponent(l)}` : ""}`;
   // Retry asks again: a new key, so the placeholders show until the answer.
   const [tries, setTries] = useState(0);
-  const key = `${setId} ${range} ${tries}`;
+  const key = `${setId} ${range} ${label} ${tries}`;
   // Kept with what was asked, so an older answer never shows under a newer range or set.
   const [got, setGot] = useState<{ key: string; data: Analytics | Failure } | null>(null);
   useEffect(() => {
     let live = true;
-    getAnalytics(setId, range).then((data) => live && setGot({ key, data }));
+    getAnalytics(setId, range, Date.now(), label).then((data) => live && setGot({ key, data }));
     return () => {
       live = false;
     };
-  }, [setId, range, key]);
+  }, [setId, range, label, key]);
   const data = got?.key === key ? got.data : null;
   const supported = data && !isFailure(data) ? data.supported : STAT_NETWORKS;
   const missing = publishing.filter((p) => !supported.includes(p));
@@ -50,7 +57,7 @@ export function PostAnalytics() {
         {RANGES.map((r) => (
           <li key={r}>
             <Link
-              href={`/analytics?range=${r}`}
+              href={href(r, label)}
               aria-current={r === range ? "true" : undefined}
               className={`inline-flex rounded-full border px-3 py-1 text-sm font-bold ${r === range ? "border-ink bg-ink text-paper" : "border-ink/15 text-ink-soft hover:border-ink hover:text-ink"}`}
             >
@@ -59,6 +66,21 @@ export function PostAnalytics() {
           </li>
         ))}
       </ul>
+      {(labelList.length > 0 || label) && (
+        <ul aria-label="Label" className="flex flex-wrap gap-1.5">
+          {[{ id: "", name: "All labels" }, ...labelList].map((l) => (
+            <li key={l.id}>
+              <Link
+                href={href(range, l.id)}
+                aria-current={l.id === label ? "true" : undefined}
+                className={`inline-flex rounded-full border px-3 py-1 text-sm font-bold ${l.id === label ? "border-ink bg-ink text-paper" : "border-ink/15 text-ink-soft hover:border-ink hover:text-ink"}`}
+              >
+                {"color" in l ? <LabelChips labels={[l]} /> : l.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="text-sm text-ink-soft" data-stats-note>
         Stats come from {names(supported)}.{missing.length > 0 && ` ${names(missing)} ${missing.length === 1 ? "is" : "are"} not available yet.`} {REFRESH_NOTE}
       </p>

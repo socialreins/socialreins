@@ -29,8 +29,8 @@ export function rangeDates(days: number, now = Date.now()) {
   return { from: day(now - (days - 1) * 86_400_000), to: day(now) };
 }
 
-export function getAnalytics(setId: string, days: Range, now = Date.now()) {
-  const q = new URLSearchParams({ ...(setId && { social_set_id: setId }), ...rangeDates(days, now) });
+export function getAnalytics(setId: string, days: Range, now = Date.now(), labelId = "") {
+  const q = new URLSearchParams({ ...(setId && { social_set_id: setId }), ...(labelId && { label_id: labelId }), ...rangeDates(days, now) });
   return api<Analytics>(`/v1/analytics?${q}`);
 }
 export const refreshMetrics = (id: string) => api<Post>(`/v1/posts/${encodeURIComponent(id)}/metrics/refresh`, "POST");

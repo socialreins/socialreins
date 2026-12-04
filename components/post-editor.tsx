@@ -88,6 +88,8 @@ import { useCurrentSet, useSession } from "@/components/app-shell";
 import { ReconnectNotice } from "@/components/connections";
 import { TikTokConsent, TikTokPanel } from "@/components/tiktok-settings";
 import { UtmPanel, type UtmForm } from "@/components/utm-panel";
+import { LabelPicker, useLabels } from "@/components/labels";
+import { setPostLabels, unionLabels } from "@/lib/labels";
 import { teamUtm, utmOut, type UtmTemplate } from "@/lib/utm";
 import { noPin, PinterestPanel, pinForm, pinLinkOk, pinNeedsBoard, pinOut, pinTitleOk, type PinForm } from "@/components/pinterest-settings";
 import { listMembers, manages } from "@/lib/teams";
@@ -158,6 +160,11 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
   const [utm, setUtm] = useState<UtmForm>(() => ({ on: !!teamUtm(user.current_team).on, campaign: "" }));
   // The template the post being edited already has, sent back whole (utmOut).
   const [utmKept, setUtmKept] = useState<UtmTemplate | null>(null);
+  // The labels picked (lib/labels.ts); an edit sends them whole, so the post keeps exactly these.
+  const [labelIds, setLabelIds] = useState<string[]>([]);
+  // Whether the picker was used since the form loaded: only then does a save of one version change the labels.
+  const [labelsTouched, setLabelsTouched] = useState(false);
+  const { labels: teamLabels } = useLabels();
   const [commentCustom, setCommentCustom] = useState<Partial<Record<Platform, string>>>({});
   // The cover image link of the post's one video.
   const [cover, setCover] = useState("");
@@ -236,6 +243,8 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
     setCommentCustom({});
     setUtm({ on: p.utm?.on ?? !!teamUtm(user.current_team).on, campaign: p.utm?.campaign ?? "" });
     setUtmKept(p.utm ?? null);
+    setLabelIds(unionLabels([p]).map((l) => l.id));
+    setLabelsTouched(false);
     setCover(p.cover ?? "");
     setTikTok(p.tiktok ?? noTikTok);
     setYtPrivacy(p.youtube?.privacy ?? "private");
@@ -262,6 +271,8 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
   function fillGroup(mine: Post, all: Post[]) {
     const rest = all.filter((g) => g.id !== mine.id);
     setAlts(altMap([mine, ...rest]));
+    // Labels belong to the whole group; a save sends the same ones to every version.
+    setLabelIds(unionLabels(all).map((l) => l.id));
     setCustom(Object.fromEntries(rest.filter((g) => g.body !== mine.body).map((g) => [g.platform, g.body])));
     setMediaCustom(Object.fromEntries(rest.filter((g) => !same(g.media, mine.media)).map((g) => [g.platform, g.media])));
     const commented = all.filter((g) => limits[g.platform].comment !== null);
@@ -313,7 +324,11 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
         // An old address with the UUID moves to the post's number, unless the person has already left this page.
         if (id !== postRef(r) && window.location.pathname.endsWith(`/posts/${id}`)) window.history.replaceState(null, "", to(`/posts/${postRef(r)}`) + window.location.search + window.location.hash);
         load(r);
-        if (r.group_id) listPosts({ group_id: r.group_id }).then((g) => Array.isArray(g) && setGroup(g));
+        if (r.group_id) listPosts({ group_id: r.group_id }).then((g) => {
+          if (!Array.isArray(g)) return;
+          setGroup(g);
+          setLabelIds(unionLabels(g).map((l) => l.id));
+        });
       });
     else if (from)
       getPost(from).then(async (r) => {
@@ -438,6 +453,9 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
       ...(mode === "queue" ? { queue: true as const } : { scheduled_at: mode === "schedule" ? at : null }),
       list_id: listChoices.some((l) => l.id === listId) ? listId : undefined,
       utm: utmOut(utm.on, utm.campaign, teamUtm(user.current_team), utmKept),
+      // Only while the picker shows: a failed load must not send [] and take a post's labels off.
+      // An edit of one version of a group sends them only when they were changed, so a save never rewrites its siblings' labels.
+      label_ids: Array.isArray(teamLabels) && teamLabels.length > 0 && (labelsTouched || !postId || together.length > 1) ? labelIds : undefined,
     };
     const input: PostInput = { ...shared, platform: selected[0]!, ...entry(selected[0]!) };
     // Customized text, and an empty thread where the platform can't post one, so brain takes the rest.
@@ -494,6 +512,21 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
       if (postId || selected.length === 1) {
         const saved = postId ? await updatePost(postId, input) : await createPost(input);
         if (isFailure(saved)) return saved;
+        // Labels are the group's: a change made here reaches the versions not saved with this one.
+        if (postId && labelsTouched && input.label_ids) {
+          for (const sib of group.filter((g) => g.id !== postId && g.status !== "deleted")) {
+            const r = await setPostLabels(sib.id, input.label_ids);
+            if (!isFailure(r)) {
+              setGroup((old) => old.map((x) => (x.id === r.id ? r : x)));
+              continue;
+            }
+            // This post is saved: show it so, and say which version's labels are still the old ones. Saving again retries them.
+            load(saved);
+            setLabelsTouched(true);
+            setLocal(<>This post is saved, but the labels of the {platformName(sib.platform)} version could not be set. {problemText(r, postMessages)} Save again to label it too.</>);
+            return r;
+          }
+        }
         // Keep this editor mounted on the new post's own address.
         if (!postId) window.history.replaceState(null, "", to(`/posts/${postRef(saved)}`));
         load(saved);
@@ -1064,7 +1097,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
         downs={downs}
         downsShown={downsShown}
         onPost={(p) => {
-          setPost(p);
+          setPost((old) => (old && !isFailure(old) && old.id !== p.id ? old : p));
           setGroup((g) => g.map((x) => (x.id === p.id ? p : x)));
         }}
         onRetry={retry}
@@ -1270,6 +1303,13 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
             {noComment.length > 0 && ` ${names(noComment)} can't post one, so ${noComment.length > 1 ? "they get" : "it gets"} none.`}
           </p>
         </div>
+      )}
+      {Array.isArray(teamLabels) && teamLabels.length > 0 && (
+        <fieldset className="grid gap-2">
+          <legend className="label">Labels</legend>
+          <LabelPicker labels={teamLabels} picked={labelIds} onChange={(ids) => (setLabelIds(ids), setLabelsTouched(true))} />
+          <p className="hint">For finding the post again. A label never changes how it publishes.</p>
+        </fieldset>
       )}
       <UtmPanel form={utm} onChange={setUtm} team={teamUtm(user.current_team)} texts={selected.map((p) => ({ platform: p, text: customFor(p) ?? body }))} listId={listChoices.some((l) => l.id === listId) ? listId : undefined} />
       {threadable.length > 0 && (

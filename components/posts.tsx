@@ -41,6 +41,8 @@ import { isFailure, problemText, Status, useAction } from "@/components/team-ui"
 import { useCurrentSet, useSession } from "@/components/app-shell";
 import { EmptyState, Icon, LoadFailed, Skeleton, SkeletonRows } from "@/components/ui";
 import { postTotals, statWords } from "@/lib/analytics";
+import { LabelChips, LabelDots, useLabels } from "@/components/labels";
+import { labelsOf, unionLabels } from "@/lib/labels";
 
 export const postMessages: Partial<Record<Failure, ReactNode>> = {
   too_long:
@@ -49,6 +51,7 @@ export const postMessages: Partial<Record<Failure, ReactNode>> = {
   media_required: "Instagram and Pinterest need at least one image or video, and YouTube and TikTok need a video (TikTok also takes photos).",
   invalid_text: "YouTube doesn't allow < or > in a title or description.",
   thread_not_supported: "LinkedIn, Facebook, Instagram, YouTube, TikTok and Pinterest can't post threads.",
+  invalid_labels: "A label on this post is gone or is not the team's. Reload the page and pick the labels again.",
   invalid_utm: "The link tags aren't valid: use letters and digits in the campaign.",
   first_comment_not_supported: "Only Facebook, Instagram, LinkedIn and YouTube can post a first comment.",
   first_comment_too_long: "The first comment is too long: at most 8000 characters on Facebook, 2200 on Instagram, 1250 on LinkedIn, 10000 on YouTube.",
@@ -317,6 +320,7 @@ function PostChip({ posts }: { posts: Post[] }) {
         ))}{" "}
         <span className="text-ink-soft"><Stamp post={p} /></span> {snippet(p)}
       </Link>
+      <LabelDots labels={unionLabels(posts)} />
       <span className="sr-only">{stateName(p)}</span>
       {remote.map((t) => (
         <a
@@ -381,6 +385,7 @@ function GridChip({ posts, onDrag, onMove }: { posts: Post[]; onDrag: (posts: Po
             </span>
           )}
           {p.lists.length > 0 && <span className="min-w-0 truncate font-bold text-ink">{p.lists.map(partLabel).join(", ")}</span>}
+          <LabelDots labels={unionLabels(posts)} />
         </span>
         <span className="truncate">{p.body.trim().slice(0, 200) || "(images only)"}</span>
       </Link>
@@ -563,7 +568,7 @@ function ZoneNote({ setId, sets, posts }: { setId: string; sets: SocialSet[] | F
 
 // The Posts list's choices, in the order the chips show them.
 const statusChips: PostStatus[] = ["scheduled", "queued", "published", "failed", "deleted", "draft"];
-const noFilters: PostFilters = { q: "", status: "all", network: "all", approval: "all" };
+const noFilters: PostFilters = { q: "", status: "all", network: "all", approval: "all", label: "all" };
 // What an owner or admin can do with a row that waits for approval.
 type Review = { busy: boolean; approve: (posts: Post[]) => void; reject: (posts: Post[]) => void };
 const failText = (posts: Post[]) => posts.map((p) => p.error ?? p.targets.find((t) => t.error)?.error).find(Boolean);
@@ -596,6 +601,7 @@ function PostRow({ posts, onMove, review }: { posts: Post[]; onMove?: (posts: Po
           {p.body.trim().slice(0, 200) || "(images only)"}
         </span>
       </Link>
+      <LabelChips labels={unionLabels(posts)} />
       {stats && (
         <span className="text-xs text-ink-soft tabular-nums" data-row-stats>
           {stats}
@@ -877,16 +883,21 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
   const title = new Date(month.y, month.m, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
   // 1 January 2024 was a Monday, so these are Monday to Sunday in the browser's language.
   const weekdays = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(undefined, { weekday: "short" }));
-  const calendarPosts = Array.isArray(posts) ? posts.filter((p) => p.status !== "draft") : [];
+  const allCalendarPosts = Array.isArray(posts) ? posts.filter((p) => p.status !== "draft") : [];
   const setName = (id: string) => (Array.isArray(sets) ? sets.find((s) => s.id === id)?.name : undefined);
 
   // The list's filters live in the URL, written with replaceState so typing doesn't add history or reload.
   // The approval filter only counts while the team requires approval, since its chips are hidden otherwise.
   const parsed = parseFilters(useSearchParams());
   const filters: PostFilters = requires ? parsed : { ...parsed, approval: "all" };
+  // The calendar has one filter, the label; the list has them all and filters its own rows.
+  // A group stays whole: one of its versions carrying the label keeps them all, so a drag still moves the group.
+  const withLabel = new Set(allCalendarPosts.filter((p) => labelsOf(p).some((l) => l.id === filters.label)).map((p) => p.group_id ?? p.id));
+  const calendarPosts = view === "calendar" && filters.label !== "all" ? allCalendarPosts.filter((p) => withLabel.has(p.group_id ?? p.id)) : allCalendarPosts;
   const teamPath = useTeamPath();
   const search = useRef<HTMLInputElement>(null);
-  const setFilters = (f: PostFilters) => window.history.replaceState(null, "", teamPath(`/posts${filterQuery(f)}`));
+  const setFilters = (f: PostFilters) => window.history.replaceState(null, "", teamPath(`/${view === "list" ? "posts" : "calendar"}${filterQuery(f)}`));
+  const { labels: teamLabels } = useLabels();
   // Typing waits a moment before the month is read again: filtering 300 posts is about 60 ms of work,
   // which no keystroke should pay. The box itself keeps every letter at once (it is uncontrolled).
   const typing = useRef<number | null>(null);
@@ -925,13 +936,27 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
   const draftRows = Array.isArray(drafts) ? rows(drafts, () => "") : [];
   const shownDrafts = draftRows.filter((r) => matchesFilters(r, filters));
   const loaded = Array.isArray(posts);
-  const counted = (skip: "status" | "network" | "approval") => [...monthRows, ...draftRows].filter((r) => matchesFilters(r, filters, skip));
+  const counted = (skip: "status" | "network" | "approval" | "label") => [...monthRows, ...draftRows].filter((r) => matchesFilters(r, filters, skip));
   const byStatus = counted("status");
   const byNetwork = counted("network");
   const byApproval = counted("approval");
+  const byLabel = counted("label");
   const networks = [...new Set([...monthRows, ...draftRows].flat().map((p) => p.platform))];
   if (filters.network !== "all" && !networks.includes(filters.network)) networks.push(filters.network);
-  const filtered = filters.q !== "" || filters.status !== "all" || filters.network !== "all" || filters.approval !== "all";
+  const filtered = filters.q !== "" || filters.status !== "all" || filters.network !== "all" || filters.approval !== "all" || filters.label !== "all";
+  // Offered once the team has a label (or the address names one), on the calendar as on the list.
+  const labelList = Array.isArray(teamLabels) ? teamLabels : [];
+  const labelChips = (labelList.length > 0 || filters.label !== "all") && (
+    <Chips
+      label="Label"
+      value={filters.label}
+      onPick={(label) => setFilters({ ...filters, label })}
+      options={[
+        { id: "all", name: "All labels", count: loaded && view === "list" ? byLabel.length : undefined },
+        ...labelList.map((l) => ({ id: l.id, name: <LabelChips labels={[l]} />, count: loaded && view === "list" ? byLabel.filter((r) => r.some((p) => labelsOf(p).some((x) => x.id === l.id))).length : undefined })),
+      ]}
+    />
+  );
 
   return (
     <div className="grid gap-10">
@@ -1000,9 +1025,11 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
                 ]}
               />
             )}
+            {labelChips}
             <Status problem={decision.problem} done={decision.done} overrides={postMessages} />
           </div>
         )}
+        {view === "calendar" && labelChips}
         {rejecting && <ChangesDialog key={rejecting[0]!.id} posts={rejecting} onClose={() => setRejecting(null)} onSend={(g, note) => decide(g, "reject", note)} />}
         {view === "calendar" && moved && (
           <p role={moved.ok ? "status" : "alert"} className={moved.ok ? "waitlist-done" : "waitlist-error"}>
@@ -1184,6 +1211,7 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
                   {snippet(p)}
                 </Link>
                 {p.lists.length > 0 && <p className="text-sm font-bold">{p.lists.map(partLabel).join(", ")}</p>}
+                <LabelChips labels={unionLabels(v)} />
                 {/* Why brain put it back, e.g. it was over an hour late. */}
                 {p.error && <p className="text-sm text-signal-deep">{p.error}</p>}
                 {approvalState(p) && (

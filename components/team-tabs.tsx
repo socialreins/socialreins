@@ -25,6 +25,7 @@ const groups: { label: string; tabs: Tab[] }[] = [
     tabs: [
       { href: "/team/approvals", label: "Approvals", manage: true },
       { href: "/team/link-tags", label: "Link tags", manage: true },
+      { href: "/team/labels", label: "Labels", manage: true },
       { href: "/team/public-pages", label: "Public pages", manage: true },
       { href: "/team/automations", label: "Pause automations", manage: true },
       { href: "/ai", label: "AI" },

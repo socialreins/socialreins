@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { api, failure, request, type Failure } from "@/lib/auth";
 import { CONNECT_TIMEOUT_MS } from "@/lib/connections";
 import { BLUESKY_MAX_BYTES, limits, overLimit, utf8Bytes, withinLimit, youtubeText, type Platform } from "@/lib/counts";
+import type { Label } from "@/lib/labels";
 import type { UtmTemplate } from "@/lib/utm";
 import { apiUrl } from "@/lib/waitlist";
 
@@ -192,6 +193,8 @@ export type Post = {
   approval_at?: string | null;
   // A scheduled post that goes out again and again; null for one that goes out once.
   repeat?: Repeat | null;
+  // The team's labels on the post (lib/labels.ts), by name; absent from a brain before labels.
+  labels?: Label[];
 };
 // brain's repeat rule: every `interval` (1 to 12) days, weeks or months, until a date (YYYY-MM-DD), for
 // `remaining` (1 to 100) more posts, or for good when both are null. When the post goes out brain schedules
@@ -283,6 +286,8 @@ export type PostInput = {
   queue?: true;
   // A list to put the post in; one it is already in would move it to the end.
   list_id?: string;
+  // The labels of the post. Absent on an edit keeps them; [] takes them off.
+  label_ids?: string[];
 };
 // One post per platform, each with the shared body, media, thread and first comment unless overridden
 // (a first_comment of "" leaves it out on a platform that can't post one).
@@ -291,7 +296,7 @@ export type PostGroupInput = Omit<PostInput, "platform"> & {
   overrides?: Partial<Record<Platform, { body?: string; media?: string[]; media_alt?: string[]; thread?: ThreadPart[]; first_comment?: string; cover?: string }>>;
 };
 // `limit` (1 to 2000) and `order` "desc" (newest first) keep a long history to what a screen shows; without them brain answers the oldest 2000.
-export type PostFilter = { social_set_id?: string; status?: PostStatus; from?: string; to?: string; group_id?: string; approval?: Approval; limit?: number; order?: "asc" | "desc" };
+export type PostFilter = { social_set_id?: string; status?: PostStatus; from?: string; to?: string; group_id?: string; approval?: Approval; label_id?: string; limit?: number; order?: "asc" | "desc" };
 
 // Each platform's limits, as brain's crates/core/src/post.rs checks them. Kept in lib/counts.ts, which the public
 // tools read, and re-exported above.
@@ -642,8 +647,8 @@ export function rows(posts: Post[], key: (p: Post) => string): Post[][] {
   return [...out.values()];
 }
 
-// The Posts list's filters, kept in the URL as ?q=&status=&network=&approval= (a value brain doesn't know means all).
-export type PostFilters = { q: string; status: PostStatus | "all"; network: Platform | "all"; approval: "pending" | "rejected" | "all" };
+// The Posts list's filters, kept in the URL as ?q=&status=&network=&approval=&label= (a value brain doesn't know means all; a label is its id, "all" for any).
+export type PostFilters = { q: string; status: PostStatus | "all"; network: Platform | "all"; approval: "pending" | "rejected" | "all"; label: string };
 const statuses: PostStatus[] = ["draft", "scheduled", "queued", "published", "failed", "deleted"];
 export function parseFilters(params: { get: (k: string) => string | null }): PostFilters {
   const status = params.get("status") ?? "";
@@ -654,6 +659,7 @@ export function parseFilters(params: { get: (k: string) => string | null }): Pos
     status: statuses.includes(status as PostStatus) ? (status as PostStatus) : "all",
     network: isPlatform(network) ? network : "all",
     approval: approval === "pending" || approval === "rejected" ? approval : "all",
+    label: params.get("label") || "all",
   };
 }
 export function filterQuery(f: PostFilters): string {
@@ -662,16 +668,18 @@ export function filterQuery(f: PostFilters): string {
   if (f.status !== "all") q.set("status", f.status);
   if (f.network !== "all") q.set("network", f.network);
   if (f.approval !== "all") q.set("approval", f.approval);
+  if (f.label !== "all") q.set("label", f.label);
   return q.size ? `?${q}` : "";
 }
 // Whether a row (the versions of one post) passes the filters, leaving out `skip` to count that filter's choices.
-export function matchesFilters(row: Post[], f: PostFilters, skip?: "status" | "network" | "approval"): boolean {
+export function matchesFilters(row: Post[], f: PostFilters, skip?: "status" | "network" | "approval" | "label"): boolean {
   const q = f.q.toLowerCase();
   return (
     (!q || row.some((p) => p.body.toLowerCase().includes(q))) &&
     (skip === "status" || f.status === "all" || row[0]!.status === f.status) &&
     (skip === "network" || f.network === "all" || row.some((p) => p.platform === f.network)) &&
-    (skip === "approval" || f.approval === "all" || approvalState(row[0]!) === f.approval)
+    (skip === "approval" || f.approval === "all" || approvalState(row[0]!) === f.approval) &&
+    (skip === "label" || f.label === "all" || row.some((p) => p.labels?.some((l) => l.id === f.label)))
   );
 }
 
