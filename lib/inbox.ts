@@ -629,7 +629,7 @@ export function readByThem(rows: ChatRow[], readByThemAt: string | null | undefi
 // The inbox's one-key shortcuts. Never while typing, with a modifier key, or inside a dialog.
 // 1 to 9 apply the saved view of that place, 0 and Escape clear every filter: the Comments page's.
 const SHORTCUTS = {
-  j: "next", k: "previous", e: "done", r: "reply", a: "assign", "/": "search", "?": "help", "[": "previousInbox", "]": "nextInbox",
+  j: "next", k: "previous", e: "done", z: "undo", r: "reply", a: "assign", "/": "search", "?": "help", "[": "previousInbox", "]": "nextInbox",
   "1": "view1", "2": "view2", "3": "view3", "4": "view4", "5": "view5", "6": "view6", "7": "view7", "8": "view8", "9": "view9", "0": "clear", escape: "clear",
 } as const;
 export type Shortcut = (typeof SHORTCUTS)[keyof typeof SHORTCUTS];
@@ -661,6 +661,7 @@ export function shortcutGroups(comments: boolean): ShortcutGroup[] {
       title: "Acting",
       rows: [
         { keys: "E", what: "Mark done and open the next one", acts: ["done"] },
+        { keys: "Z", what: "Undo the last Mark done", acts: ["undo"] },
         { keys: "R", what: "Write a reply", acts: ["reply"] },
         { keys: "A", what: "Assign to me", acts: ["assign"] },
         { keys: "Space", what: "Tick the row in focus for a bulk change", acts: [] },

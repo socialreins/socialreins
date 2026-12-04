@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
+import { Notice, noticeButton, noticeClass } from "@/components/notices";
 import { TeamLink as Link } from "@/components/team-link";
 import { usePathname } from "next/navigation";
 import type { Failure, Role } from "@/lib/auth";
@@ -144,27 +145,49 @@ export function Status({
   problem,
   done,
   overrides,
+  notice,
 }: {
   problem: Failure | null;
   done: { text: string; n: number } | null;
   overrides?: Partial<Record<Failure, ReactNode>>;
+  // Show it in the top right notice stack, with Dismiss, instead of in the page. It stays until dismissed or replaced.
+  notice?: boolean;
 }) {
   const ref = useRef<HTMLParagraphElement>(null);
   const n = done?.n;
+  // The message a person dismissed: a new one (another problem, another save) shows again.
+  const [shut, setShut] = useState<unknown>(null);
+  const now = problem ?? done;
   useEffect(() => {
     if (n) ref.current?.focus();
   }, [n]);
+  // Nothing shown, so a repeat of the same problem shows again.
+  if (!now && shut !== null) setShut(null);
+  if (!problem && !done) return null;
+  if (notice) {
+    if (now === shut) return null;
+    return (
+      <Notice>
+        <div className={noticeClass}>
+          <p ref={ref} tabIndex={-1} role={problem ? "alert" : "status"} className="min-w-0 flex-1 outline-none">
+            {problem ? problemText(problem, overrides) : done!.text}
+          </p>
+          <button type="button" className={noticeButton} onClick={() => setShut(now)}>
+            Dismiss
+          </button>
+        </div>
+      </Notice>
+    );
+  }
   if (problem)
     return (
       <p role="alert" className="waitlist-error">
         {problemText(problem, overrides)}
       </p>
     );
-  if (done)
-    return (
-      <p ref={ref} tabIndex={-1} role="status" className="waitlist-done">
-        {done.text}
-      </p>
-    );
-  return null;
+  return (
+    <p ref={ref} tabIndex={-1} role="status" className="waitlist-done">
+      {done!.text}
+    </p>
+  );
 }

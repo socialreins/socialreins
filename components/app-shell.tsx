@@ -12,6 +12,7 @@ import { LogoMark } from "@/components/logo";
 import { TitleSlot } from "@/components/page-title";
 import { PasskeyPrompt } from "@/components/passkey-prompt";
 import { InstallApp } from "@/components/install-item";
+import { NoticeHost } from "@/components/notices";
 import { TopBar } from "@/components/top-bar";
 import { AttentionProvider } from "@/components/attention";
 import { Icon, type IconName } from "@/components/ui";
@@ -361,6 +362,7 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
             <TitleSlot.Provider value={titleSlot}>{content}</TitleSlot.Provider>
           </main>
         </div>
+        <NoticeHost />
       </div>
       </TeamCode.Provider>
       </AttentionProvider>
