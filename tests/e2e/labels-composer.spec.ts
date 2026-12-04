@@ -32,7 +32,7 @@ const post = (id: string, extra: Record<string, unknown> = {}) => ({
 type Call = { method: string; path: string; body: Record<string, unknown> };
 
 // A mock brain. `labels` answers GET /v1/labels (a status number makes it fail); every write to a post is recorded.
-async function brain(page: Page, labels: Label[] | number, posts: ReturnType<typeof post>[] = [], accounts = [account("c1", "bluesky")]) {
+async function brain(page: Page, labels: Label[] | number, posts: ReturnType<typeof post>[] = [], accounts = [account("c1", "bluesky")], failing = new Set<string>()) {
   const calls: Call[] = [];
   await page.clock.setFixedTime(new Date("2026-11-10T12:00:00Z"));
   await page.addInitScript(() => localStorage.setItem("passkey-prompt-snoozed-at", String(Date.now())));
@@ -65,6 +65,7 @@ async function brain(page: Page, labels: Label[] | number, posts: ReturnType<typ
     const id = req.url().split("/").at(-2)!;
     const body = req.postDataJSON() as { label_ids: string[] };
     calls.push({ method: req.method(), path: `/v1/posts/${id}/labels`, body });
+    if (failing.has(id)) return r.fulfill({ status: 500, json: { error: "internal" } });
     return r.fulfill({ json: { ...posts.find((p) => p.id === id)!, labels: [spring, evergreen].filter((l) => body.label_ids.includes(l.id)) } });
   });
   return calls;
@@ -219,4 +220,42 @@ test("the calendar's label filter keeps a group whole and shows the labels of al
   await page.getByRole("list", { name: "Label" }).getByRole("button", { name: /Evergreen/ }).click();
   await expect(chip).toContainText("Bluesky");
   await expect(chip).toContainText("Threads");
+});
+
+const published = { status: "published", published_at: "2026-11-09T09:00:00Z" };
+
+test("a labelling that fails on one version says so, stays savable and finishes on the next Save", async ({ page }) => {
+  const group = [post("g-b", { group_id: "g1", labels: [], ...published }), post("g-t", { group_id: "g1", platform: "threads", labels: [], ...published })];
+  const failing = new Set(["g-t"]);
+  const calls = await brain(page, [spring, evergreen], group, [account("c1", "bluesky"), account("c2", "threads")], failing);
+  await page.route(/\/v1\/posts\/[\w-]+\/events/, (r) => r.fulfill({ json: { events: [], next_cursor: null } }));
+  await page.goto("/posts/g-b");
+  const block = page.getByRole("region", { name: "Labels" });
+  await block.locator("label", { hasText: "Spring sale" }).click();
+  const save = block.getByRole("button", { name: "Save labels" });
+  await save.click();
+  await expect(block.getByText("1 of 2 versions are labelled; Threads is not.")).toBeVisible();
+  await expect(save).toBeEnabled();
+  failing.clear();
+  calls.length = 0;
+  await save.click();
+  await expect(block.getByText("Labels saved on all 2 versions.")).toBeVisible();
+  // Only the version still missing the labels is sent again.
+  expect(calls.map((c) => c.path)).toEqual(["/v1/posts/g-t/labels"]);
+  await expect(save).toBeDisabled();
+});
+
+test("a sibling's labels that fail to save after the post itself did say which version, and Save again retries it", async ({ page }) => {
+  const group = [post("g-b", { group_id: "g1", labels: [spring] }), post("g-t", { group_id: "g1", platform: "threads", labels: [spring] })];
+  const failing = new Set(["g-t"]);
+  const calls = await brain(page, [spring, evergreen], group, [account("c1", "bluesky"), account("c2", "threads")], failing);
+  await page.goto("/posts/g-b");
+  await fieldset(page).locator("label", { hasText: "Evergreen" }).click();
+  await page.getByRole("button", { name: "Schedule", exact: true }).click();
+  await expect(page.getByText("This post is saved, but the labels of the Threads version could not be set.")).toBeVisible();
+  await expect(fieldset(page).getByLabel("Evergreen")).toBeChecked();
+  failing.clear();
+  calls.length = 0;
+  await page.getByRole("button", { name: "Schedule", exact: true }).click();
+  await expect.poll(() => calls.map((c) => c.path)).toEqual(["/v1/posts/g-b", "/v1/posts/g-t/labels"]);
 });

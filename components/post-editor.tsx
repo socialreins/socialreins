@@ -516,8 +516,15 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
         if (postId && labelsTouched && input.label_ids) {
           for (const sib of group.filter((g) => g.id !== postId && g.status !== "deleted")) {
             const r = await setPostLabels(sib.id, input.label_ids);
-            if (isFailure(r)) return r;
-            setGroup((old) => old.map((x) => (x.id === r.id ? r : x)));
+            if (!isFailure(r)) {
+              setGroup((old) => old.map((x) => (x.id === r.id ? r : x)));
+              continue;
+            }
+            // This post is saved: show it so, and say which version's labels are still the old ones. Saving again retries them.
+            load(saved);
+            setLabelsTouched(true);
+            setLocal(<>This post is saved, but the labels of the {platformName(sib.platform)} version could not be set. {problemText(r, postMessages)} Save again to label it too.</>);
+            return r;
           }
         }
         // Keep this editor mounted on the new post's own address.

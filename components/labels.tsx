@@ -7,6 +7,7 @@ import { closeDialog, ConfirmDialog, Dialog } from "@/components/dialog";
 import { TabIntro } from "@/components/team-tabs";
 import { isFailure, problemText, Status, useAction } from "@/components/team-ui";
 import { EmptyState, Icon, LoadFailed, SkeletonRows } from "@/components/ui";
+import { platformName } from "@/components/platform-icons";
 import { manages } from "@/lib/teams";
 import {
   byName,
@@ -15,6 +16,7 @@ import {
   deleteLabel,
   LABEL_COLORS,
   labelHue,
+  labelsOf,
   listLabels,
   MAX_LABEL_NAME,
   MAX_POST_LABELS,
@@ -90,7 +92,7 @@ export function LabelPicker({ labels, picked, onChange, disabled }: { labels: La
         const on = picked.includes(l.id);
         return (
           <li key={l.id}>
-            <label className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ${on ? "border-ink bg-ink/[0.06]" : "border-ink/15"}`}>
+            <label className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-semibold has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-[var(--color-signal-deep)] ${on ? "border-ink bg-ink/[0.06]" : "border-ink/15"}`}>
               <input type="checkbox" className="sr-only" checked={on} disabled={disabled || (!on && full)} onChange={() => onChange(on ? picked.filter((x) => x !== l.id) : [...picked, l.id])} />
               <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: labelHue[l.color] }} />
               {l.name}
@@ -108,14 +110,22 @@ export function LabelPicker({ labels, picked, onChange, disabled }: { labels: La
 // approval stay as they are.
 export function PostLabels({ posts, onSaved }: { posts: Post[]; onSaved: (p: Post) => void }) {
   const { labels } = useLabels();
-  const [picked, setPicked] = useState(unionLabels(posts).map((l) => l.id));
+  // null until the person ticks something: until then the block shows the union of the versions, however late the group loads.
+  const [ticked, setTicked] = useState<string[] | null>(null);
+  const picked = ticked ?? unionLabels(posts).map((l) => l.id);
   const { busy, problem, done, run } = useAction();
-  const saved = unionLabels(posts).map((l) => l.id).sort().join();
-  // One call per version; the first refusal stops it and is said, and the versions saved so far show their new labels.
+  const same = (p: Post) => labelsOf(p).map((l) => l.id).sort().join() === [...picked].sort().join();
+  const todo = posts.filter((p) => !same(p));
+  const [partial, setPartial] = useState("");
+  // One call per version that differs; the first refusal stops it and is said, and the versions done show their new labels.
   async function save() {
-    for (const p of posts) {
+    setPartial("");
+    for (const p of todo) {
       const r = await setPostLabels(p.id, picked);
-      if (isFailure(r)) return r;
+      if (isFailure(r)) {
+        setPartial(`${posts.length - todo.length + todo.indexOf(p)} of ${posts.length} versions are labelled; ${platformName(p.platform)} is not. Save again to finish.`);
+        return r;
+      }
       onSaved(r);
     }
     return posts[0]!;
@@ -126,17 +136,18 @@ export function PostLabels({ posts, onSaved }: { posts: Post[]; onSaved: (p: Pos
       <h2 id="post-labels" className="label">
         Labels
       </h2>
-      <LabelPicker labels={labels} picked={picked} onChange={setPicked} disabled={busy !== null} />
+      <LabelPicker labels={labels} picked={picked} onChange={setTicked} disabled={busy !== null} />
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           className="btn btn-secondary btn-sm"
-          disabled={busy !== null || [...picked].sort().join() === saved}
+          disabled={busy !== null || todo.length === 0}
           onClick={() => run("labels", save, () => (posts.length > 1 ? `Labels saved on all ${posts.length} versions. The posts themselves are unchanged.` : "Labels saved. The post itself is unchanged."))}
         >
           {busy ? "Saving..." : "Save labels"}
         </button>
       </div>
+      {partial && problem && <p className="text-sm text-signal-deep">{partial}</p>}
       <Status problem={problem} done={done} overrides={overrides} />
     </section>
   );
@@ -253,7 +264,7 @@ function LabelDialog({ label, busy, problem, onSave, onClose }: { label: Label |
           <legend className="label">Colour</legend>
           <div className="flex flex-wrap gap-2">
             {LABEL_COLORS.map((c) => (
-              <label key={c} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ${color === c ? "border-ink bg-ink/[0.06]" : "border-ink/15"}`}>
+              <label key={c} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-semibold has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-[var(--color-signal-deep)] ${color === c ? "border-ink bg-ink/[0.06]" : "border-ink/15"}`}>
                 <input type="radio" name={`${id}-color`} className="sr-only" checked={color === c} onChange={() => setColor(c)} />
                 <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: labelHue[c] }} />
                 {colorName(c)}
