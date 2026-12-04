@@ -5,8 +5,10 @@ import { Dialog, closeDialog } from "@/components/dialog";
 import { TeamLink as Link } from "@/components/team-link";
 import { platformName } from "@/components/platform-icons";
 import { Icon } from "@/components/ui";
+import { accountName } from "@/components/connections";
 import { attention, endDate, type Connection } from "@/lib/connections";
 import type { Item } from "@/lib/inbox";
+import { needsReconnectToReply, reconnectToReply } from "@/lib/reconnect";
 
 const accountsLink = (
   <Link href="/connections" className="font-bold underline decoration-signal decoration-2 underline-offset-4">
@@ -30,12 +32,15 @@ export function ReaderNotices({
   account,
   canManage,
   accountsLoaded,
+  onReconnect,
 }: {
   item: Item;
   account?: Connection;
   canManage: boolean;
   // Whether the accounts have loaded: until they do, a missing one is not a removed one.
   accountsLoaded: boolean;
+  // The page's Reconnect action for this account, the same one its banner offers.
+  onReconnect: () => void;
 }) {
   const [explaining, setExplaining] = useState<Explained | null>(null);
   // Lines the person opened; an account that is gone is the one that starts open, since it blocks the reply.
@@ -45,20 +50,7 @@ export function ReaderNotices({
   const platform = platformName(account?.provider ?? item.platform);
   const ask = canManage ? null : <p>Ask a team owner or admin to reconnect it.</p>;
   const explained: Explained[] = [];
-  if (care === "reconnect") {
-    explained.push({
-      key: "reconnect",
-      label: `${platform} needs reconnecting`,
-      title: `${platform} needs reconnecting`,
-      body: (
-        <>
-          <p>Its sign-in expired or was refused, so a reply or a change may fail until it is connected again.</p>
-          {ask}
-          <p>{accountsLink}</p>
-        </>
-      ),
-    });
-  } else if (care === "expiring") {
+  if (care === "expiring") {
     explained.push({
       key: "expiring",
       label: `${platform} stops working soon`,
@@ -72,22 +64,9 @@ export function ReaderNotices({
       ),
     });
   }
-  if (account?.provider === "threads" && account.replies_denied) {
-    explained.push({
-      key: "threads",
-      label: "Threads replies need reconnecting",
-      title: "Threads replies need reconnecting",
-      body: (
-        <>
-          <p>This Threads account was connected before SocialReins could read and send replies. Reconnect it under Accounts and accept the new permissions. Until Meta approves them, only the app&apos;s testers can.</p>
-          {ask}
-          <p>{accountsLink}</p>
-        </>
-      ),
-    });
-  }
   const held = item.moderation?.hidden === true && item.moderation?.deleted !== true;
-  if (!gone && explained.length === 0 && !held) return null;
+  const reconnect = !!account && needsReconnectToReply(account);
+  if (!gone && !reconnect && explained.length === 0 && !held) return null;
   const isOpen = (key: string, startsOpen: boolean) => startsOpen || opened.includes(key);
   const toggle = (key: string) => setOpened((l) => (l.includes(key) ? l.filter((k) => k !== key) : [...l, key]));
   const chevron = (open: boolean) => <Icon name="down" className={`size-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />;
@@ -109,6 +88,15 @@ export function ReaderNotices({
             </div>
           )}
         </div>
+      )}
+      {account && reconnect && (
+        <button type="button" disabled={!canManage} className="flex w-full items-center gap-2 rounded-xl border border-ink/10 bg-canvas px-3 py-2 text-left text-sm font-bold enabled:hover:bg-ink/5" onClick={onReconnect}>
+          <Icon name="warning" className="size-4 shrink-0 text-signal-deep" />
+          <span className="min-w-0 flex-1 break-words">
+            {reconnectToReply(accountName(account))}
+            {!canManage && <span className="font-normal text-ink-soft">. Ask a team owner or admin.</span>}
+          </span>
+        </button>
       )}
       {explained.map((n) => (
         <button key={n.key} type="button" className="flex w-full items-center gap-2 rounded-xl border border-ink/10 bg-canvas px-3 py-2 text-left text-sm hover:bg-ink/5" onClick={() => setExplaining(n)}>

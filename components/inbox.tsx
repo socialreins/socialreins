@@ -104,6 +104,8 @@ import { XActions } from "@/components/x-inbox";
 import { YouTubeContext, YouTubeDeleteReply } from "@/components/youtube-inbox";
 import { Face as PostFace, familyOf, hasPostCard, PostCard, postCardStyle } from "@/components/post-card";
 import { ReaderNotices } from "@/components/reader-notices";
+import { ReconnectBanner } from "@/components/reconnect-banner";
+import { needsReconnectToReply, reconnectInPopup, reconnectToReply } from "@/lib/reconnect";
 
 // New comments arrive on brain's per-minute tick; the open list checks twice a minute.
 const REFRESH_MS = 30_000;
@@ -124,15 +126,15 @@ const accountsLink = (
   </Link>
 );
 const sendMessages: Record<string, ReactNode> = {
-  meta_reconnect_required: <>Meta refused this account&apos;s sign-in. Reconnect it. {accountsLink}</>,
+  meta_reconnect_required: <>{reconnectToReply("this account")}. {accountsLink}</>,
   no_dm_access: <>This account&apos;s app password doesn&apos;t allow DMs. Reconnect with an app password that allows DMs. {accountsLink}</>,
   dm_not_allowed: "They only accept DMs from people they follow, so Bluesky didn't take it.",
-  reconnect_required: <>Bluesky refused the app password. Reconnect the account. {accountsLink}</>,
-  threads_reconnect_required: <>Threads refused this account&apos;s token (it expired or was revoked). Reconnect it. {accountsLink}</>,
-  threads_permission_missing: <>This Threads account was connected before SocialReins could reply. Reconnect it and accept the new permissions. {accountsLink}</>,
+  reconnect_required: <>{reconnectToReply("this account")}. {accountsLink}</>,
+  threads_reconnect_required: <>{reconnectToReply("this account")}. {accountsLink}</>,
+  threads_permission_missing: <>{reconnectToReply("this account")}. {accountsLink}</>,
   threads_no_dm: "Threads has no direct messages, so nothing was sent.",
   outside_window: "Meta takes no message more than 24 hours after the person's last one.",
-  x_reconnect_required: <>Reconnect the X account: it was connected without the permission DMs need. {accountsLink}</>,
+  x_reconnect_required: <>{reconnectToReply("this account")}. {accountsLink}</>,
   youtube_no_dm: "YouTube has no DMs, so a comment takes only a public reply.",
   linkedin_no_dm: "LinkedIn gives apps no messages, so a comment takes only a public reply.",
   unsupported_platform: "This kind of item can't take a message.",
@@ -203,7 +205,7 @@ const READER_TABS: { key: ReaderTab; label: string }[] = [
 ];
 // A done item that left the list at once: where it was, and the PATCH still on its way. Each has its own
 // line, so a second Mark done never takes the first one's Undo away.
-type Undo = { id: number; item: Item; row: Item | null; saved: Promise<Item | Failure>; problem?: Failure; undoing?: boolean };
+type Undo = { id: number; item: Item; row: Item | null; saved: Promise<Item | Failure>; problem?: Failure; undoing?: boolean; draft?: boolean };
 
 // One Marked done line in the notice stack. It goes after UNDO_MS, a failure stays until dismissed; a pointer or focus
 // on it holds it, and it counts again from when that lets go.
@@ -225,6 +227,7 @@ function UndoNotice({ u, who, why, setUndos, onUndo }: { u: Undo; who: string; w
         ) : (
           <span>
             Marked done. <span className="font-normal opacity-80">{who}</span>
+            {u.draft && <span className="font-normal opacity-80">. Your draft is kept.</span>}
           </span>
         )}
         <button
@@ -587,11 +590,34 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     if (current && wantsCount) fetchCount(current.id);
     if (comments && commentsKey) fetchChipCounts();
   };
-  const go = (item: { id: string; number?: number } | null, how: "push" | "replace" = "replace") => {
-    if (item) setOpened(item.id);
+  const go = (item: { id: string; number?: number } | null, how: "push" | "replace" = "replace", reader = true) => {
+    // The reader takes the focus on opening, unless the caller puts it on the row.
+    if (item && reader) setOpened(item.id);
     heading.current = item?.id ?? null;
     router[how](href({ item: item && address(item) }), { scroll: false });
   };
+  // The reply text written for each thread and not yet sent, so what a person typed outlives Mark done, J and K.
+  const [drafts] = useState(() => new Map<string, string>());
+  // The row that took the place of one that left: it holds the focus.
+  const [landed, setLanded] = useState<{ id: string } | null>(null);
+  // The open row left the list (done, reopened, ticked and changed in bulk): the next one in the order drawn opens, or the
+  // one before it when it was the last. It is the highlighted row, in view and in focus, and the reader shows it; with
+  // nothing left the reader closes. `leaving` holds the other threads going with it.
+  const advance = (from: number, leaving: ReadonlySet<string> = new Set()) => {
+    const stays = (x: Item) => !leaving.has(threadKey(x));
+    const next = ordered.slice(from + 1).find(stays) ?? ordered.slice(0, from).findLast(stays) ?? null;
+    go(next, "replace", false);
+    setLanded(next && { id: next.id });
+  };
+  useEffect(() => {
+    if (!landed) return;
+    const link = document.querySelector<HTMLElement>(`#row-${CSS.escape(landed.id)} a`);
+    // On a phone the list is behind the reader: the reader takes the focus then.
+    if (link?.offsetParent) {
+      link.scrollIntoView({ block: "nearest" });
+      link.focus({ preventScroll: true });
+    } else queueMicrotask(() => setOpened(landed.id));
+  }, [landed]);
   // Clear every filter that can hide items: the account or network, kind, assignee and tag. The
   // tab and the search stay.
   function clearFilters() {
@@ -662,7 +688,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       if (comments && commentsKey) fetchChipCounts();
       const r = await fetchItems(currentId);
       if (!live || isFailure(r)) return;
-      setLoaded((l) => (l?.key === key && !isFailure(l.page) ? { key, page: mergeFresh(l.page, r) } : l));
+      // A row whose Mark done is still on its way is not put back by a page read before it landed.
+      const fresh = { ...r, items: r.items.filter((x) => !patching.current.has(threadKey(x))) };
+      setLoaded((l) => (l?.key === key && !isFailure(l.page) ? { key, page: mergeFresh(l.page, fresh) } : l));
       // Another tab (or an automation) may have changed the open item: Mark done, reopen, a new DM. When the
       // fresh page no longer holds its thread, the reader reads the item again, so a second tab never acts on
       // a state that moved.
@@ -756,11 +784,11 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     const saved = setItemState(i.id, "done", i.kind === "dm");
     // Bluesky is told the conversation was read, as its own app would; best effort.
     if (i.kind === "dm" && i.platform === "bluesky") void runAction(i.id, { action: "mark_read" });
-    const u: Undo = { id: ++lastId, item: i, row, saved };
+    const u: Undo = { id: ++lastId, item: i, row, saved, draft: drafts.has(k) };
     setUndos((l) => [...l, u]);
     if (row) {
       setPage((p) => (p && !isFailure(p) ? { ...p, items: p.items.filter((x) => x.id !== row.id) } : p));
-      go(ordered[at + 1] ?? ordered[at - 1] ?? null);
+      advance(at);
     }
     saved.then((r) => {
       patching.current.delete(k);
@@ -834,6 +862,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       setBulkSaid(`Nothing changed: ${named.join(", ")} ${named.length === 1 ? "is" : "are"} no longer in this inbox.`);
       return;
     }
+    // The open comment is one of the ticked ones and leaves this tab: the reader moves to one that stays.
+    const open = ordered.findIndex((x) => threadKey(x) === openKey);
+    if (what !== "assign" && what !== state && open >= 0 && picked.has(openKey!)) advance(open, picked);
     setSel({ key, keys: EMPTY_PICKED });
     setBulkSaid(bulkWords(what, r, who));
     // The same filters, read again, and every count with them.
@@ -968,6 +999,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   // The accounts this inbox holds ("All inboxes" holds every inbox-capable one), and the account
   // menu built from them, grouped by network.
   const heldAccounts = current?.is_all ? inboxCapable(accountList) : accountList.filter((a) => current?.account_ids.includes(a.id));
+  // The accounts this page lists that cannot reply until they are connected again: one banner, not a notice per comment. Comments reads the header's set.
+  const reconnecting = (comments ? commentCapable(inSet(accountList, setId)) : heldAccounts).filter(needsReconnectToReply);
+  const reconnect = (c: Connection) => reconnectInPopup(c.provider, () => listConnections().then((r) => Array.isArray(r) && setAccounts(r)));
   const groups = accountGroups(heldAccounts.map((a) => a.id), accountList);
   const accountLabels = new Map(groups.flatMap((g) => g.accounts.map((a) => [a.value, a.label] as const)));
   // A filter on an account or network the new inbox does not hold goes as the inbox changes.
@@ -1581,18 +1615,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             {bulkSaid}
           </p>
         )}
+        <ReconnectBanner accounts={reconnecting} canManage={canManage} onReconnect={reconnect} />
         {/* p-px keeps the card's 1px ring inside the scroller. */}
         <div className="grid content-start gap-3 lg:block lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:p-px">
-          {accountList.some((a) => a.provider === "threads" && a.replies_denied) && (
-            <p role="note" className="card mb-3 p-3 text-sm">
-              <strong className="block">Reconnect to enable replies</strong>
-              {accountList.filter((a) => a.provider === "threads" && a.replies_denied).map(accountName).join(", ")} {accountList.filter((a) => a.provider === "threads" && a.replies_denied).length === 1 ? "was" : "were"} connected before SocialReins could read Threads replies, so none reach this inbox yet. Until Meta approves the new permissions, only the app&apos;s testers can reconnect with them.{" "}
-              <Link href="/connections" className="font-bold underline decoration-signal decoration-2 underline-offset-4">
-                Reconnect it under Accounts
-              </Link>
-              .
-            </p>
-          )}
           {noAccounts ? (
             <div className="card grid gap-3 p-5">
               <p>
@@ -1714,6 +1739,11 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             setPending={setOutbox}
             onChange={changed}
             onDone={markDone}
+            onReconnect={() => {
+              const c = accountList.find((a) => a.id === detail.social_account_id);
+              if (c) reconnect(c);
+            }}
+            drafts={drafts}
             onRegisterAssign={(run) => (assignMe.current = run)}
             onRegisterReply={(run) => (replyBox.current = run)}
           />
@@ -1865,6 +1895,8 @@ function Detail({
   setPending,
   onChange,
   onDone,
+  onReconnect,
+  drafts,
   onRegisterAssign,
   onRegisterReply,
 }: {
@@ -1885,13 +1917,21 @@ function Detail({
   setPending: (f: (l: Pending[]) => Pending[]) => void;
   onChange: (i: Item) => void;
   onDone: (i: Item) => void;
+  onReconnect: () => void;
+  // The reply text written for each thread and not sent, kept by the Inbox so Mark done, J and K never lose it.
+  drafts: Map<string, string>;
   // Handed the reader's Assign to me, so the A key reaches it while the Details tab is closed.
   onRegisterAssign?: (run: (() => void) | null) => void;
   // Handed the reply box, so the R key opens the Reply tab before it focuses the box.
   onRegisterReply?: (run: (() => void) | null) => void;
 }) {
   const dm = item.kind === "dm";
-  const [text, setText] = useState("");
+  const draftKey = threadKey(item);
+  const [text, setText] = useState(() => drafts.get(draftKey) ?? "");
+  useEffect(() => {
+    if (text) drafts.set(draftKey, text);
+    else drafts.delete(draftKey);
+  }, [text, draftKey, drafts]);
   // The pictures on the reply being written (a public Bluesky reply only).
   const attached = useReplyPictures();
   // The reader's three tabs: replying, everything about the item that is not replying, and what the rules did.
@@ -2435,7 +2475,7 @@ function Detail({
         ))}
       </ol>
 
-      <ReaderNotices item={item} account={account} canManage={canManage} accountsLoaded={accountsLoaded} />
+      <ReaderNotices item={item} account={account} canManage={canManage} accountsLoaded={accountsLoaded} onReconnect={onReconnect} />
 
       {deleted && <p className="text-sm text-ink-soft">This comment was {item.platform === "youtube" ? "rejected" : "deleted"} on {platform}, so it takes no reply.</p>}
       {/* A follow, like or repost has nothing to reply to, nor does a deleted comment. */}
@@ -2468,6 +2508,8 @@ function Detail({
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
+            // Esc leaves the box, draft kept, so E, A and the other one-key shortcuts work again without the mouse.
+            if (e.key === "Escape") headingRef.current?.focus();
           }}
           aria-describedby={note ? "reply-count window-note" : "reply-count"}
           aria-invalid={count > max || undefined}
@@ -2618,7 +2660,8 @@ function Detail({
       </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-ink/10 pt-4">
+      {/* Sticky, so Mark done stays in reach under a tall reply box, its suggestions or a long thread. */}
+      <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap items-center gap-3 rounded-b-[inherit] border-t border-ink/10 bg-paper px-5 pt-4 pb-5">
         {isOpen ? (
           <button id="mark-done" type="button" className="btn btn-secondary btn-sm" onClick={() => onDone(dm ? latest : item)}>
             Mark done
