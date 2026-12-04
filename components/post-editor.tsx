@@ -82,6 +82,7 @@ import { isStorageFull, storageFullText, UPLOAD_ACCEPT, uploadFile, uploadRefusa
 import { accountName } from "@/components/connections";
 import { platformName } from "@/components/platform-icons";
 import { AccountNote, ApprovalBadge, ChangesDialog, PlatformMark, postMessages, snippet, StatusBadge } from "@/components/posts";
+import { Notice, noticeClass } from "@/components/notices";
 import { isFailure, problemText, Status, useAction } from "@/components/team-ui";
 import { RefreshStats, TargetStats } from "@/components/post-analytics";
 import { hasStats } from "@/lib/analytics";
@@ -1056,7 +1057,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
           {local}
         </p>
       )}
-      <Status problem={shownProblem} done={done} overrides={postMessages} />
+      <Status notice problem={shownProblem} done={done} overrides={postMessages} />
       {unsent.length > 0 && (
         <div className="card flex flex-wrap items-center gap-3 p-4">
           <p className="min-w-0 flex-1">
@@ -1741,9 +1742,11 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
                 </button>
               </div>
               {uploading > 0 && (
-                <p id="post-upload-note" role="status" className="hint basis-full text-xs sm:text-right">
-                  Saving waits for {uploading === 1 ? "the upload" : `${uploading} uploads`} to finish. Cancel {uploading === 1 ? "it" : "them"} to save without.
-                </p>
+                <Notice>
+                  <p id="post-upload-note" role="status" className={noticeClass}>
+                    Saving waits for {uploading === 1 ? "the upload" : `${uploading} uploads`} to finish. Cancel {uploading === 1 ? "it" : "them"} to save without.
+                  </p>
+                </Notice>
               )}
               {needsApproval && (
                 <p id="post-approval-note" className="hint basis-full text-xs sm:text-right">

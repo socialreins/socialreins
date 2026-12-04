@@ -873,7 +873,7 @@ export function AutomationForm({
         />
 
         <div id="automation-bar" className="sticky bottom-3 z-10 grid gap-2 rounded-lg bg-paper/95 p-3 shadow-[0_0_0_1px_var(--line),0_-6px_20px_rgb(0_0_0/0.07)] backdrop-blur sm:px-4">
-          <Status problem={problem} done={done} overrides={automationMessages} />
+          <Status notice problem={problem} done={done} overrides={automationMessages} />
           {stopping && (
             <div role="alertdialog" aria-labelledby="automation-stop-q" className="flex flex-wrap items-center gap-2 rounded-lg bg-canvas p-3">
               <p id="automation-stop-q" className="basis-full text-sm font-bold">
