@@ -60,6 +60,7 @@ export const postMessages: Partial<Record<Failure, ReactNode>> = {
   invalid_cover: "The cover image needs a public https link.",
   cover_needs_one_video: "A cover image goes with exactly one video: add one link to the video.",
   trial_reel_needs_one_video: "A trial reel is an Instagram Reel: the post needs exactly one video. Turn Trial reel off or use one video.",
+  trial_reel_unavailable: "Trial reels aren't available yet. Post it as a normal Reel.",
   media_type_not_supported: "A media file is a type this platform doesn't take. Bluesky and X take JPEG, PNG, WebP or GIF images or an MP4 or MOV video, Instagram JPEG, PNG or WebP images or videos, TikTok a video or JPEG, PNG or WebP photos, Pinterest JPEG, PNG or WebP images or one video, YouTube one MP4 or MOV video, and only LinkedIn takes a PDF.",
   mixed_media: "A video goes on its own on Bluesky, Facebook, LinkedIn, X, TikTok and Pinterest (a PDF on LinkedIn and a GIF on X too): post it without the other images.",
   media_too_large: "A media file is too large: images of at most 1 MB on Bluesky, 5 MB on X (a GIF 15 MB), and no file over 100 MB.",
