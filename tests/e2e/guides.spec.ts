@@ -2,9 +2,9 @@ import { expect, test } from "@playwright/test";
 
 // Kept here rather than read from lib/guides: the test should fail when the copy or a slug changes unexpectedly.
 const guides = [
-  { slug: "schedule-post-to-several-networks", title: "Schedule one post to several social networks", updated: "28 November 2026" },
-  { slug: "social-media-approval-workflow", title: "Social media approvals for small teams", updated: "28 November 2026" },
-  { slug: "self-hosting-a-social-media-scheduler", title: "Self-hosting a social media scheduler", updated: "28 November 2026" },
+  { slug: "schedule-post-to-several-networks", title: "Post to several social networks at once", updated: "28 November 2026" },
+  { slug: "social-media-approval-workflow", title: "Self-hosted approvals before team posts go live", updated: "28 November 2026" },
+  { slug: "self-hosting-a-social-media-scheduler", title: "Self-hosted social media scheduler setup", updated: "28 November 2026" },
   { slug: "social-inbox-automations", title: "Social inbox and automations for teams", updated: "28 November 2026" },
   { slug: "open-source-vs-hosted-social-media-tools", title: "Open source or hosted social media tools", updated: "28 November 2026" },
   { slug: "posting-cadence-small-team", title: "A posting cadence for a team of 1 to 5", updated: "28 November 2026" },
