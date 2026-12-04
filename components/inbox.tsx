@@ -1681,9 +1681,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       </section>
 
       {undos.length > 0 && (
-        <div className="fixed inset-x-0 bottom-4 z-40 mx-auto grid w-fit max-w-[calc(100vw-2rem)] justify-items-center gap-2">
+        <div className="pointer-events-none fixed inset-x-4 top-[calc(env(safe-area-inset-top)+7.25rem)] z-40 grid justify-items-end gap-2 sm:left-auto sm:max-w-sm md:top-[calc(env(safe-area-inset-top)+3.75rem)]">
           {undos.map((u) => (
-            <div key={u.id} role={u.problem ? "alert" : "status"} className="flex items-center gap-3 rounded-full bg-ink py-1.5 pr-1.5 pl-4 text-sm font-bold text-paper shadow-lg">
+            <div key={u.id} role={u.problem ? "alert" : "status"} className="pointer-events-auto flex items-center gap-3 rounded-full bg-ink py-1.5 pr-1.5 pl-4 text-sm font-bold text-paper shadow-lg">
               {u.problem ? (
                 <span>
                   {authorName(u.item.author)} {u.undoing ? "couldn't be reopened, so it is still done." : "couldn't be marked done, so it is back in the list."} {problemText(u.problem, inboxMessages)}
