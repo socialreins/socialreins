@@ -33,8 +33,8 @@ export function BestTimeSuggestions({ setId, zone, platforms, open, at, onPick }
   const active = useWide() || open;
   // Kept with what was asked, so an answer for another set, zone or network never shows.
   const [got, setGot] = useState<{ key: string; list: (BestTimes | Failure)[] } | null>(null);
-  // The chip last used, with the time it set and the hour it asked for, so it shows pressed only while the picker still says that.
-  const [chosen, setChosen] = useState<{ id: string; iso: string; wanted: string } | null>(null);
+  // The chip last used, with the set and zone it was for, the time it set and the hour it asked for: it shows pressed only while the picker still says that, for that set and zone.
+  const [chosen, setChosen] = useState<{ id: string; key: string; iso: string; wanted: string } | null>(null);
   useEffect(() => {
     if (!active || known.length === 0) return;
     let live = true;
@@ -48,10 +48,12 @@ export function BestTimeSuggestions({ setId, zone, platforms, open, at, onPick }
   if (platforms.length === 0 || !active) return null;
   const loading = known.length > 0 && got?.key !== key;
   const list = got?.key === key ? got.list : [];
-  const set = chosen && chosen.iso === at ? chosen : null;
+  const set = chosen && chosen.iso === at && chosen.key === key ? chosen : null;
   const actual = set ? toZoneInput(set.iso, zone).slice(11) : "";
+  // A wall time the clocks repeat (fall back): the first of the two is picked.
+  const twice = set && actual === set.wanted && toZoneInput(new Date(Date.parse(set.iso) + 3_600_000).toISOString(), zone).slice(11) === set.wanted;
   return (
-    <div role="group" aria-live="polite" className="basis-full space-y-1 text-xs" aria-label="Best times to post">
+    <div role="group" className="basis-full space-y-1 text-xs" aria-label="Best times to post">
       {loading && <p className="hint">Reading your past posts...</p>}
       {list.map((r, i) => {
         const name = platformName(known[i]!);
@@ -75,7 +77,7 @@ export function BestTimeSuggestions({ setId, zone, platforms, open, at, onPick }
                     const iso = nextSlot(s.weekday, s.hour, zone);
                     if (!iso) return;
                     const wanted = `${String(s.hour).padStart(2, "0")}:00`;
-                    setChosen({ id, iso, wanted });
+                    setChosen({ id, key, iso, wanted });
                     onPick(iso, wanted);
                   }}
                   className="rounded-full border border-ink/15 px-2.5 py-0.5 font-bold hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper"
@@ -90,11 +92,11 @@ export function BestTimeSuggestions({ setId, zone, platforms, open, at, onPick }
         );
       })}
       {!loading && without.length > 0 && <p className="hint">No suggestion for {new Intl.ListFormat("en-GB").format(without.map(platformName))}: {without.length === 1 ? "it gives" : "they give"} no post numbers yet.</p>}
-      {set && (
-        <p className="sr-only">
-          Publish at set to {whenText(set.iso, zone)}.{actual !== set.wanted && ` ${set.wanted} does not exist that day, so it is ${actual}.`}
-        </p>
-      )}
+      {twice && <p className="hint">{set.wanted} happens twice that day (the clocks go back): the first one is picked.</p>}
+      {/* Only this note is live: a set, zone or network change must not read the whole list out. It is always here, so a change in it is announced. */}
+      <p className="sr-only" aria-live="polite">
+        {set && `Publish at set to ${whenText(set.iso, zone)}.${actual !== set.wanted ? ` ${set.wanted} does not exist that day, so it is ${actual}.` : ""}${twice ? ` ${set.wanted} happens twice that day, so the first one is picked.` : ""}`}
+      </p>
     </div>
   );
 }

@@ -112,8 +112,10 @@ describe("BestTimeSuggestions", () => {
     fireEvent.click(chip());
     rerender(<BestTimeSuggestions {...props} onPick={onPick} at={at} />);
     expect(chip().getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("group", { name: "Best times to post" }).getAttribute("aria-live")).toBe("polite");
-    expect(screen.getByText(/Publish at set to Wednesday, Dec 2, 12:00 PM\./)).toBeTruthy();
+    // Only the note is live, never the list.
+    expect(screen.getByRole("group", { name: "Best times to post" }).hasAttribute("aria-live")).toBe(false);
+    const note = screen.getByText(/Publish at set to Wednesday, Dec 2, 12:00 PM\./);
+    expect(note.getAttribute("aria-live")).toBe("polite");
     // The person types another time: the chip lets go and the message goes.
     rerender(<BestTimeSuggestions {...props} onPick={onPick} at="2026-12-03T10:00:00.000Z" />);
     expect(chip().getAttribute("aria-pressed")).toBe("false");
@@ -132,5 +134,47 @@ describe("BestTimeSuggestions", () => {
     fireEvent.click(screen.getByRole("button", { name: /Sunday 2 AM/ }));
     rerender(<BestTimeSuggestions {...props} zone={zone} onPick={onPick} at={at} />);
     expect(screen.getByText(/02:00 does not exist that day, so it is 03:00/)).toBeTruthy();
+  });
+
+  it("lets go of a pick when the set or the zone changes, and never calls a skipped hour for another zone", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.UTC(2027, 2, 25, 12));
+    getBestTimes.mockResolvedValue(answer({ suggestions: [{ weekday: 7, hour: 3, posts: 3, median: 9 }] }));
+    let at = "";
+    const onPick = vi.fn((iso: string) => (at = iso));
+    const { rerender } = render(<BestTimeSuggestions {...props} zone="Europe/Berlin" onPick={onPick} at={at} />);
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: /Sunday 3 AM/ }));
+    rerender(<BestTimeSuggestions {...props} zone="Europe/Berlin" onPick={onPick} at={at} />);
+    expect(screen.getByRole("button", { name: /Sunday 3 AM/ }).getAttribute("aria-pressed")).toBe("true");
+    // Another set (same time still in the picker): the chip is not pressed and nothing is claimed.
+    rerender(<BestTimeSuggestions {...props} setId="s2" zone="Europe/Berlin" onPick={onPick} at={at} />);
+    await flush();
+    expect(screen.getByRole("button", { name: /Sunday 3 AM/ }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByText(/Publish at set to/)).toBeNull();
+    // Back, then another zone: same.
+    rerender(<BestTimeSuggestions {...props} setId="s1" zone="Europe/Berlin" onPick={onPick} at={at} />);
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: /Sunday 3 AM/ }));
+    rerender(<BestTimeSuggestions {...props} setId="s1" zone="Europe/Berlin" onPick={onPick} at={at} />);
+    rerender(<BestTimeSuggestions {...props} setId="s1" zone="Pacific/Auckland" onPick={onPick} at={at} />);
+    await flush();
+    expect(screen.getByRole("button", { name: /Sunday 3 AM/ }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByText(/does not exist that day/)).toBeNull();
+  });
+
+  it("says when the hour happens twice and the first is picked", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.UTC(2027, 9, 28, 12));
+    getBestTimes.mockResolvedValue(answer({ suggestions: [{ weekday: 7, hour: 2, posts: 3, median: 9 }] }));
+    let at = "";
+    const onPick = vi.fn((iso: string) => (at = iso));
+    const { rerender } = render(<BestTimeSuggestions {...props} zone="Europe/Berlin" onPick={onPick} at={at} />);
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: /Sunday 2 AM/ }));
+    rerender(<BestTimeSuggestions {...props} zone="Europe/Berlin" onPick={onPick} at={at} />);
+    expect(onPick).toHaveBeenCalledWith("2027-10-31T00:00:00.000Z", "02:00");
+    expect(screen.getByText(/02:00 happens twice that day \(the clocks go back\): the first one is picked\./)).toBeTruthy();
+    expect(screen.getAllByText(/happens twice/).length).toBe(2);
   });
 });
