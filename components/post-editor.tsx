@@ -74,6 +74,7 @@ import {
   youtubePrivacyName,
   type TrialReel,
   trialReelName,
+  trialReelsOn,
 } from "@/lib/posts";
 import { fitsList, listLists, partLabel, type PostList } from "@/lib/lists";
 import { listSets, type SocialSet } from "@/lib/sets";
@@ -825,8 +826,8 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
   const covered = coverable.filter((p) => oneVideo(mediaFor(p)));
   const noVideo = coverable.filter((p) => !covered.includes(p));
   const coverShown = covered.length > 0;
-  // A trial reel is an Instagram Reel: offered, and sent, only while Instagram's media is one video.
-  const reel = selected.includes("instagram") && oneVideo(mediaFor("instagram"));
+  // A trial reel is an Instagram Reel: offered, and sent, only while Instagram's media is one video (and trial reels are on).
+  const reel = trialReelsOn && selected.includes("instagram") && oneVideo(mediaFor("instagram"));
   const trialFor = (p: Platform) => (p === "instagram" && reel && trial ? { trial_reel: trial } : undefined);
   const coverFor = (p: Platform) => (cover.trim() && limits[p].cover && oneVideo(mediaFor(p)) ? cover.trim() : undefined);
   // The first comment goes where the platform can post one; customized text counts only while its box shows.

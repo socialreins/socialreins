@@ -170,6 +170,7 @@ export const codes = [
   "invalid_cover",
   "cover_needs_one_video",
   "trial_reel_needs_one_video",
+  "trial_reel_unavailable",
   "media_type_not_supported",
   "mixed_media",
   "media_too_large",
