@@ -126,6 +126,14 @@ export function mergeCreators(list: TikTokCreator[]): TikTokCreator {
 // A YouTube video's visibility (brain's `youtube.privacy`); brain uploads as private without one.
 export type YouTubePrivacy = "private" | "unlisted" | "public";
 export const youtubePrivacyName: Record<YouTubePrivacy, string> = { private: "Private", unlisted: "Unlisted", public: "Public" };
+// An Instagram trial reel's way to followers (brain's `instagram.trial_reel`, Meta's graduation_strategy).
+export type TrialReel = "SS_PERFORMANCE" | "MANUAL";
+export const trialReelName: Record<TrialReel, string> = {
+  SS_PERFORMANCE: "Share to followers automatically if it performs well",
+  MANUAL: "Keep as a trial, share it to followers myself",
+};
+// Whether a post or any version of it is an Instagram trial reel.
+export const isTrialReel = (posts: Post[]) => posts.some((p) => p.platform === "instagram" && !!p.instagram?.trial_reel);
 // What the user chooses for a Pinterest pin, as brain's POST /v1/posts takes it: the board (else the account's
 // default board), a title of at most 100 characters and the link the pin leads to. The text is the description.
 export type PinterestSettings = { board_id?: string | null; title?: string | null; link?: string | null };
@@ -165,6 +173,8 @@ export type Post = {
   youtube?: { privacy?: YouTubePrivacy | null } | null;
   // A Pinterest pin's settings; null for none (the account's default board, no title or link).
   pinterest?: PinterestSettings | null;
+  // An Instagram post's settings; null or no trial_reel is a normal post.
+  instagram?: { trial_reel?: TrialReel | null } | null;
   // The post's own UTM template over the team's (see lib/utm.ts); null for none.
   utm?: UtmTemplate | null;
   status: PostStatus;
@@ -281,6 +291,8 @@ export type PostInput = {
   youtube?: { privacy: YouTubePrivacy };
   // Pinterest settings: only a Pinterest post takes them, and a group gives them to its Pinterest post.
   pinterest?: PinterestSettings;
+  // Instagram settings: only an Instagram post takes them. A trial reel needs the post's one video.
+  instagram?: { trial_reel: TrialReel };
   // The post's own UTM template over the team's; absent on an edit clears it, so send it back as it was.
   utm?: UtmTemplate;
   // ISO time to publish; null keeps the post a draft. A past time means now. Left out with `queue`.
@@ -713,6 +725,7 @@ export function editInput(p: Post, scheduled_at: string | null): PostInput {
     tiktok: p.platform === "tiktok" ? (p.tiktok ?? undefined) : undefined,
     youtube: p.platform === "youtube" ? { privacy: p.youtube?.privacy ?? "private" } : undefined,
     pinterest: p.platform === "pinterest" ? (p.pinterest ?? undefined) : undefined,
+    instagram: p.platform === "instagram" && p.instagram?.trial_reel ? { trial_reel: p.instagram.trial_reel } : undefined,
     utm: p.utm ?? undefined,
     scheduled_at,
   };
