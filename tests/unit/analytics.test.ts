@@ -57,4 +57,12 @@ describe("requests", () => {
     ]);
     expect(calls[2]![1].method).toBe("POST");
   });
+
+  it("narrows to one label when asked", async () => {
+    const fetch = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetch);
+    await getAnalytics("s1", 7, Date.parse("2026-11-10T12:00:00Z"), "l 1");
+    const calls = fetch.mock.calls as unknown as [string][];
+    expect(calls[0]![0].replace(apiUrl, "")).toBe("/v1/analytics?social_set_id=s1&label_id=l+1&from=2026-11-04&to=2026-11-10");
+  });
 });

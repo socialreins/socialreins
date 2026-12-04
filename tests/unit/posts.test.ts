@@ -691,13 +691,13 @@ describe("post list filters", () => {
   it("reads the URL, dropping values brain doesn't know, and writes back only what is set", async () => {
     const { parseFilters, filterQuery } = await import("@/lib/posts");
     const f = parseFilters(new URLSearchParams("q=%20Launch%20&status=failed&network=x"));
-    expect(f).toEqual({ q: "Launch", status: "failed", network: "x", approval: "all" });
+    expect(f).toEqual({ q: "Launch", status: "failed", network: "x", approval: "all", label: "all" });
     expect(filterQuery(f)).toBe("?q=Launch&status=failed&network=x");
-    expect(parseFilters(new URLSearchParams("status=nope&network=myspace"))).toEqual({ q: "", status: "all", network: "all", approval: "all" });
-    expect(filterQuery({ q: "", status: "all", network: "all", approval: "all" })).toBe("");
+    expect(parseFilters(new URLSearchParams("status=nope&network=myspace"))).toEqual({ q: "", status: "all", network: "all", approval: "all", label: "all" });
+    expect(filterQuery({ q: "", status: "all", network: "all", approval: "all", label: "all" })).toBe("");
     expect(parseFilters(new URLSearchParams("approval=pending")).approval).toBe("pending");
     expect(parseFilters(new URLSearchParams("approval=approved")).approval).toBe("all");
-    expect(filterQuery({ q: "", status: "all", network: "all", approval: "rejected" })).toBe("?approval=rejected");
+    expect(filterQuery({ q: "", status: "all", network: "all", approval: "rejected", label: "all" })).toBe("?approval=rejected");
   });
 
   it("matches a row on its text, status and any version's network, skipping one filter for counts", async () => {
@@ -707,12 +707,30 @@ describe("post list filters", () => {
       { body: "Launch DAY", status: "failed", platform: "bluesky" },
       { body: "Launch DAY", status: "failed", platform: "x" },
     ] as Row;
-    expect(matchesFilters(row, { q: "launch day", status: "failed", network: "x", approval: "all" })).toBe(true);
-    expect(matchesFilters(row, { q: "other", status: "all", network: "all", approval: "all" })).toBe(false);
-    expect(matchesFilters(row, { q: "", status: "published", network: "all", approval: "all" })).toBe(false);
-    expect(matchesFilters(row, { q: "", status: "published", network: "all", approval: "all" }, "status")).toBe(true);
-    expect(matchesFilters(row, { q: "", status: "all", network: "threads", approval: "all" })).toBe(false);
-    expect(matchesFilters(row, { q: "", status: "all", network: "threads", approval: "all" }, "network")).toBe(true);
+    expect(matchesFilters(row, { q: "launch day", status: "failed", network: "x", approval: "all", label: "all" })).toBe(true);
+    expect(matchesFilters(row, { q: "other", status: "all", network: "all", approval: "all", label: "all" })).toBe(false);
+    expect(matchesFilters(row, { q: "", status: "published", network: "all", approval: "all", label: "all" })).toBe(false);
+    expect(matchesFilters(row, { q: "", status: "published", network: "all", approval: "all", label: "all" }, "status")).toBe(true);
+    expect(matchesFilters(row, { q: "", status: "all", network: "threads", approval: "all", label: "all" })).toBe(false);
+    expect(matchesFilters(row, { q: "", status: "all", network: "threads", approval: "all", label: "all" }, "network")).toBe(true);
+  });
+
+  it("filters on a label by its id, from the URL and over any version of a row", async () => {
+    const { parseFilters, filterQuery, matchesFilters } = await import("@/lib/posts");
+    type Row = Parameters<typeof matchesFilters>[0];
+    const f = parseFilters(new URLSearchParams("label=abc"));
+    expect(f.label).toBe("abc");
+    expect(filterQuery(f)).toBe("?label=abc");
+    expect(parseFilters(new URLSearchParams("")).label).toBe("all");
+    const row = [
+      { body: "a", status: "scheduled", platform: "bluesky", labels: [{ id: "abc", name: "Spring", color: "red" }] },
+      { body: "a", status: "scheduled", platform: "x" },
+    ] as Row;
+    expect(matchesFilters(row, f)).toBe(true);
+    expect(matchesFilters(row, { ...f, label: "other" })).toBe(false);
+    expect(matchesFilters(row, { ...f, label: "other" }, "label")).toBe(true);
+    // A brain from before labels sends none.
+    expect(matchesFilters([{ body: "a", status: "draft", platform: "x" }] as Row, f)).toBe(false);
   });
 
   it("says a scheduled post waits for approval and a rejected one needs changes, and filters on it", async () => {
@@ -726,7 +744,7 @@ describe("post list filters", () => {
     expect(approvalState(post("published", "rejected"))).toBeNull();
     expect(approvalState(post("scheduled", "approved"))).toBeNull();
     expect(approvalState(post("scheduled", null))).toBeNull();
-    const all = { q: "", status: "all", network: "all" } as const;
+    const all = { q: "", status: "all", network: "all", label: "all" } as const;
     expect(matchesFilters([post("scheduled", "pending")], { ...all, approval: "pending" })).toBe(true);
     expect(matchesFilters([post("scheduled", "approved")], { ...all, approval: "pending" })).toBe(false);
     expect(matchesFilters([post("scheduled", "approved")], { ...all, approval: "pending" }, "approval")).toBe(true);

@@ -13,6 +13,7 @@ import { isFailure } from "@/components/team-ui";
 import { Icon } from "@/components/ui";
 import { address } from "@/lib/ref";
 import { hasStats } from "@/lib/analytics";
+import { PostLabels } from "@/components/labels";
 import type { Connection } from "@/lib/connections";
 import { canRetry, charCount, charLimit, failureAdvice, isImageLink, limits, listPostEvents, overallName, overallStatus, postRef, privacyName, proxiedImage, timeline, youtubePrivacyName, youtubeText, type Overall, type Post, type PostEvent, type PostEventPage, type Target, type TakedownResult, type ThreadPart } from "@/lib/posts";
 
@@ -313,6 +314,7 @@ export function PostDetail({ statusRef, ...d }: DetailProps) {
             </div>
           )}
         </header>
+        {shown.status !== "deleted" && <PostLabels key={shown.id} post={shown} onSaved={d.onPost} />}
 
         <section aria-labelledby={`${panelId}-h`} className="card min-w-0 overflow-hidden">
           <h2 id={`${panelId}-h`} className="sr-only">

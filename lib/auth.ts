@@ -240,6 +240,11 @@ export const codes = [
   "snippet_name_taken",
   "too_many_snippets",
   "invalid_snippet",
+  // Post labels: a name the team has, a name or colour that cannot be kept, 100 labels, and a label on a post that is not the team's.
+  "label_name_taken",
+  "invalid_label",
+  "too_many_labels",
+  "invalid_labels",
   "invalid_testimonial",
   "invalid_bio",
   "handle_taken",
