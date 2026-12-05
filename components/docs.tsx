@@ -697,6 +697,12 @@ function Ai({ mode }: { mode: Mode }) {
         SocialReins has a built-in MCP server, so an AI assistant such as Claude can read your accounts and posts and create, schedule and delete posts for you. MCP is the open standard assistants use to call tools.
         {mode === "self-hosted" ? " On your own install it is part of brain, with nothing more to run." : ""}
       </p>
+      <h2>Sign in from the assistant</h2>
+      <p>
+        Assistants that support MCP sign-in, such as Claude, ChatGPT and Cursor, need only the server address <C>{api}/mcp</C>. When you add it, the assistant opens
+        SocialReins in your browser: pick the team, choose Full access or Read only, and allow. You need to be an owner or admin of the team. The assistant gets an
+        API token named after it, listed under Settings, API tokens, where you can revoke it. If your assistant does not offer sign-in, use a token as below.
+      </p>
       <h2>1. Create an API token</h2>
       <p>
         In the app at <C>{web}</C>, open Settings and create an API token. Choose the whole team or a single set, and tick Read only if the assistant should only look. The token is shown once, so copy it then. Creating a token needs a sign-in from the last 10 minutes.

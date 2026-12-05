@@ -346,6 +346,10 @@ export const codes = [
   "invalid_model",
   "invalid_source",
   "invalid_tone",
+  // /oauth/clients and /oauth/authorize (MCP sign-in).
+  "invalid_redirect_uri",
+  "invalid_code_challenge",
+  "invalid_resource",
   "invalid_voice",
   "invalid_feedback",
   "no_examples",
