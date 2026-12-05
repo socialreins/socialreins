@@ -5,7 +5,7 @@ import type { Failure } from "@/lib/auth";
 import { useSession } from "@/components/app-shell";
 import { TeamLink } from "@/components/team-link";
 import { manages } from "@/lib/teams";
-import { getAi, keyInput, removeAiKey, saveAi, setAiKey, testAiKey, testText, usageText, type AiKey, type AiSettings, type Provider, type ReplyMode, type Source } from "@/lib/ai";
+import { getAi, keyInput, MAX_VOICE, removeAiKey, saveAi, setAiKey, testAiKey, testText, usageText, writeVoice, type AiKey, type AiSettings, type Provider, type ReplyMode, type Source } from "@/lib/ai";
 import { isFailure, linkButton, Status, useAction } from "@/components/team-ui";
 import { LoadFailed, Skeleton } from "@/components/ui";
 
@@ -31,7 +31,10 @@ const overrides: Partial<Record<Failure, string>> = {
   ours_unavailable: "SocialReins AI is not set up on this server. Use your own key.",
   ai_off: "Turn AI on first: pick SocialReins AI or Your own key.",
   forbidden: "Only team owners and admins can change AI settings.",
+  invalid_voice: `Keep the voice under ${MAX_VOICE} characters.`,
+  no_examples: "Send at least 3 replies after asking for suggestions first, so there is something to learn from.",
 };
+const replies = (n: number) => (n === 1 ? "1 reply" : `${n} replies`);
 
 export function AiSettingsPage() {
   const { user } = useSession();
@@ -78,6 +81,7 @@ function ReadOnly({ s }: { s: AiSettings }) {
         <span className="font-bold">{source.label}.</span> {source.text}
       </p>
       {s.usage && <p className="text-ink-soft">{usageText(s.usage)}</p>}
+      {s.source !== "off" && <p className="text-ink-soft">{s.learn ? "Suggestions learn from the replies this team sends after asking for them, never from another team's." : "Learning from sent replies is off."}</p>}
       {s.source !== "off" && (
         <p>
           Comment replies: <span className="font-bold">{mode.label}</span>.
@@ -93,12 +97,14 @@ function SettingsForm({ s, onSaved }: { s: AiSettings; onSaved: (s: AiSettings) 
   const [tone, setTone] = useState(s.tone ?? "");
   const [mode, setMode] = useState<ReplyMode>(s.features.comment_replies.mode);
   const [skip, setSkip] = useState(s.features.comment_replies.skip_handled);
+  const [learn, setLearn] = useState(s.learn);
+  const [voice, setVoice] = useState(s.voice ?? "");
   const action = useAction();
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const m = source === "off" ? "off" : mode;
-    action.run("save", () => saveAi({ source, tone, features: { comment_replies: { mode: m, skip_handled: skip } } }), (r) => {
+    action.run("save", () => saveAi({ source, tone, features: { comment_replies: { mode: m, skip_handled: skip } }, learn, voice }), (r) => {
       onSaved(r);
       setMode(r.features.comment_replies.mode);
       return "Saved the AI settings.";
@@ -186,6 +192,53 @@ function SettingsForm({ s, onSaved }: { s: AiSettings; onSaved: (s: AiSettings) 
               , where you can see what it sent.
             </p>
           )}
+          <fieldset className="grid gap-3">
+            <legend className="label mb-2">Learning</legend>
+            <label className="flex items-start gap-2.5">
+              <input type="checkbox" className="mt-1" checked={learn} disabled={busy} onChange={(e) => setLearn(e.target.checked)} />
+              <span className="grid gap-0.5">
+                <span className="font-bold">Learn from our replies</span>
+                <span className="hint">
+                  When someone on the team sends a reply after asking for suggestions, it is kept to show the AI how this team answers. Only this team&apos;s replies are used, never another team&apos;s. Off: nothing new is kept and none are used.
+                </span>
+              </span>
+            </label>
+            <p className="text-ink-soft">{s.examples ? `${replies(s.examples)} kept to learn from.` : "No replies kept yet."}</p>
+            <div className="grid gap-1.5">
+              <label htmlFor="ai-voice" className="label">
+                Voice
+              </label>
+              <textarea
+                id="ai-voice"
+                rows={3}
+                maxLength={MAX_VOICE}
+                className="field"
+                placeholder="Warm and brief, first names, plain words, no exclamation marks."
+                value={voice}
+                disabled={busy || !learn}
+                onChange={(e) => setVoice(e.target.value)}
+                aria-describedby="ai-voice-hint"
+                aria-invalid={action.problem === "invalid_voice" || undefined}
+              />
+              <p id="ai-voice-hint" className="hint">
+                How the team&apos;s replies sound. Used with learning on. Write it yourself, or let AI draft it from the kept replies, then edit and save.
+              </p>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm justify-self-start"
+                disabled={busy || !learn || s.examples < 3}
+                onClick={() =>
+                  action.run("voice", writeVoice, (r) => {
+                    setVoice(r.voice);
+                    return "Drafted a voice from your replies. Edit it if you like, then Save.";
+                  })
+                }
+              >
+                {action.busy === "voice" ? "Writing..." : "Write from our replies"}
+              </button>
+              {s.examples < 3 && learn && <p className="hint">Needs at least 3 kept replies.</p>}
+            </div>
+          </fieldset>
           <p className="text-ink-soft">More AI features will show here as they come.</p>
         </section>
       )}

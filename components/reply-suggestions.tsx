@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Failure } from "@/lib/auth";
-import { getAi, suggestReplies } from "@/lib/ai";
+import { getAi, MAX_FEEDBACK, suggestReplies } from "@/lib/ai";
 import { isFailure, problemText } from "@/components/team-ui";
 import { TeamLink } from "@/components/team-link";
 
@@ -21,6 +21,7 @@ const messages: Partial<Record<Failure, string>> = {
   youtube_no_dm: "YouTube has no DMs, so a comment takes only a public reply.",
   linkedin_no_dm: "LinkedIn gives apps no messages, so a comment takes only a public reply.",
   unsupported_platform: "This kind of item can't take a message.",
+  invalid_feedback: `Keep the note under ${MAX_FEEDBACK} characters.`,
 };
 
 // Whether the team's Comment replies are on, the ask in flight and the last answer. The reader keeps the
@@ -39,11 +40,12 @@ export function useReplySuggestions(item: string) {
       live = false;
     };
   }, []);
-  // Asks for 3 to 5; once there are some, brain is asked for different ones and leaves these out. Nothing is sent from here.
-  async function ask() {
+  // Asks for 3 to 5; once there are some, brain is asked for different ones and leaves these out, with the member's
+  // note on what to change when there is one. Nothing is sent from here.
+  async function ask(feedback = "") {
     setBusy(true);
     setProblem(null);
-    const r = await suggestReplies(item, list);
+    const r = await suggestReplies(item, list, feedback);
     setBusy(false);
     if (isFailure(r)) setProblem(r);
     else setList(r.suggestions);
@@ -142,11 +144,7 @@ export function ReplySuggestions({
           })}
         </ul>
       )}
-      {list.length > 0 && (
-        <button type="button" className="btn btn-secondary btn-sm justify-self-start" disabled={busy || sending} onClick={ask}>
-          {busy ? "Writing..." : "Regenerate"}
-        </button>
-      )}
+      {list.length > 0 && <Regenerate busy={busy} disabled={busy || sending} onAsk={ask} />}
       {problem && (
         <p role="alert" className="waitlist-error">
           {messages[problem] ?? problemText(problem)}{" "}
@@ -158,5 +156,60 @@ export function ReplySuggestions({
         </p>
       )}
     </section>
+  );
+}
+
+// Regenerate opens a small panel first: an optional note on what should change, then Regenerate or Cancel.
+// Esc and Cancel close it and give the focus back to the button; the note is kept until a regenerate uses it.
+function Regenerate({ busy, disabled, onAsk }: { busy: boolean; disabled: boolean; onAsk: (feedback: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const opener = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setOpen(false);
+    opener.current?.focus();
+  };
+  function submit() {
+    onAsk(note);
+    setNote("");
+    close();
+  }
+  return (
+    <div className="grid gap-2 justify-self-start">
+      <button ref={opener} type="button" className="btn btn-secondary btn-sm justify-self-start" disabled={disabled} aria-expanded={open} aria-controls="regenerate-panel" onClick={() => setOpen(!open)}>
+        {busy ? "Writing..." : "Regenerate"}
+      </button>
+      {open && (
+        // Not a <form>: it sits inside the reply box's form, and a nested submit would send the reply.
+        <div
+          id="regenerate-panel"
+          role="form"
+          aria-label="Regenerate replies"
+          onKeyDown={(e) => {
+            // Its keys stay its own: a letter typed here is not the page's shortcut, and Esc closes only this.
+            e.stopPropagation();
+            if (e.key === "Escape") close();
+            else if (e.key === "Enter" && !e.shiftKey && !disabled) {
+              e.preventDefault();
+              submit();
+            }
+          }}
+          className="grid w-full max-w-sm gap-2 rounded-lg border border-ink/10 bg-paper p-3"
+        >
+          <label htmlFor="regenerate-note" className="text-xs font-bold">
+            What should change? <span className="font-normal text-ink-soft">(optional)</span>
+          </label>
+          <textarea id="regenerate-note" rows={2} maxLength={MAX_FEEDBACK} className="field text-sm" placeholder="e.g. shorter, mention the free plan" value={note} autoFocus onChange={(e) => setNote(e.target.value)} />
+          <span className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-primary btn-sm" disabled={disabled} onClick={submit}>
+              Regenerate
+            </button>
+            <button type="button" className="btn btn-quiet btn-sm" onClick={close}>
+              Cancel
+            </button>
+          </span>
+        </div>
+      )}
+    </div>
   );
 }

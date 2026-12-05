@@ -26,7 +26,7 @@ describe("AI requests", () => {
     vi.stubGlobal("fetch", reply(403, { error: "reauth_required" }));
     expect(await setAiKey({ provider: "openai", key: "sk-x" })).toBe("reauth_required");
     vi.stubGlobal("fetch", reply(422, { error: "ai_off" }));
-    expect(await saveAi({ source: "off", tone: "", features: { comment_replies: { mode: "suggest", skip_handled: true } } })).toBe("ai_off");
+    expect(await saveAi({ source: "off", tone: "", features: { comment_replies: { mode: "suggest", skip_handled: true } }, learn: true, voice: "" })).toBe("ai_off");
     vi.stubGlobal("fetch", reply(429, { error: "ai_daily_cap" }));
     expect(await suggestReplies("12")).toBe("ai_daily_cap");
   });
@@ -36,6 +36,16 @@ describe("AI requests", () => {
     expect(await suggestReplies("12", ["Old"])).toEqual({ suggestions: ["Thanks!"], model: "m" });
     expect(sent(fetch)).toMatchObject({ method: "POST", body: { previous: ["Old"] } });
     expect(sent(fetch).url).toMatch(/\/v1\/inbox-items\/12\/suggestions$/);
+  });
+  it("sends a member's note only when there is one", async () => {
+    const withNote = reply(200, { suggestions: ["Thanks!"], model: "m" });
+    vi.stubGlobal("fetch", withNote);
+    await suggestReplies("12", ["Old"], "  shorter  ");
+    expect(sent(withNote).body).toEqual({ previous: ["Old"], feedback: "shorter" });
+    const blank = reply(200, { suggestions: ["Thanks!"], model: "m" });
+    vi.stubGlobal("fetch", blank);
+    await suggestReplies("12", ["Old"], "   ");
+    expect(sent(blank).body).toEqual({ previous: ["Old"] });
   });
 });
 

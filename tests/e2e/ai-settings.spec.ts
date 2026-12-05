@@ -12,7 +12,7 @@ const me = (role: Role) => ({
 type Key = { provider: string; base_url: string | null; model: string | null; last4: string; updated_at: string };
 
 // A small in-memory brain for the AI settings and the team key: what each PUT sends is kept, and a saved key makes the source "own", as brain does.
-async function brain(page: Page, role: Role, opts: { reauth?: boolean } = {}) {
+async function brain(page: Page, role: Role, opts: { reauth?: boolean; examples?: number } = {}) {
   const state = {
     settings: {
       source: "off",
@@ -23,8 +23,12 @@ async function brain(page: Page, role: Role, opts: { reauth?: boolean } = {}) {
       usage: null as { used: number; cap: number } | null,
       key: null as Key | null,
       auto_automation: null as number | null,
+      learn: true,
+      voice: null as string | null,
+      examples: opts.examples ?? 0,
     },
     puts: [] as unknown[],
+    voices: 0,
     keys: [] as unknown[],
     tests: 0,
   };
@@ -37,7 +41,7 @@ async function brain(page: Page, role: Role, opts: { reauth?: boolean } = {}) {
       state.puts.push(body);
       const s = state.settings;
       if (body.source === "own" && !s.key) return route.fulfill({ status: 422, json: { error: "no_ai_key" } });
-      Object.assign(s, { source: body.source, tone: body.tone || null, features: body.features });
+      Object.assign(s, { source: body.source, tone: body.tone || null, features: body.features, learn: body.learn, voice: body.voice || null });
       s.usage = body.source === "ours" ? { used: 12, cap: 200 } : null;
       s.auto_automation = body.features.comment_replies.mode === "auto" ? 7 : null;
     }
@@ -58,6 +62,10 @@ async function brain(page: Page, role: Role, opts: { reauth?: boolean } = {}) {
     state.settings.key = key;
     state.settings.source = "own";
     return route.fulfill({ json: key });
+  });
+  await page.route(/\/v1\/team\/ai\/voice$/, (route) => {
+    state.voices += 1;
+    return route.fulfill({ json: { voice: "Warm and brief, plain words." } });
   });
   await page.route(/\/v1\/team\/ai-key\/test$/, (route) => {
     state.tests += 1;
@@ -80,13 +88,47 @@ test("AI starts off, and turning on SocialReins AI with suggestions shows the al
   await expect(page.getByRole("checkbox", { name: /Skip comments/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Saved the AI settings.");
-  expect(state.puts).toEqual([{ source: "ours", tone: "Playful and short", features: { comment_replies: { mode: "suggest", skip_handled: true } } }]);
+  expect(state.puts).toEqual([{ source: "ours", tone: "Playful and short", features: { comment_replies: { mode: "suggest", skip_handled: true } }, learn: true, voice: "" }]);
   await expect(page.getByText("Credits: 12 of 200 used, 188 left in the last 24 hours.")).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole("radio", { name: /SocialReins AI/ })).toBeChecked();
   await expect(page.getByRole("radio", { name: /Suggestions only/ })).toBeChecked();
   await expect(page.getByLabel("Tone")).toHaveValue("Playful and short");
+});
+
+test("learning is on by default, the voice is drafted from the team's replies and saved, and off keeps nothing", async ({ page }) => {
+  const state = await brain(page, "owner", { examples: 4 });
+  await page.goto("/ai");
+  await page.getByRole("radio", { name: /SocialReins AI/ }).check();
+  const learn = page.getByRole("checkbox", { name: /Learn from our replies/ });
+  await expect(learn).toBeChecked();
+  await expect(page.getByText("4 replies kept to learn from.")).toBeVisible();
+  // The draft only fills the box; Save stores it.
+  await page.getByRole("button", { name: "Write from our replies" }).click();
+  await expect(page.getByLabel("Voice")).toHaveValue("Warm and brief, plain words.");
+  expect(state.voices).toBe(1);
+  expect(state.puts).toEqual([]);
+  await page.getByLabel("Voice").fill("Warm and brief.");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Saved the AI settings.");
+  expect(state.puts.at(-1)).toMatchObject({ learn: true, voice: "Warm and brief." });
+  // Off: the voice can't be written or edited, and the save says so.
+  await learn.uncheck();
+  await expect(page.getByLabel("Voice")).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Write from our replies" })).toBeDisabled();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Saved the AI settings.");
+  expect(state.puts.at(-1)).toMatchObject({ learn: false });
+});
+
+test("the voice needs 3 kept replies before AI can draft it", async ({ page }) => {
+  await brain(page, "owner", { examples: 2 });
+  await page.goto("/ai");
+  await page.getByRole("radio", { name: /SocialReins AI/ }).check();
+  await expect(page.getByText("2 replies kept to learn from.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Write from our replies" })).toBeDisabled();
+  await expect(page.getByText("Needs at least 3 kept replies.")).toBeVisible();
 });
 
 test("automatic replies skip handled comments by default and link to their automation", async ({ page }) => {

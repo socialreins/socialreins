@@ -1097,12 +1097,30 @@ test("Generate replies shows compact rows: Use fills the box, Reply sends that o
   await expect(detail.getByRole("list", { name: "Thread" })).toContainText("It ships Friday");
   // What Use put in the box stays there.
   await expect(detail.getByLabel("Reply publicly")).toHaveValue("Glad you like it");
-  // Regenerate asks for new ones, leaving out the ones on screen.
+  // Regenerate opens a note first; Esc closes it, asks nothing and gives the focus back.
   expect(asked).toEqual([{ previous: [] }]);
-  await rows.getByRole("button", { name: "Regenerate" }).click();
+  const again = rows.getByRole("button", { name: "Regenerate", expanded: false });
+  await again.click();
+  const panel = rows.getByRole("form", { name: "Regenerate replies" });
+  await expect(panel.getByLabel(/What should change/)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(again).toBeFocused();
+  expect(asked).toHaveLength(1);
+  // With no note it asks for new ones, leaving out the ones on screen, and sends no reply.
+  await again.click();
+  await panel.getByRole("button", { name: "Regenerate" }).click();
   await expect(rows.getByText("New one here")).toBeVisible();
   await expect(rows.getByText("It ships Friday")).toHaveCount(0);
   expect(asked.at(-1)).toEqual({ previous: ["Thanks so much!", "Glad you like it", "It ships Friday"] });
+  expect(b.replies).toHaveLength(1);
+  // A note goes with it as what should change; Enter in the note asks too.
+  await again.click();
+  await panel.getByLabel(/What should change/).fill("Shorter, mention the free plan");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => asked.length).toBe(3);
+  expect(asked.at(-1)).toEqual({ previous: ["New one here", "Another fresh one", "A third take"], feedback: "Shorter, mention the free plan" });
+  expect(b.replies).toHaveLength(1);
 });
 
 test("Generate replies is not offered while the team's Comment replies are off", async ({ page }) => {
