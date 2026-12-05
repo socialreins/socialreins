@@ -247,6 +247,24 @@ async function brain(page: Page, opts: { views?: View[]; accounts?: typeof accou
     return route.fulfill({ json: at });
   });
   await page.route(/\/v1\/inbox-items\/[^/]+\/(thread|actions)$/, (route) => route.fulfill({ status: 422, json: { error: "not_a_thread" } }));
+  // The replies under a comment that are items of their own: the rows whose parent chain leads to it, same account.
+  await page.route(/\/v1\/inbox-items\/[^/]+\/replies$/, (route) => {
+    const id = new URL(route.request().url()).pathname.split("/")[3]!;
+    const top = state.rows.find((i) => i.id === id);
+    if (!top) return route.fulfill({ status: 404, json: { error: "not_found" } });
+    const parents = new Set([top.remote_id]);
+    const out: typeof state.rows = [];
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const i of state.rows)
+        if (i.id !== top.id && !out.includes(i) && i.social_account_id === top.social_account_id && i.parent_remote_id && parents.has(i.parent_remote_id)) {
+          out.push(i);
+          parents.add(i.remote_id);
+          grew = true;
+        }
+    }
+    return route.fulfill({ json: { items: out } });
+  });
   await page.route("**/v1/views?*", (route) => {
     const scope = new URL(route.request().url()).searchParams.get("scope");
     route.fulfill({ json: state.views.filter((v) => v.scope === scope).sort((a, b) => Number(b.is_default) - Number(a.is_default) || a.name.localeCompare(b.name)) });
@@ -1303,7 +1321,7 @@ test("Mark done works with a reply box open and a draft in it, by button, by Esc
   await detail.getByLabel("Reply publicly").fill("Thanks, glad you like it");
   // The button is not behind the box and not disabled by it.
   await detail.getByRole("button", { name: "Mark done" }).click();
-  expect(b.patches.at(-1)).toMatchObject({ state: "done" });
+  await expect.poll(() => b.patches.at(-1)).toMatchObject({ state: "done" });
   await expect(page.locator("#row-c1")).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "Your draft is kept." })).toBeVisible();
   // Nothing was sent, and the draft is still on its comment when it comes back (Undo puts the row back and opens it).
@@ -1319,7 +1337,7 @@ test("Mark done works with a reply box open and a draft in it, by button, by Esc
   await expect(detail.getByRole("heading").first()).toBeFocused();
   await page.keyboard.press("e");
   await expect(page.locator("#row-c1")).toHaveCount(0);
-  expect(b.patches.filter((p) => (p as { state?: string }).state === "done")).toHaveLength(2);
+  await expect.poll(() => b.patches.filter((p) => (p as { state?: string }).state === "done")).toHaveLength(2);
   // The reader's Mark done is in reach however tall the reply area is.
   await expect(detail.getByRole("button", { name: "Mark done" })).toBeInViewport();
 });
@@ -1429,7 +1447,7 @@ for (const grouped of [false, true]) for (const answer of ["off", "on"] as const
       await expect(link(ids[at]!)).toHaveAttribute("aria-current", "true");
       await detail.getByRole("button", { name: "Mark done" }).click();
       const next = ids[at + 1] ?? ids[at - 1]!;
-      expect(b.patches.at(-1)).toMatchObject({ state: "done" });
+      await expect.poll(() => b.patches.at(-1)).toMatchObject({ state: "done" });
       await expect(page.locator(`#row-${ids[at]}`)).toHaveCount(0);
       // One highlighted row, the next one, and it holds the focus; the reader shows the same comment.
       await expect(page.locator('li[data-row-id] a[aria-current="true"]')).toHaveCount(1);

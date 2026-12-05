@@ -509,11 +509,66 @@ export function getConversation(id: string, before?: string) {
   return api<ConversationPage>(`/v1/inbox-items/${enc(id)}/conversation${q}`);
 }
 
+// The replies under a comment that are items of their own, at any depth, open or done, oldest first.
+export const getReplyItems = (id: string) => api<{ items: Item[] }>(`/v1/inbox-items/${enc(id)}/replies`);
+
+// A comment, not a reply under one: it answers the post itself, or nothing known. Only a comment's Mark done takes its replies along.
+export const isTopComment = (i: Pick<Item, "kind" | "platform" | "remote_id" | "parent_remote_id" | "root_remote_id" | "post">) =>
+  (i.kind === "comment" || i.kind === "mention") &&
+  (i.platform === "youtube"
+    ? !i.remote_id.includes(".")
+    : !i.parent_remote_id || i.parent_remote_id === i.root_remote_id || i.parent_remote_id === i.post?.remote_id);
+
+// The items in `items` whose chain of parents leads to `top`, at any depth: the open list rows a comment's Mark done takes along.
+export function repliesUnder(top: Pick<Item, "id" | "remote_id" | "social_account_id">, items: Item[]): Item[] {
+  const out: Item[] = [];
+  const parents = new Set([top.remote_id]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const i of items) {
+      if (i.id === top.id || i.social_account_id !== top.social_account_id || !i.parent_remote_id || !parents.has(i.parent_remote_id) || out.includes(i)) continue;
+      out.push(i);
+      parents.add(i.remote_id);
+      grew = true;
+    }
+  }
+  return out;
+}
+
+// The comment first, then each reply under the one it answers, oldest first, with how deep it sits.
+// A reply whose parent is not here sits under the comment.
+export function replyTree(top: Item, replies: Item[]): { item: Item; depth: number }[] {
+  const known = new Set(replies.map((r) => r.remote_id));
+  const out: { item: Item; depth: number }[] = [];
+  const place = (i: Item, depth: number) => {
+    if (out.some((x) => x.item.id === i.id)) return;
+    out.push({ item: i, depth });
+    const under = replies.filter((r) => r.id !== i.id && (r.parent_remote_id === i.remote_id || (depth === 0 && !known.has(r.parent_remote_id ?? ""))));
+    for (const r of under.sort((a, b) => a.received_at.localeCompare(b.received_at))) place(r, depth + 1);
+  };
+  place(top, 0);
+  return out;
+}
+
+// Where a reply to `target`, picked in `top`'s thread, really goes, and the line that says so when the network
+// puts it elsewhere. LinkedIn takes no reply to a reply, so it answers the comment; YouTube and Instagram put it under the top comment.
+export function replyTarget(top: Item, target: Item): { to: Item; note: string | null } {
+  if (target.id === top.id) return { to: top, note: null };
+  if (top.platform === "linkedin") return { to: top, note: "LinkedIn can't answer a reply, so this goes to the comment." };
+  if (top.platform === "youtube") return { to: target, note: "YouTube adds it to the comment's thread." };
+  if (top.platform === "instagram") return { to: target, note: "Instagram puts it under the top comment." };
+  return { to: target, note: null };
+}
+
 // The posts above a comment, mention, like or repost in its Bluesky thread, read live as the account sees them:
 // oldest first, a like or repost ending with the post that was liked. `truncated` when the chain ends at a deleted or hidden post.
 export type ThreadPost = { uri: string; url: string | null; author: Author; text: string; created_at: string | null; attachments: Attachment[] };
 export type ThreadContext = { posts: ThreadPost[]; truncated: boolean };
 export const getThread = (id: string) => api<ThreadContext>(`/v1/inbox-items/${enc(id)}/thread`);
+// The posts above minus the post the reader already draws as its anchor, matched by the network's id or link,
+// never by text, so a real comment worded like the post stays.
+export const belowPost = (posts: ThreadPost[], post: Pick<PostSummary, "remote_id" | "url"> | null | undefined) =>
+  post ? posts.filter((p) => !((post.remote_id && p.uri === post.remote_id) || (post.url && p.url === post.url))) : posts;
 // Whether an item has a thread to read: replies and mentions, and the posts a like or repost points at.
 // On Threads, the posts a reply or mention answers.
 export const hasThread = (i: Pick<Item, "kind" | "platform">) =>
