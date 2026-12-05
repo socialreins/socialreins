@@ -1261,11 +1261,15 @@ test("an account that needs reconnecting is one banner above the list, a short h
   });
   await page.goto("/comments?item=c4");
   const detail = page.getByRole("region", { name: "Item" });
-  const banner = page.getByRole("status").filter({ hasText: "Reconnect Acme Channel to reply" });
+  const banner = page.getByRole("status").filter({ hasText: "YouTube Acme Channel: Reconnect to reply" });
   // Once on the page, between the filters and the list; the comment says it in the same short words and nothing longer.
   await expect(banner).toHaveCount(1);
-  await expect(page.getByText("Reconnect Acme Channel to reply")).toHaveCount(2);
-  await expect(detail.getByRole("button", { name: "Reconnect Acme Channel to reply" })).toBeVisible();
+  // The network is a highlighted chip with its mark (hidden from screen readers) and its name in words.
+  const chip = banner.locator("[data-network-chip]");
+  await expect(chip).toHaveText("YouTube");
+  await expect(chip.locator("svg")).toHaveAttribute("aria-hidden", "true");
+  await expect(page.getByText("Reconnect to reply")).toHaveCount(2);
+  await expect(detail.getByRole("button", { name: "YouTube Acme Channel: Reconnect to reply" })).toBeVisible();
   await expect(page.getByText(/sign-in expired|connected before SocialReins/)).toHaveCount(0);
   const above = await banner.evaluate((el) => {
     const filters = document.querySelector('[aria-label="Views and filters"]')!;
@@ -1280,13 +1284,13 @@ test("an account that needs reconnecting is one banner above the list, a short h
   await banner.getByRole("button", { name: "Reconnect Acme Channel" }).click();
   await popup;
   await expect(banner).toHaveCount(0);
-  await expect(page.getByText("Reconnect Acme Channel to reply")).toHaveCount(0);
+  await expect(page.getByText("Reconnect to reply")).toHaveCount(0);
 });
 
 test("a member sees the reconnect banner without a button, and says who can", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, { role: "member", accounts: accounts.map((a) => (a.id === "bsky1" ? { ...a, status: "reconnect" } : a)) as unknown as typeof accounts });
   await page.goto("/comments");
-  const banner = page.getByRole("status").filter({ hasText: "Reconnect Alice to reply" });
+  const banner = page.getByRole("status").filter({ hasText: "Bluesky Alice: Reconnect to reply" });
   await expect(banner).toContainText("Ask a team owner or admin.");
   await expect(banner.getByRole("button")).toHaveCount(0);
 });

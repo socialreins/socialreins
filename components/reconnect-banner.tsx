@@ -1,10 +1,10 @@
 "use client";
 
 import { TeamLink as Link } from "@/components/team-link";
-import { accountName } from "@/components/connections";
+import { accountName, NetworkAccount } from "@/components/connections";
 import { Icon } from "@/components/ui";
 import { oauthProviders, type Connection } from "@/lib/connections";
-import { reconnectToReply, RECONNECT_BANNER } from "@/lib/reconnect";
+import { RECONNECT_BANNER, RECONNECT_TO_REPLY } from "@/lib/reconnect";
 
 // One banner for the whole page: every account that needs reconnecting to reply, each with its Reconnect button.
 // Owners and admins connect (a member is told who can). Bluesky has an app password, not a sign-in page, so it opens Accounts.
@@ -15,7 +15,9 @@ export function ReconnectBanner({ accounts, canManage, onReconnect }: { accounts
       {accounts.map((c) => (
         <p key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <Icon name="warning" className="size-4 shrink-0 text-signal-deep" />
-          <strong className="min-w-0 flex-1 break-words">{reconnectToReply(accountName(c))}</strong>
+          <span className="min-w-0 flex-1 break-words">
+            <NetworkAccount connection={c} />: <strong>{RECONNECT_TO_REPLY}</strong>
+          </span>
           {!canManage ? (
             <span className="text-ink-soft">Ask a team owner or admin.</span>
           ) : oauthProviders.has(c.provider) ? (

@@ -156,7 +156,7 @@ test("an account connected before replies is asked to reconnect, in the inbox an
   await brain(page, "owner", { account: { replies_denied: true } });
   await page.goto("/comments");
   // One short banner on the page, not a paragraph.
-  const banner = page.getByRole("status").filter({ hasText: /^Reconnect .* to reply/ });
+  const banner = page.getByRole("status").filter({ hasText: /^Threads .*: Reconnect to reply/ });
   await expect(banner).toHaveCount(1);
   await expect(banner.getByRole("button", { name: /^Reconnect / })).toBeVisible();
   await expect(page.getByText("connected before SocialReins could read")).toHaveCount(0);

@@ -259,7 +259,7 @@ test("home warns about accounts to reconnect, with a Reconnect link for owners",
   await expect(warning.getByRole("listitem")).toHaveCount(2);
   await expect(warning.getByRole("listitem").nth(0)).toContainText("Soon Sam");
   await expect(warning.getByRole("listitem").nth(0)).toContainText("stops working on");
-  await expect(warning.getByRole("listitem").nth(1)).toContainText("Gone Gia needs reconnecting");
+  await expect(warning.getByRole("listitem").nth(1)).toContainText("LinkedIn Gone Gia needs reconnecting");
   await expect(warning.getByRole("link", { name: "Reconnect Gone Gia" })).toHaveAttribute("href", /\/connections\/linkedin\/redirect\?team=acme22$/);
 });
 
