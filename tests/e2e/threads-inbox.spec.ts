@@ -52,12 +52,35 @@ async function brain(page: Page, role: Role, opts: { account?: object; refuse?: 
     acted: [] as Record<string, unknown>[],
     hidden: false,
     log: [] as Record<string, unknown>[],
+    // The replies under t1 that are items of their own, every reply sent with the item it went to, and each bulk change.
+    under: [] as ReturnType<typeof comment>[],
+    sent: [] as { id: string; text: string }[],
+    bulk: [] as { ids: string[]; state: string }[],
   };
   await page.route("**/auth/me", (route) => route.fulfill({ json: me(role) }));
   await page.route("**/v1/connections", (route) => route.fulfill({ json: [account(opts.account)] }));
   await page.route(/\/v1\/social-sets$/, (route) => route.fulfill({ json: [{ id: "d", name: "All sets", is_default: true, account_ids: ["th1"], account_count: 1, created_at: "", deleted_at: null }] }));
   await page.route("**/v1/inboxes", (route) => route.fulfill({ json: [{ ...all, open_count: 1 }] }));
-  await page.route(/\/v1\/inboxes\/[^/]+\/items/, (route) => route.fulfill({ json: { items: [{ ...state.item, conversation: null }], next_cursor: null } }));
+  await page.route(/\/v1\/inboxes\/[^/]+\/items/, (route) =>
+    route.fulfill({ json: { items: [state.item, ...state.under].filter((i) => i.state === "open").map((i) => ({ ...i, conversation: null })), next_cursor: null } }),
+  );
+  await page.route(/\/v1\/inbox-items\/t1\/replies$/, (route) => route.fulfill({ json: { items: state.under } }));
+  await page.route(/\/v1\/inbox-items\/bulk$/, (route) => {
+    const body = route.request().postDataJSON();
+    state.bulk.push({ ids: body.ids, state: body.state });
+    const results = body.ids.map((id: string) => {
+      const i = [state.item, ...state.under].find((x) => x.id === id)!;
+      const changed = i.state !== body.state;
+      i.state = body.state;
+      return { id, changed, error: changed ? null : "unchanged" };
+    });
+    return route.fulfill({ json: { changed: results.filter((r: { changed: boolean }) => r.changed).length, results } });
+  });
+  await page.route(/\/v1\/inbox-items\/u\d+\/reply$/, (route) => {
+    const id = route.request().url().split("/").at(-2)!;
+    state.sent.push({ id, text: route.request().postDataJSON().text });
+    return route.fulfill({ status: 201, json: state.under.find((x) => x.id === id) });
+  });
   await page.route(/\/v1\/inbox-items\/t1$/, (route) => route.fulfill({ json: state.item }));
   await page.route(/\/v1\/inbox-items\/t1\/thread$/, (route) =>
     route.fulfill({
@@ -167,4 +190,48 @@ test("an account connected before replies is asked to reconnect, in the inbox an
   await expect(dialog.getByText("This account was connected before SocialReins could read and send Threads replies.")).toBeVisible();
   await expect(dialog.getByText("Threads has no DMs")).toBeVisible();
   await expect(dialog.getByRole("link", { name: /Reconnect/ })).toHaveAttribute("href", /connections\/threads\/redirect/);
+});
+
+// Replies under t1 that are items of their own: Ben answers Ann, Cy answers Ben.
+const replyUnder = (id: string, parent: string, handle: string, text: string, minutes: number) =>
+  comment({ id, number: Number(id.slice(1)) + 10, remote_id: `${id}r`, parent_remote_id: parent, remote_url: null, author: { id: handle, handle, name: null, avatar_url: null }, text, received_at: ago(minutes) });
+
+test("a comment shows its replies nested under it, and Reply picks which one the box answers, each with its own draft", async ({ page }) => {
+  const state = await brain(page, "owner");
+  state.under = [replyUnder("u1", "200", "ben", "Same question here", 4), replyUnder("u2", "u1r", "cy", "Me too", 3)];
+  await page.goto("/comments?item=t1");
+  const detail = page.getByRole("region", { name: "Item" });
+  const thread = detail.getByRole("list", { name: "Thread" });
+  await expect(thread.locator('[data-row="them"]')).toHaveText([/Does this work on the free plan\?/, /Same question here/, /Me too/]);
+  await expect(thread.locator('[data-row="them"]').nth(2)).toHaveClass(/ml-12/);
+  const box = detail.getByLabel("Reply publicly");
+  await box.fill("For Ann");
+  await thread.getByRole("button", { name: "Reply to @cy" }).click();
+  await expect(detail.getByText("Replying to @cy")).toBeVisible();
+  await expect(box).toHaveValue("");
+  await box.fill("Thanks Cy");
+  await detail.getByRole("button", { name: "Reply publicly" }).click();
+  await expect.poll(() => state.sent).toEqual([{ id: "u2", text: "Thanks Cy" }]);
+  expect(state.replies).toEqual([]);
+  // Back to the comment: its own draft is still there.
+  await detail.getByRole("button", { name: "Reply to @ann instead" }).click();
+  await expect(box).toHaveValue("For Ann");
+  await expect(detail.getByText(/Replying to/)).toHaveCount(0);
+});
+
+test("Mark done on a comment closes its open replies with it, and Undo brings back the same ones", async ({ page }) => {
+  const state = await brain(page, "owner");
+  const done = replyUnder("u3", "200", "dee", "Already handled", 5);
+  done.state = "done";
+  state.under = [replyUnder("u1", "200", "ben", "Same question here", 4), replyUnder("u2", "u1r", "cy", "Me too", 3), done];
+  await page.goto("/comments?item=t1");
+  const detail = page.getByRole("region", { name: "Item" });
+  await expect(detail.getByRole("list", { name: "Thread" }).locator('[data-row="them"]')).toHaveCount(4);
+  await detail.getByRole("button", { name: "Mark done" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Marked done" })).toContainText("with 2 replies");
+  await expect.poll(() => state.bulk).toEqual([{ ids: ["t1", "u1", "u2"], state: "done" }]);
+  expect(state.under.map((i) => i.state)).toEqual(["done", "done", "done"]);
+  await page.getByRole("button", { name: /Undo marking/ }).click();
+  await expect.poll(() => state.bulk.at(-1)).toEqual({ ids: ["t1", "u1", "u2"], state: "open" });
+  expect([state.item.state, ...state.under.map((i) => i.state)]).toEqual(["open", "open", "open", "done"]);
 });

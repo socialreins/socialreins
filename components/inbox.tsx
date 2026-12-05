@@ -28,6 +28,11 @@ import {
   getConversation,
   getItem,
   getThread,
+  getReplyItems,
+  isTopComment,
+  repliesUnder,
+  replyTree,
+  replyTarget,
   hasThread,
   accountLabel,
   inboxBadge,
@@ -205,7 +210,26 @@ const READER_TABS: { key: ReaderTab; label: string }[] = [
 ];
 // A done item that left the list at once: where it was, and the PATCH still on its way. Each has its own
 // line, so a second Mark done never takes the first one's Undo away.
-type Undo = { id: number; item: Item; row: Item | null; saved: Promise<Item | Failure>; problem?: Failure; undoing?: boolean; draft?: boolean };
+// How far a row of a comment's thread sits in: a reply under the comment, a reply under that reply.
+const indent = (depth = 0) => (depth >= 2 ? "ml-12" : depth === 1 ? "ml-6" : "");
+
+// A comment's Mark done takes its open replies along: `under` are their list rows, `also` the ids brain changed with it.
+type Undo = { id: number; item: Item; row: Item | null; saved: Promise<Item | Failure>; problem?: Failure; undoing?: boolean; draft?: boolean; under?: Item[]; also?: Promise<string[]> };
+
+// A comment and its open replies done in one change. `rows` are the open replies the list holds, in case brain can't list them.
+async function doneWithReplies(i: Item, rows: Item[]): Promise<{ item: Item; also: string[] } | Failure> {
+  const listed = await getReplyItems(i.id);
+  const open = [...new Set([...(isFailure(listed) ? [] : listed.items.filter((x) => x.state === "open").map((x) => x.id)), ...rows.map((x) => x.id)])];
+  if (!open.length) {
+    const item = await setItemState(i.id, "done");
+    return isFailure(item) ? item : { item, also: [] };
+  }
+  const r = await bulkChange([i.id, ...open], { state: "done" }, false);
+  if (isFailure(r)) return r;
+  // A reply deleted on the way: nothing changed, so the comment is put back and can be marked again.
+  if (isBulkRefusal(r)) return "not_found";
+  return { item: { ...i, state: "done" }, also: r.results.filter((x) => x.changed && x.id !== i.id).map((x) => x.id) };
+}
 
 // One Marked done line in the notice stack. It goes after UNDO_MS, a failure stays until dismissed; a pointer or focus
 // on it holds it, and it counts again from when that lets go.
@@ -227,6 +251,7 @@ function UndoNotice({ u, who, why, setUndos, onUndo }: { u: Undo; who: string; w
         ) : (
           <span>
             Marked done. <span className="font-normal opacity-80">{who}</span>
+            {!!u.under?.length && <span className="font-normal opacity-80">, with {u.under.length === 1 ? "1 reply" : `${u.under.length} replies`}</span>}
             {u.draft && <span className="font-normal opacity-80">. Your draft is kept.</span>}
           </span>
         )}
@@ -765,12 +790,17 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   // Back in its place, unless the list already holds its thread: a poll may have brought a newer row of the conversation.
   const putBack = (u: Undo) =>
     setPage((p) => {
-      const row = u.row;
-      if (!row || !p || isFailure(p) || p.items.some((x) => threadKey(x) === threadKey(row))) return p;
-      // By its time, as the list is ordered: an index from before would be off once other rows came or went.
-      const older = p.items.findIndex((x) => x.received_at < row.received_at);
-      const at = older < 0 ? p.items.length : older;
-      return { ...p, items: [...p.items.slice(0, at), row, ...p.items.slice(at)] };
+      if (!u.row || !p || isFailure(p)) return p;
+      let items = p.items;
+      // The comment and the replies that left with it.
+      for (const row of [u.row, ...(u.under ?? [])]) {
+        if (items.some((x) => threadKey(x) === threadKey(row))) continue;
+        // By its time, as the list is ordered: an index from before would be off once other rows came or went.
+        const older = items.findIndex((x) => x.received_at < row.received_at);
+        const at = older < 0 ? items.length : older;
+        items = [...items.slice(0, at), row, ...items.slice(at)];
+      }
+      return { ...p, items };
     });
   const failUndo = (u: Undo, problem: Failure, undoing = false) => setUndos((l) => [...l.filter((x) => x.id !== u.id), { ...u, problem, undoing }]);
 
@@ -781,14 +811,20 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     patching.current.add(k);
     const at = ordered.findIndex((x) => threadKey(x) === k);
     const row = state === "open" && at >= 0 ? ordered[at]! : null;
-    const saved = setItemState(i.id, "done", i.kind === "dm");
+    // A comment takes its open replies along, in one change; a reply goes alone.
+    const top = isTopComment(i);
+    const under = top && state === "open" ? repliesUnder(i, items).filter((x) => x.state === "open") : [];
+    const done = top ? doneWithReplies(i, under) : setItemState(i.id, "done", i.kind === "dm").then((item) => (isFailure(item) ? item : { item, also: [] as string[] }));
+    const saved = done.then((r) => (isFailure(r) ? r : r.item));
+    const also = done.then((r) => (isFailure(r) ? [] : r.also));
     // Bluesky is told the conversation was read, as its own app would; best effort.
     if (i.kind === "dm" && i.platform === "bluesky") void runAction(i.id, { action: "mark_read" });
-    const u: Undo = { id: ++lastId, item: i, row, saved, draft: drafts.has(k) };
+    const u: Undo = { id: ++lastId, item: i, row, saved, draft: drafts.has(k), under, also };
     setUndos((l) => [...l, u]);
     if (row) {
-      setPage((p) => (p && !isFailure(p) ? { ...p, items: p.items.filter((x) => x.id !== row.id) } : p));
-      advance(at);
+      const gone = new Set([row.id, ...under.map((x) => x.id)]);
+      setPage((p) => (p && !isFailure(p) ? { ...p, items: p.items.filter((x) => !gone.has(x.id)) } : p));
+      advance(at, new Set(under.map(threadKey)));
     }
     saved.then((r) => {
       patching.current.delete(k);
@@ -805,8 +841,12 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     setUndos((l) => l.filter((x) => x.id !== u.id));
     // The done PATCH lands first, so the two can't cross.
     await u.saved;
+    const also = (await u.also) ?? [];
     patching.current.add(k);
-    const r = await setItemState(u.item.id, "open", u.item.kind === "dm");
+    // The same replies the Mark done closed come back with the comment, in one change.
+    const r = also.length
+      ? await bulkChange([u.item.id, ...also], { state: "open" }, false).then((b) => (isFailure(b) ? b : isBulkRefusal(b) ? ("not_found" as const) : { ...u.item, state: "open" as const }))
+      : await setItemState(u.item.id, "open", u.item.kind === "dm");
     patching.current.delete(k);
     if (isFailure(r)) return failUndo(u, r, true);
     putBack(u);
@@ -1926,7 +1966,12 @@ function Detail({
   onRegisterReply?: (run: (() => void) | null) => void;
 }) {
   const dm = item.kind === "dm";
-  const draftKey = threadKey(item);
+  // The comment or the reply under it that the box answers: the opened item unless a row's Reply picked another.
+  const [picked, setPicked] = useState<Item | null>(null);
+  const target = replyTarget(item, picked ?? item);
+  // A draft per target, so switching between the comment and a reply never mixes two answers.
+  const draftOf = (t: Item | null) => (t && t.id !== item.id ? `${threadKey(item)}>${t.id}` : threadKey(item));
+  const draftKey = draftOf(picked);
   const [text, setText] = useState(() => drafts.get(draftKey) ?? "");
   useEffect(() => {
     if (text) drafts.set(draftKey, text);
@@ -1981,6 +2026,12 @@ function Detail({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const threadRef = useRef<HTMLOListElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
+  const pickTarget = (t: Item | null) => {
+    const next = t?.id === item.id ? null : t;
+    setPicked(next);
+    setText(drafts.get(draftOf(next)) ?? "");
+    boxRef.current?.focus();
+  };
   // What the team's automations did here: the count in the metadata line, the reasons behind Why? under the thread.
   const automations = useItemAutomations(item.id);
   // The reply box's own suggestions: the button in its toolbar, the panel under it.
@@ -2015,10 +2066,24 @@ function Detail({
     };
   }, [aboveId]);
 
-  const thread = dm ? (convo?.items ?? []) : [item];
-  // A reply goes to the latest message of a conversation.
-  const latest = thread.at(-1) ?? item;
-  const rows = chatRows(thread).filter((r) => dm || r.type !== "day");
+  // A comment's replies that are items of their own, nested under it; read again when a reply of this thread settles.
+  const [under, setUnder] = useState<{ id: string; items: Item[] } | null>(null);
+  const withReplies = item.kind === "comment" || item.kind === "mention";
+  useEffect(() => {
+    if (!withReplies) return;
+    let live = true;
+    getReplyItems(item.id).then((r) => live && !isFailure(r) && setUnder({ id: item.id, items: r.items }));
+    return () => {
+      live = false;
+    };
+  }, [withReplies, item.id, reloads, pending.length]);
+  const tree = replyTree(item, under?.id === item.id ? under.items : []);
+  const depthOf = new Map(tree.map((n) => [n.item.id, n.depth]));
+  const thread = dm ? (convo?.items ?? []) : tree.map((n) => n.item);
+  // A reply goes to the latest message of a conversation, or to the comment or reply picked.
+  const latest = dm ? (thread.at(-1) ?? item) : target.to;
+  // A comment's thread in its tree order, each reply under the one it answers, our replies under theirs.
+  const rows = dm ? chatRows(thread) : tree.flatMap((n) => chatRows([n.item]).filter((r) => r.type !== "day"));
   // A Meta DM says under our last reply when the person read it; nothing when Meta never said, or for a comment.
   const lastUs = rows.findLast((r) => r.type === "us");
   const seen = dm ? readByThem(rows, item.read_by_them_at) : null;
@@ -2142,12 +2207,13 @@ function Detail({
     setSent(null);
     setConfirming(null);
     setPending((l) => (l.some((x) => x.id === p.id) ? l.map((x) => (x.id === p.id ? { ...x, failed: undefined, unsure: false } : x)) : [...l, p]));
-    const r = await replyToItem(latest.id, p.text, dm, replyImages(p.pictures ?? []));
+    // A retry goes where the reply was first meant to go, whatever the box points at now.
+    const r = await replyToItem(dm ? latest.id : p.itemId, p.text, dm, replyImages(p.pictures ?? []));
     if (!isFailure(r) && "id" in r) return wentOut(p, r);
     if (isFailure(r)) return change(p.id, { failed: problemText(r, replyMessages) });
     // An upload brain no longer holds: a plain Retry would send the same dead link, so Edit puts the pictures back to upload again.
     if ("code" in r) return change(p.id, { failed: sendMessages[r.code] ?? r.message, stale: r.code === "image_gone" });
-    const again = dm ? await getConversation(item.id) : await getItem(item.id);
+    const again = dm ? await getConversation(item.id) : await getItem(p.itemId);
     const got = isFailure(again) ? [] : "items" in again ? again.items : [again];
     const there = sentAlready(got, p.text);
     if (!there) return change(p.id, { unsure: true });
@@ -2171,7 +2237,7 @@ function Detail({
           state: "failed",
           line: sendMessages[r.code] ? `${sendMessages[r.code]} (${r.code})` : r.message,
         };
-      const again = dm ? await getConversation(item.id) : await getItem(item.id);
+      const again = dm ? await getConversation(item.id) : await getItem(latest.id);
       const got = isFailure(again) ? [] : "items" in again ? again.items : [again];
       const there = sentAlready(got, text);
       if (!there) return { state: "unsure" };
@@ -2187,7 +2253,7 @@ function Detail({
     e.preventDefault();
     // Ctrl+Enter submits even while the button is disabled.
     if (sending || !text.trim() || count > max || note?.blocked || block) return;
-    send({ id: ++lastId, thread: threadKey(item), itemId: item.id, itemNo: item.number, name: authorName(item.author), text, pictures: imagesOn && attached.pictures.length ? attached.pictures : undefined });
+    send({ id: ++lastId, thread: threadKey(item), itemId: dm ? item.id : latest.id, itemNo: dm ? item.number : latest.number, name: authorName(dm ? item.author : latest.author), text, pictures: imagesOn && attached.pictures.length ? attached.pictures : undefined });
     setText("");
     attached.clear();
   }
@@ -2377,7 +2443,7 @@ function Detail({
               {r.label}
             </li>
           ) : r.type === "them" ? (
-            <li key={r.key} data-row="them" className="grid justify-items-start gap-1">
+            <li key={r.key} data-row="them" className={`grid justify-items-start gap-1 ${indent(depthOf.get(r.item.id))}`}>
               {(r.text || !r.item.attachments?.length) && <p className="max-w-[90%] whitespace-pre-wrap break-words rounded-2xl rounded-tl-md bg-canvas px-4 py-3">{r.text || itemSummary(r.item)}</p>}
               <Attachments items={r.item.attachments} />
               <Reactions items={r.item.reactions} />
@@ -2390,10 +2456,20 @@ function Detail({
                     <Icon name="external" className="size-3.5" />
                   </a>
                 )}
+                {tree.length > 1 && (
+                  <button
+                    type="button"
+                    aria-pressed={(picked ?? item).id === r.item.id}
+                    className="font-bold hover:text-ink aria-pressed:text-ink aria-pressed:underline"
+                    onClick={() => pickTarget(r.item)}
+                  >
+                    Reply<span className="sr-only"> to {authorName(r.item.author)}</span>
+                  </button>
+                )}
               </p>
             </li>
           ) : (
-            <li key={r.key} data-row="us" className="grid justify-items-end gap-1">
+            <li key={r.key} data-row="us" className={`grid justify-items-end gap-1 ${indent(depthOf.get(thread.find((t) => t.replies.includes(r.reply))?.id ?? ""))}`}>
               <p className="max-w-[90%] whitespace-pre-wrap break-words rounded-2xl rounded-tr-md bg-ink px-4 py-3 text-paper">{r.text}</p>
               {seen && lastUs?.key === r.key && <p className="text-xs text-ink-soft">Read at {when(seen)}</p>}
               <p className="flex flex-wrap items-center justify-end gap-x-3 text-xs text-ink-soft">
@@ -2496,6 +2572,21 @@ function Detail({
             </div>
           </div>
         )}
+        {!dm && (picked || target.note) && (
+          <p id="reply-target" className="flex flex-wrap items-center gap-x-2 text-xs text-ink-soft">
+            {picked && (
+              <>
+                <span>
+                  Replying to <strong className="text-ink">{authorName(picked.author)}</strong>
+                </span>
+                <button type="button" className="font-bold underline hover:text-ink" onClick={() => pickTarget(null)}>
+                  Reply to {authorName(item.author)} instead
+                </button>
+              </>
+            )}
+            {target.note && <span>{target.note}</span>}
+          </p>
+        )}
         <label htmlFor="reply-text" className="sr-only">
           {dm ? "Send DM" : "Reply publicly"}
         </label>
@@ -2513,7 +2604,7 @@ function Detail({
           }}
           aria-describedby={note ? "reply-count window-note" : "reply-count"}
           aria-invalid={count > max || undefined}
-          placeholder={dm ? `Message ${authorName(item.author)}` : `Reply to ${authorName(item.author)} on ${platform}`}
+          placeholder={dm ? `Message ${authorName(item.author)}` : `Reply to ${authorName(target.to.author)} on ${platform}`}
         />
         {note && (
           <p id="window-note" className={`text-sm ${note.blocked ? "font-bold text-signal-deep" : "text-ink-soft"}`}>
