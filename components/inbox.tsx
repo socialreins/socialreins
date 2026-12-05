@@ -220,7 +220,8 @@ type Undo = { id: number; item: Item; row: Item | null; saved: Promise<Item | Fa
 // A comment and its open replies done in one change. `rows` are the open replies the list holds, in case brain can't list them.
 async function doneWithReplies(i: Item, rows: Item[]): Promise<{ item: Item; also: string[] } | Failure> {
   const listed = await getReplyItems(i.id);
-  const open = [...new Set([...(isFailure(listed) ? [] : listed.items.filter((x) => x.state === "open").map((x) => x.id)), ...rows.map((x) => x.id)])];
+  // brain's bulk change takes 200 ids at most, the comment one of them.
+  const open = [...new Set([...(isFailure(listed) ? [] : listed.items.filter((x) => x.state === "open").map((x) => x.id)), ...rows.map((x) => x.id)])].slice(0, 199);
   if (!open.length) {
     const item = await setItemState(i.id, "done");
     return isFailure(item) ? item : { item, also: [] };
