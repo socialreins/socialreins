@@ -30,6 +30,9 @@ const done = "Check your email to confirm your spot on the waitlist for SocialRe
 
 type Step = "email" | "name" | "done";
 
+// One dot per person up to three, in the brand colours.
+const dots = ["dot-ink", "dot-signal", "dot-deep"];
+
 export function WaitlistForm() {
   const [step, setStep] = useState<Step>("email");
   const [problem, setProblem] = useState<string | null>(null);
@@ -143,7 +146,17 @@ export function WaitlistForm() {
           </button>
         </form>
       )}
-      {count !== null && count > 0 && <p className="waitlist-note">{waitlistCountText(count)}</p>}
+      {/* The row keeps its height while the count loads, and stays empty if brain can't say, so nothing jumps. */}
+      <p className="waitlist-count">
+        {count !== null && (
+          <>
+            <span className="waitlist-dots" aria-hidden="true">
+              {count === 0 ? <span className="dot-open" /> : dots.slice(0, Math.min(count, 3)).map((c) => <span key={c} className={c} />)}
+            </span>
+            {waitlistCountText(count)}
+          </>
+        )}
+      </p>
       {step === "email" && (
         <p id="waitlist-note" className="waitlist-note">
           SocialReins Cloud is not open yet. We email you when it is. It will be a paid subscription.
