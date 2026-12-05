@@ -76,7 +76,8 @@ export async function waitlistCount(): Promise<number | null> {
   }
 }
 
-export const waitlistCountText = (n: number) => `${n.toLocaleString()} ${n === 1 ? "person" : "people"} on the waitlist`;
+export const waitlistCountText = (n: number) =>
+  n === 0 ? "Be the first on the waitlist" : `${n.toLocaleString()} ${n === 1 ? "person" : "people"} on the waitlist`;
 
 export type VerifyResult = "verified" | "invalid" | "rate_limited" | "timeout" | "error";
 
