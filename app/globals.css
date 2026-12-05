@@ -53,6 +53,23 @@ body { margin: 0; font-family: var(--font-body); font-size: 1.0625rem; line-heig
 .waitlist .waitlist-skip { justify-self: start; background: transparent; border-color: transparent; color: var(--color-ink); text-decoration: underline; padding: 0.4rem 0.2rem; }
 .waitlist .waitlist-skip:hover { background: transparent; border-color: transparent; color: var(--color-signal-deep); }
 .waitlist-note { margin: 0; color: var(--color-ink-soft); font-size: 0.95rem; }
+.waitlist-count { margin: 0.25rem 0 0; min-height: 1.75rem; display: flex; align-items: center; gap: 0.6rem; font-size: 0.95rem; font-weight: 700; }
+.waitlist-dots { display: flex; }
+.waitlist-dots > span {
+  width: 1.75rem; height: 1.75rem; border-radius: 999px; border: 2px solid var(--color-canvas);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-ink) 12%, transparent);
+}
+.waitlist-dots > span + span { margin-left: -0.6rem; }
+.waitlist-dots .dot-ink { background: var(--color-ink); }
+.waitlist-dots .dot-signal { background: var(--color-signal); }
+.waitlist-dots .dot-deep { background: var(--color-signal-deep); }
+.waitlist-dots .dot-open { border: 2px dashed var(--color-signal-deep); box-shadow: none; background: var(--color-paper); }
+@media (prefers-reduced-motion: no-preference) {
+  .waitlist-dots { animation: count-in 0.4s ease-out both; }
+  .waitlist-dots > span:nth-child(2) { animation: count-in 0.4s 0.08s ease-out both; }
+  .waitlist-dots > span:nth-child(3) { animation: count-in 0.4s 0.16s ease-out both; }
+}
+@keyframes count-in { from { opacity: 0; transform: translateX(-0.4rem); } }
 .waitlist-error { margin: 0; color: var(--color-signal-deep); font-weight: 700; font-size: 0.95rem; }
 .waitlist-done {
   margin: 0; max-width: 34rem; padding: 1rem 1.25rem; font-weight: 700;
