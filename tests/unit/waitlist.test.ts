@@ -94,7 +94,7 @@ describe("waitlistCount", () => {
 
   it("words the count", () => {
     expect(waitlistCountText(1)).toBe("1 person on the waitlist");
-    expect(waitlistCountText(0)).toBe("0 people on the waitlist");
+    expect(waitlistCountText(0)).toBe("Be the first on the waitlist");
     expect(waitlistCountText(1234)).toBe(`${(1234).toLocaleString()} people on the waitlist`);
   });
 });
