@@ -63,23 +63,30 @@ const own = (setIds: string[], sets: SocialSet[]) => setNames(setIds, sets.filte
 
 export const accountName = (c: Connection) => c.display_name || (c.handle ? `@${c.handle}` : c.external_id);
 
-// Which account a reconnect message means: the network's mark and name in a pill tinted with its colour, then the account in bold.
+// The network as a pill tinted with its colour: its mark (hidden from screen readers) and its name in words.
+export function NetworkChip({ provider }: { provider: string }) {
+  const p = platformOf(provider);
+  return (
+    <span
+      data-network-chip
+      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 align-[0.05em] text-xs font-bold whitespace-nowrap text-ink"
+      style={{ backgroundColor: `color-mix(in srgb, ${p?.color ?? "var(--color-ink)"} 14%, transparent)` }}
+    >
+      {p && (
+        <span className="inline-flex" style={{ color: p.color }}>
+          <PlatformIcon platform={p} className="size-3.5" />
+        </span>
+      )}
+      {platformName(provider)}
+    </span>
+  );
+}
+
+// Which account a reconnect message means: the network's chip, then the account in bold.
 export function NetworkAccount({ connection: c }: { connection: Connection }) {
-  const p = platformOf(c.provider);
   return (
     <>
-      <span
-        data-network-chip
-        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 align-[0.05em] text-xs font-bold whitespace-nowrap text-ink"
-        style={{ backgroundColor: `color-mix(in srgb, ${p?.color ?? "var(--color-ink)"} 14%, transparent)` }}
-      >
-        {p && (
-          <span className="inline-flex" style={{ color: p.color }}>
-            <PlatformIcon platform={p} className="size-3.5" />
-          </span>
-        )}
-        {platformName(c.provider)}
-      </span>{" "}
+      <NetworkChip provider={c.provider} />{" "}
       <strong className="break-words">{accountName(c)}</strong>
     </>
   );

@@ -2319,7 +2319,7 @@ function Detail({
             {item.author.handle && item.author.name ? `@${item.author.handle}, ` : ""}
             {dm ? "DMs with" : isActivity(item.kind) ? "Activity on" : `${kindName[item.kind]} to`} {account ? accountName(account) : gone ? "an account no longer connected" : "your account"}
             {messages ? `, ${messageCount(messages)}` : ""}
-            {automations ? `, ${automationLine(automations)}` : ""}
+            {automations?.some((v) => v.outcome === "ran") ? `, ${automationLine(automations)}` : ""}
           </p>
         </div>
         <ReaderMenu item={item} acts={acts} canManage={canManage} onChange={onChange} />
