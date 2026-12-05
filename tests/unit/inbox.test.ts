@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { accountGroups, actionButtons, belowPost, assignItem, bulkChange, bulkModerationWords, bulkWords, moderatePlan, chatRows, countItems, dayLabel, getConversation, getThread, hasThread, inboxBadge, isActivity, itemSummary, listItems, maxFor, mergeConversation, mergeFresh, messageCount, moderateItem, readByThem, relativeTime, replyLength, replyToItem, runAction, sentAlready, setItemState, threadKey, type Inbox, type Item, windowNote } from "@/lib/inbox";
+import { accountGroups, actionButtons, belowPost, isTopComment, repliesUnder, replyTarget, replyTree, assignItem, bulkChange, bulkModerationWords, bulkWords, moderatePlan, chatRows, countItems, dayLabel, getConversation, getThread, hasThread, inboxBadge, isActivity, itemSummary, listItems, maxFor, mergeConversation, mergeFresh, messageCount, moderateItem, readByThem, relativeTime, replyLength, replyToItem, runAction, sentAlready, setItemState, threadKey, type Inbox, type Item, windowNote } from "@/lib/inbox";
 import { apiUrl } from "@/lib/waitlist";
 
 const call = (fetch: ReturnType<typeof vi.fn>) => fetch.mock.calls[0] as unknown as [string, RequestInit];
@@ -513,5 +513,41 @@ describe("belowPost", () => {
   it("keeps every post when there is no post card", () => {
     expect(belowPost([root, parent], null)).toEqual([root, parent]);
     expect(belowPost([root, parent], { remote_id: null, url: null })).toEqual([root, parent]);
+  });
+});
+describe("a comment's reply thread", () => {
+  const c = (id: string, parent: string | null, at: string, extra: Partial<Item> = {}) =>
+    ({ id, remote_id: id, parent_remote_id: parent, root_remote_id: "post", social_account_id: "a", platform: "threads", kind: "comment", received_at: at, ...extra }) as unknown as Item;
+  const top = c("c1", "post", "2026-12-01T10:00:00Z");
+  const r1 = c("r1", "c1", "2026-12-01T10:05:00Z");
+  const r2 = c("r2", "r1", "2026-12-01T10:06:00Z");
+  const r3 = c("r3", "c1", "2026-12-01T10:02:00Z");
+  const lost = c("r4", "gone", "2026-12-01T10:09:00Z");
+
+  it("nests each reply under the one it answers, oldest first, and keeps one whose parent is missing", () => {
+    expect(replyTree(top, [r2, r1, r3, lost]).map((n) => [n.item.id, n.depth])).toEqual([["c1", 0], ["r3", 1], ["r1", 1], ["r2", 2], ["r4", 1]]);
+    expect(replyTree(top, [])).toEqual([{ item: top, depth: 0 }]);
+  });
+
+  it("finds the rows under a comment at any depth, on its account only", () => {
+    const other = c("x1", "c1", "2026-12-01T10:01:00Z", { social_account_id: "b" });
+    expect(repliesUnder(top, [top, r2, r1, r3, other, c("s1", "post", "2026-12-01T10:03:00Z")]).map((i) => i.id).sort()).toEqual(["r1", "r2", "r3"]);
+  });
+
+  it("tells a comment from a reply", () => {
+    expect(isTopComment(top)).toBe(true);
+    expect(isTopComment(r1)).toBe(false);
+    expect(isTopComment(c("y1", null, "", { platform: "youtube", remote_id: "Ug1" }))).toBe(true);
+    expect(isTopComment(c("y2", "Ug1", "", { platform: "youtube", remote_id: "Ug1.r2" }))).toBe(false);
+    expect(isTopComment(c("d1", null, "", { kind: "dm" }))).toBe(false);
+  });
+
+  it("sends to the picked reply, or to the comment where the network can't answer a reply", () => {
+    expect(replyTarget(top, top)).toEqual({ to: top, note: null });
+    expect(replyTarget(top, r2)).toEqual({ to: r2, note: null });
+    const li = c("l1", "post", "", { platform: "linkedin" });
+    expect(replyTarget(li, c("l2", "l1", "", { platform: "linkedin" })).to).toBe(li);
+    const yt = c("Ug1", null, "", { platform: "youtube" });
+    expect(replyTarget(yt, r1)).toEqual({ to: r1, note: "YouTube adds it to the comment's thread." });
   });
 });
