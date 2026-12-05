@@ -292,15 +292,16 @@ async function adminBrain(page: Page) {
   await page.route("**/auth/me", (r) => r.fulfill({ json: { ...me, is_admin: true } }));
 }
 
+// The open reader loads after the list, so on a busy runner it gets longer than the 5 s default (main CI after #373).
 // The app's surfaces that carry the four things this pass names: a primary button, links, muted text and status
 // chips. Home and the lists draw all of them; the open reader and the composer add the rest.
 const darkPages: DarkPage[] = [
   { name: "Home", url: "/home", ready: async (page) => expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible() },
   { name: "Posts", url: "/posts", ready: async (page) => expect(page.getByRole("heading", { name: "Posts", level: 1 })).toBeVisible() },
   { name: "Comments", url: "/comments", ready: async (page) => expect(page.getByRole("heading", { name: "Comments", level: 1 })).toBeVisible() },
-  { name: "Comments item", url: "/comments?item=c1", ready: async (page) => expect(page.getByRole("region", { name: "Item" })).toBeVisible() },
+  { name: "Comments item", url: "/comments?item=c1", ready: async (page) => expect(page.getByRole("region", { name: "Item" })).toBeVisible({ timeout: 15_000 }) },
   { name: "Inbox", url: "/inbox/all", ready: async (page) => expect(page.getByRole("heading", { name: "Inbox", level: 1 })).toBeVisible() },
-  { name: "Inbox conversation", url: "/inbox/all?item=d1", ready: async (page) => expect(page.getByRole("list", { name: "Conversation" })).toBeVisible() },
+  { name: "Inbox conversation", url: "/inbox/all?item=d1", ready: async (page) => expect(page.getByRole("list", { name: "Conversation" })).toBeVisible({ timeout: 15_000 }) },
   { name: "Testimonials", url: "/testimonials", ready: async (page) => expect(page.getByRole("heading", { name: "Testimonials", level: 1 })).toBeVisible() },
   { name: "Tasks", url: "/tasks", ready: async (page) => expect(page.getByRole("heading", { name: "Tasks", level: 1 })).toBeVisible() },
   { name: "Composer", url: "/posts/new", ready: async (page) => expect(page.getByLabel("Post", { exact: true })).toBeVisible() },
