@@ -1200,7 +1200,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       <section key={g.key} aria-label={`Comments on ${excerpt(title) || title}`} className="grid gap-1.5">
         {/* The post, drawn in its network's own shape: its own surface and edge, the basic line always there,
             the full words folding open. A click anywhere on it opens the comment the group starts at. */}
-        <article className={`relative grid gap-2 p-3 text-sm ${look.card}`}>
+        <article className={`relative grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 p-3 text-sm ${look.card}`}>
           <div className="flex items-start gap-2.5">
             <PostFace url={who.avatar} name={who.name} size="size-9" />
             <div className="min-w-0 flex-1">
