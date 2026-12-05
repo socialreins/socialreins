@@ -468,8 +468,9 @@ test("the Automations tab says which automations ran on an item and, when none d
     { automation_id: "a3", name: "Welcome", outcome: "not_matched", reasons: ["wrong_trigger"] },
   ];
   await page.goto("/inbox/i2?item=p2");
-  // The count is in the metadata line and on the tab; the reasons wait in the tab, not under the thread.
-  await expect(detail.getByText("none of 3 automations ran")).toBeVisible();
+  // None ran, so the metadata line says nothing about automations (the tab carries the count); the reasons wait in the tab.
+  await expect(detail.getByText(/automations? ran/)).toHaveCount(0);
+  await expect(detail.getByRole("tab", { name: /^Automations/ })).toContainText("3");
   await expect(detail.getByRole("region", { name: "Automations" })).toHaveCount(0);
   await detail.getByRole("tab", { name: /^Automations/ }).click();
   const note = detail.getByRole("region", { name: "Automations" });

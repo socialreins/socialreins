@@ -75,7 +75,7 @@ function Group({ title, count, wide, icon, end, children }: { title: ReactNode; 
         ref.current.querySelector("summary")?.focus();
       }}
     >
-      <summary className={`${pill} ${count ? "bg-ink/5 text-ink" : ""}`} title={icon && typeof title === "string" ? title : undefined}>
+      <summary className={`${pill} ${count || icon ? "text-ink" : ""} ${count ? "bg-ink/5" : ""}`} title={icon && typeof title === "string" ? title : undefined}>
         {icon && <Icon name={icon} className="size-4" />}
         <span className={icon ? "sr-only" : "max-w-48 truncate"}>{title}</span>
         {Boolean(count) && <span className="badge tone tabular-nums">{count}</span>}
