@@ -248,7 +248,7 @@ async function audit(page: Page): Promise<Audit> {
     const shown = (el: Element) => {
       const s = getComputedStyle(el);
       const r = el.getBoundingClientRect();
-      return s.display !== "none" && s.visibility !== "hidden" && r.width > 1 && r.height > 1 && !el.closest(".sr-only");
+      return s.display !== "none" && s.visibility !== "hidden" && r.width > 1 && r.height > 1 && !el.closest(".sr-only") && !el.closest("details:not([open]) > :not(summary)");
     };
     const matchedAllow = (el: Element, list: { selector: string }[]) => list.find((a) => el.matches(a.selector))?.selector ?? null;
     const allScrollers = [...document.querySelectorAll("body *")].filter((el) => {

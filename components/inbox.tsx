@@ -1102,6 +1102,14 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     next.focus();
   };
   // One row of the list; Comments adds the network, the account and the post the comment is on.
+  // Group by post: a quiet switch at the end of the Select all row.
+  const groupToggle = (
+    <label className="flex items-center gap-2 justify-self-start text-sm text-ink-soft">
+      <input type="checkbox" className="size-4" checked={!groupOff} onChange={(e) => store(groupPref, e.target.checked ? "1" : "0")} />
+      Group by post
+    </label>
+  );
+
   const renderRow = (i: Item, depth: 0 | 1 = 0) => {
     const selected = i.id === itemId || threadKey(i) === openKey;
     // A conversation row: its latest DM, with the count and whether anything in it is still open.
@@ -1146,9 +1154,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             </span>
             <span className="line-clamp-2 text-sm text-ink-soft">{itemSummary(i)}</span>
             {comments && !byPost && postLine(i) && <span className="truncate text-xs text-ink-soft">On: {postLine(i)}</span>}
-            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-              <KindBadge kind={i.kind} />
-              {comments && (
+            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 empty:hidden">
+              {!(comments && i.kind === "comment") && <KindBadge kind={i.kind} />}
+              {comments && !byPost && (
                 <span className="badge max-w-48 truncate">
                   {platformName(i.platform)}
                   {accountById.get(i.social_account_id) ? `: ${accountName(accountById.get(i.social_account_id)!)}` : ""}
@@ -1195,7 +1203,6 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       g.elsewhere || !acct
         ? { name: authorName(first.author), handle: first.author.handle, avatar: first.author.avatar_url }
         : { name: accountName(acct), handle: acct.handle, avatar: acct.avatar_url };
-    const link = "font-bold underline decoration-signal decoration-2 underline-offset-4";
     return (
       <section key={g.key} aria-label={`Comments on ${excerpt(title) || title}`} className="grid gap-1.5">
         {/* The post, drawn in its network's own shape: its own surface and edge, the basic line always there,
@@ -1226,7 +1233,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             </div>
             {g.post?.media && (
               // eslint-disable-next-line @next/next/no-img-element -- fetched by brain, never from the network's host
-              <img data-media src={proxiedImage(g.post.media)} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-12 shrink-0 rounded-md bg-ink/5 object-cover" />
+              <img data-media src={proxiedImage(g.post.media)} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-10 shrink-0 rounded-md bg-ink/5 object-cover" />
             )}
             <button
               type="button"
@@ -1241,19 +1248,20 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
           <Caption text={title} />
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
             <span>
-              {n} {n === 1 ? noun : `${noun}s`}, {g.unanswered} unanswered
+              {n} {n === 1 ? noun : `${noun}s`}
+              {g.unanswered > 0 ? `, ${g.unanswered} unanswered` : ""}
             </span>
             {g.post?.url && (
-              <a href={g.post.url} target="_blank" rel="noreferrer" className={`relative z-10 ${link}`}>
-                Open on {platformName(g.platform)}
-                <span className="sr-only"> (opens a new tab)</span>
+              <a href={g.post.url} target="_blank" rel="noreferrer" className="relative z-10 inline-flex items-center gap-1 hover:text-ink" title={`Open on ${platformName(g.platform)}`}>
+                <Icon name="external" className="size-3.5" />
+                <span className="sr-only">Open on {platformName(g.platform)} (opens a new tab)</span>
               </a>
             )}
             {g.post?.ours && cf.post !== g.post.ours.id && (
               // A chip, not another link: the post chip under the filters is the one place it narrows the list.
               <button
                 type="button"
-                className="badge tone relative z-10 font-bold hover:bg-ink/10"
+                className="relative z-10 hover:text-ink hover:underline"
                 onClick={() => router.replace(commentsHref({ ...cf, post: g.post!.ours!.id }), { scroll: false })}
               >
                 Only this post
@@ -1475,15 +1483,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               }}
             >
               <Icon name="keyboard" className="size-4" />
-              <span className="hidden sm:inline">Keyboard</span>
             </button>
           </div>
-          {comments && cf.show !== "activity" && (
-            <label className="flex items-center gap-2 justify-self-start text-sm font-bold">
-              <input type="checkbox" className="size-4" checked={!groupOff} onChange={(e) => store(groupPref, e.target.checked ? "1" : "0")} />
-              Group by post
-            </label>
-          )}
+          {comments && cf.show !== "activity" && ordered.length === 0 && groupToggle}
           {!comments && (
           <div className="flex flex-wrap items-center gap-1.5">
             {!current?.is_all && <FilterMenu label="Kind" value={kind} options={kindOptions} onChange={(v) => router.replace(href({ kind: v, item: asked }), { scroll: false })} />}
@@ -1570,6 +1572,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               />
               Select all
             </label>
+            {comments && cf.show !== "activity" && pickedRows.length === 0 && <span className="ml-auto">{groupToggle}</span>}
             {pickedRows.length > 0 && (
               <div role="group" aria-label="Bulk actions" className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-bold tabular-nums" data-testid="picked-count">
@@ -2290,7 +2293,7 @@ function Detail({
       {showsPost && (
         <div className="grid gap-1">
           {/* Folded whatever the post carries: a long caption takes the room the comment needs. */}
-          <div id={postFoldId} className={postOpen ? "" : "max-h-40 overflow-hidden"}>
+          <div id={postFoldId} className={postOpen ? "" : "max-h-40 overflow-hidden [mask-image:linear-gradient(to_bottom,black_65%,transparent)]"}>
             <PostCard item={item} account={account} />
           </div>
           <button
@@ -2319,7 +2322,6 @@ function Detail({
             {automations ? `, ${automationLine(automations)}` : ""}
           </p>
         </div>
-        <KindBadge kind={item.kind} />
         <ReaderMenu item={item} acts={acts} canManage={canManage} onChange={onChange} />
         </div>
         <Status problem={meta.problem} done={meta.done} overrides={metaMessages} />

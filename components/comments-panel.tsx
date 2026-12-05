@@ -8,7 +8,7 @@ import { platformName } from "@/components/platform-icons";
 import { isFailure, planLimit, problemText } from "@/components/team-ui";
 import { CommentRules } from "@/components/automations";
 import { SavedViews, useViews } from "@/components/saved-views";
-import { Icon } from "@/components/ui";
+import { Icon, type IconName } from "@/components/ui";
 import type { Connection } from "@/lib/connections";
 import { automationHref, commentCapable, commentsHref, inboxFromFilters, listOf, narrows, notInInbox, notInRule, pickedAccounts, sameFilters, type CommentCounts, type FilterKey, type Filters } from "@/lib/comments";
 import { createInbox, inboxCapable, inboxName, type Inbox } from "@/lib/inbox";
@@ -27,7 +27,7 @@ const inboxMessages: Partial<Record<Failure, ReactNode>> = {
 export const excerpt = (text?: string, n = 60) => (text ? (text.length > n ? `${text.slice(0, n).trimEnd()}...` : text) : "");
 
 const pill =
-  "flex cursor-pointer list-none items-center gap-1.5 rounded-full border border-ink/15 bg-paper px-3 py-1 text-sm font-bold text-ink hover:bg-ink/5 group-open/f:border-ink focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden";
+  "flex cursor-pointer list-none items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-semibold text-ink-soft hover:bg-ink/5 hover:text-ink group-open/f:bg-ink/5 group-open/f:text-ink focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden";
 
 // Our posts the comments hang off, by id: their text and number, read once each. A post that is gone or unreadable is left out.
 const postCache = new Map<string, { text: string; number: number }>();
@@ -58,13 +58,14 @@ export function usePosts(ids: (string | null | undefined)[]) {
 
 // One filter of the bar: a pill that opens its controls under it, or as a sheet at the foot of a phone's screen.
 // Escape or a click elsewhere closes it; Escape inside it never reaches the page's own Esc (clear the filters).
-function Group({ title, count, wide, children }: { title: ReactNode; count?: number; wide?: boolean; children: ReactNode }) {
+// `icon`: the pill shows only that icon (the title stays its name); `end`: it sits at the right end of the bar.
+function Group({ title, count, wide, icon, end, children }: { title: ReactNode; count?: number; wide?: boolean; icon?: IconName; end?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null);
   useDismiss(ref);
   return (
     <details
       ref={ref}
-      className="group/f sm:relative"
+      className={`group/f sm:relative ${end ? "sm:ml-auto" : ""}`}
       onKeyDown={(e) => {
         // A menu inside (a saved filter's) closes first.
         if (e.key !== "Escape" || e.defaultPrevented || !ref.current?.open) return;
@@ -74,13 +75,14 @@ function Group({ title, count, wide, children }: { title: ReactNode; count?: num
         ref.current.querySelector("summary")?.focus();
       }}
     >
-      <summary className={pill}>
-        <span className="max-w-48 truncate">{title}</span>
+      <summary className={`${pill} ${count ? "bg-ink/5 text-ink" : ""}`} title={icon && typeof title === "string" ? title : undefined}>
+        {icon && <Icon name={icon} className="size-4" />}
+        <span className={icon ? "sr-only" : "max-w-48 truncate"}>{title}</span>
         {Boolean(count) && <span className="badge tone tabular-nums">{count}</span>}
-        <Icon name="down" className="size-3.5 text-ink-soft transition-transform group-open/f:rotate-180" />
+        {!icon && <Icon name="down" className="size-3.5 text-ink-soft transition-transform group-open/f:rotate-180" />}
       </summary>
       <div
-        className={`z-30 grid grid-cols-[minmax(0,1fr)] content-start gap-1 overflow-x-hidden overflow-y-auto rounded-xl bg-paper p-2 shadow-[0_0_0_1px_var(--line),0_10px_30px_rgb(0_0_0/0.12)] max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:max-h-[75dvh] sm:absolute sm:left-0 sm:mt-1 sm:max-h-[70vh] ${wide ? "sm:w-96" : "sm:w-72"}`}
+        className={`z-30 grid grid-cols-[minmax(0,1fr)] content-start gap-1 overflow-x-hidden overflow-y-auto rounded-xl bg-paper p-2 shadow-[0_0_0_1px_var(--line),0_10px_30px_rgb(0_0_0/0.12)] max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:max-h-[75dvh] sm:absolute sm:mt-1 sm:max-h-[70vh] ${end ? "sm:right-0" : "sm:left-0"} ${wide ? "sm:w-96" : "sm:w-72"}`}
       >
         {children}
       </div>
@@ -321,7 +323,7 @@ export function CommentsPanel({
             <Check label="Activity instead of comments" hint="Follows, likes and reposts." checked={filters.show === "activity"} onChange={(on) => change({ show: on ? "activity" : "" })} />
           </Section>
         </Group>
-        <Group title="Use these comments" wide>
+        <Group title="Use these comments" icon="more" end wide>
           <div className="grid gap-2">
             {sticky ? (
               <>
