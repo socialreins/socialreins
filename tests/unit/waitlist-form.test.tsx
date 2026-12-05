@@ -106,11 +106,17 @@ describe("WaitlistForm", () => {
     expect(JSON.parse(String(join[1].body))).toEqual({ email: "a@b.co", source: "landing" });
   });
 
-  it("shows no count while nobody has confirmed yet", async () => {
+  it("invites the first sign-up while nobody has confirmed yet", async () => {
     vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(Response.json({ count: 0 }))));
     render(<WaitlistForm />);
+    expect(await screen.findByText("Be the first on the waitlist")).toBeTruthy();
+  });
+
+  it("keeps the count row but leaves it empty when brain can't say", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(Response.json({ error: "x" }, { status: 500 }))));
+    const { container } = render(<WaitlistForm />);
     await act(async () => {});
-    expect(screen.queryByText(/on the waitlist$/)).toBeNull();
+    expect(container.querySelector(".waitlist-count")?.textContent).toBe("");
   });
 
   it("keeps the same live region for errors and the form usable", async () => {
