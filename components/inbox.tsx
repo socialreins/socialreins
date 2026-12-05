@@ -28,6 +28,7 @@ import {
   getConversation,
   getItem,
   getThread,
+  belowPost,
   hasThread,
   accountLabel,
   inboxBadge,
@@ -2005,7 +2006,9 @@ function Detail({
   const acts = useItemActions(item);
   const aboveId = hasThread(item) ? item.id : null;
   // null while they load.
-  const above = read?.id === aboveId ? read.context : null;
+  const loaded = read?.id === aboveId ? read.context : null;
+  // The post card above already shows the post, so the thread lists only what sits under it.
+  const above = loaded && !isFailure(loaded) && hasPostCard(item) ? { ...loaded, posts: belowPost(loaded.posts, item.post) } : loaded;
   useEffect(() => {
     if (!aboveId) return;
     let live = true;

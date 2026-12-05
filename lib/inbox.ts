@@ -514,6 +514,10 @@ export function getConversation(id: string, before?: string) {
 export type ThreadPost = { uri: string; url: string | null; author: Author; text: string; created_at: string | null; attachments: Attachment[] };
 export type ThreadContext = { posts: ThreadPost[]; truncated: boolean };
 export const getThread = (id: string) => api<ThreadContext>(`/v1/inbox-items/${enc(id)}/thread`);
+// The posts above minus the post the reader already draws as its anchor, matched by the network's id or link,
+// never by text, so a real comment worded like the post stays.
+export const belowPost = (posts: ThreadPost[], post: Pick<PostSummary, "remote_id" | "url"> | null | undefined) =>
+  post ? posts.filter((p) => !((post.remote_id && p.uri === post.remote_id) || (post.url && p.url === post.url))) : posts;
 // Whether an item has a thread to read: replies and mentions, and the posts a like or repost points at.
 // On Threads, the posts a reply or mention answers.
 export const hasThread = (i: Pick<Item, "kind" | "platform">) =>

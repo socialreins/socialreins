@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { accountGroups, actionButtons, assignItem, bulkChange, bulkModerationWords, bulkWords, moderatePlan, chatRows, countItems, dayLabel, getConversation, getThread, hasThread, inboxBadge, isActivity, itemSummary, listItems, maxFor, mergeConversation, mergeFresh, messageCount, moderateItem, readByThem, relativeTime, replyLength, replyToItem, runAction, sentAlready, setItemState, threadKey, type Inbox, type Item, windowNote } from "@/lib/inbox";
+import { accountGroups, actionButtons, belowPost, assignItem, bulkChange, bulkModerationWords, bulkWords, moderatePlan, chatRows, countItems, dayLabel, getConversation, getThread, hasThread, inboxBadge, isActivity, itemSummary, listItems, maxFor, mergeConversation, mergeFresh, messageCount, moderateItem, readByThem, relativeTime, replyLength, replyToItem, runAction, sentAlready, setItemState, threadKey, type Inbox, type Item, windowNote } from "@/lib/inbox";
 import { apiUrl } from "@/lib/waitlist";
 
 const call = (fetch: ReturnType<typeof vi.fn>) => fetch.mock.calls[0] as unknown as [string, RequestInit];
@@ -496,5 +496,22 @@ describe("moderateItem", () => {
     vi.stubGlobal("fetch", hold);
     await moderateItem("i1", "hold");
     expect(JSON.parse(String(call(hold)[1].body))).toEqual({ action: "hold" });
+  });
+});
+
+describe("belowPost", () => {
+  const at = (uri: string, url: string | null, text = "") => ({ uri, url, author: { id: "a", handle: null, name: null, avatar_url: null }, text, created_at: null, attachments: [] });
+  const root = at("181", "https://www.threads.com/@me/post/A", "Launch day");
+  const echo = at("182", "https://www.threads.com/@them/post/B", "Launch day");
+  const parent = at("183", "https://www.threads.com/@me/post/C");
+
+  it("drops the post the reader draws above, by id or link, and keeps a comment with the same words", () => {
+    expect(belowPost([root, echo, parent], { remote_id: "181", url: null })).toEqual([echo, parent]);
+    expect(belowPost([root, echo, parent], { remote_id: null, url: "https://www.threads.com/@me/post/A" })).toEqual([echo, parent]);
+  });
+
+  it("keeps every post when there is no post card", () => {
+    expect(belowPost([root, parent], null)).toEqual([root, parent]);
+    expect(belowPost([root, parent], { remote_id: null, url: null })).toEqual([root, parent]);
   });
 });
