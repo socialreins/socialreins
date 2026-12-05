@@ -36,8 +36,7 @@ import {
 } from "@/lib/connections";
 import { joinSet, listSets, setAccountSets, setNames, type SocialSet } from "@/lib/sets";
 import { manages } from "@/lib/teams";
-import { PlatformIcon, platformOf, platforms } from "@/components/platform-icons";
-import { PlatformMark } from "@/components/posts";
+import { PlatformIcon, platformName, platformOf, platforms } from "@/components/platform-icons";
 import { getPinterestBoards, setDefaultBoard, type PinterestBoard } from "@/lib/posts";
 import { isFailure, planLimit, problemText, Status, useAction } from "@/components/team-ui";
 import { EmptyState, Icon, LoadFailed, SkeletonRows } from "@/components/ui";
@@ -64,6 +63,28 @@ const own = (setIds: string[], sets: SocialSet[]) => setNames(setIds, sets.filte
 
 export const accountName = (c: Connection) => c.display_name || (c.handle ? `@${c.handle}` : c.external_id);
 
+// Which account a reconnect message means: the network's mark and name in a pill tinted with its colour, then the account in bold.
+export function NetworkAccount({ connection: c }: { connection: Connection }) {
+  const p = platformOf(c.provider);
+  return (
+    <>
+      <span
+        data-network-chip
+        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 align-[0.05em] text-xs font-bold whitespace-nowrap text-ink"
+        style={{ backgroundColor: `color-mix(in srgb, ${p?.color ?? "var(--color-ink)"} 14%, transparent)` }}
+      >
+        {p && (
+          <span className="inline-flex" style={{ color: p.color }}>
+            <PlatformIcon platform={p} className="size-3.5" />
+          </span>
+        )}
+        {platformName(c.provider)}
+      </span>{" "}
+      <strong className="break-words">{accountName(c)}</strong>
+    </>
+  );
+}
+
 // Accounts that need reconnecting or soon will, each with what is wrong and a Reconnect link for owners and admins. Used on Home and in the post editor.
 export function ReconnectNotice({ accounts, title, lead, canManage }: { accounts: Connection[]; title: string; lead: string; canManage: boolean }) {
   if (accounts.length === 0) return null;
@@ -77,8 +98,7 @@ export function ReconnectNotice({ accounts, title, lead, canManage }: { accounts
         {accounts.map((c) => (
           <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="min-w-0">
-              <PlatformMark platform={c.provider} className="size-4" />
-              <strong>{accountName(c)}</strong>{" "}
+              <NetworkAccount connection={c} />{" "}
               <span className="text-ink-soft">{attention(c) === "expiring" ? `stops working on ${endDate(c)}` : "needs reconnecting"}</span>
             </span>
             {canManage && (
@@ -676,7 +696,7 @@ function AccountSettings({
         <p className="font-bold">Connection</p>
         {state && (
           <p className="rounded-xl bg-canvas p-3 text-sm">
-            <strong>{state === "reconnect" ? "Reconnect needed." : "Reconnect soon."}</strong>{" "}
+            <NetworkAccount connection={c} />: <strong>{state === "reconnect" ? "Reconnect needed." : "Reconnect soon."}</strong>{" "}
             <span className="text-ink-soft">
               {state === "reconnect"
                 ? `${platform} no longer accepts this account's sign-in, so posts to it fail until it is connected again.`
@@ -686,7 +706,7 @@ function AccountSettings({
         )}
         {c.provider === "threads" && c.replies_denied && !state && (
           <p className="rounded-xl bg-canvas p-3 text-sm">
-            <strong>Reconnect to enable replies.</strong>{" "}
+            <NetworkAccount connection={c} />: <strong>Reconnect to enable replies.</strong>{" "}
             <span className="text-ink-soft">This account was connected before SocialReins could read and send Threads replies. Connect it again and accept the new permissions (replies and mentions) and they reach the inbox. Until Meta approves them, only the app&apos;s testers can.</span>
           </p>
         )}

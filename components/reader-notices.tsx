@@ -5,10 +5,10 @@ import { Dialog, closeDialog } from "@/components/dialog";
 import { TeamLink as Link } from "@/components/team-link";
 import { platformName } from "@/components/platform-icons";
 import { Icon } from "@/components/ui";
-import { accountName } from "@/components/connections";
+import { NetworkAccount } from "@/components/connections";
 import { attention, endDate, type Connection } from "@/lib/connections";
 import type { Item } from "@/lib/inbox";
-import { needsReconnectToReply, reconnectToReply } from "@/lib/reconnect";
+import { needsReconnectToReply, RECONNECT_TO_REPLY } from "@/lib/reconnect";
 
 const accountsLink = (
   <Link href="/connections" className="font-bold underline decoration-signal decoration-2 underline-offset-4">
@@ -93,7 +93,7 @@ export function ReaderNotices({
         <button type="button" disabled={!canManage} className="flex w-full items-center gap-2 rounded-xl border border-ink/10 bg-canvas px-3 py-2 text-left text-sm font-bold enabled:hover:bg-ink/5" onClick={onReconnect}>
           <Icon name="warning" className="size-4 shrink-0 text-signal-deep" />
           <span className="min-w-0 flex-1 break-words">
-            {reconnectToReply(accountName(account))}
+            <NetworkAccount connection={account} />: {RECONNECT_TO_REPLY}
             {!canManage && <span className="font-normal text-ink-soft">. Ask a team owner or admin.</span>}
           </span>
         </button>

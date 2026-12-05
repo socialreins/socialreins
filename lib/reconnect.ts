@@ -1,6 +1,8 @@
 import { attention, connectUrl, metaPickPending, type Connection } from "@/lib/connections";
 
-// The one wording for an account that must be connected again before it can reply: the banner, the reader's hint and a refused send all use it.
+// The one wording for an account that must be connected again before it can reply. The banner and the reader's hint put it after
+// the account's network chip (`<NetworkAccount>: Reconnect to reply`); a refused send that knows no account says "this account".
+export const RECONNECT_TO_REPLY = "Reconnect to reply";
 export const reconnectToReply = (name: string) => `Reconnect ${name} to reply`;
 export const RECONNECT_BANNER = "reconnect-banner";
 
