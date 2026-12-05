@@ -22,8 +22,17 @@ export type AiSettings = {
   key: AiKey | null;
   // The number of the automation automatic replies run as, while they are on.
   auto_automation: number | null;
+  // Suggestions learn from the replies this team sent after asking for them, never another team's.
+  learn: boolean;
+  // How the team's replies sound, in its words; null for none.
+  voice: string | null;
+  // Replies kept to learn from.
+  examples: number;
 };
-export type SettingsInput = { source: Source; tone: string; features: AiSettings["features"] };
+// learn and voice are always sent: brain reads a missing learn as on and a missing voice as none.
+export type SettingsInput = { source: Source; tone: string; features: AiSettings["features"]; learn: boolean; voice: string };
+export const MAX_FEEDBACK = 300;
+export const MAX_VOICE = 1000;
 export type KeyInput = { provider: Provider; key: string; base_url?: string; model?: string };
 export type KeyTest = { ok: boolean; status: number | null; model: string | null };
 
@@ -33,9 +42,12 @@ export const saveAi = (s: SettingsInput) => api<AiSettings>("/v1/team/ai", "PUT"
 export const setAiKey = (k: KeyInput) => api<AiKey>("/v1/team/ai-key", "PUT", k);
 export const removeAiKey = () => api("/v1/team/ai-key", "DELETE");
 export const testAiKey = () => api<KeyTest>("/v1/team/ai-key/test", "POST", {});
-// 1 to 5 reply suggestions for a comment, a mention or a DM; `previous` asks for different ones (Regenerate). Nothing is sent.
-export const suggestReplies = (item: string, previous: string[] = []) =>
-  api<{ suggestions: string[]; model: string | null }>(`/v1/inbox-items/${encodeURIComponent(item)}/suggestions`, "POST", { previous });
+// 1 to 5 reply suggestions for a comment, a mention or a DM; `previous` asks for different ones (Regenerate), and
+// `feedback` is what a member wants changed this time (sent only when given). Nothing is sent to the network.
+export const suggestReplies = (item: string, previous: string[] = [], feedback = "") =>
+  api<{ suggestions: string[]; model: string | null }>(`/v1/inbox-items/${encodeURIComponent(item)}/suggestions`, "POST", feedback.trim() ? { previous, feedback: feedback.trim() } : { previous });
+// A draft of the team's voice written from its kept replies (owners and admins); saved only by saveAi.
+export const writeVoice = () => api<{ voice: string }>("/v1/team/ai/voice", "POST", {});
 
 // The key fields a form sends: a compatible endpoint names its base URL and model, the provider's own sends neither.
 export function keyInput(provider: Provider, key: string, baseUrl: string, model: string): KeyInput {

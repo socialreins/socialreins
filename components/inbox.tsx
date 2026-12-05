@@ -2619,7 +2619,7 @@ function Detail({
         {/* The reply box's one toolbar: Generate replies, a saved reply, the count and Send. */}
         <div className="flex flex-wrap items-center gap-2">
           {suggests.on && suggests.list.length === 0 && (
-            <button type="button" className="btn btn-secondary btn-sm" disabled={suggests.busy} onClick={suggests.ask}>
+            <button type="button" className="btn btn-secondary btn-sm" disabled={suggests.busy} onClick={() => suggests.ask()}>
               <Icon name="sparkle" className="size-4" />
               {suggests.busy ? "Writing..." : "Generate replies"}
             </button>

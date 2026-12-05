@@ -10,7 +10,7 @@ export const metadata: Metadata = pageMetadata("/privacy");
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy Policy" updated="30 November 2026">
+    <LegalPage title="Privacy Policy" updated="5 December 2026">
       <p>
         SocialReins is an open-source social media manager. The hosted service at socialreins.com is operated by Binary Labs
         LLC, a company in Wyoming, United States, and built and supported by Bytech, a company in Bangladesh, which controls
@@ -100,10 +100,20 @@ export default function Privacy() {
         <li>
           Reply suggestions, when a member asks for them on a comment: the same as above, plus the text of the post the
           comment is under (its first 2,000 characters), the descriptions of its images and how many it has (never the
-          files), and up to 6 earlier comments and replies in the same thread (500 characters each).
+          files), and up to 6 earlier comments and replies in the same thread (500 characters each). With learning on,
+          also the team&apos;s voice (up to 1,000 characters) and up to 8 replies the team sent earlier with the comments
+          they answered; and, when a member gives one, their note on what should change (up to 300 characters).
         </li>
       </ul>
       <p>We do not send your other messages, your contacts or your sign-in details.</p>
+      <p>
+        Learning is on unless an owner or admin turns it off on the AI page. With it on, when a member asks for reply
+        suggestions we keep the suggestions shown with the comment&apos;s text, and the first reply the team then sends to it,
+        to show the AI how this team answers. They are used only for that team&apos;s suggestions, never for another team or
+        to train any model, they are deleted with the comment (when it is deleted or reaches the inbox&apos;s retention
+        limit), with the account or with the team, and they are in the team&apos;s data export. Suggestions that never get
+        a reply are never used as examples.
+      </p>
       <p>
         With SocialReins AI, the provider is Anthropic, using our account. A team can instead use its own key for any
         Anthropic-compatible or OpenAI-compatible service, at the address the team gives. The key is stored encrypted,
