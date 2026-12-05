@@ -27,7 +27,7 @@ const inboxMessages: Partial<Record<Failure, ReactNode>> = {
 export const excerpt = (text?: string, n = 60) => (text ? (text.length > n ? `${text.slice(0, n).trimEnd()}...` : text) : "");
 
 const pill =
-  "flex cursor-pointer list-none items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-semibold text-ink-soft hover:bg-ink/5 hover:text-ink group-open/f:bg-ink/5 group-open/f:text-ink focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden";
+  "flex cursor-pointer list-none items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-semibold hover:bg-ink/5 hover:text-ink group-open/f:bg-ink/5 group-open/f:text-ink focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden";
 
 // Our posts the comments hang off, by id: their text and number, read once each. A post that is gone or unreadable is left out.
 const postCache = new Map<string, { text: string; number: number }>();
@@ -75,7 +75,7 @@ function Group({ title, count, wide, icon, end, children }: { title: ReactNode; 
         ref.current.querySelector("summary")?.focus();
       }}
     >
-      <summary className={`${pill} ${count || icon ? "text-ink" : ""} ${count ? "bg-ink/5" : ""}`} title={icon && typeof title === "string" ? title : undefined}>
+      <summary className={`${pill} ${count || icon ? "text-ink" : "text-ink-soft"} ${count ? "bg-ink/5" : ""}`} title={icon && typeof title === "string" ? title : undefined}>
         {icon && <Icon name={icon} className="size-4" />}
         <span className={icon ? "sr-only" : "max-w-48 truncate"}>{title}</span>
         {Boolean(count) && <span className="badge tone tabular-nums">{count}</span>}
