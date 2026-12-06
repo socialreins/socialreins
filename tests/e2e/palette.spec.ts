@@ -72,8 +72,11 @@ test("the Search button and / open the palette; / is left alone while typing and
   // A click outside closes it.
   await page.mouse.click(5, 5);
   await expect(palette(page)).toBeHidden();
-  await page.locator("body").press("/");
-  await expect(box(page)).toBeFocused();
+  // Pressed again until the box is there, as in openKey: the press can land before the listener is back.
+  await expect(async () => {
+    if (!(await box(page).isVisible())) await page.locator("body").press("/");
+    await expect(box(page)).toBeFocused({ timeout: 1000 });
+  }).toPass();
   await page.keyboard.press("Escape");
   await page.goto("/t/acme22/inbox");
   await expect(page.getByRole("heading", { name: "Inbox", level: 1 })).toBeVisible();
