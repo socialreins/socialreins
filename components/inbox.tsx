@@ -2405,7 +2405,7 @@ function Detail({
                     </time>
                   )}
                 </p>
-                {p.text && <p className="whitespace-pre-wrap break-words">{p.text}</p>}
+                {p.text && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{p.text}</p>}
                 <Attachments items={p.attachments} />
                 {p.url && (
                   <a href={p.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs font-bold text-ink-soft hover:text-ink">
@@ -2437,7 +2437,7 @@ function Detail({
             </li>
           ) : r.type === "them" ? (
             <li key={r.key} data-row="them" className={`grid justify-items-start gap-1 ${indent(depthOf.get(r.item.id))}`}>
-              {(r.text || !r.item.attachments?.length) && <p className="max-w-[90%] whitespace-pre-wrap break-words rounded-2xl rounded-tl-md bg-canvas px-4 py-3">{r.text || itemSummary(r.item)}</p>}
+              {(r.text || !r.item.attachments?.length) && <p className="max-w-[90%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl rounded-tl-md bg-canvas px-4 py-3">{r.text || itemSummary(r.item)}</p>}
               <Attachments items={r.item.attachments} />
               <Reactions items={r.item.reactions} />
               {dm && r.item.platform === "bluesky" && <MessageTools itemId={r.item.id} canManage={canManage} />}
@@ -2463,7 +2463,7 @@ function Detail({
             </li>
           ) : (
             <li key={r.key} data-row="us" className={`grid justify-items-end gap-1 ${indent(depthOf.get(thread.find((t) => t.replies.includes(r.reply))?.id ?? ""))}`}>
-              <p className="max-w-[90%] whitespace-pre-wrap break-words rounded-2xl rounded-tr-md bg-ink px-4 py-3 text-paper">{r.text}</p>
+              <p className="max-w-[90%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl rounded-tr-md bg-ink px-4 py-3 text-paper">{r.text}</p>
               {seen && lastUs?.key === r.key && <p className="text-xs text-ink-soft">Read at {when(seen)}</p>}
               <p className="flex flex-wrap items-center justify-end gap-x-3 text-xs text-ink-soft">
                 <span>
@@ -2487,7 +2487,7 @@ function Detail({
         )}
         {pending.map((p) => (
           <li key={p.id} data-row="us" className="grid justify-items-end gap-1">
-            <p className={`max-w-[90%] whitespace-pre-wrap break-words rounded-2xl rounded-tr-md px-4 py-3 ${settled(p) ? "bg-ink/10 text-ink" : "bg-ink/60 text-paper"}`}>
+            <p className={`max-w-[90%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl rounded-tr-md px-4 py-3 ${settled(p) ? "bg-ink/10 text-ink" : "bg-ink/60 text-paper"}`}>
               {p.text}
               {!!p.pictures?.length && <span className="mt-1 block text-xs opacity-80">{p.pictures.length === 1 ? "1 image attached" : `${p.pictures.length} images attached`}</span>}
             </p>
