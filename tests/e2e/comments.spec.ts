@@ -379,6 +379,26 @@ test("the filters carry the list's numbers, from one call, and marking one done 
   expect(b.countsAsked.length).toBeGreaterThan(before);
 });
 
+test("a wide screen opens the first comment without naming it in the address; a phone keeps the list", { tag: "@cross-browser" }, async ({ page }) => {
+  await brain(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/comments");
+  const reader = page.getByRole("region", { name: "Item" });
+  await expect(reader.getByRole("button", { name: "Mark done" })).toBeVisible();
+  await expect(page.getByText("Pick an item to read it and reply.")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/comments$/);
+  // The row ticks hide until a pointer is over the row.
+  const tick = page.getByRole("checkbox", { name: /^Select the / }).first();
+  await expect(tick).toHaveCSS("opacity", "0");
+  await tick.hover();
+  await expect(tick).toHaveCSS("opacity", "1");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/comments");
+  await expect(list(page).first()).toBeVisible();
+  await expect(reader).toBeHidden();
+});
+
 test("bulk: space ticks a row, Escape drops the ticks, and Mark done moves the list and the numbers", { tag: "@cross-browser" }, async ({ page }) => {
   const b = await brain(page);
   await page.goto("/comments");
@@ -402,7 +422,7 @@ test("bulk: space ticks a row, Escape drops the ticks, and Mark done moves the l
   await comment("Fan c2").check();
   await comment("Fan c3").check();
   await expect(page.getByTestId("picked-count")).toHaveText("3 selected");
-  await page.getByRole("button", { name: "Mark done" }).click();
+  await page.getByRole("group", { name: "Bulk actions" }).getByRole("button", { name: "Mark done" }).click();
   await expect(page.getByTestId("bulk-said")).toContainText("Marked 3 items done.");
   expect(b.bulk).toHaveLength(1);
   expect(b.bulk[0]!.state).toBe("done");
@@ -416,7 +436,7 @@ test("bulk: space ticks a row, Escape drops the ticks, and Mark done moves the l
   b.refuse = ["c4"];
   await comment("Fan c4").check();
   await page.getByRole("checkbox", { name: "Select the mention from Fan m1" }).check();
-  await page.getByRole("button", { name: "Mark done" }).click();
+  await page.getByRole("group", { name: "Bulk actions" }).getByRole("button", { name: "Mark done" }).click();
   await expect(page.getByTestId("bulk-said")).toContainText("Nothing changed: Fan c4 is no longer in this inbox.");
   await expect(list(page)).toHaveCount(2);
   await expect(page.getByTestId("bulk-said")).toBeVisible();

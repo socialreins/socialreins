@@ -823,4 +823,6 @@ export function relativeTime(iso: string, now = Date.now()) {
   return "now";
 }
 
-export const authorName = (a: Author) => a.name || (a.handle ? `@${a.handle}` : a.id);
+// A network that hides who wrote (a Facebook or Instagram id with no profile) gives only a long number: it says nothing.
+const bareId = (v: string | null | undefined) => !v || /^\d{6,}$/.test(v);
+export const authorName = (a: Author) => (!bareId(a.name) ? a.name! : a.handle && !bareId(a.handle) ? `@${a.handle}` : "Unnamed account");
