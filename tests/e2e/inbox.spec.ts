@@ -428,7 +428,7 @@ test("bulk in the inbox: space ticks, assign and mark done go together, and the 
   // Marked done: they leave the open list, and the badge of the inbox they were in goes with them.
   await page.getByRole("checkbox", { name: "Select the comment from Ann" }).check();
   await page.getByRole("checkbox", { name: "Select the comment from Carol" }).check();
-  await page.getByRole("button", { name: "Mark done" }).click();
+  await page.getByRole("group", { name: "Bulk actions" }).getByRole("button", { name: "Mark done" }).click();
   await expect(page.getByTestId("bulk-said")).toContainText("Marked 2 items done.");
   await expect(rows).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Inboxes" }).getByText(/open in Questions/)).toHaveCount(0);
@@ -1048,7 +1048,9 @@ test.describe("on a wide screen", () => {
     });
     expect(sizes.doc).toBeLessThanOrEqual(sizes.view + 1);
     expect(sizes.pane).toBeGreaterThan(sizes.paneView);
-    await expect(page.getByText("Pick an item to read it and reply.")).toBeVisible();
+    // No empty reader: the first item opens on its own, and the address names none.
+    await expect(page.getByRole("region", { name: "Item" }).getByRole("heading", { level: 2 })).toBeVisible();
+    await expect(page).toHaveURL("/t/acme22/inbox/i2");
 
     const last = items.getByRole("link", { name: /Message number 39/ });
     await last.scrollIntoViewIfNeeded();
@@ -1302,10 +1304,10 @@ test.describe("conversations", () => {
     const state = await brain(page, "owner", { items: mixed() });
     await page.goto("/inbox/i2");
     await expect(rows(page)).toHaveCount(5);
-    await expect(reader(page)).toContainText("move between items");
+    // A wide screen opens the first row on its own, without naming it in the address.
+    await expect(rows(page).first().getByRole("link")).toHaveAttribute("aria-current", "true");
     const item = () => query(page).get("item");
-    await page.keyboard.press("j");
-    await expect.poll(item).toBe("m1");
+    expect(item()).toBeNull();
     await page.keyboard.press("j");
     await expect.poll(item).toBe("b4");
     await expect(rows(page).nth(1).getByRole("link")).toHaveAttribute("aria-current", "true");
@@ -1641,8 +1643,9 @@ test("the switcher puts All inboxes first, one custom inbox puts no chips on row
   await page.keyboard.press("[");
   await expect(page).toHaveURL("/t/acme22/inbox/i2");
   // J still moves through the items.
+  // The first item is open on its own, so J goes to the second.
   await page.keyboard.press("j");
-  await expect(page).toHaveURL(/item=p1/);
+  await expect(page).toHaveURL(/item=p2/);
   await page.keyboard.press("?");
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toContainText("Next inbox");
   await page.keyboard.press("Escape");
@@ -1652,7 +1655,7 @@ test("the switcher puts All inboxes first, one custom inbox puts no chips on row
   await page.keyboard.type("[a]?");
   await expect(reply).toHaveValue("[a]?");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page).toHaveURL(/\/inbox\/i2\?item=p1/);
+  await expect(page).toHaveURL(/\/inbox\/i2\?item=p2/);
 });
 
 test("with two custom inboxes, rows in All inboxes carry the chips of the inboxes that hold them", { tag: "@cross-browser" }, async ({ page }) => {

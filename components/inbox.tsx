@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
 import { Notice, noticeButton, noticeClass } from "@/components/notices";
 import { flushSync } from "react-dom";
 import { TeamLink as Link } from "@/components/team-link";
@@ -382,7 +382,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const router = useRouter();
   const params = useSearchParams();
   // The address holds the item's number (?item=4821); an old one holds its UUID.
-  const asked = params.get("item");
+  // The item the address names. On a wide screen with none named, the reader shows the first one (below, `asked`).
+  const urlItem = params.get("item");
   const state: ItemState = params.get("state") === "done" ? "done" : "open";
   const q = (params.get("q") ?? "").trim().slice(0, 100);
   const assigned = params.get("assigned") ?? "";
@@ -540,6 +541,11 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   // J and K walk the rows in the order they are drawn, skipping folded groups.
   const ordered = byPost ? postGroups.flatMap((g) => (folded.has(g.key) ? [] : g.rows.map((r) => r.item))) : items;
+  // A wide screen opens the first item rather than an empty reader: on Comments the comment its post card opens, else
+  // the top row. The address is left alone, so filters, views and Back behave as before; a click or J names one.
+  const wide = useWide();
+  const firstUp = byPost && postGroups[0] ? firstToAnswer(postGroups[0]) : ordered[0];
+  const asked = urlItem ?? (wide && firstUp ? firstUp.id : null);
   // Until the item itself answers, its list row stands in, so a row opens at once.
   const detail = !asked ? null : shown && (shown.asked === asked || (!isFailure(shown.item) && isItem(shown.item, asked))) ? shown.item : (items.find((i) => isItem(i, asked)) ?? null);
   // The rest of this page goes by the item's id.
@@ -556,7 +562,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const goFilters = (to: string) => {
     const next = new URLSearchParams(to.split("?")[1] ?? "");
     if (comments && state === "done" && !next.has("state")) next.set("state", "done");
-    if (asked && !next.has("item")) next.set("item", asked);
+    if (urlItem && !next.has("item")) next.set("item", urlItem);
     carried.current = (next.get("q") ?? "").trim();
     setSearch(next.get("q") ?? "");
     const path = to.split("?")[0] || base;
@@ -648,7 +654,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   // Clear every filter that can hide items: the account or network, kind, assignee and tag. The
   // tab and the search stay.
   function clearFilters() {
-    router.replace(href({ kind: "", assigned: "", tag: "", account: "", network: "", item: asked }), { scroll: false });
+    router.replace(href({ kind: "", assigned: "", tag: "", account: "", network: "", item: urlItem }), { scroll: false });
     // The button goes with the filter; the search box is the next useful stop.
     document.getElementById("inbox-search")?.focus();
   }
@@ -1102,9 +1108,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     next.focus();
   };
   // One row of the list; Comments adds the network, the account and the post the comment is on.
-  // Group by post: a quiet switch at the end of the Select all row.
+  // Group by post: a quiet switch in the search row.
   const groupToggle = (
-    <label className="flex items-center gap-2 justify-self-start text-sm text-ink-soft">
+    <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-sm text-ink-soft hover:text-ink">
       <input type="checkbox" className="size-4" checked={!groupOff} onChange={(e) => store(groupPref, e.target.checked ? "1" : "0")} />
       Group by post
     </label>
@@ -1120,11 +1126,12 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
         key={i.id}
         id={`row-${i.id}`}
         data-row-id={threadKey(i)}
-        className={`relative flex items-start ${depth ? "ml-6 border-l-2 border-ink/10" : ""} ${selected ? "bg-signal/[0.07] shadow-[inset_3px_0_0_var(--color-signal)]" : "hover:bg-ink/[0.03]"}`}
+        className={`group/row relative flex items-start ${depth ? "ml-6 border-l-2 border-ink/10" : ""} ${selected ? "bg-signal/[0.07] shadow-[inset_3px_0_0_var(--color-signal)]" : "hover:bg-ink/[0.03]"}`}
       >
         <input
           type="checkbox"
-          className="mt-3 ml-2 size-6 shrink-0 accent-[var(--color-signal-deep)]"
+          // With a mouse the tick shows on hover or focus, or on every row once one is ticked; touch keeps it.
+          className={`mt-3 ml-2 size-6 shrink-0 accent-[var(--color-signal-deep)] ${somePicked ? "" : "pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 pointer-fine:focus-visible:opacity-100"}`}
           checked={picked.has(threadKey(i))}
           onChange={() => togglePicked(threadKey(i))}
           aria-label={`Select the ${kindName[i.kind]} from ${authorName(i.author)}`}
@@ -1155,7 +1162,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             <span className="line-clamp-2 text-sm text-ink-soft">{itemSummary(i)}</span>
             {comments && !byPost && postLine(i) && <span className="truncate text-xs text-ink-soft">On: {postLine(i)}</span>}
             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 empty:hidden">
-              {!(comments && i.kind === "comment") && <KindBadge kind={i.kind} />}
+              {/* Each page's own kind goes without saying: comments on Comments, DMs in the Inbox. */}
+              {i.kind !== (comments ? "comment" : "dm") && <KindBadge kind={i.kind} />}
               {comments && !byPost && (
                 <span className="badge max-w-48 truncate">
                   {platformName(i.platform)}
@@ -1386,20 +1394,20 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                 </button>
               ))}
           </nav>
-          {!current?.is_all && <FilterMenu label="Kind" value={kind} options={kindOptions} onChange={(v) => router.replace(href({ kind: v, item: asked }), { scroll: false })} />}
+          {!current?.is_all && <FilterMenu label="Kind" value={kind} options={kindOptions} onChange={(v) => router.replace(href({ kind: v, item: urlItem }), { scroll: false })} />}
           <AccountMenu
             value={chosen}
             groups={groups}
             onChange={(v) =>
               router.replace(
                 v.startsWith(NETWORK_PREFIX)
-                  ? href({ network: v.slice(NETWORK_PREFIX.length), account: "", item: asked })
-                  : href({ account: v, network: "", item: asked }),
+                  ? href({ network: v.slice(NETWORK_PREFIX.length), account: "", item: urlItem })
+                  : href({ account: v, network: "", item: urlItem }),
                 { scroll: false },
               )
             }
           />
-          <FilterMenu label="Assigned" value={assigned} options={assignedOptions} onChange={(v) => router.replace(href({ assigned: v, item: asked }), { scroll: false })} />
+          <FilterMenu label="Assigned" value={assigned} options={assignedOptions} onChange={(v) => router.replace(href({ assigned: v, item: urlItem }), { scroll: false })} />
         </div>
         {Array.isArray(inboxes) && custom.length === 0 && (
           <p className="mt-2 text-sm text-ink-soft">
@@ -1451,8 +1459,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
           </p>
         )}
         <div className="grid gap-2 lg:mb-3">
-          <div className="flex items-center gap-2">
-            <label className="relative block min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="relative block min-w-0 flex-1 basis-48">
               <span className="sr-only">Search {comments ? "comments" : current ? inboxName(current) : "this inbox"}</span>
               <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-soft" />
               <input id="inbox-search" type="search" maxLength={100} className="field w-full py-1.5 pl-9" placeholder={comments ? "Search comments" : "Search text or author"} value={search}
@@ -1467,13 +1475,14 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                 <Link
                   key={s}
                   aria-current={state === s ? "true" : undefined}
-                  href={href({ state: s, item: asked })}
+                  href={href({ state: s, item: urlItem })}
                   className={`rounded-full px-3 py-1 text-center text-sm font-bold ${state === s ? "bg-paper text-ink shadow-sm" : "text-ink-soft hover:text-ink"}`}
                 >
                   {s === "open" ? "Open" : "Done"}
                 </Link>
               ))}
             </nav>
+            {comments && cf.show !== "activity" && groupToggle}
             <button
               type="button"
               className="btn btn-quiet btn-sm shrink-0"
@@ -1489,13 +1498,12 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               <Icon name="keyboard" className="size-4" />
             </button>
           </div>
-          {comments && cf.show !== "activity" && ordered.length === 0 && groupToggle}
           {!comments && (kind !== "all" || assigned || tag || account || network) && (
             <ul aria-label="Active filters" className="flex flex-wrap items-center gap-1.5">
               {account && (
                 <li className={chip}>
                   Account: {accountLabels.get(account) ?? "one account"}
-                  <Link href={href({ account: "", item: asked })} scroll={false} aria-label="Clear the account filter" className={chipClear}>
+                  <Link href={href({ account: "", item: urlItem })} scroll={false} aria-label="Clear the account filter" className={chipClear}>
                     <Icon name="close" className="size-3" />
                   </Link>
                 </li>
@@ -1503,7 +1511,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               {network && (
                 <li className={chip}>
                   Network: {platformName(network)}
-                  <Link href={href({ network: "", item: asked })} scroll={false} aria-label={`Clear the ${platformName(network)} filter`} className={chipClear}>
+                  <Link href={href({ network: "", item: urlItem })} scroll={false} aria-label={`Clear the ${platformName(network)} filter`} className={chipClear}>
                     <Icon name="close" className="size-3" />
                   </Link>
                 </li>
@@ -1511,7 +1519,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               {kind !== "all" && (
                 <li className={chip}>
                   {kindOptions.find((o) => o.value === kind)?.label}
-                  <Link href={href({ kind: "", item: asked })} scroll={false} aria-label="Clear the kind filter" className={chipClear}>
+                  <Link href={href({ kind: "", item: urlItem })} scroll={false} aria-label="Clear the kind filter" className={chipClear}>
                     <Icon name="close" className="size-3" />
                   </Link>
                 </li>
@@ -1519,7 +1527,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               {assigned && (
                 <li className={chip}>
                   Assigned: {assignedOptions.find((o) => o.value === assigned)?.label ?? "one person"}
-                  <Link href={href({ assigned: "", item: asked })} scroll={false} aria-label="Clear the assigned filter" className={chipClear}>
+                  <Link href={href({ assigned: "", item: urlItem })} scroll={false} aria-label="Clear the assigned filter" className={chipClear}>
                     <Icon name="close" className="size-3" />
                   </Link>
                 </li>
@@ -1527,7 +1535,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               {tag && (
                 <li className={chip}>
                   Tag: {tag}
-                  <Link href={href({ tag: "", item: asked })} scroll={false} aria-label={`Clear the tag filter ${tag}`} className={chipClear}>
+                  <Link href={href({ tag: "", item: urlItem })} scroll={false} aria-label={`Clear the tag filter ${tag}`} className={chipClear}>
                     <Icon name="close" className="size-3" />
                   </Link>
                 </li>
@@ -1542,8 +1550,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             </button>
           </p>
         ))}
-        {ordered.length > 0 && (
-          // The bulk bar: a tick per row, and the choice on the rows of this page.
+        {pickedRows.length > 0 && (
+          // The bulk bar, once a row is ticked: Select all and what to do with the ticked rows.
           <div className="flex flex-wrap items-center gap-2 lg:mb-3">
             <label className="flex items-center gap-2 text-sm font-bold">
               <input
@@ -1558,7 +1566,6 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               />
               Select all
             </label>
-            {comments && cf.show !== "activity" && pickedRows.length === 0 && <span className="ml-auto">{groupToggle}</span>}
             {pickedRows.length > 0 && (
               <div role="group" aria-label="Bulk actions" className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-bold tabular-nums" data-testid="picked-count">
@@ -2858,5 +2865,19 @@ function Caption({ text }: { text: string }) {
         </button>
       )}
     </span>
+  );
+}
+
+// Whether the screen is wide enough for the list and the reader side by side (Tailwind's lg). False on the server.
+const WIDE = "(min-width: 64rem)";
+function useWide() {
+  return useSyncExternalStore(
+    (on) => {
+      const m = window.matchMedia(WIDE);
+      m.addEventListener("change", on);
+      return () => m.removeEventListener("change", on);
+    },
+    () => window.matchMedia(WIDE).matches,
+    () => false,
   );
 }
