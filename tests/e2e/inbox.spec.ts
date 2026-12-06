@@ -754,6 +754,8 @@ test("owners create, edit and delete an inbox; All is not editable", { tag: "@cr
   });
   await expect(page.getByRole("navigation", { name: "Inboxes" }).getByRole("link", { name: /^DMs / })).toBeVisible();
 
+  // Edit sits on the inbox being viewed.
+  await page.getByRole("navigation", { name: "Inboxes" }).getByRole("link", { name: "Questions" }).click();
   await page.getByRole("button", { name: "Edit Questions" }).click();
   const edit = page.getByRole("dialog", { name: "Edit Questions" });
   await expect(edit.getByRole("button", { name: "Remove price" })).toBeVisible();
@@ -826,20 +828,21 @@ test("a new inbox with no account is refused with a message, not a disabled butt
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
-  test("panes stack with back links", { tag: "@cross-browser" }, async ({ page }) => {
+  test("the bar and the list share the screen, and an open item has a back link", { tag: "@cross-browser" }, async ({ page }) => {
     await brain(page, "owner");
     await page.goto("/inbox");
+    // As on Comments: the bar with the inboxes, then the list under it.
     await expect(page.getByRole("navigation", { name: "Inboxes" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "All" })).toBeHidden();
+    await expect(page.getByRole("region", { name: "All" })).toBeVisible();
     await page.getByRole("navigation", { name: "Inboxes" }).getByRole("link", { name: "Questions" }).click();
-    await expect(page.getByRole("navigation", { name: "Inboxes" })).toBeHidden();
+    await expect(page.getByRole("region", { name: "Questions" })).toBeVisible();
     await page.getByRole("link", { name: /What is the price/ }).click();
+    await expect(page.getByRole("navigation", { name: "Inboxes" })).toBeHidden();
     await expect(page.getByRole("region", { name: "Item" }).getByRole("heading", { name: "Bob" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Questions" })).toBeHidden();
     await page.getByRole("link", { name: "Back to Questions" }).click();
     await expect(page).toHaveURL("/t/acme22/inbox/i2");
-    await page.getByRole("link", { name: "Inboxes", exact: true }).click();
-    await expect(page).toHaveURL("/t/acme22/inbox");
+    await expect(page.getByRole("navigation", { name: "Inboxes" })).toBeVisible();
   });
 });
 
@@ -866,9 +869,13 @@ test("a kind filter asks brain for that kind, and load more keeps it", { tag: "@
   expect(asked.at(-1)?.get("cursor")).toBe("p8");
 });
 
+// The saved views sit in the bar's Saved filters pill, as on Comments.
+const openViews = (page: Page) => page.getByRole("complementary", { name: "Views and filters" }).locator("summary").filter({ hasText: "Saved filters" }).click();
+
 test("saved Inbox views apply by click and by the number keys, Esc clears, and the address keeps them", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner", { views: [view("v1", "About the price", { q: "price" }), view("v2", "Comments only", { kind: "comment" })] });
   await page.goto("/inbox/i2");
+  await openViews(page);
   const views = page.getByRole("list", { name: "Saved views" });
   await expect(views.getByRole("button")).toHaveCount(2);
   await views.getByRole("button", { name: /Comments only/ }).click();
@@ -878,7 +885,10 @@ test("saved Inbox views apply by click and by the number keys, Esc clears, and t
   await page.reload();
   await expect(page).toHaveURL(/kind=comment/);
   await expect(page.getByRole("combobox", { name: "Kind" })).toHaveValue("comment");
+  await openViews(page);
   await expect(views.getByRole("button", { name: /Comments only/ })).toHaveAttribute("aria-pressed", "true");
+  // The pill closes again, so the keys reach the page.
+  await openViews(page);
   // Key 1 swaps to the first view (About the price), Esc clears every filter and marks it, and the views stay.
   await page.keyboard.press("1");
   await expect(page).toHaveURL(/q=price/);
@@ -886,7 +896,9 @@ test("saved Inbox views apply by click and by the number keys, Esc clears, and t
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/view=none/);
   await expect(page).not.toHaveURL(/q=|kind=/);
+  await openViews(page);
   await expect(views.getByRole("button")).toHaveCount(2);
+  await openViews(page);
   // A number typed in the search box is text, not a view.
   await page.getByRole("searchbox").fill("1");
   await expect(page.getByRole("searchbox")).toHaveValue("1");
@@ -896,6 +908,7 @@ test("saved Inbox views apply by click and by the number keys, Esc clears, and t
 test("saves the Inbox filters as a view, opens it by default, says which view is on, and deletes it after a confirm", { tag: "@cross-browser" }, async ({ page }) => {
   const b = await brain(page, "owner");
   await page.goto("/inbox/i2?kind=comment&assigned=me");
+  await openViews(page);
   await page.getByLabel("Save these filters as a view").fill("My comments");
   await page.getByLabel("Open the Inbox with this view").click();
   await page.getByRole("button", { name: "Save view" }).click();
@@ -908,6 +921,7 @@ test("saves the Inbox filters as a view, opens it by default, says which view is
   await page.goto("/inbox/i2");
   await expect(page).toHaveURL(/kind=comment/);
   await expect(page).toHaveURL(/assigned=me/);
+  await openViews(page);
   await expect(page.getByTestId("default-view")).toContainText("Default: My comments");
   await expect(page.getByTestId("active-view")).toContainText("Showing My comments");
   // Delete asks first; a No keeps it, a Yes removes it.
@@ -925,13 +939,16 @@ test("saves the Inbox filters as a view, opens it by default, says which view is
 test("the Inbox asks for inbox views only, so a Comments view never shows and the reverse", { tag: "@cross-browser" }, async ({ page }) => {
   const b = await brain(page, "owner", { views: [view("v1", "For comments", { kind: "comment" }, false, "comments"), view("v2", "For the inbox", { kind: "dm" })] });
   await page.goto("/inbox/i2");
+  await openViews(page);
   const views = page.getByRole("list", { name: "Saved views" });
   await expect(views.getByRole("button")).toHaveCount(1);
   await expect(views.getByRole("button", { name: /For the inbox/ })).toBeVisible();
   await expect(views.getByRole("button", { name: /For comments/ })).toHaveCount(0);
   expect(b.scopes).toContain("inbox");
   // A save here is an inbox view too.
+  await openViews(page);
   await page.getByRole("combobox", { name: "Kind" }).selectOption({ label: "DMs" });
+  await openViews(page);
   await page.getByLabel("Save these filters as a view").fill("DMs only");
   await page.getByRole("button", { name: "Save view" }).click();
   await expect.poll(() => b.views.find((v) => v.name === "DMs only")?.scope).toBe("inbox");
@@ -1604,9 +1621,10 @@ test("the switcher puts All inboxes first, one custom inbox puts no chips on row
   await expect(entries.first()).toContainText("All inboxes");
   await expect(entries.first().getByText("2 open DMs in All inboxes")).toBeAttached();
   await expect(entries.nth(1).getByText("1 open in Questions")).toBeAttached();
-  // The inbox shows its accounts' avatars; the Page is in no inbox, and says so.
-  await expect(entries.nth(1).getByRole("link").locator("[aria-hidden=true] > span")).toHaveCount(1);
-  await expect(nav.getByText("1 account is in no inbox: Acme Page on Facebook. Its DMs show only in All inboxes, and comments are on the Comments page.")).toBeVisible();
+  // The Page is in no inbox: a quiet line under the bar says so, and opens to name it.
+  const views = page.getByRole("complementary", { name: "Views and filters" });
+  await views.getByText("1 account is in no inbox", { exact: true }).click();
+  await expect(views.getByText("1 account is in no inbox: Acme Page on Facebook. Its DMs show only in All inboxes, and comments are on the Comments page.")).toBeVisible();
   const rows = page.getByRole("region", { name: "All inboxes" }).getByRole("list", { name: "Items" }).getByRole("listitem");
   // The engine job runs WebKit and Firefox side by side, and this address settles through the shell's team swap first;
   // the first row can take longer than the 5 second default to arrive there, so give the wait room without loosening

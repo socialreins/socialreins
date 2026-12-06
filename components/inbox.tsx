@@ -86,8 +86,8 @@ import { address, addressOf, isUuid, moveParam, moveToNumber } from "@/lib/ref";
 import { getBilling, type Billing } from "@/lib/billing";
 import { listMembers, manages } from "@/lib/teams";
 import { store, useCurrentSet, useSession, useStored } from "@/components/app-shell";
-import { accountName, Avatar } from "@/components/connections";
-import { CommentsPanel, excerpt, usePosts } from "@/components/comments-panel";
+import { accountName } from "@/components/connections";
+import { CommentsPanel, excerpt, Group as FilterGroup, usePosts } from "@/components/comments-panel";
 import { SavedViews, useViews } from "@/components/saved-views";
 import { InboxEditor, inboxMessages } from "@/components/inbox-editor";
 import { DeleteReply, DmTools, ItemActionsMenu, MessageTools, useItemActions } from "@/components/inbox-actions";
@@ -221,7 +221,7 @@ type Undo = { id: number; item: Item; row: Item | null; saved: Promise<Item | Fa
 async function doneWithReplies(i: Item, rows: Item[]): Promise<{ item: Item; also: string[] } | Failure> {
   const listed = await getReplyItems(i.id);
   // brain's bulk change takes 200 ids at most, the comment one of them.
-  const open = [...new Set([...(isFailure(listed) ? [] : listed.items.filter((x) => x.state === "open").map((x) => x.id)), ...rows.map((x) => x.id)])].slice(0, 199);
+  const open = [...new Set([...(isFailure(listed) || !Array.isArray(listed.items) ? [] : listed.items.filter((x) => x.state === "open").map((x) => x.id)), ...rows.map((x) => x.id)])].slice(0, 199);
   if (!open.length) {
     const item = await setItemState(i.id, "done");
     return isFailure(item) ? item : { item, also: [] };
@@ -294,9 +294,9 @@ const chipClear = "grid size-5 place-items-center rounded-full hover:bg-ink/10";
 // A small menu in the filter bar: the filter's name with a native select as its value.
 function FilterMenu<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <label className="flex items-center gap-1 rounded-full border border-ink/15 py-1 pr-1 pl-3 text-sm text-ink-soft hover:border-ink/40 has-[:focus-visible]:border-ink">
+    <label className="flex w-fit shrink-0 items-center gap-1 rounded-full py-1 pr-1 pl-2.5 text-sm font-semibold text-ink-soft hover:bg-ink/5 hover:text-ink has-[:focus-visible]:bg-ink/5">
       {label}
-      <select className="cursor-pointer rounded-full bg-transparent py-0.5 pr-1 font-bold text-ink" value={value} onChange={(e) => onChange(e.target.value as T)}>
+      <select className="w-auto cursor-pointer [field-sizing:content] rounded-full border-0 bg-transparent py-0.5 pr-1 font-bold text-ink" value={value} onChange={(e) => onChange(e.target.value as T)}>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -312,9 +312,9 @@ function FilterMenu<T extends string>({ label, value, options, onChange }: { lab
 // A native select keeps it keyboard reachable, closes on Escape and keeps focus on itself.
 function AccountMenu({ value, groups, onChange }: { value: string; groups: AccountGroup[]; onChange: (v: string) => void }) {
   return (
-    <label className="flex items-center gap-1 rounded-full border border-ink/15 py-1 pr-1 pl-3 text-sm text-ink-soft hover:border-ink/40 has-[:focus-visible]:border-ink">
+    <label className="flex w-fit shrink-0 items-center gap-1 rounded-full py-1 pr-1 pl-2.5 text-sm font-semibold text-ink-soft hover:bg-ink/5 hover:text-ink has-[:focus-visible]:bg-ink/5">
       Account
-      <select className="max-w-52 cursor-pointer truncate rounded-full bg-transparent py-0.5 pr-1 font-bold text-ink" value={value} onChange={(e) => onChange(e.target.value)}>
+      <select className="w-auto max-w-52 cursor-pointer [field-sizing:content] truncate rounded-full border-0 bg-transparent py-0.5 pr-1 font-bold text-ink" value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">All accounts</option>
         {groups.map((g) => (
           <optgroup key={g.network} label={g.label}>
@@ -464,7 +464,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const fromInbox = comments && cf.inbox ? list.find((i) => !i.is_all && (i.id === cf.inbox || String(i.number) === cf.inbox)) : undefined;
   const goneInbox = Boolean(comments && cf.inbox && Array.isArray(inboxes) && !fromInbox);
   // The address holds the inbox's number; an old one holds its UUID, and a number waits for the list to say which inbox it is.
-  const current = comments ? (fromInbox ?? (cf.inbox && !goneInbox ? undefined : list.find((i) => i.is_all))) : inboxId ? list.find((i) => i.id === inboxId || String(i.number) === inboxId) : list[0];
+  const current = comments ? (fromInbox ?? (cf.inbox && !goneInbox ? undefined : list.find((i) => i.is_all))) : inboxId ? list.find((i) => i.id === inboxId || String(i.number) === inboxId || (inboxId === "all" && i.is_all)) : list[0];
   // A number the list does not know goes to brain as it is, which answers not found; only a list still loading waits.
   const currentId = current?.id ?? (inboxId && (isUuid(inboxId) || inboxes !== null) ? inboxId : undefined);
   const base = inboxId ? `/inbox/${current ? address(current) : encodeURIComponent(inboxId)}` : "/inbox";
@@ -1064,7 +1064,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const nameOf = new Map(list.map((i) => [i.id, i.name]));
   // On small screens one pane shows at a time: inboxes, then items, then the item.
   const show = (pane: "inboxes" | "items" | "detail") =>
-    (pane === "detail" ? asked : pane === "items" ? (comments ? !asked : inboxId && !asked) : !inboxId && !asked) ? "block" : "hidden";
+    (pane === "detail" ? asked : !asked) ? "block" : "hidden";
   // What the badge of the inbox being viewed counts: the view's own items, said plainly. Open
   // work on the Open tab, done work on the Done tab, and for activity (stored done, counted
   // whatever the tab) no word at all.
@@ -1282,7 +1282,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   return (
     // From lg up the inbox fills the window under the top bar (3rem) and main's padding (2rem twice); each pane scrolls on its own.
     // Comments: the filter bar across the top, then the list and the reader side by side.
-    <div className={`grid grid-cols-[minmax(0,1fr)] gap-6 lg:h-[calc(100dvh-7rem)] lg:gap-4 xl:gap-6 ${comments ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:grid-rows-[auto_minmax(0,1fr)]" : "lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[14rem_minmax(0,1fr)_minmax(0,1.25fr)] xl:grid-cols-[15rem_minmax(0,1fr)_minmax(0,1.25fr)]"}`}>
+    <div className={`grid grid-cols-[minmax(0,1fr)] gap-6 lg:h-[calc(100dvh-7rem)] lg:gap-4 xl:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:grid-rows-[auto_minmax(0,1fr)]`}>
       {comments ? (
         <aside aria-label="Views and filters" className={`${asked ? "hidden" : "block"} lg:col-span-2 lg:block`}>
           <CommentsPanel
@@ -1300,121 +1300,125 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
           />
         </aside>
       ) : (
-      <nav aria-labelledby="inboxes-heading" className={`${show("inboxes")} grid content-start gap-3 lg:block lg:overflow-y-auto lg:overscroll-contain`}>
-        <SavedViews
-          id="inbox-views-heading"
-          scope="inbox"
-          noun="the Inbox"
-          example="For example: Instagram, unassigned"
-          filters={inboxShown}
-          active={filtersOn}
-          current={currentView}
-          views={views}
-          showActive
-          confirmDelete
-        />
-        <div className="mt-4 flex items-center justify-between gap-2 lg:mb-3">
-          <h2 id="inboxes-heading" className="font-display text-lg font-extrabold tracking-tight">
-            Inboxes
-          </h2>
+      <aside aria-label="Views and filters" className={`${asked ? "hidden" : "block"} lg:col-span-2 lg:block`}>
+        {/* The same bar as Comments: saved filters, the inboxes as tabs, then the filters. It wraps on a phone. */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <FilterGroup title={currentView ? `Saved filters: ${currentView.name}` : "Saved filters"} wide>
+            <SavedViews
+              id="inbox-views-heading"
+              scope="inbox"
+              noun="the Inbox"
+              example="For example: Instagram, unassigned"
+              filters={inboxShown}
+              active={filtersOn}
+              current={currentView}
+              views={views}
+              showActive
+              confirmDelete
+            />
+          </FilterGroup>
+          <nav aria-labelledby="inboxes-heading" className="flex min-w-0 flex-wrap items-center gap-1">
+            <h2 id="inboxes-heading" className="sr-only">
+              Inboxes
+            </h2>
+            {inboxes === null ? (
+              <span role="status" className="h-7 w-40 rounded-full bg-ink/5 motion-safe:animate-pulse">
+                <span className="sr-only">Loading inboxes...</span>
+              </span>
+            ) : isFailure(inboxes) ? (
+              <p role="alert" className="waitlist-error">
+                Inboxes couldn&apos;t be loaded. {problemText(inboxes)}
+              </p>
+            ) : (
+              <ul className="flex flex-wrap items-center gap-1">
+                {inboxes.map((i) => {
+                  const active = i.id === current?.id;
+                  const badge = inboxBadge(i, current?.id, own);
+                  // A comments-only inbox opens on Comments; what it listens to is in its name for a screen reader and on hover.
+                  const toComments = inboxCommentsHref(i);
+                  const listens = `${i.is_all && setIds ? "DMs from every account in this set" : listeningSummary({ kinds: i.filters.kinds, accountIds: i.account_ids, accounts: accountList, all: i.is_all })}${toComments ? " Opens Comments." : ""}`;
+                  return (
+                    <li key={i.id} className="flex items-center">
+                      <Link
+                        href={toComments ?? `/inbox/${address(i)}`}
+                        aria-current={active ? "page" : undefined}
+                        title={listens}
+                        className={`flex max-w-56 items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-semibold focus-visible:outline-offset-2 ${
+                          active ? "bg-ink text-paper" : "text-ink-soft hover:bg-ink/5 hover:text-ink"
+                        }`}
+                      >
+                        <span className="truncate">{inboxName(i)}</span>
+                        <span className="sr-only">{listens}</span>
+                        {Boolean(badge.n) && (
+                          <span className={`badge tabular-nums ${active ? "bg-paper/15 text-paper" : "tone"}`} data-kind="dm">
+                            {badge.n}
+                            <span className="sr-only">
+                              {" "}
+                              {badge.word}
+                              {badge.word ? " " : ""}in {inboxName(i)}
+                            </span>
+                          </span>
+                        )}
+                      </Link>
+                      {canManage && !i.is_all && active && (
+                        <button
+                          type="button"
+                          className="grid size-7 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-ink/5 hover:text-ink"
+                          aria-label={`Edit ${i.name}`}
+                          title={`Edit ${i.name}`}
+                          onClick={() => setEditing(i)}
+                        >
+                          <Icon name="edit" className="size-3.5" />
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {canManage &&
+              (atLimit ? (
+                <span className="text-xs text-ink-soft">{planLimit("inboxes")}</span>
+              ) : (
+                <button type="button" className="flex items-center gap-1 rounded-full px-2.5 py-1 text-sm font-semibold text-ink-soft hover:bg-ink/5 hover:text-ink" onClick={() => setEditing("new")}>
+                  <Icon name="plus" className="size-4" />
+                  New inbox
+                </button>
+              ))}
+          </nav>
+          {!current?.is_all && <FilterMenu label="Kind" value={kind} options={kindOptions} onChange={(v) => router.replace(href({ kind: v, item: asked }), { scroll: false })} />}
+          <AccountMenu
+            value={chosen}
+            groups={groups}
+            onChange={(v) =>
+              router.replace(
+                v.startsWith(NETWORK_PREFIX)
+                  ? href({ network: v.slice(NETWORK_PREFIX.length), account: "", item: asked })
+                  : href({ account: v, network: "", item: asked }),
+                { scroll: false },
+              )
+            }
+          />
+          <FilterMenu label="Assigned" value={assigned} options={assignedOptions} onChange={(v) => router.replace(href({ assigned: v, item: asked }), { scroll: false })} />
         </div>
-        {inboxes === null ? (
-          <div role="status" className="h-32 rounded-2xl bg-ink/5 motion-safe:animate-pulse">
-            <span className="sr-only">Loading inboxes...</span>
-          </div>
-        ) : isFailure(inboxes) ? (
-          <p role="alert" className="waitlist-error">
-            Inboxes couldn&apos;t be loaded. {problemText(inboxes)}
-          </p>
-        ) : (
-          <ul className="grid gap-0.5">
-            {inboxes.map((i) => {
-              const active = i.id === current?.id;
-              const badge = inboxBadge(i, current?.id, own);
-              // A comments-only inbox opens on Comments; the line under its name says what it
-              // listens to and where it opens.
-              const toComments = inboxCommentsHref(i);
-              const listens = `${i.is_all && setIds ? "DMs from every account in this set" : listeningSummary({ kinds: i.filters.kinds, accountIds: i.account_ids, accounts: accountList, all: i.is_all })}${toComments ? " Opens Comments." : ""}`;
-              return (
-                <li key={i.id} className="group flex items-center gap-1">
-                  <Link
-                    href={toComments ?? `/inbox/${address(i)}`}
-                    aria-current={active ? "page" : undefined}
-                    className={`grid min-w-0 flex-1 gap-1 rounded-xl px-3 py-2 font-bold focus-visible:outline-offset-[-3px] ${
-                      active ? "bg-ink text-paper" : "text-ink-soft hover:bg-ink/5 hover:text-ink"
-                    }`}
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <Icon name="inbox" className={`size-4 shrink-0 ${active ? "text-signal" : ""}`} />
-                      <span className="truncate">{inboxName(i)}</span>
-                    </span>
-                    <span title={listens} className={`truncate pl-6 text-xs font-normal ${active ? "text-paper/70" : "text-ink-soft"}`}>{listens}</span>
-                    {!i.is_all && i.account_ids.length > 0 && (
-                      <span aria-hidden="true" className="flex -space-x-1.5 pl-6">
-                        {i.account_ids.slice(0, 4).flatMap((id) => {
-                          const a = accountById.get(id);
-                          return a ? [<span key={id} className="rounded-full ring-2 ring-paper"><Avatar connection={a} size="size-5" /></span>] : [];
-                        })}
-                        {i.account_ids.length > 4 && <span className="pl-2.5 text-xs font-normal">+{i.account_ids.length - 4}</span>}
-                      </span>
-                    )}
-                  </Link>
-                  {Boolean(badge.n) && (
-                    <span className="badge tone shrink-0 tabular-nums" data-kind="dm">
-                      {badge.n}
-                      <span className="sr-only">
-                        {" "}
-                        {badge.word}
-                        {badge.word ? " " : ""}in {inboxName(i)}
-                      </span>
-                    </span>
-                  )}
-                  {canManage && !i.is_all && (
-                    <button
-                      type="button"
-                      className="grid size-8 shrink-0 place-items-center rounded-lg text-ink-soft hover:bg-ink/5 hover:text-ink focus-visible:outline-offset-[-3px]"
-                      aria-label={`Edit ${i.name}`}
-                      onClick={() => setEditing(i)}
-                    >
-                      <Icon name="edit" className="size-4" />
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
         {Array.isArray(inboxes) && custom.length === 0 && (
-          <p className="card mt-3 p-3 text-sm text-ink-soft">
-            <strong className="block text-ink">No inboxes yet</strong>
-            Group accounts into an inbox, for example one per brand.
+          <p className="mt-2 text-sm text-ink-soft">
+            <strong className="text-ink">No inboxes yet.</strong> Group accounts into an inbox, for example one per brand.
           </p>
         )}
         {left.length > 0 && custom.length > 0 && (
-          <p className="mt-3 text-sm text-ink-soft">
-            {left.length === 1 ? "1 account is" : `${left.length} accounts are`} in no inbox: {left.map((a) => `${accountLabel(a)} on ${platformName(a.provider)}`).join(", ")}.{" "}
-            {left.length === 1 ? "Its" : "Their"} DMs show only in All inboxes, and comments are on the Comments page.
-          </p>
+          <details className="mt-1 text-xs text-ink-soft">
+            <summary className="w-fit cursor-pointer hover:text-ink">{left.length === 1 ? "1 account is" : `${left.length} accounts are`} in no inbox</summary>
+            <p className="mt-1 max-w-prose">
+              {left.length === 1 ? "1 account is" : `${left.length} accounts are`} in no inbox: {left.map((a) => `${accountLabel(a)} on ${platformName(a.provider)}`).join(", ")}.{" "}
+              {left.length === 1 ? "Its" : "Their"} DMs show only in All inboxes, and comments are on the Comments page.
+            </p>
+          </details>
         )}
-        {canManage &&
-          (atLimit ? (
-            <p className="mt-3 text-sm text-ink-soft">{planLimit("inboxes")}</p>
-          ) : (
-            <button type="button" className="btn btn-secondary btn-sm mt-3 w-full" onClick={() => setEditing("new")}>
-              <Icon name="plus" className="size-4" />
-              New inbox
-            </button>
-          ))}
-      </nav>
+      </aside>
       )}
 
       <section aria-labelledby="items-heading" className={`${show("items")} grid content-start gap-3 lg:flex lg:flex-col lg:gap-0`}>
-        {!comments && (
-          <Link href="/inbox" className="flex items-center gap-1 text-sm font-bold text-ink-soft hover:text-ink lg:hidden">
-            <Icon name="left" className="size-4" />
-            Inboxes
-          </Link>
-        )}
         <h2 id="items-heading" className={`flex items-center gap-2 font-display text-lg font-extrabold tracking-tight ${(!comments && current) || (comments && fromInbox) ? "lg:mb-0.5" : "lg:mb-3"}`}>
           {comments ? "Comments" : current ? inboxName(current) : "Inbox"}
           {comments && ownCount !== null && (
@@ -1486,24 +1490,6 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             </button>
           </div>
           {comments && cf.show !== "activity" && ordered.length === 0 && groupToggle}
-          {!comments && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {!current?.is_all && <FilterMenu label="Kind" value={kind} options={kindOptions} onChange={(v) => router.replace(href({ kind: v, item: asked }), { scroll: false })} />}
-            <AccountMenu
-              value={chosen}
-              groups={groups}
-              onChange={(v) =>
-                router.replace(
-                  v.startsWith(NETWORK_PREFIX)
-                    ? href({ network: v.slice(NETWORK_PREFIX.length), account: "", item: asked })
-                    : href({ account: v, network: "", item: asked }),
-                  { scroll: false },
-                )
-              }
-            />
-            <FilterMenu label="Assigned" value={assigned} options={assignedOptions} onChange={(v) => router.replace(href({ assigned: v, item: asked }), { scroll: false })} />
-          </div>
-          )}
           {!comments && (kind !== "all" || assigned || tag || account || network) && (
             <ul aria-label="Active filters" className="flex flex-wrap items-center gap-1.5">
               {account && (
@@ -2079,7 +2065,8 @@ function Detail({
   useEffect(() => {
     if (!withReplies) return;
     let live = true;
-    getReplyItems(item.id).then((r) => live && !isFailure(r) && setUnder({ id: item.id, items: r.items }));
+    // A reply list brain could not read is no replies, not a broken reader.
+    getReplyItems(item.id).then((r) => live && !isFailure(r) && setUnder({ id: item.id, items: Array.isArray(r.items) ? r.items : [] }));
     return () => {
       live = false;
     };
