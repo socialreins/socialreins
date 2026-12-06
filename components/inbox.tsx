@@ -221,7 +221,7 @@ type Undo = { id: number; item: Item; row: Item | null; saved: Promise<Item | Fa
 async function doneWithReplies(i: Item, rows: Item[]): Promise<{ item: Item; also: string[] } | Failure> {
   const listed = await getReplyItems(i.id);
   // brain's bulk change takes 200 ids at most, the comment one of them.
-  const open = [...new Set([...(isFailure(listed) ? [] : listed.items.filter((x) => x.state === "open").map((x) => x.id)), ...rows.map((x) => x.id)])].slice(0, 199);
+  const open = [...new Set([...(isFailure(listed) || !Array.isArray(listed.items) ? [] : listed.items.filter((x) => x.state === "open").map((x) => x.id)), ...rows.map((x) => x.id)])].slice(0, 199);
   if (!open.length) {
     const item = await setItemState(i.id, "done");
     return isFailure(item) ? item : { item, also: [] };
@@ -2065,7 +2065,8 @@ function Detail({
   useEffect(() => {
     if (!withReplies) return;
     let live = true;
-    getReplyItems(item.id).then((r) => live && !isFailure(r) && setUnder({ id: item.id, items: r.items }));
+    // A reply list brain could not read is no replies, not a broken reader.
+    getReplyItems(item.id).then((r) => live && !isFailure(r) && setUnder({ id: item.id, items: Array.isArray(r.items) ? r.items : [] }));
     return () => {
       live = false;
     };

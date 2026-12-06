@@ -267,6 +267,7 @@ async function appBrain(page: Page) {
     if (/\/v1\/inboxes\/[^/]+\/items/.test(p)) return r.fulfill({ json: { items: rows, next_cursor: null } });
     if (/\/v1\/inbox-items\/[^/]+\/actions$/.test(p)) return r.fulfill({ json: { viewer: null, viewer_error: null, convo: null, hidden: false, log: [] } });
     if (/\/v1\/inbox-items\/[^/]+\/thread/.test(p)) return r.fulfill({ json: { posts: [], truncated: false } });
+    if (/\/v1\/inbox-items\/[^/]+\/replies$/.test(p)) return r.fulfill({ json: { items: [] } });
     if (/\/v1\/inbox-items\/[^/]+\/conversation/.test(p)) return r.fulfill({ json: { items: conversation, has_more: false } });
     if (/\/v1\/inbox-items\/[^/]+$/.test(p)) {
       const id = p.split("/").pop();
