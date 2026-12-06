@@ -59,7 +59,7 @@ export function usePosts(ids: (string | null | undefined)[]) {
 // One filter of the bar: a pill that opens its controls under it, or as a sheet at the foot of a phone's screen.
 // Escape or a click elsewhere closes it; Escape inside it never reaches the page's own Esc (clear the filters).
 // `icon`: the pill shows only that icon (the title stays its name); `end`: it sits at the right end of the bar.
-function Group({ title, count, wide, icon, end, children }: { title: ReactNode; count?: number; wide?: boolean; icon?: IconName; end?: boolean; children: ReactNode }) {
+export function Group({ title, count, wide, icon, end, children }: { title: ReactNode; count?: number; wide?: boolean; icon?: IconName; end?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null);
   useDismiss(ref);
   return (
