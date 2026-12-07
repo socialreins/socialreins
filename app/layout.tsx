@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://socialreins.com"),
   title: "SocialReins: open-source social media manager",
   description:
-    "Open-source social media manager for Facebook, Instagram, Threads, LinkedIn, Bluesky, X, TikTok, YouTube and Pinterest. Self-host it free; Cloud is not open.",
+    "Open-source social media manager for Facebook, Instagram, Threads, LinkedIn, Bluesky, X, TikTok, YouTube and Pinterest. Self-host it free; Cloud by invitation.",
   // iOS home-screen app; the icon is app/apple-icon.png. "default" keeps the page below the status bar.
   appleWebApp: { capable: true, title: "SocialReins", statusBarStyle: "default" },
   // The files in app/ are still the source, but naming them here with one version gives every page a single, clean

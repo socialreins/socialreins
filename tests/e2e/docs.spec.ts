@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("the docs index lists every guide for both versions and says Cloud is not open", async ({ page }) => {
+test("the docs index lists every guide for both versions and says Cloud is by invitation", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("navigation", { name: "Site" }).getByRole("link", { name: "Docs" }).click();
   await expect(page.getByRole("heading", { name: "Docs", level: 1 })).toBeVisible();
@@ -11,7 +11,7 @@ test("the docs index lists every guide for both versions and says Cloud is not o
   await expect(self.getByRole("link", { name: "Comments" })).toHaveAttribute("href", "/docs/self-hosted/comments");
   await expect(self.getByRole("link", { name: "Inbox" })).toHaveAttribute("href", "/docs/self-hosted/inbox");
   const cloud = page.getByRole("region", { name: "Cloud" });
-  await expect(cloud).toContainText("Not open yet");
+  await expect(cloud).toContainText("By invitation");
   await expect(cloud.getByRole("link", { name: "AI setup" })).toHaveAttribute("href", "/docs/cloud/ai");
   await expect(cloud.getByRole("link", { name: "Comments" })).toHaveAttribute("href", "/docs/cloud/comments");
   await expect(cloud.getByRole("link", { name: "Inbox" })).toHaveAttribute("href", "/docs/cloud/inbox");
@@ -21,14 +21,14 @@ test("the version switcher keeps the same guide and swaps the addresses", async 
   await page.goto("/docs/self-hosted/ai");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Connect an AI assistant to your own SocialReins");
   await expect(page.getByRole("article")).toContainText("https://api.example.com/mcp");
-  await expect(page.getByRole("article")).not.toContainText("not open yet");
+  await expect(page.getByRole("article")).not.toContainText("open by invitation");
   const versions = page.getByRole("navigation", { name: "Version" });
   await expect(versions.getByRole("link", { name: "Self-hosted" })).toHaveAttribute("aria-current", "page");
   await versions.getByRole("link", { name: "Cloud" }).click();
   await expect(page).toHaveURL(/\/docs\/cloud\/ai$/);
   await expect(page.getByRole("article")).toContainText("https://brain.socialreins.com/mcp");
-  // Every cloud guide says plainly that Cloud cannot be used yet.
-  await expect(page.getByRole("article")).toContainText("SocialReins Cloud is not open yet.");
+  // Every cloud guide says plainly that Cloud needs an invite.
+  await expect(page.getByRole("article")).toContainText("SocialReins Cloud is open by invitation.");
   await page.getByRole("navigation", { name: "Docs" }).getByRole("link", { name: "Get started" }).click();
   await expect(page).toHaveURL(/\/docs\/cloud$/);
 });

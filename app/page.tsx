@@ -41,7 +41,7 @@ export default function Home() {
             <p className="flex flex-wrap gap-2 text-sm font-bold">
               <span className="rounded-full bg-ink px-3 py-1 text-paper">Open source</span>
               <span className="rounded-full border-2 border-ink px-3 py-0.5">Free to self-host</span>
-              <span className="rounded-full border-2 border-signal-deep px-3 py-0.5 text-signal-deep">Cloud not open yet</span>
+              <span className="rounded-full border-2 border-signal-deep px-3 py-0.5 text-signal-deep">Cloud by invitation</span>
             </p>
             <h1 className="font-display text-[clamp(2.6rem,7vw,4.9rem)] leading-[0.95] font-extrabold tracking-[-0.03em]">
               Every social account, one set of reins.
@@ -50,8 +50,8 @@ export default function Home() {
               SocialReins is an open-source social media manager. It publishes and schedules your posts to nine
               platforms from one place, with a calendar, a queue and an approval step for your team, and pulls a post
               back from all of them when you need to. You can run it on your
-              own server today, free. SocialReins Cloud, where we run it for you, is not open yet: join the waitlist
-              and we email you when it is.
+              own server today, free. SocialReins Cloud, where we run it for you, is open by invitation: join the waitlist
+              and we email you your invite.
             </p>
             <WaitlistForm />
             <p className="flex flex-wrap gap-x-6 gap-y-2">
@@ -120,8 +120,8 @@ export default function Home() {
             </h2>
             <p className="mt-4 max-w-[34rem] text-lg text-canvas">
               SocialReins is open source. A few commands start it on your own server with Postgres, free, with every
-              feature, and every network is optional. SocialReins Cloud, where we run the servers for you, is not open
-              yet. Join the waitlist to hear when it is, and see <Link href="/pricing" className="font-bold underline decoration-signal decoration-2 underline-offset-4">pricing</Link>.
+              feature, and every network is optional. SocialReins Cloud, where we run the servers for you, is open by
+              invitation. Join the waitlist for an invite, and see <Link href="/pricing" className="font-bold underline decoration-signal decoration-2 underline-offset-4">pricing</Link>.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/docs/self-hosted" className="rounded-full bg-signal px-6 py-3 font-bold text-ink hover:bg-paper">

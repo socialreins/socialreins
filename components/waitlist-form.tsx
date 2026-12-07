@@ -159,7 +159,7 @@ export function WaitlistForm() {
       </p>
       {step === "email" && (
         <p id="waitlist-note" className="waitlist-note">
-          SocialReins Cloud is not open yet. We email you when it is. It will be a paid subscription.
+          SocialReins Cloud is open by invitation. We email you your invite. It is a paid subscription.
         </p>
       )}
       <p

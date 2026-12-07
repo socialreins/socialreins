@@ -9,7 +9,7 @@ export const metadata: Metadata = pageMetadata("/docs");
 
 const about = {
   "self-hosted": { name: "Self-hosted", tag: "Works today", note: "Run SocialReins on your own server, free, with every feature." },
-  cloud: { name: "Cloud", tag: "Not open yet", note: "We run it for you. Join the waitlist to hear when it opens." },
+  cloud: { name: "Cloud", tag: "By invitation", note: "We run it for you. Join the waitlist for an invite." },
 };
 
 export default function Docs() {

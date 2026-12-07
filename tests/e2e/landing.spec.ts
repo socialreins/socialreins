@@ -19,9 +19,9 @@ test("landing page renders and the waitlist form joins", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("1 person on the waitlist")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  // Self-hosting works today; Cloud is not open yet, and the page says so.
+  // Self-hosting works today; Cloud is by invitation, and the page says so.
   await expect(page.getByRole("heading", { name: "Run it yourself today, or wait for Cloud" })).toBeVisible();
-  await expect(page.getByRole("main")).toContainText("Cloud not open yet");
+  await expect(page.getByRole("main")).toContainText("Cloud by invitation");
   await expect(page.getByRole("main").getByRole("link", { name: "Read the install guide" })).toHaveAttribute("href", "/docs/self-hosted");
   await expect(page.getByRole("main").getByRole("link", { name: "pricing" })).toHaveAttribute("href", "/pricing");
   await expect(page.getByRole("link", { name: "SocialReins", exact: true })).toHaveAttribute("href", "/");

@@ -16,7 +16,7 @@ export default function Features() {
         <div className="grid max-w-2xl gap-2">
           <h1 className="font-display text-4xl font-extrabold tracking-tight">Features</h1>
           <p className="text-ink-soft">
-            What SocialReins does today, in seven groups. Every feature is in the free self-hosted version. SocialReins Cloud is not open yet:{" "}
+            What SocialReins does today, in seven groups. Every feature is in the free self-hosted version. SocialReins Cloud is open by invitation:{" "}
             <Link href="/#waitlist" className={link}>
               join the waitlist
             </Link>
