@@ -108,7 +108,7 @@ import { picturesBlock, replyImages, replyImageSupport, type Picture } from "@/l
 import { ThreadsActions } from "@/components/threads-actions";
 import { XActions } from "@/components/x-inbox";
 import { YouTubeContext, YouTubeDeleteReply } from "@/components/youtube-inbox";
-import { Face as PostFace, familyOf, hasPostCard, PostCard, postCardStyle } from "@/components/post-card";
+import { Face as PostFace, familyOf, hasPostCard, PostCard, postCardStyle, PostPreview, Thumb } from "@/components/post-card";
 import { ReaderNotices } from "@/components/reader-notices";
 import { ReconnectBanner } from "@/components/reconnect-banner";
 import { needsReconnectToReply, reconnectInPopup, reconnectToReply } from "@/lib/reconnect";
@@ -1242,10 +1242,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                 </span>
               </p>
             </div>
-            {g.post?.media && (
-              // eslint-disable-next-line @next/next/no-img-element -- fetched by brain, never from the network's host
-              <img data-media src={proxiedImage(g.post.media)} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-10 shrink-0 rounded-md bg-ink/5 object-cover" />
-            )}
+            {g.post?.media && <Thumb src={g.post.media} className="size-10 rounded-md" />}
             <button
               type="button"
               aria-expanded={!shut}
@@ -1293,7 +1290,13 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   return (
     // From lg up the inbox fills the window under the top bar (3rem) and main's padding (2rem twice); each pane scrolls on its own.
     // Comments: the filter bar across the top, then the list and the reader side by side.
-    <div className={`grid grid-cols-[minmax(0,1fr)] gap-6 lg:h-[calc(100dvh-7rem)] lg:gap-4 xl:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:grid-rows-[auto_minmax(0,1fr)]`}>
+    <div className={`grid grid-cols-[minmax(0,1fr)] gap-6 lg:h-[calc(100dvh-7rem)] lg:gap-4 xl:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] ${reconnecting.length > 0 ? "lg:grid-rows-[auto_auto_minmax(0,1fr)]" : "lg:grid-rows-[auto_minmax(0,1fr)]"}`}>
+      {/* A notice about the accounts, not a row of the list: it leads the page, above the filters, at full width. */}
+      {reconnecting.length > 0 && (
+        <div className={`${asked ? "hidden" : "block"} lg:col-span-2 lg:block`}>
+          <ReconnectBanner accounts={reconnecting} canManage={canManage} onReconnect={reconnect} />
+        </div>
+      )}
       {comments ? (
         <aside aria-label="Views and filters" className={`${asked ? "hidden" : "block"} lg:col-span-2 lg:block`}>
           <CommentsPanel
@@ -1656,7 +1659,6 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             {bulkSaid}
           </p>
         )}
-        <ReconnectBanner accounts={reconnecting} canManage={canManage} onReconnect={reconnect} />
         {/* p-px keeps the card's 1px ring inside the scroller. */}
         <div className="grid content-start gap-3 lg:block lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:p-px">
           {noAccounts ? (
@@ -2270,7 +2272,7 @@ function Detail({
     });
 
   const messages = row?.conversation?.count;
-  // The post a comment or mention answers sits under the author as one line that opens it.
+  // The post a comment or mention answers leads the reader, small; the conversation follows it.
   const showsPost = hasPostCard(item);
   // The rule builder, started from this item's account: the AI draft template for a comment, the plain one otherwise.
   const ruleHref =
@@ -2284,6 +2286,24 @@ function Detail({
         showsPost ? "lg:grid-rows-[auto_auto_auto_minmax(10rem,1fr)_auto]" : "lg:grid-rows-[auto_auto_minmax(10rem,1fr)_auto]"
       }`}
     >
+      {/* The post first, as its network published it but small: who posted, where and when, the first lines and
+          the picture as a thumbnail. Show the whole post draws it at full size; the choice is remembered. Nothing
+          sits between it and the conversation under it. */}
+      {showsPost && (
+        <div id={postFoldId}>
+          {postOpen ? <PostCard item={item} account={account} /> : <PostPreview item={item} account={account} />}
+          <button
+            type="button"
+            aria-expanded={postOpen}
+            aria-controls={postFoldId}
+            className="mt-1.5 text-xs font-bold text-ink-soft hover:text-ink"
+            onClick={() => setPostOpen((o) => { store(postOpenPref, o ? "0" : "1"); return !o; })}
+          >
+            {postOpen ? "Show less of the post" : "Show the whole post"}
+          </button>
+        </div>
+      )}
+
       <header className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <div className="flex items-start gap-2">
         <AuthorAvatar author={item.author} size="size-12" />
@@ -2303,70 +2323,6 @@ function Detail({
         <Status problem={meta.problem} done={meta.done} overrides={metaMessages} />
         {acts.wanted && dm && <DmTools itemId={item.id} canManage={canManage} state={acts.actions} reload={acts.reload} />}
       </header>
-
-      {/* Then the post it is on, as one line: the person and what they wrote are what a reader came for, and the
-          list already shows the post when it groups by post. The line opens the post drawn like its network, and
-          the choice is remembered. */}
-      {showsPost && (
-        <div className="grid gap-2">
-          <button
-            type="button"
-            aria-expanded={postOpen}
-            aria-controls={postFoldId}
-            className="flex min-w-0 items-center gap-2 rounded-lg bg-ink/[0.04] px-2.5 py-1.5 text-left text-sm hover:bg-ink/[0.07]"
-            onClick={() => setPostOpen((o) => { store(postOpenPref, o ? "0" : "1"); return !o; })}
-          >
-            {item.post?.media_url && (
-              // eslint-disable-next-line @next/next/no-img-element -- fetched by brain, never from the network's host
-              <img src={proxiedImage(item.post.media_url)} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-6 shrink-0 rounded bg-ink/5 object-cover" />
-            )}
-            <span className="shrink-0 text-xs font-bold text-ink-soft">On</span>
-            <span className="min-w-0 flex-1 truncate">{item.post?.text.trim().split("\n")[0] || `A ${platformName(item.platform)} post`}</span>
-            <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-ink-soft">
-              {postOpen ? "Hide post" : "Show post"}
-              <Icon name="down" className={`size-3.5 ${postOpen ? "rotate-180" : ""}`} />
-            </span>
-          </button>
-          <div id={postFoldId} hidden={!postOpen}>
-            <PostCard item={item} account={account} />
-          </div>
-        </div>
-      )}
-
-      {/* Then the tabs: replying, the item's details, the rules. */}
-
-      <div role="tablist" aria-label="Sections" className="flex flex-wrap gap-1 border-b border-ink/10" onKeyDown={onTabKey}>
-        {READER_TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            id={`${tabsId}-tab-${t.key}`}
-            aria-selected={tab === t.key}
-            aria-controls={`${tabsId}-${t.key}`}
-            tabIndex={tab === t.key ? 0 : -1}
-            onClick={() => pickTab(t.key)}
-            className={`-mb-px flex items-center border-b-2 px-3 py-2 text-sm font-bold ${
-              tab === t.key ? "border-signal text-ink" : "border-transparent text-ink-soft hover:text-ink"
-            }`}
-          >
-            {t.label}
-            {/* A tab with activity carries the count it holds, or a dot when it wants a look. */}
-            {t.key === "automations" && automations && (
-              <span className="badge tone ml-1.5 tabular-nums">
-                {automations.length}
-                <span className="sr-only"> automations involved</span>
-              </span>
-            )}
-            {t.key === "details" && !item.assigned_to && (
-              <>
-                <span aria-hidden="true" className="ml-1.5 inline-block size-2 rounded-full bg-signal align-middle" />
-                <span className="sr-only"> unassigned</span>
-              </>
-            )}
-          </button>
-        ))}
-      </div>
 
       <div className="grid grid-rows-[minmax(10rem,1fr)]">
       {/* Reply: the thread and the one reply box, the reader's main path. */}
@@ -2775,6 +2731,40 @@ function Detail({
           </button>
         )}
         <span className="text-sm text-ink-soft">{!isOpen ? "Done." : latest.replied_at ? `Answered ${relativeTime(latest.replied_at)}.` : "Not answered yet."}</span>
+        {/* The sections sit at the foot, so nothing parts the post from the conversation: replying is the main
+            path, the item's details and its rules a click away. */}
+        <div role="tablist" aria-label="Sections" className="ml-auto flex flex-wrap gap-1" onKeyDown={onTabKey}>
+          {READER_TABS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              id={`${tabsId}-tab-${t.key}`}
+              aria-selected={tab === t.key}
+              aria-controls={`${tabsId}-${t.key}`}
+              tabIndex={tab === t.key ? 0 : -1}
+              onClick={() => pickTab(t.key)}
+              className={`flex items-center rounded-full px-2.5 py-1 text-xs font-bold ${
+                tab === t.key ? "bg-ink/10 text-ink" : "text-ink-soft hover:text-ink"
+              }`}
+            >
+              {t.label}
+              {/* A tab with activity carries the count it holds, or a dot when it wants a look. */}
+              {t.key === "automations" && automations && (
+                <span className="badge tone ml-1.5 tabular-nums">
+                  {automations.length}
+                  <span className="sr-only"> automations involved</span>
+                </span>
+              )}
+              {t.key === "details" && !item.assigned_to && (
+                <>
+                  <span aria-hidden="true" className="ml-1.5 inline-block size-2 rounded-full bg-signal align-middle" />
+                  <span className="sr-only"> unassigned</span>
+                </>
+              )}
+            </button>
+          ))}
+        </div>
       </div>
       <Status problem={action.problem} done={action.done} overrides={inboxMessages} />
     </article>

@@ -110,14 +110,14 @@ async function brain(page: Page, role: Role, opts: { account?: object; refuse?: 
   return state;
 }
 
-test("the post named under the author is not repeated in the thread under it", async ({ page }) => {
+test("the post at the top of the reader is not repeated in the thread under it", async ({ page }) => {
   const state = await brain(page, "owner");
   state.item = comment({ post: { id: null, number: null, remote_id: "100", text: "Our free plan launch post", media_url: null, posted_at: ago(600), url: "https://www.threads.com/@the_nomadic_dev/post/100" } });
   await page.goto("/comments?item=t1");
   const detail = page.getByRole("region", { name: "Item" });
   await expect(detail.getByRole("heading", { name: "@ann" })).toBeVisible();
-  // The post is the one line under the author (and the card that line opens), not a row of the thread.
-  await expect(detail.getByRole("button", { name: /^On Our free plan launch post/ })).toBeVisible();
+  // The post is drawn once, at the top of the reader, and is not a row of the thread as well.
+  await expect(detail.getByText("Our free plan launch post")).toHaveCount(1);
   await expect(detail.getByRole("list", { name: "Thread" }).locator('[data-row="context"]')).toHaveCount(0);
   await expect(detail.getByText("Does this work on the free plan?")).toBeVisible();
 });
