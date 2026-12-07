@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Menu } from "@/components/menu";
-import { PlatformIcon, platforms } from "@/components/platform-icons";
+import { PlatformIcon, publicPlatforms as platforms } from "@/components/platform-icons";
 
 // The header's "Socials" menu: every network SocialReins supports, each linking to its own page.
 export function SocialsMenu({ className }: { className: string }) {

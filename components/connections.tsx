@@ -6,9 +6,11 @@ import { TeamLink as Link } from "@/components/team-link";
 import type { Failure } from "@/lib/auth";
 import { useCurrentSet, useSession } from "@/components/app-shell";
 import {
+  atHandle,
   attention,
   cancelMetaPick,
   connectBluesky,
+  connectTelegram,
   connectResult,
   connectResultText,
   connectUrl,
@@ -19,12 +21,18 @@ import {
   listProviders,
   metaName,
   metaPickPending,
+  formProviders,
   oauthProviders,
+  offered,
   pickMeta,
   rememberConnect,
   takeConnect,
   providerState,
   safeAvatar,
+  telegramChat,
+  telegramChatCodes,
+  telegramMessages,
+  telegramTokenCodes,
   type Connection,
   type MetaChoice,
   type MetaChoices,
@@ -61,7 +69,7 @@ const connectMessages: Partial<Record<Failure, string>> = {
 // The sets an account was put in. The default set holds every account on its own, so it is never listed.
 const own = (setIds: string[], sets: SocialSet[]) => setNames(setIds, sets.filter((s) => !s.is_default));
 
-export const accountName = (c: Connection) => c.display_name || (c.handle ? `@${c.handle}` : c.external_id);
+export const accountName = (c: Connection) => c.display_name || (c.handle ? atHandle(c.handle) : c.external_id);
 
 // The network as a pill tinted with its colour: its mark (hidden from screen readers) and its name in words.
 export function NetworkChip({ provider }: { provider: string }) {
@@ -113,6 +121,11 @@ export function ReconnectNotice({ accounts, title, lead, canManage }: { accounts
                 <a href={connectUrl(c.provider)} className="btn btn-secondary btn-sm">
                   Reconnect {accountName(c)}
                 </a>
+              ) : c.provider === "telegram" ? (
+                // No sign-in page: Accounts opens the bot token form for this chat.
+                <Link href={`/connections?reconnect=${encodeURIComponent(c.id)}`} className="btn btn-secondary btn-sm">
+                  Reconnect {accountName(c)}
+                </Link>
               ) : (
                 <Link href="/connections" className="btn btn-secondary btn-sm">
                   Open Connections
@@ -199,7 +212,8 @@ function arrived(list: Connection[], network: string, known: string[] | null) {
 function ConnectionsPage({ canManage, team }: { canManage: boolean; team: string }) {
   const [list, setList] = useState<Connection[] | Failure | null>(null);
   const [sets, setSets] = useState<SocialSet[] | Failure | null>(null);
-  const [adding, setAdding] = useState(false);
+  // The Add account dialog: open on the list of networks, or (`chat`) on Telegram's form to connect that chat again.
+  const [adding, setAdding] = useState<{ chat?: string } | null>(null);
   const [settingsId, setSettingsId] = useState<string | null>(null);
   const [currentSet] = useCurrentSet();
   const { problem, done, run } = useAction();
@@ -224,6 +238,7 @@ function ConnectionsPage({ canManage, team }: { canManage: boolean; team: string
   };
   useEffect(() => {
     const search = window.location.search;
+    const reconnect = new URLSearchParams(search).get("reconnect");
     const before = takeConnect();
     listConnections().then(async (l) => {
       // Back from a connect that worked: the account that wasn't here before joins the set picked when it started.
@@ -247,10 +262,13 @@ function ConnectionsPage({ canManage, team }: { canManage: boolean; team: string
         const target = l.find((c) => c.provider === "pinterest" && !c.default_board_id && added.some((a) => a.id === c.id));
         if (target) setSettingsId(target.id);
       }
+      // A Reconnect link for a Telegram chat (Home, the post editor): its form opens with the chat filled in.
+      const again = Array.isArray(l) ? l.find((c) => c.id === reconnect && c.provider === "telegram") : undefined;
+      if (again) setAdding({ chat: telegramChat(again) });
       setList(l);
     });
     // Drop the flags so a reload doesn't show the message again.
-    if (connectResult(search) || metaPickPending(search)) window.history.replaceState(null, "", window.location.pathname);
+    if (connectResult(search) || metaPickPending(search) || reconnect) window.history.replaceState(null, "", window.location.pathname);
   }, []);
   // Loaded again on each pick, like the top bar's menu, so a set made or renamed elsewhere is known here too.
   useEffect(() => {
@@ -296,7 +314,7 @@ function ConnectionsPage({ canManage, team }: { canManage: boolean; team: string
           </p>
         </div>
         {canManage && (
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => setAdding(true)}>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setAdding({})}>
             Add account
           </button>
         )}
@@ -330,7 +348,7 @@ function ConnectionsPage({ canManage, team }: { canManage: boolean; team: string
           title="No accounts connected yet."
           action={
             canManage && (
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAdding(true)}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAdding({})}>
                 Connect an account
               </button>
             )
@@ -386,7 +404,7 @@ function ConnectionsPage({ canManage, team }: { canManage: boolean; team: string
                       <p className="text-sm text-ink-soft">
                         <span className="block truncate">
                           {platform?.name ?? c.provider}
-                          {c.handle && c.display_name ? `, @${c.handle}` : ""}.
+                          {c.handle && c.display_name ? `, ${atHandle(c.handle)}` : ""}.
                         </span>{" "}
                         <span className="block">Connected {date(c.created_at)}.</span>
                       </p>
@@ -433,6 +451,10 @@ function ConnectionsPage({ canManage, team }: { canManage: boolean; team: string
           sets={Array.isArray(sets) ? sets : []}
           canManage={canManage}
           onClose={() => setSettingsId(null)}
+          onReconnect={(c) => {
+            setSettingsId(null);
+            setAdding({ chat: telegramChat(c) });
+          }}
           onStale={() => listSets().then(setSets)}
           onSaved={(updated, what) => {
             setList((l) => (Array.isArray(l) ? l.map((x) => (x.id === updated.id ? updated : x)) : l));
@@ -451,12 +473,13 @@ function ConnectionsPage({ canManage, team }: { canManage: boolean; team: string
           }}
         />
       )}
-      {adding && (
+      {adding && canManage && (
         <AddAccount
           connected={Array.isArray(list) ? list : []}
           loaded={Array.isArray(list)}
-          onClose={() => setAdding(false)}
-          onConnected={() => connectedTo("bluesky")}
+          chat={adding.chat}
+          onClose={() => setAdding(null)}
+          onConnected={connectedTo}
           announce={announce}
         />
       )}
@@ -512,6 +535,7 @@ function AccountSettings({
   sets,
   canManage,
   onClose,
+  onReconnect,
   onStale,
   onSaved,
   onGone,
@@ -520,6 +544,8 @@ function AccountSettings({
   sets: SocialSet[];
   canManage: boolean;
   onClose: () => void;
+  // Telegram: open its connect form for this chat in place of these settings.
+  onReconnect: (c: Connection) => void;
   onStale: () => void;
   onSaved: (c: Connection, what?: "plan" | "board") => void;
   onGone: (c: Connection, already: boolean) => void;
@@ -600,7 +626,7 @@ function AccountSettings({
     <Modal title={`Settings for ${name}`} dialogRef={ref} busy={busy !== null} onClose={onClose}>
       <p className="text-ink-soft">
         {platform}
-        {c.handle && c.display_name ? `, @${c.handle}` : ""}. Connected {date(c.created_at)}.
+        {c.handle && c.display_name ? `, ${atHandle(c.handle)}` : ""}. Connected {date(c.created_at)}.
       </p>
       {c.provider === "bluesky" && c.dm_access === false && (
         <p className="rounded-xl bg-canvas p-3 text-sm">
@@ -705,7 +731,9 @@ function AccountSettings({
           <p className="rounded-xl bg-canvas p-3 text-sm">
             <NetworkAccount connection={c} />: <strong>{state === "reconnect" ? "Reconnect needed." : "Reconnect soon."}</strong>{" "}
             <span className="text-ink-soft">
-              {state === "reconnect"
+              {state === "reconnect" && c.provider === "telegram"
+                ? "Telegram no longer lets the bot post to this chat, so posts to it fail until it is connected again. Check that the bot is still in the chat and may post there, or use a new bot token."
+                : state === "reconnect"
                 ? `${platform} no longer accepts this account's sign-in, so posts to it fail until it is connected again.`
                 : `${platform} gives no way to extend this account's sign-in. It ends on ${endDate(c)}, and posts to it fail after that unless it is connected again.`}
             </span>
@@ -728,6 +756,10 @@ function AccountSettings({
           <a href={connectUrl(c.provider)} className={`btn btn-sm justify-self-start ${state || c.replies_denied ? "btn-primary" : "btn-secondary"}`}>
             Reconnect {name}
           </a>
+        ) : c.provider === "telegram" ? (
+          <button type="button" className={`btn btn-sm justify-self-start ${state ? "btn-primary" : "btn-secondary"}`} onClick={() => onReconnect(c)}>
+            Reconnect {name}
+          </button>
         ) : (
           <p className="text-sm text-ink-soft">To renew it, connect it again with a new app password through Add account.</p>
         )}
@@ -736,7 +768,7 @@ function AccountSettings({
         (confirming ? (
           <div className="grid gap-2 rounded-xl bg-canvas p-3">
             <p id="confirm-disconnect" className="text-sm">
-              Disconnect {name}? SocialReins will forget its stored {c.provider === "bluesky" ? "password" : "sign-in"}.
+              Disconnect {name}? SocialReins will forget its stored {c.provider === "bluesky" ? "password" : c.provider === "telegram" ? "bot token" : "sign-in"}.
             </p>
             <div className="flex flex-wrap gap-2">
               <button
@@ -888,10 +920,12 @@ function MetaPicker({ team, onConnected }: { team: string; onConnected: () => vo
 const stateText = { coming_soon: "Coming soon", not_configured: "Not set up" };
 const tile = "flex items-center gap-3 rounded-xl border border-ink/15 px-3 py-3 font-bold";
 
-// Pick a network, then follow what it needs: a sign-in on the network, or Bluesky's app password.
+// Pick a network, then follow what it needs: a sign-in on the network, Bluesky's app password, or Telegram's bot token and chat.
+type Step = "choose" | "bluesky" | "telegram";
 function AddAccount({
   connected,
   loaded,
+  chat: startChat,
   onClose,
   onConnected,
   announce,
@@ -899,28 +933,40 @@ function AddAccount({
   connected: Connection[];
   // False while the list is loading or failed: then `connected` can't tell a new account from an old one.
   loaded: boolean;
+  // A Telegram chat to connect again: the dialog opens on Telegram's form with it filled in.
+  chat?: string;
   onClose: () => void;
-  onConnected: () => void;
+  // The network an account was connected on, so its tab opens.
+  onConnected: (network: string) => void;
   announce: (text: string) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [providers, setProviders] = useState<Provider[] | Failure | null>(null);
-  const [step, setStep] = useState<"choose" | "bluesky">("choose");
+  const [step, setStep] = useState<Step>(startChat ? "telegram" : "choose");
   const [handle, setHandle] = useState("");
   const [appPassword, setAppPassword] = useState("");
+  const [botToken, setBotToken] = useState("");
+  const [chat, setChat] = useState(startChat ?? "");
   const { busy, problem, done, run } = useAction();
-  const blueskyRef = useRef<HTMLButtonElement>(null);
+  // The tile of each form network, to take focus back when its form is left.
+  const tiles = useRef<Record<string, HTMLButtonElement | null>>({});
   const handleRef = useRef<HTMLInputElement>(null);
+  const tokenRef = useRef<HTMLInputElement>(null);
   const [currentSet] = useCurrentSet();
 
   useEffect(() => {
-    listProviders().then(setProviders);
-  }, []);
+    listProviders().then((p) => {
+      flushSync(() => setProviders(p));
+      // Opened to connect a chat again: the form is on screen now, and the token is what is asked for.
+      if (startChat) tokenRef.current?.focus();
+    });
+  }, [startChat]);
 
   // The button pressed goes away with its step, so focus moves with it.
-  function go(next: "choose" | "bluesky") {
+  function go(next: Step) {
+    const from = step;
     flushSync(() => setStep(next));
-    (next === "bluesky" ? handleRef : blueskyRef).current?.focus();
+    (next === "bluesky" ? handleRef.current : next === "telegram" ? tokenRef.current : tiles.current[from])?.focus();
   }
 
   async function onConnect(e: FormEvent<HTMLFormElement>) {
@@ -931,21 +977,39 @@ function AddAccount({
     const call = async () => {
       const r = await connectBluesky(handle.trim(), password);
       // brain may finish after the browser stops waiting, so the list could hold the account.
-      if (r === "timeout") onConnected();
+      if (r === "timeout") onConnected("bluesky");
       else if (loaded && !isFailure(r) && !connected.some((x) => x.id === r.id)) await joinSet(currentSet, [r]);
       return r;
     };
     await run("connect", call, (c) => {
-      onConnected();
+      onConnected("bluesky");
       const known = connected.some((x) => x.id === c.id);
       announce(known ? `Updated the app password for @${c.handle}.` : `Connected @${c.handle}.`);
       ref.current?.close();
     });
   }
 
+  // The bot token stays in its box when Telegram refuses the chat, so only the chat needs fixing. It is gone with the dialog.
+  async function onConnectTelegram(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const call = async () => {
+      const r = await connectTelegram(botToken.trim(), chat.trim());
+      // brain may finish after the browser stops waiting, so the list could hold the chat.
+      if (r === "timeout") onConnected("telegram");
+      else if (loaded && !isFailure(r) && !connected.some((x) => x.id === r.id)) await joinSet(currentSet, [r]);
+      return r;
+    };
+    await run("connect", call, (c) => {
+      onConnected("telegram");
+      const known = connected.some((x) => x.id === c.id);
+      announce(known ? `Updated the bot token for ${accountName(c)}.` : `Connected ${accountName(c)}.`);
+      ref.current?.close();
+    });
+  }
+
   const known = Array.isArray(providers) ? providers : [];
   return (
-    <Modal title={step === "bluesky" ? "Connect Bluesky" : "Add account"} dialogRef={ref} busy={busy !== null} onClose={onClose}>
+    <Modal title={step === "bluesky" ? "Connect Bluesky" : step === "telegram" ? "Connect Telegram" : "Add account"} dialogRef={ref} busy={busy !== null} onClose={onClose}>
       {providers === null ? (
         <div role="status" className="h-40 rounded-2xl bg-ink/5 motion-safe:animate-pulse">
           <span className="sr-only">Loading platforms...</span>
@@ -957,7 +1021,7 @@ function AddAccount({
       ) : step === "choose" ? (
         <>
           <ul className="grid gap-2 sm:grid-cols-2">
-            {platforms.map((p) => {
+            {platforms.filter((p) => offered(p.id, known)).map((p) => {
               const state = providerState(p.id, known);
               const icon = <PlatformIcon platform={p} className="size-6" />;
               return (
@@ -968,8 +1032,15 @@ function AddAccount({
                       {p.name}
                       <span className="ml-auto text-xs font-normal">{stateText[state]}</span>
                     </span>
-                  ) : p.id === "bluesky" ? (
-                    <button ref={blueskyRef} type="button" className={`${tile} w-full hover:border-ink`} onClick={() => go("bluesky")}>
+                  ) : formProviders.has(p.id) ? (
+                    <button
+                      ref={(el) => {
+                        tiles.current[p.id] = el;
+                      }}
+                      type="button"
+                      className={`${tile} w-full hover:border-ink`}
+                      onClick={() => go(p.id as Step)}
+                    >
                       <span style={{ color: p.color }}>{icon}</span>
                       {p.name}
                     </button>
@@ -992,6 +1063,64 @@ function AddAccount({
             accounts. Connecting an account again renews its sign-in and keeps its posts and sets.
           </p>
         </>
+      ) : step === "telegram" ? (
+        <form onSubmit={onConnectTelegram} className="grid gap-4">
+          <p id="telegram-note" className="hint">
+            Telegram posts go out through your own bot. Make a bot with @BotFather in Telegram (
+            <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" className="underline decoration-2 underline-offset-4">
+              open @BotFather
+            </a>
+            ) and copy its token. Add the bot to your channel as an administrator that can post messages. Then paste the token and the
+            channel&apos;s @username or numeric id here.
+          </p>
+          <div className="grid gap-1.5">
+            <label htmlFor="telegram-bot-token" className="label">
+              Bot token
+            </label>
+            <input
+              ref={tokenRef}
+              id="telegram-bot-token"
+              type="password"
+              required
+              autoComplete="off"
+              className="field"
+              value={botToken}
+              onChange={(e) => setBotToken(e.target.value)}
+              aria-invalid={(problem !== null && telegramTokenCodes.includes(problem)) || undefined}
+              aria-describedby="telegram-note"
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <label htmlFor="telegram-chat" className="label">
+              Channel or group
+            </label>
+            <input
+              id="telegram-chat"
+              required
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="@mychannel or -1001234567890"
+              className="field"
+              value={chat}
+              onChange={(e) => setChat(e.target.value)}
+              aria-invalid={(problem !== null && telegramChatCodes.includes(problem)) || undefined}
+              aria-describedby="telegram-chat-note"
+            />
+          </div>
+          <p id="telegram-chat-note" className="hint">
+            A private channel or group has no @username, so use its numeric id. Connecting a chat again with a new token keeps its posts and
+            sets.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy !== null}>
+              {busy ? "Connecting..." : "Connect Telegram"}
+            </button>
+            <button type="button" className="btn btn-quiet btn-sm" disabled={busy !== null} onClick={() => go("choose")}>
+              Back
+            </button>
+          </div>
+          <Status problem={problem} done={done} overrides={{ ...connectMessages, ...telegramMessages }} />
+        </form>
       ) : (
         <form onSubmit={onConnect} className="grid gap-4">
           <div className="grid gap-1.5">

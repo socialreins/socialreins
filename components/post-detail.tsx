@@ -14,7 +14,7 @@ import { Icon } from "@/components/ui";
 import { address } from "@/lib/ref";
 import { hasStats } from "@/lib/analytics";
 import { PostLabels } from "@/components/labels";
-import type { Connection } from "@/lib/connections";
+import { atHandle, type Connection } from "@/lib/connections";
 import { canRetry, charCount, charLimit, failureAdvice, isImageLink, limits, listPostEvents, overallName, overallStatus, postRef, privacyName, proxiedImage, timeline, trialReelName, youtubePrivacyName, youtubeText, type Overall, type Post, type PostEvent, type PostEventPage, type Target, type TakedownResult, type ThreadPart } from "@/lib/posts";
 
 const names = (list: string[]) => new Intl.ListFormat("en", { type: "conjunction" }).format(list.map(platformName));
@@ -496,7 +496,7 @@ function TargetRow({ t, v, d, account, retryHere }: { t: Target; v: Post; d: Omi
         {account ? <Avatar connection={account} size="size-8" /> : <span aria-hidden="true" className="size-8 shrink-0 rounded-full bg-ink/10" />}
         <span className="min-w-0 flex-1">
           <strong className="break-words">{who}</strong>
-          {account?.handle && account.display_name && <span className="ml-1.5 break-words text-ink-soft">@{account.handle}</span>}
+          {account?.handle && account.display_name && <span className="ml-1.5 break-words text-ink-soft">{atHandle(account.handle)}</span>}
         </span>
         <span className="badge tone shrink-0" data-status={tone}>
           {t.status === "pending" ? (t.retry_at ? "Retry waiting" : "Waiting") : t.status === "publishing" ? "Publishing" : t.status === "deleted" ? "Taken down" : t.status === "failed" ? "Failed" : "Published"}

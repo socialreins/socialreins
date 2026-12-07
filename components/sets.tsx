@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import type { Failure } from "@/lib/auth";
 import { useSession } from "@/components/app-shell";
-import { listConnections, type Connection } from "@/lib/connections";
+import { atHandle, listConnections, type Connection } from "@/lib/connections";
 import { createSet, deleteSet, listSets, purgeDate, renameSet, RESTORE_DAYS, restoreSet, type SocialSet } from "@/lib/sets";
 import { manages } from "@/lib/teams";
 import { accountName, NetworkAvatar } from "@/components/connections";
@@ -33,7 +33,7 @@ function Account({ account: a }: { account: Connection }) {
         </span>
         <span className="block truncate text-sm text-ink-soft">
           {platformName(a.provider)}
-          {a.handle && a.display_name ? `, @${a.handle}` : ""}
+          {a.handle && a.display_name ? `, ${atHandle(a.handle)}` : ""}
         </span>
       </span>
     </li>

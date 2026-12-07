@@ -115,7 +115,7 @@ export function Contacts() {
           </label>
           <select aria-label="Network" className="field w-auto" value={platform} onChange={(e) => router.replace(href({ platform: e.target.value }), { scroll: false })}>
             <option value="">All networks</option>
-            {platforms.map((p) => (
+            {platforms.filter((p) => p.id !== "telegram").map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
               </option>

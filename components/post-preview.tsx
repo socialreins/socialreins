@@ -4,7 +4,7 @@ import { Avatar, accountName } from "@/components/connections";
 import { platformName } from "@/components/platform-icons";
 import { PlatformMark } from "@/components/posts";
 import { Icon } from "@/components/ui";
-import type { Connection } from "@/lib/connections";
+import { atHandle, type Connection } from "@/lib/connections";
 import { youtubeText, type Platform, type ThreadPart } from "@/lib/posts";
 
 // Links, mentions and tags, coloured as Bluesky shows them.
@@ -51,7 +51,7 @@ function PreviewPost({ body, media, alt = [], platform, account, inline }: { bod
         <div className="grid min-w-0 flex-1 gap-1.5">
           <p className="truncate text-[0.95rem] leading-tight">
             <strong>{account ? accountName(account) : `Your ${platformName(platform)} account`}</strong>{" "}
-            <span className="text-ink-soft">{account?.handle ? `@${account.handle}` : ""}{inline ? "" : " now"}</span>
+            <span className="text-ink-soft">{account?.handle ? atHandle(account.handle) : ""}{inline ? "" : " now"}</span>
           </p>
           {video?.title && <p className="break-words text-[0.95rem] font-bold leading-snug">{video.title}</p>}
           {(video ? video.description : body.trim()) ? (

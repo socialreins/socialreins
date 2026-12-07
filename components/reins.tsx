@@ -1,4 +1,4 @@
-import { platforms } from "@/components/platform-icons";
+import { publicPlatforms as platforms } from "@/components/platform-icons";
 
 // Every platform's rein runs back into the one SocialReins mark: the product in one picture.
 export function Reins() {

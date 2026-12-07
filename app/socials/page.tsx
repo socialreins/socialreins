@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PlatformIcon, platforms } from "@/components/platform-icons";
+import { PlatformIcon, publicPlatforms as platforms } from "@/components/platform-icons";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { network } from "@/lib/networks";
 import { pageMetadata } from "@/lib/seo";

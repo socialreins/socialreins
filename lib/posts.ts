@@ -23,6 +23,8 @@ export {
   withinLimit,
   BLUESKY_MAX_BYTES,
   YOUTUBE_DESCRIPTION_BYTES,
+  TELEGRAM_CAPTION_CHARS,
+  telegramTextApart,
 } from "@/lib/counts";
 export type { Platform } from "@/lib/counts";
 
@@ -333,23 +335,27 @@ export const mediaTypes: Record<Platform, { types: string[]; text: string }> = {
   tiktok: { types: [JPEG, PNG, WEBP, MP4, MOV], text: "one MP4 or MOV video, or JPEG, PNG or WebP photos" },
   // brain turns WebP images into JPEGs for Pinterest at publish.
   pinterest: { types: [JPEG, PNG, WEBP, MP4, MOV], text: "1 to 5 JPEG, PNG or WebP images or one MP4 or MOV video" },
+  // brain turns WebP images into JPEGs for Telegram at publish. A GIF or a MOV is refused; photos and videos mix in one album.
+  telegram: { types: [JPEG, PNG, WEBP, MP4], text: "JPEG, PNG or WebP images or MP4 videos" },
 };
 // The file sizes brain refuses on save, for the platforms given (crates/core/src/post.rs: VIDEO_LIMITS, size_limit).
 // A still image over a platform's own limit is shrunk at publish, so only brain's 100 MB applies to it.
-const ownSizes: Partial<Record<Platform, { name: string; video: number; gif: number }>> = {
+// Telegram takes no GIF, so it has no GIF limit.
+const ownSizes: Partial<Record<Platform, { name: string; video: number; gif?: number }>> = {
   bluesky: { name: "Bluesky", video: 100, gif: 1 },
   x: { name: "X", video: 512, gif: 15 },
+  telegram: { name: "Telegram", video: 50 },
 };
 export function sizeHint(platforms: Platform[]): string {
   const own = platforms.flatMap((p) => ownSizes[p] ?? []);
-  const each = (key: "video" | "gif") => own.map((o) => `${o[key]} MB on ${o.name}`).join(", ");
+  const each = (key: "video" | "gif") => own.filter((o) => o[key] !== undefined).map((o) => `${o[key]} MB on ${o.name}`).join(", ");
   // Every platform here has its own video limit only when none falls back to the 1 GB one.
   const video = own.length === platforms.length && own.length > 0 ? each("video") : `1 GB${own.length ? ` (${each("video")})` : ""}`;
-  return `Size limits: a video up to ${video}; an image or PDF up to 100 MB${own.length ? " (a photo too large for a network is made smaller for you)" : ""}${own.length ? `; a GIF up to ${each("gif")}` : ""}. Sizes are checked when you save.`;
+  return `Size limits: a video up to ${video}; an image or PDF up to 100 MB${own.length ? " (a photo too large for a network is made smaller for you)" : ""}${each("gif") ? `; a GIF up to ${each("gif")}` : ""}. Sizes are checked when you save.`;
 }
 // Most characters of one image's alt text: brain's limit, the strictest of the networks that take one.
 export const ALT_MAX = 1000;
-// Networks that take an image's alt text; the others (Facebook, TikTok, YouTube) have no place for it.
+// Networks that take an image's alt text; the others (Facebook, TikTok, YouTube, Telegram) have no place for it.
 export const altPlatforms: Platform[] = ["bluesky", "threads", "instagram", "linkedin", "x", "pinterest"];
 // The alt texts the posts carry, by image link: the same link is described once wherever it appears.
 export function altMap(posts: { media: string[]; media_alt?: string[]; thread?: ThreadPart[] }[]): Record<string, string> {
