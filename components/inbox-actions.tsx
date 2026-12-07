@@ -93,10 +93,13 @@ export function ItemActionsMenu({ item, canManage, state, loading, failed, reloa
     if (asking) askRef.current?.querySelector<HTMLElement>("button, select")?.focus();
   }, [asking]);
 
-  const buttons = actionButtons(item, state?.viewer ?? null, canManage).map((b) =>
-    // A hidden reply offers to be shown again.
-    b.action === "hide_reply" && state?.hidden ? { action: "unhide_reply" as ActionName, label: "Show reply", confirm: "Show this reply in the thread again?" } : b,
-  );
+  const buttons = actionButtons(item, state?.viewer ?? null, canManage)
+    // Like sits on the comment itself (BlueskyLike) once the live state is read, so it is not said twice here.
+    .filter((b) => !(state?.viewer && (b.action === "like" || b.action === "unlike")))
+    .map((b) =>
+      // A hidden reply offers to be shown again.
+      b.action === "hide_reply" && state?.hidden ? { action: "unhide_reply" as ActionName, label: "Show reply", confirm: "Show this reply in the thread again?" } : b,
+    );
   const post = item.kind === "comment" || item.kind === "mention";
 
   async function go(input: ActionInput) {
