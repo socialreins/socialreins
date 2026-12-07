@@ -12,14 +12,15 @@ export function ReconnectBanner({ accounts, canManage, onReconnect }: { accounts
   return (
     <div id={RECONNECT_BANNER} role="status" className="mb-3 grid gap-1 rounded-lg bg-signal/10 px-2.5 py-1.5 text-sm">
       {accounts.map((c) => (
-        <p key={c.id} className="flex min-w-0 items-center gap-2">
-          {/* One line, the hint giving way first and then the name: "Threads Harun R.: Reconnect to reply". */}
+        <p key={c.id} className="@container flex min-w-0 items-center gap-2">
+          {/* One line: "Threads Harun R.: Reconnect to reply". A narrow column keeps the hint for screen readers only,
+              since half a hint reads worse than the button alone. */}
           <NetworkChip provider={c.provider} />{" "}
           <strong className="min-w-0 shrink truncate">
             {accountName(c)}
             <span className="sr-only">:</span>
           </strong>{" "}
-          <span className="min-w-0 shrink-[4] truncate text-xs text-ink-soft">{RECONNECT_TO_REPLY}</span>
+          <span className="sr-only shrink-0 text-xs whitespace-nowrap text-ink-soft @lg:not-sr-only">{RECONNECT_TO_REPLY}</span>
           {!canManage ? (
             <span className="ml-auto shrink-0 text-xs text-ink-soft">Ask a team owner or admin.</span>
           ) : oauthProviders.has(c.provider) ? (

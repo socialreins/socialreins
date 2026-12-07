@@ -387,6 +387,8 @@ test("a wide screen opens the first comment without naming it in the address; a 
   await expect(reader.getByRole("button", { name: "Mark done" })).toBeVisible();
   await expect(page.getByText("Pick an item to read it and reply.")).toHaveCount(0);
   await expect(page).toHaveURL(/\/comments$/);
+  // It is the top row of the list, so the highlighted row is in view.
+  await expect(page.locator('li[id^="row-"] > a').first()).toHaveAttribute("aria-current", "true");
   // The row ticks hide until a pointer is over the row.
   const tick = page.getByRole("checkbox", { name: /^Select the / }).first();
   await expect(tick).toHaveCSS("opacity", "0");

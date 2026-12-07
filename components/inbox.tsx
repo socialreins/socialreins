@@ -544,7 +544,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   // A wide screen opens the first item rather than an empty reader: on Comments the comment its post card opens, else
   // the top row. The address is left alone, so filters, views and Back behave as before; a click or J names one.
   const wide = useWide();
-  const firstUp = byPost && postGroups[0] ? firstToAnswer(postGroups[0]) : ordered[0];
+  const firstUp = byPost ? postGroups[0]?.rows[0]?.item : ordered[0];
   const asked = urlItem ?? (wide && firstUp ? firstUp.id : null);
   // Until the item itself answers, its list row stands in, so a row opens at once.
   const detail = !asked ? null : shown && (shown.asked === asked || (!isFailure(shown.item) && isItem(shown.item, asked))) ? shown.item : (items.find((i) => isItem(i, asked)) ?? null);
@@ -1130,8 +1130,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       >
         <input
           type="checkbox"
-          // With a mouse the tick shows on hover or focus, or on every row once one is ticked; touch keeps it.
-          className={`mt-3 ml-2 size-6 shrink-0 accent-[var(--color-signal-deep)] ${somePicked ? "" : "pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 pointer-fine:focus-visible:opacity-100"}`}
+          // With a mouse the tick takes the avatar's place on hover or focus, or on every row once one is ticked, so
+          // the row needs no gutter for it; touch keeps the tick beside the row.
+          className={`mt-3 ml-2 size-6 shrink-0 accent-[var(--color-signal-deep)] pointer-fine:absolute pointer-fine:top-4 pointer-fine:left-[1.125rem] pointer-fine:z-10 pointer-fine:m-0 ${somePicked ? "" : "pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 pointer-fine:focus-visible:opacity-100"}`}
           checked={picked.has(threadKey(i))}
           onChange={() => togglePicked(threadKey(i))}
           aria-label={`Select the ${kindName[i.kind]} from ${authorName(i.author)}`}
@@ -1143,7 +1144,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
           aria-current={selected ? "true" : undefined}
           className="flex min-w-0 flex-1 gap-2.5 px-3 py-2.5 focus-visible:outline-offset-[-3px]"
         >
-          <AuthorAvatar author={i.author} size="size-9" />
+          <span className={`shrink-0 ${somePicked ? "pointer-fine:opacity-0" : "pointer-fine:group-hover/row:opacity-0 pointer-fine:group-has-[input:focus-visible]/row:opacity-0"}`}>
+            <AuthorAvatar author={i.author} size="size-9" />
+          </span>
           <span className="grid min-w-0 flex-1 gap-0.5">
             <span className="flex min-w-0 items-center gap-2">
               {dot && (
