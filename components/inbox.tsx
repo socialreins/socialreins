@@ -92,7 +92,7 @@ import { CommentsPanel, excerpt, Group as FilterGroup, usePosts } from "@/compon
 import { SavedViews, useViews } from "@/components/saved-views";
 import { InboxEditor, inboxMessages } from "@/components/inbox-editor";
 import { DeleteReply, DmTools, ItemActionsMenu, MessageTools, useItemActions } from "@/components/inbox-actions";
-import { ModerationBar } from "@/components/inbox-moderation";
+import { LikeButton, ModerationBar } from "@/components/inbox-moderation";
 import { ItemAutomations, automationLine, useItemAutomations } from "@/components/item-automations";
 import { SnippetMenu } from "@/components/library";
 import { platformName, platformOf, PlatformIcon } from "@/components/platform-icons";
@@ -2516,6 +2516,7 @@ function Detail({
                     <Icon name="external" className="size-3.5" />
                   </a>
                 )}
+                {!dm && r.item.id === item.id && <LikeButton item={item} onChange={onChange} />}
                 {tree.length > 1 && (
                   <button
                     type="button"

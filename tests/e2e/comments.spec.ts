@@ -1476,6 +1476,32 @@ test("answering a post's newest comment keeps the posts in their order and the n
   await expect(groups.last()).toHaveAccessibleName("Comments on The bank post");
 });
 
+test("a Facebook comment has Like right on it: one press likes it as the account, another takes it back", async ({ page }) => {
+  const b = await brain(page);
+  const asked: string[] = [];
+  await page.route(/\/v1\/inbox-items\/c3\/moderate$/, (route) => {
+    const { action } = route.request().postDataJSON();
+    asked.push(action);
+    const found = b.rows.find((i) => i.id === "c3")! as Row & { moderation: { liked: boolean; can: string[] } };
+    found.moderation = { ...found.moderation, liked: action === "like", can: ["hide", "delete", action === "like" ? "unlike" : "like"] };
+    return route.fulfill({ json: found });
+  });
+  await page.goto("/comments?item=c3&replies=all");
+  const detail = page.getByRole("region", { name: "Item" });
+  const like = detail.getByRole("button", { name: "Like", exact: true });
+  await expect(like).toHaveAttribute("aria-pressed", "false");
+  await like.click();
+  const liked = detail.getByRole("button", { name: "Liked", exact: true });
+  await expect(liked).toHaveAttribute("aria-pressed", "true");
+  await liked.click();
+  await expect(detail.getByRole("button", { name: "Like", exact: true })).toHaveAttribute("aria-pressed", "false");
+  expect(asked).toEqual(["like", "unlike"]);
+  // A network that takes no like on a comment offers none.
+  await page.goto("/comments?item=c4");
+  await expect(detail.getByRole("heading", { name: "Fan c4" })).toBeVisible();
+  await expect(detail.getByRole("button", { name: "Like", exact: true })).toHaveCount(0);
+});
+
 test("Mark done works with a reply box open and a draft in it, by button, by Esc then E, and keeps the draft", { tag: "@cross-browser" }, async ({ page }) => {
   const b = await brain(page);
   await page.goto("/comments?item=c1");
