@@ -12,7 +12,7 @@ test("the pricing page shows the two cloud plans with yearly prices first, and s
   await expect(scheduler).toContainText("Or $19 a month. A team's first plan starts with a 7-day free trial.");
   await expect(scheduler).toContainText("10 connected accounts.");
   await expect(scheduler).toContainText("3 team members.");
-  await expect(scheduler).toContainText("Cloud, not open yet");
+  await expect(scheduler).toContainText("Cloud, by invitation");
   const automation = page.getByRole("region", { name: "Scheduler and Automation" });
   await expect(automation).toContainText("$490 a year");
   await expect(automation).toContainText("Or $49 a month.");

@@ -37,7 +37,7 @@ const [scheduler, automation] = cloudPlans;
 export const plans: Plan[] = [
   {
     name: scheduler.name,
-    tag: "Cloud, not open yet",
+    tag: "Cloud, by invitation",
     price: planPrice(scheduler, "year"),
     note: `Or ${planPrice(scheduler, "month")}. A team's first plan starts with a 7-day free trial.`,
     points: [
@@ -53,7 +53,7 @@ export const plans: Plan[] = [
   },
   {
     name: automation.name,
-    tag: "Cloud, not open yet",
+    tag: "Cloud, by invitation",
     price: planPrice(automation, "year"),
     note: `Or ${planPrice(automation, "month")}. A team's first plan starts with a 7-day free trial.`,
     points: [
@@ -91,5 +91,5 @@ export const questions: [string, string][] = [
   ["Why do posts to X cost extra?", "X charges us for every post sent through its API, so posting to X on the cloud version uses prepaid credits: 100 posts for $5 or 500 for $20. Each part of a thread counts as one post. Credits never expire. The other networks do not charge for posting."],
   ["Can I cancel or get a refund?", "You can cancel at any time, and your plan keeps working until the end of the period you paid for. A period already started and credit packs are not refunded, except for a duplicate charge or our mistake; the free trial is the time to try it."],
   ["Does self-hosting cost anything at all?", "SocialReins itself is free. You pay for your own server, and X charges for its API. The other networks do not charge for posting."],
-  ["Can I try the cloud version now?", "Not yet. SocialReins Cloud is open by invitation while we finish it. Join the waitlist and we email you when it opens. You can self-host today."],
+  ["Can I try the cloud version now?", "With an invite. SocialReins Cloud is open by invitation: join the waitlist and we email you yours. You can also self-host today."],
 ];

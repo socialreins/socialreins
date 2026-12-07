@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { TeamLink as Link } from "@/components/team-link";
 import { isFailure, problemText } from "@/components/team-ui";
+import { Icon } from "@/components/ui";
 import { moderateItem, type Item, type ModerationAction } from "@/lib/inbox";
 
 const done: Record<ModerationAction, string> = {
@@ -39,6 +40,41 @@ const advice: Record<string, ReactNode> = {
     </>
   ),
 };
+
+// Like, right on the comment: a heart beside its time, where the network lets the account like a comment (Facebook
+// today; `moderation.can` says so). The networks' APIs take a like and nothing else, so there is no Love or Haha to
+// offer. Pressed means the account likes it; a refusal says why beside it.
+export function LikeButton({ item, onChange }: { item: Item; onChange: (i: Item) => void }) {
+  const m = item.moderation;
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<ReactNode>(null);
+  const action = m?.can.includes("unlike") ? "unlike" : m?.can.includes("like") ? "like" : null;
+  if (!m || !action || m.deleted) return null;
+  async function run(what: "like" | "unlike") {
+    setBusy(true);
+    setProblem(null);
+    const r = await moderateItem(item.id, what);
+    setBusy(false);
+    if (isFailure(r)) return setProblem(problemText(r));
+    if ("code" in r) return setProblem(advice[r.code] ?? r.message);
+    onChange(r);
+  }
+  return (
+    <>
+      <button
+        type="button"
+        aria-pressed={action === "unlike"}
+        disabled={busy}
+        className="flex items-center gap-1 font-bold hover:text-ink aria-pressed:text-signal-deep disabled:opacity-60"
+        onClick={() => run(action)}
+      >
+        <Icon name="heart" className={`size-3.5 ${action === "unlike" ? "fill-current" : ""}`} />
+        {action === "unlike" ? "Liked" : "Like"}
+      </button>
+      {problem && <span role="alert">{problem}</span>}
+    </>
+  );
+}
 
 // Hide, like and delete a Facebook or Instagram comment on the platform. What is offered is what brain says
 // can be done now (`moderation.can`); Instagram has no like, so none is offered there. Delete is for owners and admins.

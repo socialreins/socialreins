@@ -52,11 +52,11 @@ const C = ({ children }: { children: ReactNode }) => <code className="rounded bg
 export function CloudNotice() {
   return (
     <p className="rounded-2xl border-2 border-signal-deep bg-paper p-4">
-      <strong>SocialReins Cloud is not open yet.</strong> You cannot sign up for it today.{" "}
+      <strong>SocialReins Cloud is open by invitation.</strong> You need an invite to sign up.{" "}
       <Link href="/#waitlist" className={link}>
         Join the waitlist
       </Link>{" "}
-      and we email you when it opens. To use SocialReins now,{" "}
+      and we email you yours. To use SocialReins now without one,{" "}
       <Link href="/docs/self-hosted" className={link}>
         install it on your own server
       </Link>
@@ -70,7 +70,7 @@ function Start({ mode }: { mode: Mode }) {
     return (
       <>
         <p>On SocialReins Cloud we run the servers and register the apps with each network, so there is nothing to install: you sign in and connect your accounts.</p>
-        <h2>When it opens</h2>
+        <h2>With your invite</h2>
         <ol>
           <li>You get an email from the waitlist with a link to create your account.</li>
           <li>You sign in with a link sent to your email. There is no password, and you can add a passkey afterwards.</li>

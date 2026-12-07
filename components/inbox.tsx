@@ -56,6 +56,7 @@ import {
   relativeTime,
   replyLength,
   replyToItem,
+  type PickedSuggestion,
   discardDraft,
   runAction,
   sameInboxFilters,
@@ -91,7 +92,7 @@ import { CommentsPanel, excerpt, Group as FilterGroup, usePosts } from "@/compon
 import { SavedViews, useViews } from "@/components/saved-views";
 import { InboxEditor, inboxMessages } from "@/components/inbox-editor";
 import { DeleteReply, DmTools, ItemActionsMenu, MessageTools, useItemActions } from "@/components/inbox-actions";
-import { ModerationBar } from "@/components/inbox-moderation";
+import { LikeButton, ModerationBar } from "@/components/inbox-moderation";
 import { ItemAutomations, automationLine, useItemAutomations } from "@/components/item-automations";
 import { SnippetMenu } from "@/components/library";
 import { platformName, platformOf, PlatformIcon } from "@/components/platform-icons";
@@ -274,7 +275,7 @@ function UndoNotice({ u, who, why, setUndos, onUndo }: { u: Undo; who: string; w
 // A reply shown in the thread before brain answered: on its way, refused (`failed` says why), or `unsure`,
 // when no clear answer came and it may have gone out. Kept by the Inbox per thread, so it survives opening another item.
 // `pictures` are the ones attached (all uploaded: a reply with one still uploading or failed is never sent).
-type Pending = { id: number; thread: string; itemId: string; itemNo?: number; name: string; text: string; pictures?: Picture[]; failed?: ReactNode; unsure?: boolean; stale?: boolean };
+type Pending = { id: number; thread: string; itemId: string; itemNo?: number; name: string; text: string; pictures?: Picture[]; suggestion?: PickedSuggestion; failed?: ReactNode; unsure?: boolean; stale?: boolean };
 const settled = (p: Pending) => p.failed !== undefined || p.unsure === true;
 let lastId = 0;
 // No row ticked: one set for every empty selection, so it never reads as a change on render.
@@ -2259,7 +2260,7 @@ function Detail({
     setConfirming(null);
     setPending((l) => (l.some((x) => x.id === p.id) ? l.map((x) => (x.id === p.id ? { ...x, failed: undefined, unsure: false } : x)) : [...l, p]));
     // A retry goes where the reply was first meant to go, whatever the box points at now.
-    const r = await replyToItem(dm ? latest.id : p.itemId, p.text, dm, replyImages(p.pictures ?? []));
+    const r = await replyToItem(dm ? latest.id : p.itemId, p.text, dm, replyImages(p.pictures ?? []), p.suggestion);
     if (!isFailure(r) && "id" in r) return wentOut(p, r);
     if (isFailure(r)) return change(p.id, { failed: problemText(r, replyMessages) });
     // An upload brain no longer holds: a plain Retry would send the same dead link, so Edit puts the pictures back to upload again.
@@ -2273,11 +2274,13 @@ function Detail({
   }
 
   // A generated reply sent from its row: the same path and the same rule as the box, with no blind retry.
-  async function replyWithSuggestion(text: string): Promise<Suggested> {
+  // The suggestion Use put in the box, until the reply goes out; another item's reader starts without one.
+  const used = useRef<{ item: string; picked: PickedSuggestion } | null>(null);
+  async function replyWithSuggestion(text: string, picked: PickedSuggestion): Promise<Suggested> {
     setSent(null);
     setGenerating(true);
     try {
-      const r = await replyToItem(latest.id, text, dm);
+      const r = await replyToItem(latest.id, text, dm, [], picked);
       if (!isFailure(r) && "id" in r) {
         settle(r, false);
         return { state: "sent" };
@@ -2304,7 +2307,17 @@ function Detail({
     e.preventDefault();
     // Ctrl+Enter submits even while the button is disabled.
     if (sending || !text.trim() || count > max || note?.blocked || block) return;
-    send({ id: ++lastId, thread: threadKey(item), itemId: dm ? item.id : latest.id, itemNo: dm ? item.number : latest.number, name: authorName(dm ? item.author : latest.author), text, pictures: imagesOn && attached.pictures.length ? attached.pictures : undefined });
+    send({
+      id: ++lastId,
+      thread: threadKey(item),
+      itemId: dm ? item.id : latest.id,
+      itemNo: dm ? item.number : latest.number,
+      name: authorName(dm ? item.author : latest.author),
+      text,
+      pictures: imagesOn && attached.pictures.length ? attached.pictures : undefined,
+      suggestion: used.current?.item === item.id ? used.current.picked : undefined,
+    });
+    used.current = null;
     setText("");
     attached.clear();
   }
@@ -2503,6 +2516,7 @@ function Detail({
                     <Icon name="external" className="size-3.5" />
                   </a>
                 )}
+                {!dm && r.item.id === item.id && <LikeButton item={item} onChange={onChange} />}
                 {tree.length > 1 && (
                   <button
                     type="button"
@@ -2695,7 +2709,9 @@ function Detail({
         <ReplySuggestions
           suggestions={suggests}
           onReply={replyWithSuggestion}
-          onUse={(t) => {
+          onUse={(t, picked) => {
+            // The reply that follows says which suggestion it started from, edited or not.
+            used.current = { item: item.id, picked };
             setText(t);
             boxRef.current?.focus();
           }}

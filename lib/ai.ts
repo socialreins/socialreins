@@ -44,8 +44,9 @@ export const removeAiKey = () => api("/v1/team/ai-key", "DELETE");
 export const testAiKey = () => api<KeyTest>("/v1/team/ai-key/test", "POST", {});
 // 1 to 5 reply suggestions for a comment, a mention or a DM; `previous` asks for different ones (Regenerate), and
 // `feedback` is what a member wants changed this time (sent only when given). Nothing is sent to the network.
+// `set_id` names the set brain kept (null while the team's learning is off): a reply that uses one sends it back.
 export const suggestReplies = (item: string, previous: string[] = [], feedback = "") =>
-  api<{ suggestions: string[]; model: string | null }>(`/v1/inbox-items/${encodeURIComponent(item)}/suggestions`, "POST", feedback.trim() ? { previous, feedback: feedback.trim() } : { previous });
+  api<{ suggestions: string[]; model: string | null; set_id?: string | null }>(`/v1/inbox-items/${encodeURIComponent(item)}/suggestions`, "POST", feedback.trim() ? { previous, feedback: feedback.trim() } : { previous });
 // A draft of the team's voice written from its kept replies (owners and admins); saved only by saveAi.
 export const writeVoice = () => api<{ voice: string }>("/v1/team/ai/voice", "POST", {});
 
