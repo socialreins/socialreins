@@ -374,6 +374,21 @@ export function KindBadge({ kind }: { kind: Item["kind"] }) {
 // The post a comment or mention answers is `PostCard` in `components/post-card.tsx`: drawn like its network and
 // above the thread, so the thread reads as the comments under it.
 
+// `before` with the keys that are gone taken out and the new ones of `now` put in: each before the first kept key that
+// follows it in `now`, or at the end.
+export function keepOrder(before: readonly string[], now: readonly string[]): string[] {
+  const live = new Set(now);
+  const out = before.filter((k) => live.has(k));
+  const known = new Set(out);
+  now.forEach((k, at) => {
+    if (known.has(k)) return;
+    const next = now.slice(at + 1).find((n) => known.has(n));
+    out.splice(next === undefined ? out.length : out.indexOf(next), 0, k);
+    known.add(k);
+  });
+  return out;
+}
+
 export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "inbox" | "comments" }) {
   // Comments is this same page over the team's comments and mentions of every account, its filters in the address.
   const comments = mode === "comments";
@@ -537,7 +552,18 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const groupPref = `comments-by-post:${user.id}`;
   const groupOff = useStored(groupPref) === "0";
   const byPost = comments && cf.show !== "activity" && !groupOff;
-  const postGroups = byPost ? groupByPost(items, page && !isFailure(page) ? page.counts : undefined) : [];
+  const sorted = byPost ? groupByPost(items, page && !isFailure(page) ? page.counts : undefined) : [];
+  // The groups keep the order they were first drawn in while the person works: a reply or Mark done takes a row out and
+  // would otherwise sink its post under the others, so the list would jump away from the comment that opens next. The
+  // order is taken again on a filter or tab change and on a reload of the page. A post not seen yet takes the place its
+  // own order gives it: before the first known post that follows it, so more loaded goes to the end.
+  const [pinned, setPinned] = useState<{ key: string; order: readonly string[] }>({ key: "", order: [] });
+  const groupOrder = keepOrder(
+    pinned.key === key ? pinned.order : [],
+    sorted.map((g) => g.key),
+  );
+  if (pinned.key !== key || pinned.order.join("\n") !== groupOrder.join("\n")) setPinned({ key, order: groupOrder });
+  const postGroups = groupOrder.map((k) => sorted.find((g) => g.key === k)!);
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   // J and K walk the rows in the order they are drawn, skipping folded groups.
   const ordered = byPost ? postGroups.flatMap((g) => (folded.has(g.key) ? [] : g.rows.map((r) => r.item))) : items;
@@ -651,6 +677,12 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       link.focus({ preventScroll: true });
     } else queueMicrotask(() => setOpened(landed.id));
   }, [landed]);
+  // The open row stays in view when the list under it changes (rows that left, a poll's new ones).
+  const openRow = landed?.id;
+  const drawn = ordered.map((i) => i.id).join(" ");
+  useEffect(() => {
+    if (openRow) document.getElementById(`row-${openRow}`)?.scrollIntoView({ block: "nearest" });
+  }, [openRow, drawn]);
   // Clear every filter that can hide items: the account or network, kind, assignee and tag. The
   // tab and the search stay.
   function clearFilters() {
