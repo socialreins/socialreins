@@ -39,7 +39,9 @@ export default function Privacy() {
         <li>
           Your inbox, if you use it: the comments, replies and direct messages your connected accounts receive, with the
           sender&apos;s name and handle as the network gives them, and the contacts, automations, broadcasts and newsletter
-          subscribers your team sets up.
+          subscribers your team sets up. We also keep a small copy of the picture of a post that has comments and of a
+          Facebook commenter&apos;s profile photo, so they still show after the network&apos;s own link stops working. A copy is
+          deleted after the inbox history it belongs to is.
         </li>
         <li>
           Billing: your team&apos;s plan, its status and renewal dates, its Stripe customer and subscription ids, and its
