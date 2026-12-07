@@ -1148,9 +1148,9 @@ test("Generate replies shows compact rows: Use fills the box, Reply sends that o
   await expect(detail.getByLabel("Reply publicly")).toHaveValue("Glad you like it");
   // Regenerate opens a note first; Esc closes it, asks nothing and gives the focus back.
   expect(asked).toEqual([{ previous: [] }]);
-  const again = rows.getByRole("button", { name: "Regenerate", expanded: false });
+  const again = rows.getByRole("button", { name: "Regenerate" }).first();
   await again.click();
-  const panel = rows.getByRole("form", { name: "Regenerate replies" });
+  const panel = page.getByRole("dialog", { name: "Regenerate replies" });
   await expect(panel.getByLabel(/What should change/)).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
@@ -1170,6 +1170,20 @@ test("Generate replies shows compact rows: Use fills the box, Reply sends that o
   await expect.poll(() => asked.length).toBe(3);
   expect(asked.at(-1)).toEqual({ previous: ["New one here", "Another fresh one", "A third take"], feedback: "Shorter, mention the free plan" });
   expect(b.replies).toHaveLength(1);
+  await expect(panel).toHaveCount(0);
+  // Quick picks write the note: the first as it is, the next after a comma. Cancel keeps it for the next time.
+  await again.click();
+  await expect(panel.getByLabel(/What should change/)).toHaveValue("");
+  await panel.getByRole("button", { name: "More casual" }).click();
+  await panel.getByRole("button", { name: "Ask a question" }).click();
+  await expect(panel.getByLabel(/What should change/)).toHaveValue("More casual, ask a question");
+  await panel.getByRole("button", { name: "Cancel" }).click();
+  await expect(panel).toHaveCount(0);
+  expect(asked).toHaveLength(3);
+  await again.click();
+  await panel.getByRole("button", { name: "Regenerate" }).click();
+  await expect.poll(() => asked.length).toBe(4);
+  expect(asked.at(-1)).toMatchObject({ feedback: "More casual, ask a question" });
 });
 
 test("Generate replies is not offered while the team's Comment replies are off", async ({ page }) => {
