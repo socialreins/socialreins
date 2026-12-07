@@ -863,11 +863,14 @@ test("the post is drawn first like Bluesky, with its author, words, picture and 
   await expect(post.locator("img[data-media]")).toHaveAttribute("src", /\/v1\/public\/image\?url=https%3A%2F%2Fimg\.test%2Fsummer\.jpg/);
   await expect(post.getByRole("group", { name: "Bluesky actions, read only" })).toHaveCount(0);
   const postAt = await post.boundingBox();
-  const nameAt = await reader.getByRole("heading", { level: 2 }).boundingBox();
   const threadAt = await reader.getByRole("list", { name: "Thread" }).boundingBox();
   const tabsAt = await reader.getByRole("tablist", { name: "Sections" }).boundingBox();
-  expect(postAt!.y).toBeLessThan(nameAt!.y);
-  expect(nameAt!.y).toBeLessThan(threadAt!.y);
+  // No large header for the commenter: the comment names its person itself, in the thread right under the post.
+  expect(postAt!.y).toBeLessThan(threadAt!.y);
+  await expect(reader.getByRole("list", { name: "Thread" }).locator('[data-row="them"]').first()).toContainText("Fan c1");
+  expect(threadAt!.y - (postAt!.y + postAt!.height)).toBeLessThan(80);
+  // One scrollbar: the thread is not a scroll box of its own.
+  expect(await reader.getByRole("list", { name: "Thread" }).evaluate((el) => getComputedStyle(el).overflowY)).toBe("visible");
   // The sections sit at the foot, not between the post and the conversation.
   expect(threadAt!.y).toBeLessThan(tabsAt!.y);
   expect(postAt!.height).toBeLessThan(140);
@@ -1200,6 +1203,8 @@ test("the reader's tabs hold the reply, the item's own details and its automatio
   await expect(detail.getByRole("status").filter({ hasText: "Assigned to Me." })).toBeVisible();
   expect(b.patches).toEqual([{ assigned_to: "u-me" }]);
   // The Actions menu keeps the network's own actions, closed until it is asked for.
+  // It sits on the comment itself, so in the Reply section.
+  await detail.getByRole("tab", { name: "Reply" }).click();
   const opener = detail.getByRole("button", { name: "Actions for Fan c1" });
   await opener.click();
   await expect(detail.getByRole("group", { name: "Actions for Fan c1" })).toBeVisible();
@@ -1376,6 +1381,29 @@ test("a member sees the reconnect banner without a button, and says who can", { 
   const banner = page.getByRole("status").filter({ hasText: "Bluesky Alice: Reconnect to reply" });
   await expect(banner).toContainText("Ask a team owner or admin.");
   await expect(banner.getByRole("button")).toHaveCount(0);
+});
+
+test("a sent reply makes the comment done and opens the next one, like Mark done", { tag: "@cross-browser" }, async ({ page }) => {
+  const b = await brain(page);
+  // Brain marks an answered comment done (brain #301).
+  await page.route(/\/v1\/inbox-items\/[^/]+\/reply$/, (route) => {
+    const id = new URL(route.request().url()).pathname.split("/")[3]!;
+    const found = b.rows.find((i) => i.id === id)!;
+    Object.assign(found, { state: "done", replied_at: new Date().toISOString() });
+    return route.fulfill({ status: 201, json: found });
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/comments?item=c1");
+  const detail = page.getByRole("region", { name: "Item" });
+  await expect(detail.getByRole("heading", { name: "Fan c1" })).toBeVisible();
+  await detail.getByLabel("Reply publicly").fill("Thanks!");
+  await detail.getByRole("button", { name: "Reply publicly" }).click();
+  // The answered comment leaves the Open list and the next one in it is open, highlighted and in focus.
+  await expect(detail.getByRole("heading", { name: "Fan c3" })).toBeVisible();
+  await expect(page).not.toHaveURL(/item=c1/);
+  await expect(page.locator('li[data-row-id] > a[aria-current="true"]')).toContainText("Fan c3");
+  await expect(page.locator('li[data-row-id] > a[aria-current="true"]')).toBeFocused();
+  await expect(page.locator("li[data-row-id]").filter({ hasText: "Love this post" })).toHaveCount(0);
 });
 
 test("Mark done works with a reply box open and a draft in it, by button, by Esc then E, and keeps the draft", { tag: "@cross-browser" }, async ({ page }) => {

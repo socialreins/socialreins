@@ -795,6 +795,14 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     );
   }
 
+  // A reply to a comment or mention went out, which makes it done: like Mark done, the next one in the list opens.
+  // A DM stays open after a reply, as a chat does, and so does anything that still fits the tab.
+  function replied(i: Item) {
+    const at = ordered.findIndex((x) => threadKey(x) === threadKey(i));
+    changed(i);
+    if (i.state !== state && at >= 0 && threadKey(i) === openKey) advance(at);
+  }
+
   // Back in its place, unless the list already holds its thread: a poll may have brought a newer row of the conversation.
   const putBack = (u: Undo) =>
     setPage((p) => {
@@ -1781,6 +1789,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             pending={outbox.filter((p) => p.thread === openKey)}
             setPending={setOutbox}
             onChange={changed}
+            onReplied={replied}
             onDone={markDone}
             onReconnect={() => {
               const c = accountList.find((a) => a.id === detail.social_account_id);
@@ -1937,6 +1946,7 @@ function Detail({
   pending,
   setPending,
   onChange,
+  onReplied,
   onDone,
   onReconnect,
   drafts,
@@ -1959,6 +1969,8 @@ function Detail({
   pending: Pending[];
   setPending: (f: (l: Pending[]) => Pending[]) => void;
   onChange: (i: Item) => void;
+  // A sent reply to a comment or mention: the list moves on to the next one.
+  onReplied: (i: Item) => void;
   onDone: (i: Item) => void;
   onReconnect: () => void;
   // The reply text written for each thread and not sent, kept by the Inbox so Mark done, J and K never lose it.
@@ -2199,7 +2211,8 @@ function Detail({
   function settle(r: Item, announce = true) {
     if (dm) setConvo((c) => c && { ...c, items: c.items.map((i) => (i.id === r.id ? r : i.state === "open" ? { ...i, state: "done" } : i)) });
     else if (announce) setSent((d) => ({ text: "Reply sent.", n: (d?.n ?? 0) + 1 }));
-    onChange(r);
+    if (dm) onChange(r);
+    else onReplied(r);
   }
   function wentOut(p: Pending, r: Item) {
     p.pictures?.forEach((x) => URL.revokeObjectURL(x.preview));
@@ -2274,16 +2287,18 @@ function Detail({
   const messages = row?.conversation?.count;
   // The post a comment or mention answers leads the reader, small; the conversation follows it.
   const showsPost = hasPostCard(item);
+  // The thread draws this very comment as one of its rows, so the row carries the person and the menu.
+  const inline = !dm && rows.some((r) => r.type === "them" && r.item.id === item.id);
   // The rule builder, started from this item's account: the AI draft template for a comment, the plain one otherwise.
   const ruleHref =
     item.kind === "comment" || item.kind === "mention"
       ? `/automations/new?template=comment-ai-draft&accounts=${item.social_account_id}`
       : "/automations/new";
   return (
-    // From lg up the card fills the reader: the open tab scrolls and the footer stays at the bottom.
+    // From lg up the card is at least as tall as the reader, which is the one thing that scrolls; the footer sticks to its bottom.
     <article
       className={`card grid grid-cols-[minmax(0,1fr)] gap-5 p-5 lg:min-h-full lg:gap-3 ${
-        showsPost ? "lg:grid-rows-[auto_auto_auto_minmax(10rem,1fr)_auto]" : "lg:grid-rows-[auto_auto_minmax(10rem,1fr)_auto]"
+        showsPost ? "lg:grid-rows-[auto_auto_minmax(10rem,1fr)_auto]" : "lg:grid-rows-[auto_minmax(10rem,1fr)_auto]"
       }`}
     >
       {/* The post first, as its network published it but small: who posted, where and when, the first lines and
@@ -2304,6 +2319,17 @@ function Detail({
         </div>
       )}
 
+      {/* A comment or mention names its person on the comment itself, in the thread, with the menu beside it: no
+          large header parts the post from the conversation. The heading stays for screen readers and for the focus
+          a newly opened item takes. A DM and activity keep the header: no row of theirs stands for the whole item. */}
+      {inline ? (
+        <header className="grid grid-cols-[minmax(0,1fr)] gap-3 empty:hidden">
+          <h2 ref={headingRef} tabIndex={-1} className="sr-only">
+            {authorName(item.author)}
+          </h2>
+          <Status problem={meta.problem} done={meta.done} overrides={metaMessages} />
+        </header>
+      ) : (
       <header className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <div className="flex items-start gap-2">
         <AuthorAvatar author={item.author} size="size-12" />
@@ -2323,15 +2349,17 @@ function Detail({
         <Status problem={meta.problem} done={meta.done} overrides={metaMessages} />
         {acts.wanted && dm && <DmTools itemId={item.id} canManage={canManage} state={acts.actions} reload={acts.reload} />}
       </header>
+      )}
 
       <div className="grid grid-rows-[minmax(10rem,1fr)]">
       {/* Reply: the thread and the one reply box, the reader's main path. */}
       <div role="tabpanel" id={`${tabsId}-reply`} aria-labelledby={`${tabsId}-tab-reply`} tabIndex={0} hidden={tab !== "reply"} className="flex min-h-0 flex-col gap-4">
-      {/* A conversation scrolls in its own box on every screen, so it can open at the newest message. */}
+      {/* A DM conversation scrolls in its own box on every screen, so it can open at the newest message. A comment's
+          thread does not: the reader is one column with one scrollbar, the post, the comment, its replies and the box. */}
       <ol
         ref={threadRef}
         aria-label={dm ? "Conversation" : "Thread"}
-        className={`grid grid-cols-[minmax(0,1fr)] content-start gap-3 lg:-m-1 lg:min-h-24 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:p-1 ${dm ? "max-lg:max-h-[55dvh] max-lg:overflow-y-auto" : ""}`}
+        className={`grid grid-cols-[minmax(0,1fr)] content-start gap-3 ${dm ? "max-lg:max-h-[55dvh] max-lg:overflow-y-auto lg:-m-1 lg:min-h-24 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:p-1" : ""}`}
       >
         {dm && !convo && !convoProblem && (
           <li className="h-24 rounded-2xl bg-ink/5 motion-safe:animate-pulse">
@@ -2412,6 +2440,25 @@ function Detail({
             </li>
           ) : r.type === "them" ? (
             <li key={r.key} data-row="them" className={`grid justify-items-start gap-1 ${indent(depthOf.get(r.item.id))}`}>
+              {!dm && (
+                <p className="flex min-w-0 items-center gap-2 justify-self-stretch text-sm">
+                  <AuthorAvatar author={r.item.author} size="size-7" />
+                  <strong className="min-w-0 truncate">{authorName(r.item.author)}</strong>
+                  {r.item.author.handle && r.item.author.name && <span className="min-w-0 shrink-[4] truncate text-xs text-ink-soft">@{r.item.author.handle}</span>}
+                  {inline && r.item.id === item.id && (
+                    <span className="ml-auto shrink-0">
+                      <ReaderMenu item={item} acts={acts} canManage={canManage} onChange={onChange} />
+                    </span>
+                  )}
+                </p>
+              )}
+              {/* What the large header used to say, small, on the comment the reader is open at. */}
+              {inline && r.item.id === item.id && (
+                <p className="justify-self-stretch text-xs text-ink-soft">
+                  {kindName[item.kind]} to {account ? accountName(account) : gone ? "an account no longer connected" : "your account"}
+                  {automations?.some((v) => v.outcome === "ran") ? `, ${automationLine(automations)}` : ""}
+                </p>
+              )}
               {(r.text || !r.item.attachments?.length) && <p className="max-w-[90%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl rounded-tl-md bg-canvas px-4 py-3">{r.text || itemSummary(r.item)}</p>}
               <Attachments items={r.item.attachments} />
               <Reactions items={r.item.reactions} />
@@ -2663,7 +2710,7 @@ function Detail({
 
       {/* Details: who has it, its tags and contact, reusing it as a testimonial, and a task from it. None of
           this is part of replying, so it is not in the way of the box. */}
-      <div role="tabpanel" id={`${tabsId}-details`} aria-labelledby={`${tabsId}-tab-details`} tabIndex={0} hidden={tab !== "details"} className="grid content-start gap-4 lg:min-h-0 lg:overflow-y-auto">
+      <div role="tabpanel" id={`${tabsId}-details`} aria-labelledby={`${tabsId}-tab-details`} tabIndex={0} hidden={tab !== "details"} className="grid content-start gap-4">
         <label className="grid gap-1">
           <span className="label">Assign to</span>
           <select className="field w-auto py-1 text-sm" value={who?.id ?? ""} disabled={meta.busy !== null} onChange={(e) => assign(e.target.value || null)}>
@@ -2703,7 +2750,7 @@ function Detail({
 
       {/* Automations: the rules that had a say in this item, what ran, and for each that did not, why. It used
           to fold under the thread; the rule builder is one link away. */}
-      <div role="tabpanel" id={`${tabsId}-automations`} aria-labelledby={`${tabsId}-tab-automations`} tabIndex={0} hidden={tab !== "automations"} className="grid content-start gap-3 lg:min-h-0 lg:overflow-y-auto">
+      <div role="tabpanel" id={`${tabsId}-automations`} aria-labelledby={`${tabsId}-tab-automations`} tabIndex={0} hidden={tab !== "automations"} className="grid content-start gap-3">
         {automations ? (
           <ItemAutomations list={automations} />
         ) : (
