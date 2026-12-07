@@ -10,7 +10,7 @@ export const metadata: Metadata = pageMetadata("/privacy");
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy Policy" updated="5 December 2026">
+    <LegalPage title="Privacy Policy" updated="7 December 2026">
       <p>
         SocialReins is an open-source social media manager. The hosted service at socialreins.com is operated by Binary Labs
         LLC, a company in Wyoming, United States, and built and supported by Bytech, a company in Bangladesh, which controls
@@ -106,13 +106,27 @@ export default function Privacy() {
         </li>
       </ul>
       <p>We do not send your other messages, your contacts or your sign-in details.</p>
+      <p>Learning is on unless an owner or admin turns it off on the AI page. With it on, we keep, for that team only:</p>
+      <ul>
+        <li>
+          each set of reply suggestions shown to a member, with the comment&apos;s text and any note the member wrote when
+          asking for new ones;
+        </li>
+        <li>the first reply the team then sends to that comment;</li>
+        <li>
+          on each reply sent from SocialReins, whether it was typed by hand, an AI suggestion sent as it was, an AI
+          suggestion changed before sending (and how much of it changed) or sent by an automation, and which suggestion
+          it came from.
+        </li>
+      </ul>
       <p>
-        Learning is on unless an owner or admin turns it off on the AI page. With it on, when a member asks for reply
-        suggestions we keep the suggestions shown with the comment&apos;s text, and the first reply the team then sends to it,
-        to show the AI how this team answers. They are used only for that team&apos;s suggestions, never for another team or
-        to train any model, they are deleted with the comment (when it is deleted or reaches the inbox&apos;s retention
-        limit), with the account or with the team, and they are in the team&apos;s data export. Suggestions that never get
-        a reply are never used as examples.
+        This shows the AI how the team answers. It is used only for that team&apos;s suggestions, never for another team and
+        never to train any model. It is deleted with the comment (when it is deleted or reaches the inbox&apos;s retention
+        limit), with the account or with the team, and it is in the team&apos;s data export. Suggestions that nobody answered
+        are deleted after 7 days, the next time the team asks for suggestions, and are never used as examples.
+      </p>
+      <p>
+        With learning off, none of this is kept. A reply sent by an automation is still marked as sent by an automation.
       </p>
       <p>
         With SocialReins AI, the provider is Anthropic, using our account. A team can instead use its own key for any
