@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 // The month the list asks for starts at local midnight: pin the zone so it is the same everywhere.
@@ -106,6 +107,29 @@ test("analytics shows totals, the chart with its table, networks and top posts",
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(networks).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("Download CSV saves the days, networks and top posts the page shows", async ({ page }) => {
+  await brain(page);
+  await page.goto("/analytics?range=7");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download CSV" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("socialreins-analytics-2026-11-04-to-2026-11-10.csv");
+  const rows = readFileSync((await file.path())!, "utf8").split("\r\n");
+  expect(rows[0]).toBe("date,posts,likes,comments,shares,views");
+  expect(rows[1]).toBe("2026-11-08,3,1200,50,7,0");
+  expect(rows).toContain("youtube,1,34,6,,8900");
+  // A network without stats keeps its post count and nothing else.
+  expect(rows).toContain("linkedin,1,,,,");
+  expect(rows).toContain("The big launch,bluesky,2026-11-08T08:00:00Z,https://bsky.app/profile/alice.bsky.social/post/1,1200,50,7,");
+});
+
+test("a page with nothing published offers no download", async ({ page }) => {
+  await brain(page, { ...report, totals: zero, by_platform: [], top_posts: [] });
+  await page.goto("/analytics");
+  await expect(page.getByText(/No posts were published/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Download CSV" })).toHaveCount(0);
 });
 
 test("a range chip changes the address and what is asked", async ({ page }) => {

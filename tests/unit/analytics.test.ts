@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { compact, engagement, getAnalytics, getBestTimes, hasStats, nextSlot, parseRange, postTotals, rangeDates, refreshMetrics, slotName, statWords } from "@/lib/analytics";
+import { analyticsCsv, compact, engagement, getAnalytics, getBestTimes, hasStats, nextSlot, parseRange, postTotals, rangeDates, refreshMetrics, slotName, statWords } from "@/lib/analytics";
 import { toZoneInput } from "@/lib/posts";
 import { apiUrl } from "@/lib/waitlist";
 
@@ -116,5 +116,37 @@ describe("best times", () => {
   it("names a slot", () => {
     expect(slotName({ weekday: 2, hour: 9, posts: 3, median: 4 })).toBe("Tuesday 9 AM");
     expect(slotName({ weekday: 7, hour: 18, posts: 3, median: 4 })).toBe("Sunday 6 PM");
+  });
+});
+
+describe("analyticsCsv", () => {
+  it("writes the days, networks and top posts as three blocks, with empty cells for what a network does not give", () => {
+    const zero = { posts: 0, likes: 0, comments: 0, shares: 0, views: 0 };
+    const top = { body: " Launch, day \"one\" ", platform: "bluesky", published_at: "2026-11-08T08:00:00Z", targets: [{ remote_url: "https://bsky.app/p/1", metrics: m(12, 3, null, null) }] };
+    const unread = { body: "=SUM(A1)", platform: "linkedin", published_at: null, targets: [{ remote_url: null, metrics: null }] };
+    const csv = analyticsCsv({
+      supported: ["bluesky"],
+      totals: { ...zero, posts: 2 },
+      by_day: [{ date: "2026-11-08", posts: 2, likes: 12, comments: 3, shares: null, views: null }],
+      by_platform: [
+        { platform: "bluesky", posts: 1, likes: 12, comments: 3, shares: null, views: null, supported: true },
+        { platform: "linkedin", ...zero, posts: 1, supported: false },
+      ],
+      top_posts: [top, unread],
+    } as unknown as Parameters<typeof analyticsCsv>[0]);
+    expect(csv.split("\r\n")).toEqual([
+      "date,posts,likes,comments,shares,views",
+      "2026-11-08,2,12,3,,",
+      "",
+      "network,posts,likes,comments,shares,views",
+      "bluesky,1,12,3,,",
+      "linkedin,1,,,,",
+      "",
+      "top_post,network,published_at,url,likes,comments,shares,views",
+      '"Launch, day ""one""",bluesky,2026-11-08T08:00:00Z,https://bsky.app/p/1,12,3,,',
+      // A cell a spreadsheet would run as a formula is quoted off.
+      "'=SUM(A1),linkedin,,,,,,",
+      "",
+    ]);
   });
 });
