@@ -104,7 +104,7 @@ import { ReplySuggestions, useReplySuggestions, type Suggested } from "@/compone
 import { CreateTask } from "@/components/tasks";
 import { isFailure, linkButton, planLimit, problemText, Status, useAction, useSearchInUrl } from "@/components/team-ui";
 import { Icon } from "@/components/ui";
-import { ReplyImages, useReplyPictures } from "@/components/reply-images";
+import { ReplyImageButton, ReplyImages, useReplyPictures } from "@/components/reply-images";
 import { picturesBlock, replyImages, replyImageSupport, type Picture } from "@/lib/reply-images";
 import { ThreadsActions } from "@/components/threads-actions";
 import { XActions } from "@/components/x-inbox";
@@ -1296,9 +1296,22 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
           </div>
           <Caption text={title} />
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
-            <span>
-              {n} {n === 1 ? noun : `${noun}s`}
-              {g.unanswered > 0 ? `, ${g.unanswered} unanswered` : ""}
+            {/* Two numbers, not a sentence: how many, and how many still wait. The words are the tooltip. */}
+            <span className="inline-flex items-center gap-2.5" title={`${n} ${n === 1 ? noun : `${noun}s`}${g.unanswered > 0 ? `, ${g.unanswered} unanswered` : ""}`}>
+              <span className="sr-only">
+                {n} {n === 1 ? noun : `${noun}s`}
+                {g.unanswered > 0 ? `, ${g.unanswered} unanswered` : ""}
+              </span>
+              <span aria-hidden="true" className="inline-flex items-center gap-1 tabular-nums">
+                <Icon name="comment" className="size-3.5" />
+                {n}
+              </span>
+              {g.unanswered > 0 && (
+                <span aria-hidden="true" className="inline-flex items-center gap-1 tabular-nums">
+                  <span className="size-2 rounded-full bg-signal" />
+                  {g.unanswered}
+                </span>
+              )}
             </span>
             {g.post?.url && (
               <a href={g.post.url} target="_blank" rel="noreferrer" className="relative z-10 inline-flex items-center gap-1 hover:text-ink" title={`Open on ${platformName(g.platform)}`}>
@@ -2650,11 +2663,13 @@ function Detail({
         <label htmlFor="reply-text" className="sr-only">
           {dm ? "Send DM" : "Reply publicly"}
         </label>
+        {/* The box and, in its corner, the one control that adds a picture. */}
+        <div className="relative grid">
         <textarea
           id="reply-text"
           ref={boxRef}
           rows={2}
-          className="field resize-none"
+          className={`field resize-none ${replyImageSupport(item.platform, dm).supported ? "pr-12" : ""}`}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
@@ -2666,12 +2681,14 @@ function Detail({
           aria-invalid={count > max || undefined}
           placeholder={dm ? `Message ${authorName(item.author)}` : `Reply to ${authorName(target.to.author)} on ${platform}`}
         />
+          <ReplyImageButton pictures={attached} platform={item.platform} dm={dm} describedBy="reply-count" className="absolute right-1.5 bottom-1.5" />
+        </div>
         {note && (
           <p id="window-note" className={`text-sm ${note.blocked ? "font-bold text-signal-deep" : "text-ink-soft"}`}>
             {note.text}
           </p>
         )}
-        <ReplyImages pictures={attached} platform={item.platform} dm={dm} describedBy="reply-count" />
+        <ReplyImages pictures={attached} platform={item.platform} dm={dm} />
         {/* The reply box's one toolbar: Generate replies, a saved reply, the count and Send. */}
         <div className="flex flex-wrap items-center gap-2">
           {suggests.on && suggests.list.length === 0 && (

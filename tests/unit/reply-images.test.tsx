@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ReplyImages, useReplyPictures } from "@/components/reply-images";
+import { ReplyImageButton, ReplyImages, useReplyPictures } from "@/components/reply-images";
 import { picturesBlock } from "@/lib/reply-images";
 
 const upload = vi.hoisted(() => vi.fn());
@@ -25,7 +25,8 @@ function Harness({ platform = "bluesky", dm = false }: { platform?: string; dm?:
         mark stale
       </button>
       <p id="reply-count">count</p>
-      <ReplyImages pictures={pictures} platform={platform} dm={dm} describedBy="reply-count" />
+      <ReplyImageButton pictures={pictures} platform={platform} dm={dm} describedBy="reply-count" />
+      <ReplyImages pictures={pictures} platform={platform} dm={dm} />
       <output data-testid="block">{picturesBlock(pictures.pictures) ?? "ok"}</output>
       <output data-testid="links">{pictures.pictures.map((p) => `${p.state}:${p.url ?? ""}:${p.alt}`).join("|")}</output>
     </>

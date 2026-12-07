@@ -67,11 +67,20 @@ export const isLive = (p: Plan | null): p is Plan => !!p && ["trialing", "active
 
 const DAY = 86_400_000;
 
+// Whether this page is SocialReins Cloud's own site, by its address.
+const CLOUD_HOST = "socialreins.com";
+const onCloud = () => typeof window !== "undefined" && window.location.hostname === CLOUD_HOST;
+
 // What the top bar says under the team's name: "Free plan" when a plan can be bought and the team has no live one,
 // the plan's own name once it is live, "Trial" with the days left while it is trialing, and nothing at all when
 // billing is off (the header never advertises a plan nobody can buy).
-export function planLabel(billing: Billing | Failure | null | undefined, now = Date.now()): string | null {
-  if (!billing || typeof billing !== "object" || (billing as { enabled?: unknown }).enabled !== true) return null;
+// On SocialReins Cloud itself billing being off means early access (invited teams, nothing to pay yet), and the bar
+// says so; a self-hosted install with billing off has no plans at all and still says nothing.
+export function planLabel(billing: Billing | Failure | null | undefined, now = Date.now(), cloud = onCloud()): string | null {
+  if (!billing || typeof billing !== "object") return null;
+  const enabled = (billing as { enabled?: unknown }).enabled;
+  if (enabled === false) return cloud ? "Early access" : null;
+  if (enabled !== true) return null;
   const plan = billing.plan;
   if (!isLive(plan)) return "Free plan";
   // A trial is named as the trial it is, with how long is left: the plan's name alone would read as paid.
@@ -84,7 +93,7 @@ export function planLabel(billing: Billing | Failure | null | undefined, now = D
 
 // The header's Upgrade button: an owner, and only where a plan can be bought and this team has no live one.
 export function canUpgrade(billing: Billing | Failure | null | undefined, role: Role): boolean {
-  return role === "owner" && planLabel(billing) !== null && !isLive(typeof billing === "object" && billing ? billing.plan : null);
+  return role === "owner" && typeof billing === "object" && billing?.enabled === true && planLabel(billing) !== null && !isLive(billing.plan);
 }
 
 // What checkout and the portal say when brain refuses, in plain words. The header's dialog and the Billing page share them.

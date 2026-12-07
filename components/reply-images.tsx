@@ -88,14 +88,15 @@ export const STALE = "Not stored any more. Try again uploads it again.";
 
 export type ReplyPictures = ReturnType<typeof useReplyPictures>;
 
+// The one control that adds a picture: an icon in the corner of the reply box, so the box's toolbar stays short. Its
+// rules (how many, which kinds, how large) are its tooltip and its description, not a paragraph under the box.
 // Hidden unless the network takes pictures on a reply (`replyImageSupport`).
-export function ReplyImages({ pictures: r, platform, dm, describedBy }: { pictures: ReplyPictures; platform: string | undefined; dm: boolean; describedBy: string }) {
+export function ReplyImageButton({ pictures: r, platform, dm, describedBy, className = "" }: { pictures: ReplyPictures; platform: string | undefined; dm: boolean; describedBy: string; className?: string }) {
   const support = replyImageSupport(platform, dm);
   const input = useRef<HTMLInputElement>(null);
-  const addButton = useRef<HTMLButtonElement>(null);
-  const [said, setSaid] = useState("");
   if (!support.supported) return null;
   const full = r.pictures.length >= REPLY_IMAGE_MAX;
+  const hint = full ? `${REPLY_IMAGE_MAX} of ${REPLY_IMAGE_MAX} images added.` : support.hint;
   const onPick = (e: ChangeEvent<HTMLInputElement>) => {
     const picked = Array.from(e.target.files ?? []);
     // The same file can be picked again after it was removed.
@@ -103,17 +104,36 @@ export function ReplyImages({ pictures: r, platform, dm, describedBy }: { pictur
     if (picked.length) r.add(picked);
   };
   return (
+    <span className={className}>
+      <input ref={input} id="reply-images-input" type="file" accept={REPLY_IMAGE_ACCEPT} multiple tabIndex={-1} aria-hidden="true" className="hidden" onChange={onPick} />
+      <button
+        id={ADD_ID}
+        type="button"
+        aria-label="Add image"
+        title={hint ?? undefined}
+        className="grid size-8 place-items-center rounded-lg text-ink-soft hover:bg-ink/5 hover:text-ink disabled:opacity-50"
+        disabled={full}
+        aria-describedby={`${describedBy} reply-images-hint`}
+        onClick={() => input.current?.click()}
+      >
+        <Icon name="image" className="size-5" />
+      </button>
+      <span id="reply-images-hint" className="sr-only">
+        {hint}
+      </span>
+    </span>
+  );
+}
+const ADD_ID = "reply-images-add";
+
+// The pictures picked for the reply and what went wrong with any, under the box. Nothing while there are none.
+export function ReplyImages({ pictures: r, platform, dm }: { pictures: ReplyPictures; platform: string | undefined; dm: boolean }) {
+  const support = replyImageSupport(platform, dm);
+  const [said, setSaid] = useState("");
+  if (!support.supported) return null;
+  if (r.problems.length === 0 && r.pictures.length === 0 && !said) return null;
+  return (
     <div className="grid gap-2" data-reply-images>
-      <div className="flex flex-wrap items-center gap-2">
-        <input ref={input} id="reply-images-input" type="file" accept={REPLY_IMAGE_ACCEPT} multiple tabIndex={-1} aria-hidden="true" className="hidden" onChange={onPick} />
-        <button ref={addButton} type="button" className="btn btn-secondary btn-sm" disabled={full} aria-describedby={`${describedBy} reply-images-hint`} onClick={() => input.current?.click()}>
-          <Icon name="image" className="size-4" />
-          Add image
-        </button>
-        <p id="reply-images-hint" className="hint">
-          {full ? `${REPLY_IMAGE_MAX} of ${REPLY_IMAGE_MAX} images added.` : support.hint}
-        </p>
-      </div>
       {r.problems.length > 0 && (
         <ul role="alert" className="waitlist-error grid gap-1">
           {r.problems.map((p) => (
@@ -143,7 +163,7 @@ export function ReplyImages({ pictures: r, platform, dm, describedBy }: { pictur
                       setSaid(`Image ${n + 1} removed.`);
                       // Add image is disabled until the list re-renders with room, so focus a thumbnail's alt text
                       // that stays, else Add image (enabled with none left).
-                      (next ? document.getElementById(`reply-alt-${next.key}`) : addButton.current)?.focus();
+                      document.getElementById(next ? `reply-alt-${next.key}` : ADD_ID)?.focus();
                     }}
                   >
                     <Icon name="close" className="size-4" />
