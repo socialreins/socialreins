@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { platformName, platforms } from "@/components/platform-icons";
+import { platformName, publicPlatforms as platforms } from "@/components/platform-icons";
 import { BLUESKY_MAX_BYTES, YOUTUBE_DESCRIPTION_BYTES, charCount, charLimit, limits, withinLimit, type Platform } from "@/lib/counts";
 
 // The character counter of /tools/character-counter. One textarea, and the count for every network at once, using

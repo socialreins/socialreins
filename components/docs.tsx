@@ -187,6 +187,7 @@ function Start({ mode }: { mode: Mode }) {
 // bulk-upload.tsx, repeat.tsx, feeds.tsx, team.tsx, library.tsx, inbox.tsx, automation-form.tsx, broadcasts.tsx,
 // newsletters.tsx and post-analytics.tsx. Change a label there and here together.
 const howTos: [string, string][] = [
+  ["telegram", "Telegram"],
   ["queue", "Queue"],
   ["csv", "CSV upload"],
   ["recurring", "Recurring posts"],
@@ -226,7 +227,7 @@ function Use({ mode }: { mode: Mode }) {
       </p>
       <h2>1. Connect your accounts</h2>
       <p>
-        Open Accounts and choose Add account, then pick a network. Bluesky asks for your handle and an app password. The others send you to the network to sign in and approve. Facebook and Instagram connect together: you sign in with Facebook, then pick your Pages and the Instagram accounts linked to them.
+        Open Accounts and choose Add account, then pick a network. Bluesky asks for your handle and an app password, and Telegram for your bot&apos;s token and the channel (see <a href="#telegram" className={link}>Telegram</a>). The others send you to the network to sign in and approve. Facebook and Instagram connect together: you sign in with Facebook, then pick your Pages and the Instagram accounts linked to them.
       </p>
       {mode === "self-hosted" && (
         <p>
@@ -257,6 +258,20 @@ function Use({ mode }: { mode: Mode }) {
           ))}
         </ul>
       </nav>
+
+      <h2 id="telegram">Connect a Telegram channel or group</h2>
+      <p>Telegram has no sign-in page. Posts go out through a bot of your own, to a channel or a group.</p>
+      <ol>
+        <li>In Telegram, make a bot with @BotFather and copy its token.</li>
+        <li>Add the bot to your channel as an administrator that can post messages. In a group, make it an administrator, or let members send messages, photos and videos.</li>
+        <li>Open Accounts, choose Add account and pick Telegram. Paste the token and the channel&apos;s @username, its t.me link or its numeric id. A private channel or group has only a numeric id.</li>
+      </ol>
+      <p>
+        A Telegram post takes 4,096 characters, where an emoji counts as 2, and up to 10 photos or videos: JPEG, PNG or WebP images and MP4 videos, a video of at most 50 MB. With photos or videos, a text over 1,024 characters goes out as its own message, a reply under them. Telegram takes no thread, first comment, cover image or alt text, and it has no inbox, automations or analytics here.
+      </p>
+      <p>
+        A post to a private chat has no public link. Telegram lets a bot delete a message only for 48 hours, so a take down after that is refused with Telegram&apos;s reason. To change the bot&apos;s token, open the account&apos;s settings on Accounts and choose Reconnect.
+      </p>
 
       <h2 id="queue">Set up the queue</h2>
       <p>A queue is a set&apos;s weekly posting times. A queued post takes the next free one, so you never pick a time by hand.</p>

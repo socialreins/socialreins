@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BLUESKY_MAX_BYTES, charCount, limits, utf8Bytes, withinLimit, type Platform } from "@/lib/counts";
+import { BLUESKY_MAX_BYTES, PUBLIC_PLATFORMS, charCount, limits, utf8Bytes, withinLimit } from "@/lib/counts";
 import { limitQuestions, limitRows, networkCounter, networkCounters, partName, splitThread, threadPlatforms, tools } from "@/lib/tools";
 
 // The splitter behind /tools/thread-splitter. Its promise is narrow and testable: every part fits the network's own
@@ -86,7 +86,7 @@ describe("what the tools call a fit", () => {
 
 describe("the character limits table", () => {
   it("lists every network once, with the number brain checks", () => {
-    expect(limitRows.map((r) => r.platform).sort()).toEqual((Object.keys(limits) as Platform[]).sort());
+    expect(limitRows.map((r) => r.platform).sort()).toEqual([...PUBLIC_PLATFORMS].sort());
     for (const row of limitRows) {
       expect(row.limit.replace(/,/g, ""), row.platform).toContain(String(limits[row.platform].chars));
       expect(row.counts.length, row.platform).toBeGreaterThan(8);
@@ -106,7 +106,7 @@ describe("the character limits table", () => {
 
 describe("the counters, one per network", () => {
   it("gives every network exactly one page, at its own address", () => {
-    expect(networkCounters.map((n) => n.platform).sort()).toEqual((Object.keys(limits) as Platform[]).sort());
+    expect(networkCounters.map((n) => n.platform).sort()).toEqual([...PUBLIC_PLATFORMS].sort());
     expect(new Set(networkCounters.map((n) => n.slug)).size).toBe(networkCounters.length);
     for (const n of networkCounters) {
       expect(n.slug, n.platform).toBe(`${n.platform}-character-counter`);

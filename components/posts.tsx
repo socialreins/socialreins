@@ -47,11 +47,11 @@ import { labelsOf, unionLabels } from "@/lib/labels";
 
 export const postMessages: Partial<Record<Failure, ReactNode>> = {
   too_long:
-    "The post is too long: at most 300 characters (and 3000 bytes) on Bluesky, 500 on Threads, 3000 on LinkedIn, 2200 on Instagram, 280 on X (a link counts as 23, an emoji as 2), 2200 on TikTok, 800 on Pinterest. On YouTube the first line is the title, at most 100 characters, and the rest the description, at most 5000 bytes.",
-  too_many_images: "Too many images: at most 4 on Bluesky and X, 20 on Threads, Instagram and LinkedIn (or one PDF), 10 on Facebook, one video on YouTube, one video or 35 photos on TikTok, 5 images or one video on Pinterest.",
+    "The post is too long: at most 300 characters (and 3000 bytes) on Bluesky, 500 on Threads, 3000 on LinkedIn, 2200 on Instagram, 280 on X (a link counts as 23, an emoji as 2), 2200 on TikTok, 800 on Pinterest, 4096 on Telegram. On YouTube the first line is the title, at most 100 characters, and the rest the description, at most 5000 bytes.",
+  too_many_images: "Too many images: at most 4 on Bluesky and X, 20 on Threads, Instagram and LinkedIn (or one PDF), 10 on Facebook, one video on YouTube, one video or 35 photos on TikTok, 5 images or one video on Pinterest, 10 photos and videos on Telegram.",
   media_required: "Instagram and Pinterest need at least one image or video, and YouTube and TikTok need a video (TikTok also takes photos).",
   invalid_text: "YouTube doesn't allow < or > in a title or description.",
-  thread_not_supported: "LinkedIn, Facebook, Instagram, YouTube, TikTok and Pinterest can't post threads.",
+  thread_not_supported: "LinkedIn, Facebook, Instagram, YouTube, TikTok, Pinterest and Telegram can't post threads.",
   invalid_labels: "A label on this post is gone or is not the team's. Reload the page and pick the labels again.",
   invalid_utm: "The link tags aren't valid: use letters and digits in the campaign.",
   first_comment_not_supported: "Only Facebook, Instagram, LinkedIn and YouTube can post a first comment.",
@@ -61,9 +61,9 @@ export const postMessages: Partial<Record<Failure, ReactNode>> = {
   cover_needs_one_video: "A cover image goes with exactly one video: add one link to the video.",
   trial_reel_needs_one_video: "A trial reel is an Instagram Reel: the post needs exactly one video. Turn Trial reel off or use one video.",
   trial_reel_unavailable: "Trial reels aren't available yet. Post it as a normal Reel.",
-  media_type_not_supported: "A media file is a type this platform doesn't take. Bluesky and X take JPEG, PNG, WebP or GIF images or an MP4 or MOV video, Instagram JPEG, PNG or WebP images or videos, TikTok a video or JPEG, PNG or WebP photos, Pinterest JPEG, PNG or WebP images or one video, YouTube one MP4 or MOV video, and only LinkedIn takes a PDF.",
+  media_type_not_supported: "A media file is a type this platform doesn't take. Bluesky and X take JPEG, PNG, WebP or GIF images or an MP4 or MOV video, Instagram JPEG, PNG or WebP images or videos, TikTok a video or JPEG, PNG or WebP photos, Pinterest JPEG, PNG or WebP images or one video, Telegram JPEG, PNG or WebP images or MP4 videos, YouTube one MP4 or MOV video, and only LinkedIn takes a PDF.",
   mixed_media: "A video goes on its own on Bluesky, Facebook, LinkedIn, X, TikTok and Pinterest (a PDF on LinkedIn and a GIF on X too): post it without the other images.",
-  media_too_large: "A media file is too large: images of at most 1 MB on Bluesky, 5 MB on X (a GIF 15 MB), and no file over 100 MB.",
+  media_too_large: "A media file is too large: images of at most 1 MB on Bluesky, 5 MB on X (a GIF 15 MB), a video of at most 50 MB on Telegram, and no file over 100 MB.",
   invalid_cover_type: "The cover image must be a JPEG or PNG (Instagram also takes WebP).",
   alt_text_too_long: "An image's alt text is too long: at most 1000 characters.",
   invalid_alt_text: "An image's alt text has a character that is not allowed. Use plain text.",
@@ -293,7 +293,7 @@ export function AccountNote() {
       </span>
       <p className="min-w-0 flex-1 basis-60">
         <strong className="block">Connect an account first</strong>
-        <span className="text-ink-soft">No Bluesky, Threads, LinkedIn, X, TikTok, YouTube, Pinterest, Facebook or Instagram account is connected to this team yet, so posts have nowhere to go.</span>
+        <span className="text-ink-soft">No Bluesky, Threads, LinkedIn, X, TikTok, YouTube, Pinterest, Telegram, Facebook or Instagram account is connected to this team yet, so posts have nowhere to go.</span>
       </p>
       <Link href="/connections" className="btn btn-primary">
         Connect an account

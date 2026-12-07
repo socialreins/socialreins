@@ -26,6 +26,8 @@ import {
   coverTypeHint,
   mediaTypes,
   sizeHint,
+  TELEGRAM_CAPTION_CHARS,
+  telegramTextApart,
   coverTypes,
   approvalState,
   charLimit,
@@ -125,6 +127,8 @@ function platformProblem(platform: Platform, failure: Failure, xLong = false): R
   if (failure === "too_long" && platform === "x") return `X takes at most ${charLimit("x", xLong).toLocaleString("en")} characters, where a link counts as 23 and an emoji or a Chinese, Japanese or Korean character as 2.`;
   if (failure === "too_long" && platform === "threads") return `Threads takes at most ${limits.threads.chars.toLocaleString("en")} characters, where an emoji counts as its UTF-8 bytes (4 for most).`;
   if (failure === "too_many_images" && platform === "tiktok") return "TikTok takes one video, or up to 35 photos.";
+  if (failure === "too_long" && platform === "telegram") return `Telegram takes at most ${limits.telegram.chars.toLocaleString("en")} characters, where an emoji counts as 2.`;
+  if (failure === "too_many_images" && platform === "telegram") return `Telegram takes at most ${limits.telegram.media} photos and videos in one post.`;
   if (failure === "too_long") return `${name} takes at most ${limits[platform].chars.toLocaleString("en")} characters.`;
   if (failure === "too_many_images" && platform === "x") return "X takes at most 4 images, or one GIF or video.";
   if (failure === "too_many_images") return platform === "youtube" ? "YouTube takes exactly one video." : `${name} takes at most ${limits[platform].media} images.`;
@@ -755,6 +759,8 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
   // Own files count only while their box shows: two or more platforms, this one ticked.
   const mediaCustomFor = (p: Platform) => (selected.length > 1 && selected.includes(p) ? mediaCustom[p] : undefined);
   const mediaFor = (p: Platform) => (mediaCustomFor(p) ? links(mediaCustomFor(p)!) : images);
+  // Telegram: the text is too long for a caption, so it follows the media as a reply.
+  const tgApart = selected.includes("telegram") && telegramTextApart(customFor("telegram") ?? body, mediaFor("telegram").length);
   const mediaMain = selected.filter((p) => mediaCustomFor(p) === undefined);
   const parts = thread.map((p) => ({ ...p, media: links(p.media), media_alt: altOut(links(p.media), alts, !!postId) }));
   // The accounts `p` goes to when some are unticked; null for every one, which an edit must send to clear a pick.
@@ -1260,6 +1266,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
           <kbd className="font-sans font-bold">Ctrl</kbd> or <kbd className="font-sans font-bold">Cmd</kbd> + <kbd className="font-sans font-bold">Enter</kbd> schedules, + <kbd className="font-sans font-bold">S</kbd> saves the draft.
         </p>
         {!tabbed && selected[0] === "youtube" && <YouTubeNote />}
+        {!tabbed && tgApart && <TelegramNote />}
         {customized.length > 0 && (
           <ul className="flex flex-wrap gap-1.5">
             {customized.map(({ p, what }) => (
@@ -1467,6 +1474,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
           </div>
         )}
         {p === "youtube" && <YouTubeNote />}
+        {p === "telegram" && tgApart && <TelegramNote />}
         {mediaCustom[p] === undefined ? (
           <div className="grid gap-1">
             <div className={ownRow}>
@@ -1965,6 +1973,15 @@ function YouTubeNote() {
   return <p className="hint">On YouTube the first line is the video&apos;s title and the rest its description.</p>;
 }
 
+// Telegram shows a text of up to 1,024 characters as the caption of its media; brain sends a longer one as its own message.
+function TelegramNote() {
+  return (
+    <p className="hint">
+      On Telegram a caption takes {TELEGRAM_CAPTION_CHARS.toLocaleString("en")} characters. This text is longer, so it goes out as its own message, a reply under the photos or videos.
+    </p>
+  );
+}
+
 // What each platform takes as media, said once per platform on its tab (or the one form).
 const mediaRules: Partial<Record<Platform, string>> = {
   bluesky: "Bluesky takes JPEG, PNG, WebP or GIF images, or one MP4 or MOV video.",
@@ -1973,6 +1990,7 @@ const mediaRules: Partial<Record<Platform, string>> = {
   youtube: "YouTube takes exactly one MP4 or MOV video.",
   x: "X takes up to 4 JPEG, PNG or WebP images, or one GIF or MP4 or MOV video.",
   tiktok: "TikTok takes one MP4 or MOV video, or up to 35 JPEG, PNG or WebP photos.",
+  telegram: "Telegram takes up to 10 JPEG, PNG or WebP images and MP4 videos, in any mix.",
 };
 const mediaRule = (p: Platform) => `${mediaRules[p] ?? `${platformName(p)} takes ${mediaTypes[p].text}.`} ${sizeHint([p])}`;
 

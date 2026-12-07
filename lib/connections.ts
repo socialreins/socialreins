@@ -1,4 +1,4 @@
-import { api, getTabTeam } from "@/lib/auth";
+import { api, getTabTeam, type Failure } from "@/lib/auth";
 import { apiUrl } from "@/lib/waitlist";
 
 export type XPlan = "free" | "paid";
@@ -42,6 +42,31 @@ export const listProviders = () => api<Provider[]>("/v1/connections/providers");
 export const CONNECT_TIMEOUT_MS = 30_000;
 export const connectBluesky = (handle: string, appPassword: string) =>
   api<Connection>("/v1/connections/bluesky", "POST", { handle, app_password: appPassword }, CONNECT_TIMEOUT_MS);
+// Telegram has no sign-in: the team's own bot posts to a channel or group. `chat` is the chat's @username, a t.me link or
+// its numeric id (a private chat has only that). 201 for a new chat, 200 when the team already had it and the bot token
+// was replaced. brain asks Telegram three things in a row, so this waits like the Bluesky connect.
+export const connectTelegram = (botToken: string, chat: string) =>
+  api<Connection>("/v1/connections/telegram", "POST", { bot_token: botToken, chat }, CONNECT_TIMEOUT_MS);
+// What brain answers a Telegram connect with, in words. The two lists say which field a code is about, so only that one is marked.
+export const telegramTokenCodes: Failure[] = ["invalid_token"];
+export const telegramChatCodes: Failure[] = ["invalid_chat", "chat_not_found", "chat_not_supported", "bot_cannot_post"];
+export const telegramMessages: Partial<Record<Failure, string>> = {
+  invalid_token: "Telegram didn't accept that bot token. Copy it again from @BotFather: it looks like 123456:ABC-DEF.",
+  invalid_chat: "That isn't a chat SocialReins can read. Use the channel's @username, its t.me link or its numeric id, for example -1001234567890.",
+  chat_not_found: "The bot can't see that chat. Add the bot to the channel or group first, then check the @username or numeric id.",
+  chat_not_supported: "That is a private chat with a person. Connect a channel or a group.",
+  bot_cannot_post:
+    "The bot can't post there yet. In a channel, make it an administrator that can post messages. In a group, make it an administrator, or let members send messages, photos and videos.",
+  telegram_unreachable: "Telegram couldn't be reached. Try again in a moment.",
+  telegram_failed: "Telegram didn't let SocialReins connect the chat. Try again in a moment.",
+  timeout: "Telegram is taking a long time to answer. The chat may still connect, so close this and check your accounts before trying again.",
+  rate_limited: "Too many connection attempts. Wait a while, then try again.",
+  forbidden: "Only team owners and admins can connect or disconnect accounts.",
+};
+// What goes in the Chat box to connect an account again: its @username, else its numeric id.
+export const telegramChat = (c: Pick<Connection, "handle" | "external_id">) => c.handle || c.external_id;
+// A handle with one @ in front: brain keeps a Telegram chat's as "@name" and every other network's bare.
+export const atHandle = (handle: string) => (handle.startsWith("@") ? handle : `@${handle}`);
 // What the account needs from the user now. An older brain sends only the `reconnect` flag.
 export const attention = (c: Connection): "expiring" | "reconnect" | null =>
   c.status === "reconnect" || c.reconnect ? "reconnect" : c.status === "expiring" ? "expiring" : null;
@@ -56,8 +81,13 @@ export const metaName = "Facebook and Instagram";
 // Platforms that connect by OAuth: a full-page navigation to brain, which sends the browser to the
 // platform and back to /connections.
 export const oauthProviders = new Set(["threads", "linkedin", "x", "tiktok", "youtube", "pinterest", "facebook", "instagram"]);
+// Platforms that connect through a form in this web app: Bluesky's app password, Telegram's bot token and chat.
+export const formProviders = new Set(["bluesky", "telegram"]);
 // Platforms with a connect flow in this web app. The rest wait for theirs.
-export const connectable = new Set(["bluesky", ...oauthProviders]);
+export const connectable = new Set([...formProviders, ...oauthProviders]);
+// Whether Add account lists the platform at all. A brain from before Telegram does not name it among its providers, and
+// there is nothing an owner could set up to change that, so it is not offered, not shown as "Not set up".
+export const offered = (platform: string, providers: Provider[]) => platform !== "telegram" || providers.some((p) => p.provider === "telegram");
 // The provider names brain's callback puts in the URL.
 const callbackProviders = new Set([...oauthProviders].map(providerKey));
 

@@ -6,10 +6,10 @@
 // Everything here mirrors brain's crates/core/src/post.rs. Change brain first, then this file, then lib/posts.ts
 // re-exports it, so no caller changes.
 
-export type Platform = "bluesky" | "threads" | "linkedin" | "facebook" | "instagram" | "youtube" | "x" | "tiktok" | "pinterest";
+export type Platform = "bluesky" | "threads" | "linkedin" | "facebook" | "instagram" | "youtube" | "x" | "tiktok" | "pinterest" | "telegram";
 
 // Each platform's limits, as brain's crates/core/src/post.rs checks them. `chars` counts graphemes
-// on Bluesky, X's weighted count on X (`xWeight`), UTF-16 code units on TikTok and Unicode code points elsewhere (on YouTube it is the
+// on Bluesky, X's weighted count on X (`xWeight`), UTF-16 code units on TikTok and Telegram and Unicode code points elsewhere (on YouTube it is the
 // title's, the body's first line); `media` is images or videos per post (on X 4 images, or one GIF or video; on TikTok
 // one video or up to 35 photos). `comment` is the first comment's limit in characters, null where the
 // platform can't post one (brain answers first_comment_not_supported). Meta, LinkedIn and Google document
@@ -27,7 +27,16 @@ export const limits: Record<Platform, { chars: number; media: number; thread: bo
   tiktok: { chars: 2200, media: 35, thread: false, comment: null, cover: false },
   // The description; a pin takes 1 to 5 images (2 or more are a carousel) or one video.
   pinterest: { chars: 800, media: 5, thread: false, comment: null, cover: false },
+  // A message; up to 10 photos and videos, mixed, as one album.
+  telegram: { chars: 4096, media: 10, thread: false, comment: null, cover: false },
 };
+// The networks the public pages and tools list (the landing page, /socials, /tools). Telegram is left out until it has had a
+// live test: public copy states only confirmed facts. The app itself reads `limits` and lists every network.
+export const PUBLIC_PLATFORMS = (Object.keys(limits) as Platform[]).filter((p) => p !== "telegram");
+// With media a Telegram text is the caption, which takes this many UTF-16 code units; brain sends a longer one as its own
+// message, a reply under the media (brain's TELEGRAM_MAX_CAPTION).
+export const TELEGRAM_CAPTION_CHARS = 1024;
+export const telegramTextApart = (text: string, mediaCount: number) => mediaCount > 0 && text.length > TELEGRAM_CAPTION_CHARS;
 
 const segmenter = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
 // What Bluesky counts as characters: user-perceived graphemes, so an emoji family is one.
@@ -96,7 +105,7 @@ export const charCount = (platform: Platform, text: string) =>
     ? graphemes(text)
     : platform === "x"
       ? xWeight(text)
-      : platform === "tiktok"
+      : platform === "tiktok" || platform === "telegram"
         ? text.length
         : platform === "threads"
           ? threadsLength(text)

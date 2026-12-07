@@ -1,5 +1,8 @@
+import { PUBLIC_PLATFORMS } from "@/lib/counts";
+
 // Platform glyphs on a 24x24 grid. Paths from simple-icons 16.36.0 (CC0), except LinkedIn,
 // which simple-icons no longer ships, drawn here as a plain "in" mark.
+// Telegram's is our own plain paper plane, not Telegram's logo.
 // Black marks use the ink color, so they stay visible in the dark theme.
 export type Platform = { id: string; name: string; color: string; path: string };
 
@@ -13,7 +16,11 @@ export const platforms: Platform[] = [
   { id: "tiktok", name: "TikTok", color: "var(--color-ink)", path: "M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z" },
   { id: "youtube", name: "YouTube", color: "#FF0000", path: "M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" },
   { id: "pinterest", name: "Pinterest", color: "#E60023", path: "M12.017 0C5.396 0 .029 5.367.029 11.987c0 5.079 3.158 9.417 7.618 11.162-.105-.949-.199-2.403.041-3.439.219-.937 1.406-5.957 1.406-5.957s-.359-.72-.359-1.781c0-1.663.967-2.911 2.168-2.911 1.024 0 1.518.769 1.518 1.688 0 1.029-.653 2.567-.992 3.992-.285 1.193.6 2.165 1.775 2.165 2.128 0 3.768-2.245 3.768-5.487 0-2.861-2.063-4.869-5.008-4.869-3.41 0-5.409 2.562-5.409 5.199 0 1.033.394 2.143.889 2.741.099.12.112.225.085.345-.09.375-.293 1.199-.334 1.363-.053.225-.172.271-.401.165-1.495-.69-2.433-2.878-2.433-4.646 0-3.776 2.748-7.252 7.92-7.252 4.158 0 7.392 2.967 7.392 6.923 0 4.135-2.607 7.462-6.233 7.462-1.214 0-2.354-.629-2.758-1.379l-.749 2.848c-.269 1.045-1.004 2.352-1.498 3.146 1.123.345 2.306.535 3.55.535 6.607 0 11.985-5.365 11.985-11.987C23.97 5.39 18.592.026 11.985.026L12.017 0z" },
+  { id: "telegram", name: "Telegram", color: "#229ED9", path: "M22.6 2.2 1.7 10.4c-.9.4-.9 1.6 0 1.9l5.3 1.9 2 6.3c.2.8 1.2 1 1.8.4l3-2.9 5.1 3.8c.7.5 1.6.1 1.8-.7L24 3.4c.2-.9-.6-1.6-1.4-1.2ZM9.6 14.6l8.6-7.4-6.9 8.5-.3 3.4-1.4-4.5Z" },
 ];
+// The networks the public pages list (the landing page, /socials, the header menu, the public tools): see PUBLIC_PLATFORMS
+// in lib/counts.ts. The app lists every one of `platforms`.
+export const publicPlatforms = platforms.filter((p) => (PUBLIC_PLATFORMS as string[]).includes(p.id));
 
 export const platformOf = (id: string) => platforms.find((p) => p.id === id);
 // A contact from the team's spreadsheet has no network of its own; brain keeps it as `import`.

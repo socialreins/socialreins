@@ -231,6 +231,7 @@ describe("post checks", () => {
       x: { chars: 280, media: 4, thread: true, comment: null, cover: false },
       tiktok: { chars: 2200, media: 35, thread: false, comment: null, cover: false },
       pinterest: { chars: 800, media: 5, thread: false, comment: null, cover: false },
+      telegram: { chars: 4096, media: 10, thread: false, comment: null, cover: false },
     });
     // A pin: a description of at most 800 characters, 1 to 5 images, and no text-only pin.
     expect(checkPost("a".repeat(800), img(5), "pinterest")).toBeNull();

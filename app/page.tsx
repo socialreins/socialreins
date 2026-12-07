@@ -5,7 +5,7 @@ import { DemoClip } from "@/components/demo-clip";
 import { FeaturedBadges } from "@/components/featured-badges";
 import { GitHubLink } from "@/components/github-link";
 import { LogoMark } from "@/components/logo";
-import { PlatformIcon, platforms } from "@/components/platform-icons";
+import { PlatformIcon, publicPlatforms as platforms } from "@/components/platform-icons";
 import { Reins } from "@/components/reins";
 import { SiteHeader } from "@/components/site-header";
 import { WaitlistForm } from "@/components/waitlist-form";
