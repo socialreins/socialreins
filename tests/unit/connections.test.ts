@@ -125,6 +125,9 @@ describe("provider state", () => {
     expect(text("?connect_error=missing_scopes&provider=pinterest")).toBe("Allow everything when Pinterest asks, it is all needed to see your boards and create pins.");
     expect(safeAvatar("https://i.pinimg.com/75x75_RS/a.jpg")).toBe("https://i.pinimg.com/75x75_RS/a.jpg");
     expect(safeAvatar("https://i.pinimg.com.evil.net/a.jpg")).toBeNull();
+    // brain's kept copies, and only from brain itself.
+    expect(safeAvatar(`${apiUrl}/pictures/abc.jpg`)).toBe(`${apiUrl}/pictures/abc.jpg`);
+    expect(safeAvatar("https://brain.evil.net/pictures/abc.jpg")).toBeNull();
   });
 
   it("explains a TikTok connect and allows its avatars", () => {
