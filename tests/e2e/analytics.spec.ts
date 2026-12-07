@@ -125,6 +125,27 @@ test("Download CSV saves the days, networks and top posts the page shows", async
   expect(rows).toContain("The big launch,bluesky,2026-11-08T08:00:00Z,https://bsky.app/profile/alice.bsky.social/post/1,1200,50,7,");
 });
 
+test("Print or save as PDF prints the report alone: no menu, top bar, chips or buttons", async ({ page }) => {
+  await brain(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/analytics?range=7");
+  await page.evaluate(() => {
+    (window as unknown as { printed: number }).printed = 0;
+    window.print = () => void (window as unknown as { printed: number }).printed++;
+  });
+  await page.getByRole("button", { name: "Print or save as PDF" }).click();
+  expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByRole("navigation", { name: "App" })).toBeHidden();
+  await expect(page.getByRole("banner")).toBeHidden();
+  await expect(page.getByRole("list", { name: "Range" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Download CSV" })).toBeHidden();
+  // The range the chips showed is said in words, and the numbers are all there.
+  await expect(page.locator("[data-print-range]")).toHaveText("The last 7 days, 2026-11-04 to 2026-11-10.");
+  await expect(page.getByRole("heading", { name: "By network" })).toBeVisible();
+  await expect(page.getByText("The big launch")).toBeVisible();
+});
+
 test("a page with nothing published offers no download", async ({ page }) => {
   await brain(page, { ...report, totals: zero, by_platform: [], top_posts: [] });
   await page.goto("/analytics");

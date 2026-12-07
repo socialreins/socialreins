@@ -53,7 +53,11 @@ export function PostAnalytics() {
   return (
     // minmax(0,1fr): the wide network table scrolls inside its card instead of widening the page.
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-      <ul aria-label="Range" className="flex flex-wrap gap-1.5">
+      {/* On paper the chips are gone, so the range is said in words. */}
+      <p className="hidden text-sm print:block" data-print-range>
+        The last {range} days, {rangeDates(range).from} to {rangeDates(range).to}.
+      </p>
+      <ul aria-label="Range" data-print="hide" className="flex flex-wrap gap-1.5">
         {RANGES.map((r) => (
           <li key={r}>
             <Link
@@ -67,7 +71,7 @@ export function PostAnalytics() {
         ))}
       </ul>
       {(labelList.length > 0 || label) && (
-        <ul aria-label="Label" className="flex flex-wrap gap-1.5">
+        <ul aria-label="Label" data-print="hide" className="flex flex-wrap gap-1.5">
           {[{ id: "", name: "All labels" }, ...labelList].map((l) => (
             <li key={l.id}>
               <Link
@@ -122,11 +126,15 @@ export function PostAnalytics() {
       ) : (
         <>
           <Report data={data} range={range} />
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
+          <p data-print="hide" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => download(data, range)}>
               Download CSV
             </button>
-            The days, networks and top posts above, for a spreadsheet.
+            {/* The browser's own print box saves a PDF; the page prints without the menu and these buttons. */}
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.print()}>
+              Print or save as PDF
+            </button>
+            The days, networks and top posts above, for a spreadsheet or to hand on.
           </p>
         </>
       )}
