@@ -57,6 +57,8 @@ function SetsPage({ canManage }: { canManage: boolean }) {
   const [deleting, setDeleting] = useState<string | null>(null);
   // AI replies per set: offered while the team's AI is on, by a brain that has reply setup.
   const [ai, setAi] = useState(false);
+  // Learned lines per set: only from a brain that has the learning run.
+  const [learning, setLearning] = useState(false);
   // The set whose AI replies are open; `?replies=<set>` opens one (the reader's "Set up AI replies" links here).
   const [replies, setReplies] = useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("replies")));
   const main = useAction();
@@ -73,7 +75,10 @@ function SetsPage({ canManage }: { canManage: boolean }) {
     listSets().then(setLive);
     listSets(true).then(setDeleted);
     listConnections().then((r) => Array.isArray(r) && setAccounts(r));
-    getAi().then((r) => setAi(!isFailure(r) && typeof r.reply_setup === "boolean" && r.source !== "off"));
+    getAi().then((r) => {
+      setAi(!isFailure(r) && typeof r.reply_setup === "boolean" && r.source !== "off");
+      setLearning(!isFailure(r) && !!r.learning);
+    });
   }, []);
 
   const keep = (key: string) => (el: HTMLElement | null) => {
@@ -309,7 +314,7 @@ function SetsPage({ canManage }: { canManage: boolean }) {
                       </div>
                     </form>
                   )}
-                  {ai && replies === s.id && <SetReplySetup set={s} canWrite={canManage} />}
+                  {ai && replies === s.id && <SetReplySetup set={s} canWrite={canManage} learning={learning} />}
                   {s.account_count === 0 && !s.is_default ? (
                     <p className="text-sm text-ink-soft">No accounts yet. Add some from an account&apos;s settings on the Accounts page.</p>
                   ) : members.length === 0 ? null : members.length > FOLD ? (

@@ -371,6 +371,15 @@ export const codes = [
   "invalid_check",
   "confirm_none",
   "invalid_rules_off",
+  // /v1/team/ai/learning (the learning run and learned lines).
+  "learn_off",
+  "setup_needed",
+  "running",
+  "nothing_to_change",
+  "invalid_line",
+  "invalid_verdict",
+  "invalid_schedule",
+  "plan_limit_learn_schedule",
 ] as const;
 export type Failure = (typeof codes)[number] | "rate_limited" | "signed_out" | "timeout" | "error";
 export type Passkey = { id: string; name: string; created_at: string; last_used_at: string | null };

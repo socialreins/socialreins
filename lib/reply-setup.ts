@@ -32,8 +32,11 @@ export type ReplySetup = {
   sets: { set_id: string; name: string; mode: SetMode; setup: boolean }[];
   limits: Limits;
 };
-export type PreviewLine = { kind: "tone" | "voice" | "instructions" | "rule"; from: "team" | "set" | "default"; text: string; rule_id: string | null; check: Check | null };
-export type Preview = { level: Level; set_id: string | null; prompt: string; guidance: string; lines: PreviewLine[]; rules_off: Rule[] };
+// "learned": a learned line (lib/reply-learning.ts), the last and weakest part.
+export type PreviewLine = { kind: "tone" | "voice" | "instructions" | "rule" | "learned"; from: "team" | "set" | "default"; text: string; rule_id: string | null; check: Check | null; line_id?: string | null };
+// A learned line a checked rule keeps out of the prompt.
+export type LearnedOff = { line_id: string; from: "team" | "set"; text: string; rule: string };
+export type Preview = { level: Level; set_id: string | null; prompt: string; guidance: string; lines: PreviewLine[]; rules_off: Rule[]; learned_off?: LearnedOff[] };
 
 // A rule in the editor: one brain answered (with its id), or one typed since. `saved` is the text brain answered, so a
 // rule whose words changed is sent without its old check and brain reads the new words.
@@ -112,7 +115,7 @@ export function checkText(c: Check): string {
 // Where the setup of a level is: the team's on the AI page, a set's in its row on the Sets page.
 export const setupPath = (level: Level, set: string | null) => (level === "set" && set ? `/sets?replies=${enc(set)}` : "/ai#reply-instructions");
 
-const kinds: Record<PreviewLine["kind"], string> = { tone: "Tone", voice: "Voice", instructions: "Instructions", rule: "Rule" };
+const kinds: Record<PreviewLine["kind"], string> = { tone: "Tone", voice: "Voice", instructions: "Instructions", rule: "Rule", learned: "Learned" };
 const froms: Record<PreviewLine["from"], string> = { team: "Team", set: "Set", default: "Default" };
-// "Team rule", "Set instructions", "Default tone".
+// "Team rule", "Set instructions", "Default tone", "Team learned".
 export const lineSource = (l: Pick<PreviewLine, "kind" | "from">) => `${froms[l.from] ?? l.from} ${(kinds[l.kind] ?? l.kind).toLowerCase()}`;

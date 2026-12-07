@@ -204,7 +204,7 @@ test("coming back from a canceled checkout says so and offers the plans again", 
 });
 
 test("a trialing plan shows its end date, usage against limits and credits, with no price", async ({ page }) => {
-  await brain(page, "member", { enabled: true, plan: trial, limits: { ...limits, inboxes: 10, ai_monthly: 200 }, usage: { accounts: 3, members: 2, inboxes: 4, ai_replies: 12 } });
+  await brain(page, "member", { enabled: true, plan: trial, limits: { ...limits, inboxes: 10, ai_monthly: 200 }, usage: { accounts: 3, members: 2, inboxes: 4, ai_replies: 12, learning_runs: 3, learning_run_calls: 2 } });
   await page.goto("/billing");
   await expect(page.getByText("Growth", { exact: true })).toBeVisible();
   await expect(page.getByText("Trial ends")).toBeVisible();
@@ -212,6 +212,8 @@ test("a trialing plan shows its end date, usage against limits and credits, with
   await expect(page.getByText("Team members").locator("xpath=following-sibling::dd[1]")).toHaveText("2, unlimited");
   await expect(page.getByText("Inboxes", { exact: true }).locator("xpath=following-sibling::dd[1]")).toHaveText("4 of 10");
   await expect(page.getByText("AI replies this month").locator("xpath=following-sibling::dd[1]")).toHaveText("12 of 200");
+  // The month's learning runs for AI replies, from a brain that counts them.
+  await expect(page.getByText("Learning this month").locator("xpath=following-sibling::dd[1]")).toHaveText("3 runs, 2 AI calls");
   await expect(page.getByText("X posts").locator("xpath=following-sibling::dd[1]")).toHaveText("40");
   await expect(page.getByText("AI", { exact: true }).locator("xpath=following-sibling::dd[1]")).toHaveText("120");
   await expect(page.getByText("Only the team owner can change the plan.")).toBeVisible();

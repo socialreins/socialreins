@@ -5,6 +5,7 @@ import type { Failure } from "@/lib/auth";
 import { useSession } from "@/components/app-shell";
 import { buyCredits, checkoutText, getCredits, isLive, loadBilling, openPortal, startCheckout, type Billing, type Credits, type Interval, type Pack, type Plan } from "@/lib/billing";
 import { cloudPlans } from "@/lib/pricing";
+import { learningUsageText } from "@/lib/reply-learning";
 import { TeamLink } from "@/components/team-link";
 import { isFailure, linkButton, Status, useAction } from "@/components/team-ui";
 import { LoadFailed, Skeleton } from "@/components/ui";
@@ -230,6 +231,12 @@ function PlanSection({ polling }: { polling: boolean }) {
             <>
               <dt className="text-ink-soft">AI replies this month</dt>
               <dd>{limitText(usage.ai_replies ?? 0, limits.ai_monthly)}</dd>
+            </>
+          )}
+          {usage.learning_runs !== undefined && (
+            <>
+              <dt className="text-ink-soft">Learning this month</dt>
+              <dd>{learningUsageText(usage.learning_runs, usage.learning_run_calls)}</dd>
             </>
           )}
         </dl>

@@ -1,4 +1,5 @@
 import { api, failure, request, type Failure } from "@/lib/auth";
+import type { LearningSummary } from "@/lib/reply-learning";
 
 // Where a team's AI calls go: "off" until the team turns it on, "ours" (SocialReins AI, our key, a daily allowance) or "own" (the team's key).
 export type Source = "off" | "ours" | "own";
@@ -30,6 +31,8 @@ export type AiSettings = {
   examples: number;
   // The team saved its instructions and rules for AI replies (lib/reply-setup.ts). Absent from a brain that has none.
   reply_setup?: boolean;
+  // The learning run (lib/reply-learning.ts). Absent from a brain that has none.
+  learning?: LearningSummary;
 };
 // learn and voice are always sent: brain reads a missing learn as on and a missing voice as none.
 export type SettingsInput = { source: Source; tone: string; features: AiSettings["features"]; learn: boolean; voice: string };
