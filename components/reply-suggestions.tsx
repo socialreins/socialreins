@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Failure } from "@/lib/auth";
 import { getAi, MAX_FEEDBACK, suggestReplies } from "@/lib/ai";
+import { closeDialog, Dialog } from "@/components/dialog";
 import { isFailure, problemText } from "@/components/team-ui";
 import { TeamLink } from "@/components/team-link";
 
@@ -74,6 +75,7 @@ export function ReplySuggestions({
   const { list, busy, problem, ask } = suggestions;
   // Keyed by the text, so a new list never shows an old sent or failed line under a reply it was not about.
   const [rows, setRows] = useState<Record<string, Row>>({});
+  const box = useRef<HTMLElement>(null);
   if (!busy && list.length === 0 && !problem) return null;
   const sending = Object.values(rows).some((r) => r.busy);
 
@@ -87,7 +89,7 @@ export function ReplySuggestions({
   }
 
   return (
-    <section aria-label="Reply suggestions" className="grid gap-2 rounded-xl border border-ink/10 bg-ink/[0.03] p-3 text-sm">
+    <section ref={box} aria-label="Reply suggestions" className="grid gap-2 rounded-xl border border-ink/10 bg-ink/[0.03] p-3 text-sm">
       <p className="text-ink-soft">AI writes them. Reply sends one; Use puts it in the box to edit.</p>
       {busy && (
         <p role="status" className="text-ink-soft">
@@ -144,7 +146,17 @@ export function ReplySuggestions({
           })}
         </ul>
       )}
-      {list.length > 0 && <Regenerate busy={busy} disabled={busy || sending} onAsk={ask} />}
+      {list.length > 0 && (
+        <Regenerate
+          busy={busy}
+          disabled={busy || sending}
+          onAsk={(note) => {
+            ask(note);
+            // The new ones take the place of the old: bring them into view, wherever the reader was scrolled.
+            box.current?.scrollIntoView({ block: "nearest" });
+          }}
+        />
+      )}
       {problem && (
         <p role="alert" className="waitlist-error">
           {messages[problem] ?? problemText(problem)}{" "}
@@ -159,57 +171,64 @@ export function ReplySuggestions({
   );
 }
 
-// Regenerate opens a small panel first: an optional note on what should change, then Regenerate or Cancel.
-// Esc and Cancel close it and give the focus back to the button; the note is kept until a regenerate uses it.
+// What people most often want changed, one click each: a chip adds its words to the note.
+const QUICK = ["Shorter", "More casual", "Match their language", "Don't apologise", "Ask a question", "Add my opinion"];
+
+// Regenerate opens a dialog first: an optional note on what should change, with quick picks, then Regenerate or
+// Cancel. A dialog, not a panel under the list, so it is never below the fold or under the reader's footer. Esc and
+// Cancel close it and the browser gives the focus back to the button; the note is kept until a regenerate uses it.
 function Regenerate({ busy, disabled, onAsk }: { busy: boolean; disabled: boolean; onAsk: (feedback: string) => void }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
-  const opener = useRef<HTMLButtonElement>(null);
-  const close = () => {
-    setOpen(false);
-    opener.current?.focus();
-  };
   function submit() {
     onAsk(note);
     setNote("");
-    close();
+    setOpen(false);
   }
+  const pick = (words: string) => setNote((n) => (n.trim() ? `${n.trim().replace(/[.,;]$/, "")}, ${words.charAt(0).toLowerCase()}${words.slice(1)}` : words).slice(0, MAX_FEEDBACK));
   return (
-    <div className="grid gap-2 justify-self-start">
-      <button ref={opener} type="button" className="btn btn-secondary btn-sm justify-self-start" disabled={disabled} aria-expanded={open} aria-controls="regenerate-panel" onClick={() => setOpen(!open)}>
+    <>
+      <button type="button" className="btn btn-secondary btn-sm justify-self-start" disabled={disabled} aria-haspopup="dialog" onClick={() => setOpen(true)}>
         {busy ? "Writing..." : "Regenerate"}
       </button>
       {open && (
-        // Not a <form>: it sits inside the reply box's form, and a nested submit would send the reply.
-        <div
-          id="regenerate-panel"
-          role="form"
-          aria-label="Regenerate replies"
-          onKeyDown={(e) => {
-            // Its keys stay its own: a letter typed here is not the page's shortcut, and Esc closes only this.
-            e.stopPropagation();
-            if (e.key === "Escape") close();
-            else if (e.key === "Enter" && !e.shiftKey && !disabled) {
-              e.preventDefault();
-              submit();
-            }
-          }}
-          className="grid w-full max-w-sm gap-2 rounded-lg border border-ink/10 bg-paper p-3"
-        >
-          <label htmlFor="regenerate-note" className="text-xs font-bold">
-            What should change? <span className="font-normal text-ink-soft">(optional)</span>
-          </label>
-          <textarea id="regenerate-note" rows={2} maxLength={MAX_FEEDBACK} className="field text-sm" placeholder="e.g. shorter, mention the free plan" value={note} autoFocus onChange={(e) => setNote(e.target.value)} />
-          <span className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-primary btn-sm" disabled={disabled} onClick={submit}>
-              Regenerate
-            </button>
-            <button type="button" className="btn btn-quiet btn-sm" onClick={close}>
-              Cancel
-            </button>
-          </span>
-        </div>
+        <Dialog title="Regenerate replies" onClose={() => setOpen(false)}>
+          {/* Not a <form>: it sits inside the reply box's form, and a nested submit would send the reply. */}
+          <div
+            onKeyDown={(e) => {
+              // Its keys stay its own: a letter typed here is not the page's shortcut, and Esc closes only the dialog.
+              e.stopPropagation();
+              if (e.key === "Enter" && !e.shiftKey && !disabled && (e.target as HTMLElement).tagName === "TEXTAREA") {
+                e.preventDefault();
+                submit();
+              }
+            }}
+            className="grid gap-3"
+          >
+            <label htmlFor="regenerate-note" className="text-sm font-bold">
+              What should change? <span className="font-normal text-ink-soft">(optional)</span>
+            </label>
+            <textarea id="regenerate-note" rows={2} maxLength={MAX_FEEDBACK} className="field text-sm" placeholder="e.g. shorter, mention the free plan" value={note} autoFocus onChange={(e) => setNote(e.target.value)} />
+            <ul aria-label="Quick picks" className="flex flex-wrap gap-1.5">
+              {QUICK.map((q) => (
+                <li key={q}>
+                  <button type="button" className="rounded-full border border-ink/15 px-2.5 py-1 text-xs font-bold text-ink-soft hover:border-ink hover:text-ink" onClick={() => pick(q)}>
+                    {q}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <span className="flex flex-wrap gap-2">
+              <button type="button" className="btn btn-primary btn-sm" disabled={disabled} onClick={submit}>
+                Regenerate
+              </button>
+              <button type="button" className="btn btn-quiet btn-sm" onClick={closeDialog}>
+                Cancel
+              </button>
+            </span>
+          </div>
+        </Dialog>
       )}
-    </div>
+    </>
   );
 }
