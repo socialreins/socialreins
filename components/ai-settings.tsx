@@ -8,6 +8,7 @@ import { manages } from "@/lib/teams";
 import { getAi, keyInput, MAX_VOICE, removeAiKey, saveAi, setAiKey, testAiKey, testText, usageText, writeVoice, type AiKey, type AiSettings, type Provider, type ReplyMode, type Source } from "@/lib/ai";
 import { isFailure, linkButton, Status, useAction } from "@/components/team-ui";
 import { LoadFailed, Skeleton } from "@/components/ui";
+import { TeamReplySetup } from "@/components/reply-setup";
 
 const heading = "font-display text-xl font-extrabold tracking-tight";
 const MAX_TONE = 1500;
@@ -63,6 +64,8 @@ export function AiSettingsPage() {
   return (
     <div className="grid max-w-2xl gap-10">
       {owner ? <SettingsForm key={keyed} s={s} onSaved={setS} /> : <ReadOnly s={s} />}
+      {/* Only from a brain that has reply setup (it answers `reply_setup`), and with AI on. */}
+      {typeof s.reply_setup === "boolean" && s.source !== "off" && <TeamReplySetup canWrite={owner} onSetup={() => setS((x) => (x && !isFailure(x) ? { ...x, reply_setup: true } : x))} />}
       {owner && <KeySection current={s.key} onChanged={keyChanged} />}
     </div>
   );
@@ -204,40 +207,43 @@ function SettingsForm({ s, onSaved }: { s: AiSettings; onSaved: (s: AiSettings) 
               </span>
             </label>
             <p className="text-ink-soft">{s.examples ? `${replies(s.examples)} kept to learn from.` : "No replies kept yet."}</p>
-            <div className="grid gap-1.5">
-              <label htmlFor="ai-voice" className="label">
-                Voice
-              </label>
-              <textarea
-                id="ai-voice"
-                rows={3}
-                maxLength={MAX_VOICE}
-                className="field"
-                placeholder="Warm and brief, first names, plain words, no exclamation marks."
-                value={voice}
-                disabled={busy || !learn}
-                onChange={(e) => setVoice(e.target.value)}
-                aria-describedby="ai-voice-hint"
-                aria-invalid={action.problem === "invalid_voice" || undefined}
-              />
-              <p id="ai-voice-hint" className="hint">
-                How the team&apos;s replies sound. Used with learning on. Write it yourself, or let AI draft it from the kept replies, then edit and save.
-              </p>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm justify-self-start"
-                disabled={busy || !learn || s.examples < 3}
-                onClick={() =>
-                  action.run("voice", writeVoice, (r) => {
-                    setVoice(r.voice);
-                    return "Drafted a voice from your replies. Edit it if you like, then Save.";
-                  })
-                }
-              >
-                {action.busy === "voice" ? "Writing..." : "Write from our replies"}
-              </button>
-              {s.examples < 3 && learn && <p className="hint">Needs at least 3 kept replies.</p>}
-            </div>
+            {/* With reply setup the voice is shown, and replaced, as the team's Reply instructions. */}
+            {typeof s.reply_setup !== "boolean" && (
+              <div className="grid gap-1.5">
+                <label htmlFor="ai-voice" className="label">
+                  Voice
+                </label>
+                <textarea
+                  id="ai-voice"
+                  rows={3}
+                  maxLength={MAX_VOICE}
+                  className="field"
+                  placeholder="Warm and brief, first names, plain words, no exclamation marks."
+                  value={voice}
+                  disabled={busy || !learn}
+                  onChange={(e) => setVoice(e.target.value)}
+                  aria-describedby="ai-voice-hint"
+                  aria-invalid={action.problem === "invalid_voice" || undefined}
+                />
+                <p id="ai-voice-hint" className="hint">
+                  How the team&apos;s replies sound. Used with learning on. Write it yourself, or let AI draft it from the kept replies, then edit and save.
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm justify-self-start"
+                  disabled={busy || !learn || s.examples < 3}
+                  onClick={() =>
+                    action.run("voice", writeVoice, (r) => {
+                      setVoice(r.voice);
+                      return "Drafted a voice from your replies. Edit it if you like, then Save.";
+                    })
+                  }
+                >
+                  {action.busy === "voice" ? "Writing..." : "Write from our replies"}
+                </button>
+                {s.examples < 3 && learn && <p className="hint">Needs at least 3 kept replies.</p>}
+              </div>
+            )}
           </fieldset>
           <p className="text-ink-soft">More AI features will show here as they come.</p>
         </section>

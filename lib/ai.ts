@@ -1,4 +1,4 @@
-import { api } from "@/lib/auth";
+import { api, failure, request, type Failure } from "@/lib/auth";
 
 // Where a team's AI calls go: "off" until the team turns it on, "ours" (SocialReins AI, our key, a daily allowance) or "own" (the team's key).
 export type Source = "off" | "ours" | "own";
@@ -28,6 +28,8 @@ export type AiSettings = {
   voice: string | null;
   // Replies kept to learn from.
   examples: number;
+  // The team saved its instructions and rules for AI replies (lib/reply-setup.ts). Absent from a brain that has none.
+  reply_setup?: boolean;
 };
 // learn and voice are always sent: brain reads a missing learn as on and a missing voice as none.
 export type SettingsInput = { source: Source; tone: string; features: AiSettings["features"]; learn: boolean; voice: string };
@@ -45,8 +47,24 @@ export const testAiKey = () => api<KeyTest>("/v1/team/ai-key/test", "POST", {});
 // 1 to 5 reply suggestions for a comment, a mention or a DM; `previous` asks for different ones (Regenerate), and
 // `feedback` is what a member wants changed this time (sent only when given). Nothing is sent to the network.
 // `set_id` names the set brain kept (null while the team's learning is off): a reply that uses one sends it back.
-export const suggestReplies = (item: string, previous: string[] = [], feedback = "") =>
-  api<{ suggestions: string[]; model: string | null; set_id?: string | null }>(`/v1/inbox-items/${encodeURIComponent(item)}/suggestions`, "POST", feedback.trim() ? { previous, feedback: feedback.trim() } : { previous });
+export type Suggestions = { suggestions: string[]; model: string | null; set_id?: string | null };
+// brain's 409 setup_needed: the level in effect (the team, or a set that switched replies on for itself) has not
+// saved its instructions and rules yet, so nothing was written.
+export type SetupNeeded = { setup_needed: { level: "team" | "set"; set_id: string | null } };
+export async function suggestReplies(item: string, previous: string[] = [], feedback = ""): Promise<Suggestions | SetupNeeded | Failure> {
+  const res = await request(`/v1/inbox-items/${encodeURIComponent(item)}/suggestions`, "POST", feedback.trim() ? { previous, feedback: feedback.trim() } : { previous });
+  if (typeof res === "string") return res;
+  try {
+    if (res.ok) return (await res.json()) as Suggestions;
+    if (res.status === 409) {
+      const body = await res.clone().json().catch(() => null);
+      if (body?.error === "setup_needed") return { setup_needed: { level: body.level === "set" ? "set" : "team", set_id: typeof body.set_id === "string" ? body.set_id : null } };
+    }
+    return await failure(res);
+  } catch {
+    return "error";
+  }
+}
 // A draft of the team's voice written from its kept replies (owners and admins); saved only by saveAi.
 export const writeVoice = () => api<{ voice: string }>("/v1/team/ai/voice", "POST", {});
 

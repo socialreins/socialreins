@@ -2,7 +2,10 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Failure } from "@/lib/auth";
-import { getAi, MAX_FEEDBACK, suggestReplies } from "@/lib/ai";
+import { getAi, MAX_FEEDBACK, suggestReplies, type SetupNeeded } from "@/lib/ai";
+import { getReplySetup, setupPath } from "@/lib/reply-setup";
+import { manages } from "@/lib/teams";
+import { useSession } from "@/components/app-shell";
 import type { PickedSuggestion } from "@/lib/inbox";
 import { closeDialog, Dialog } from "@/components/dialog";
 import { isFailure, problemText } from "@/components/team-ui";
@@ -14,7 +17,7 @@ const messages: Partial<Record<Failure, string>> = {
   no_ai_key: "The team's own AI key is missing. An owner or admin can save one on the AI page.",
   ai_failed: "The AI gave no reply that could be sent. Try again.",
   ai_off: "AI is off for this team.",
-  feature_off: "Comment replies are off for this team.",
+  feature_off: "Comment replies are off for this team or set.",
   not_a_comment: "This kind of item doesn't take generated replies.",
   no_dm_access: "This account's app password doesn't allow DMs. Reconnect it with one that does.",
   outside_window: "Meta takes no message more than 24 hours after the person's last one.",
@@ -35,10 +38,19 @@ export function useReplySuggestions(item: string) {
   const [setId, setSetId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Failure | null>(null);
+  // brain's setup_needed: the team, or the comment's set, has not saved its instructions and rules yet.
+  const [setup, setSetup] = useState<SetupNeeded["setup_needed"] | null>(null);
   useEffect(() => {
     let live = true;
-    getAi().then((s) => {
-      if (live) setOn(!isFailure(s) && s.source !== "off" && s.features.comment_replies.mode !== "off");
+    getAi().then(async (s) => {
+      if (isFailure(s) || s.source === "off") return;
+      let yes = s.features.comment_replies.mode !== "off";
+      // The team's switch is off, but a set can switch replies on for itself (a brain with reply setup only).
+      if (!yes && typeof s.reply_setup === "boolean") {
+        const r = await getReplySetup();
+        yes = !isFailure(r) && r.sets.some((x) => x.mode === "suggest");
+      }
+      if (live && yes) setOn(true);
     });
     return () => {
       live = false;
@@ -49,9 +61,11 @@ export function useReplySuggestions(item: string) {
   async function ask(feedback = "") {
     setBusy(true);
     setProblem(null);
+    setSetup(null);
     const r = await suggestReplies(item, list, feedback);
     setBusy(false);
     if (isFailure(r)) setProblem(r);
+    else if ("setup_needed" in r) setSetup(r.setup_needed);
     else {
       setList(r.suggestions);
       setSetId(r.set_id ?? null);
@@ -59,7 +73,7 @@ export function useReplySuggestions(item: string) {
   }
   // Which one of the list a text is, for the reply that sends or starts from it.
   const pick = (text: string): PickedSuggestion => ({ index: list.indexOf(text), ...(setId ? { set_id: setId } : {}) });
-  return { on, list, busy, problem, ask, pick };
+  return { on, list, busy, problem, setup, ask, pick };
 }
 
 export type Suggestions = ReturnType<typeof useReplySuggestions>;
@@ -80,11 +94,12 @@ export function ReplySuggestions({
   onReply: (text: string, picked: PickedSuggestion) => Promise<Suggested>;
   onUse: (text: string, picked: PickedSuggestion) => void;
 }) {
-  const { list, busy, problem, ask, pick } = suggestions;
+  const { list, busy, problem, setup, ask, pick } = suggestions;
+  const owner = manages(useSession().user.current_team.role);
   // Keyed by the text, so a new list never shows an old sent or failed line under a reply it was not about.
   const [rows, setRows] = useState<Record<string, Row>>({});
   const box = useRef<HTMLElement>(null);
-  if (!busy && list.length === 0 && !problem) return null;
+  if (!busy && list.length === 0 && !problem && !setup) return null;
   const sending = Object.values(rows).some((r) => r.busy);
 
   async function go(text: string) {
@@ -98,7 +113,22 @@ export function ReplySuggestions({
 
   return (
     <section ref={box} aria-label="Reply suggestions" className="grid gap-2 rounded-xl border border-ink/10 bg-ink/[0.03] p-3 text-sm">
-      <p className="text-ink-soft">AI writes them. Reply sends one; Use puts it in the box to edit.</p>
+      {setup ? (
+        <p role="status">
+          {owner ? (
+            <>
+              AI replies need a setup first.{" "}
+              <TeamLink href={setupPath(setup.level, setup.set_id)} className="font-bold underline">
+                Set up AI replies
+              </TeamLink>
+            </>
+          ) : (
+            "Ask an owner or admin to set up AI replies."
+          )}
+        </p>
+      ) : (
+        <p className="text-ink-soft">AI writes them. Reply sends one; Use puts it in the box to edit.</p>
+      )}
       {busy && (
         <p role="status" className="text-ink-soft">
           Writing...
