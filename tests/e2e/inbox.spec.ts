@@ -267,7 +267,7 @@ async function brain(page: Page, role: Role, opts: { accounts?: unknown[]; items
       if (state.refuse) return route.fulfill({ status: 422, json: { error: "bluesky_refused", message: state.refuse } });
       if (body.action === "accept_convo" && state.convo) state.convo.status = "accepted";
       if (body.action === "mute_convo" && state.convo) state.convo.muted = true;
-      const flips: Record<string, [string, boolean]> = { like: ["liked", true], unlike: ["liked", false], follow: ["following", true], block_author: ["blocking", true] };
+      const flips: Record<string, [string, boolean]> = { like: ["liked", true], unlike: ["liked", false], repost: ["reposted", true], follow: ["following", true], block_author: ["blocking", true] };
       const flip = flips[body.action as string];
       if (flip) state.viewer[flip[0]] = flip[1];
       return route.fulfill({ json: { action: body.action, remote_id: null } });
@@ -526,15 +526,17 @@ test("actions on Bluesky are confirmed first, follow the live state, and the ris
   await page.goto("/inbox/i2?item=p1");
   const detail = page.getByRole("region", { name: "Item" });
   await detail.getByRole("button", { name: /^Actions for / }).click();
-  // Nothing is sent until it is confirmed.
-  await detail.getByRole("button", { name: "Like", exact: true }).click();
-  await expect(detail.getByRole("group", { name: "Confirm" })).toContainText("Like @bob.bsky.social's post");
+  // Like is on the comment itself, one press, and is not said again in the menu.
+  await expect(detail.getByRole("button", { name: "Like", exact: true })).toHaveCount(1);
+  // Nothing else is sent until it is confirmed.
+  await detail.getByRole("button", { name: "Repost", exact: true }).click();
+  await expect(detail.getByRole("group", { name: "Confirm" })).toContainText("Repost @bob.bsky.social's post");
   expect(state.acted).toEqual([]);
   await detail.getByRole("button", { name: "Confirm" }).click();
-  await expect(detail.getByRole("status").filter({ hasText: "Liked." })).toBeVisible();
-  expect(state.acted).toEqual([{ action: "like", confirm: true }]);
+  await expect(detail.getByRole("status").filter({ hasText: "Reposted." })).toBeVisible();
+  expect(state.acted).toEqual([{ action: "repost", confirm: true }]);
   // The next read shows the state: now it can be undone.
-  await expect(detail.getByRole("button", { name: "Unlike" })).toBeVisible();
+  await expect(detail.getByRole("button", { name: "Undo repost" })).toBeVisible();
   // Block asks, in words, and a refusal from Bluesky is said.
   state.refuse = "Bluesky refused it (InvalidRequest).";
   await detail.getByRole("button", { name: "Block", exact: true }).click();

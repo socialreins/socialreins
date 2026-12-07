@@ -1476,6 +1476,31 @@ test("answering a post's newest comment keeps the posts in their order and the n
   await expect(groups.last()).toHaveAccessibleName("Comments on The bank post");
 });
 
+test("a Bluesky comment has Like right on it: one press, no menu, and the heart follows Bluesky's own state", async ({ page }) => {
+  await brain(page);
+  const asked: string[] = [];
+  let liked = false;
+  await page.route(/\/v1\/inbox-items\/c1\/actions$/, (route) => {
+    if (route.request().method() === "POST") {
+      const { action, confirm } = route.request().postDataJSON();
+      asked.push(`${action}:${confirm}`);
+      liked = action === "like";
+      return route.fulfill({ json: { remote_id: null } });
+    }
+    return route.fulfill({ json: { viewer: { liked, reposted: false, following: false, blocking: false, muted: false, thread_muted: false }, viewer_error: null, convo: null, hidden: false, log: [] } });
+  });
+  await page.goto("/comments?item=c1");
+  const thread = page.getByRole("region", { name: "Item" }).getByRole("list", { name: "Thread" });
+  const like = thread.getByRole("button", { name: "Like", exact: true });
+  await expect(like).toHaveAttribute("aria-pressed", "false");
+  await like.click();
+  const on = thread.getByRole("button", { name: "Liked", exact: true });
+  await expect(on).toHaveAttribute("aria-pressed", "true");
+  await on.click();
+  await expect(thread.getByRole("button", { name: "Like", exact: true })).toHaveAttribute("aria-pressed", "false");
+  expect(asked).toEqual(["like:true", "unlike:true"]);
+});
+
 test("a Facebook comment has Like right on it: one press likes it as the account, another takes it back", async ({ page }) => {
   const b = await brain(page);
   const asked: string[] = [];

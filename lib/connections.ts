@@ -197,6 +197,8 @@ const exactImageHosts = ["yt3.ggpht.com", "yt3.googleusercontent.com", "i.ytimg.
 export function safeAvatar(url: string | null) {
   if (!url) return null;
   if (url.startsWith("https://cdn.bsky.app/img/")) return url;
+  // brain's own kept copy of a picture a network only lends out (a Facebook commenter's photo): its origin is in img-src.
+  if (url.startsWith(`${apiUrl}/pictures/`)) return url;
   try {
     const u = new URL(url);
     const allowed = metaImageHosts.some((h) => u.hostname.endsWith(h)) || exactImageHosts.includes(u.hostname);

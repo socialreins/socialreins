@@ -91,7 +91,7 @@ import { accountName } from "@/components/connections";
 import { CommentsPanel, excerpt, Group as FilterGroup, usePosts } from "@/components/comments-panel";
 import { SavedViews, useViews } from "@/components/saved-views";
 import { InboxEditor, inboxMessages } from "@/components/inbox-editor";
-import { DeleteReply, DmTools, ItemActionsMenu, MessageTools, useItemActions } from "@/components/inbox-actions";
+import { BlueskyLike, DeleteReply, DmTools, ItemActionsMenu, MessageTools, useItemActions } from "@/components/inbox-actions";
 import { LikeButton, ModerationBar } from "@/components/inbox-moderation";
 import { ItemAutomations, automationLine, useItemAutomations } from "@/components/item-automations";
 import { SnippetMenu } from "@/components/library";
@@ -2530,6 +2530,7 @@ function Detail({
                   </a>
                 )}
                 {!dm && r.item.id === item.id && <LikeButton item={item} onChange={onChange} />}
+                {!dm && r.item.id === item.id && <BlueskyLike item={item} state={acts.actions} reload={acts.reload} />}
                 {tree.length > 1 && (
                   <button
                     type="button"
