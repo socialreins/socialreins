@@ -849,28 +849,30 @@ test("the post is drawn first like Bluesky, with its author, words, picture and 
   await page.goto("/comments?item=c1");
   const reader = page.getByRole("region", { name: "Item" });
   const post = reader.getByRole("article", { name: "Bluesky post" });
+  // The person comes first, then the post as one line that says what it is and opens it: the comment being
+  // answered is on screen rather than pushed out by the post.
+  const strip = reader.getByRole("button", { name: /^On Our new summer range is here.*Show post$/ });
+  await expect(strip).toHaveAttribute("aria-expanded", "false");
+  await expect(post).toBeHidden();
+  const nameAt = await reader.getByRole("heading", { level: 2 }).boundingBox();
+  const stripAt = await strip.boundingBox();
+  expect(nameAt!.y).toBeLessThan(stripAt!.y);
+  await expect(reader.getByRole("tablist", { name: "Sections" })).toBeVisible();
+  await expect(reader.getByRole("list", { name: "Thread" }).locator("li").first()).toBeInViewport();
+  // And the thread has room, not a sliver: the panel's own row used to allow zero.
+  const threadBox = await reader.getByRole("list", { name: "Thread" }).boundingBox();
+  expect(threadBox!.height).toBeGreaterThan(100);
+  // Opened, the post is drawn like its network, and the choice is remembered for the next item.
+  await strip.click();
+  await expect(reader.getByRole("button", { name: /Hide post$/ })).toHaveAttribute("aria-expanded", "true");
   // The comment is ours, so the account that received it is the post's author.
+  await expect(post).toBeVisible();
   await expect(post).toContainText("Alice");
   await expect(post).toContainText("@bsky1");
   await expect(post).toContainText("Our new summer range is here");
   await expect(post.locator("img")).toHaveAttribute("src", /\/v1\/public\/image\?url=https%3A%2F%2Fimg\.test%2Fsummer\.jpg/);
   await expect(post.locator("time")).toHaveAttribute("datetime", "2026-11-20T10:00:00Z");
   await expect(post.getByRole("link", { name: /Open on Bluesky/ })).toHaveAttribute("href", "https://bsky.app/profile/alice/post/root-1");
-  // It comes before the author and the tabs, and the thread stays in the Reply tab: the post is
-  // the anchor, the comment under it.
-  const postAt = await post.boundingBox();
-  const nameAt = await reader.getByRole("heading", { level: 2 }).boundingBox();
-  expect(postAt!.y).toBeLessThan(nameAt!.y);
-  await expect(reader.getByRole("tablist", { name: "Sections" })).toBeVisible();
-  await expect(reader.getByRole("list", { name: "Thread" })).toBeVisible();
-  // The post starts folded, so the comment being answered is on screen rather than pushed out.
-  await expect(reader.getByRole("list", { name: "Thread" }).locator("li").first()).toBeInViewport();
-  // And the thread has room, not a sliver: the panel's own row used to allow zero.
-  const threadBox = await reader.getByRole("list", { name: "Thread" }).boundingBox();
-  expect(threadBox!.height).toBeGreaterThan(100);
-  await expect(reader.getByRole("button", { name: "Show the whole post" })).toBeVisible();
-  await reader.getByRole("button", { name: "Show the whole post" }).click();
-  await expect(reader.getByRole("button", { name: "Show less of the post" })).toBeVisible();
   // The network's row is read only, with the counts brain read and no buttons.
   const actions = post.getByRole("group", { name: "Bluesky actions, read only" });
   await expect(actions).toBeVisible();
@@ -881,6 +883,7 @@ test("the post is drawn first like Bluesky, with its author, words, picture and 
   // A post brain only read from the network keeps its caption and its own Facebook shape.
   await page.goto("/comments?item=9");
   const fb = reader.getByRole("article", { name: "Facebook post" });
+  await expect(fb).toBeVisible();
   await expect(fb).toContainText("Acme Page");
   await expect(fb).toContainText("Our autumn menu is here");
   await expect(fb.locator("img")).toHaveAttribute("src", /\/v1\/public\/image\?url=https%3A%2F%2Fimg\.test%2Fautumn\.jpg/);
