@@ -2270,7 +2270,7 @@ function Detail({
     });
 
   const messages = row?.conversation?.count;
-  // The post a comment or mention answers is the reader's anchor: it comes before the thread and stays while it scrolls.
+  // The post a comment or mention answers sits under the author as one line that opens it.
   const showsPost = hasPostCard(item);
   // The rule builder, started from this item's account: the AI draft template for a comment, the plain one otherwise.
   const ruleHref =
@@ -2284,27 +2284,6 @@ function Detail({
         showsPost ? "lg:grid-rows-[auto_auto_auto_minmax(10rem,1fr)_auto]" : "lg:grid-rows-[auto_auto_minmax(10rem,1fr)_auto]"
       }`}
     >
-      {/* The post first, drawn like its network: the reader's anchor. Folded to a few lines by
-          default, since its picture can be taller than the screen and the comment is what a person
-          came to answer; a post with no picture is never folded, and the choice is remembered. */}
-      {showsPost && (
-        <div className="grid gap-1">
-          {/* Folded whatever the post carries: a long caption takes the room the comment needs. */}
-          <div id={postFoldId} className={postOpen ? "" : "max-h-40 overflow-hidden [mask-image:linear-gradient(to_bottom,black_65%,transparent)]"}>
-            <PostCard item={item} account={account} />
-          </div>
-          <button
-            type="button"
-            aria-expanded={postOpen}
-            aria-controls={postFoldId}
-            className="justify-self-start text-xs font-bold text-ink-soft hover:text-ink"
-            onClick={() => setPostOpen((o) => { store(postOpenPref, o ? "0" : "1"); return !o; })}
-          >
-            {postOpen ? "Show less of the post" : "Show the whole post"}
-          </button>
-        </div>
-      )}
-
       <header className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <div className="flex items-start gap-2">
         <AuthorAvatar author={item.author} size="size-12" />
@@ -2324,6 +2303,35 @@ function Detail({
         <Status problem={meta.problem} done={meta.done} overrides={metaMessages} />
         {acts.wanted && dm && <DmTools itemId={item.id} canManage={canManage} state={acts.actions} reload={acts.reload} />}
       </header>
+
+      {/* Then the post it is on, as one line: the person and what they wrote are what a reader came for, and the
+          list already shows the post when it groups by post. The line opens the post drawn like its network, and
+          the choice is remembered. */}
+      {showsPost && (
+        <div className="grid gap-2">
+          <button
+            type="button"
+            aria-expanded={postOpen}
+            aria-controls={postFoldId}
+            className="flex min-w-0 items-center gap-2 rounded-lg bg-ink/[0.04] px-2.5 py-1.5 text-left text-sm hover:bg-ink/[0.07]"
+            onClick={() => setPostOpen((o) => { store(postOpenPref, o ? "0" : "1"); return !o; })}
+          >
+            {item.post?.media_url && (
+              // eslint-disable-next-line @next/next/no-img-element -- fetched by brain, never from the network's host
+              <img src={proxiedImage(item.post.media_url)} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-6 shrink-0 rounded bg-ink/5 object-cover" />
+            )}
+            <span className="shrink-0 text-xs font-bold text-ink-soft">On</span>
+            <span className="min-w-0 flex-1 truncate">{item.post?.text.trim().split("\n")[0] || `A ${platformName(item.platform)} post`}</span>
+            <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-ink-soft">
+              {postOpen ? "Hide post" : "Show post"}
+              <Icon name="down" className={`size-3.5 ${postOpen ? "rotate-180" : ""}`} />
+            </span>
+          </button>
+          <div id={postFoldId} hidden={!postOpen}>
+            <PostCard item={item} account={account} />
+          </div>
+        </div>
+      )}
 
       {/* Then the tabs: replying, the item's details, the rules. */}
 
