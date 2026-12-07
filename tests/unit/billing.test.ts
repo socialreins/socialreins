@@ -50,6 +50,9 @@ describe("the plan line under the team's name", () => {
 
   it("says nothing when billing is off, while the answer is on its way, or when brain answers with what is not a plan", () => {
     expect(planLabel(billing(null, false), now)).toBeNull();
+    // On SocialReins Cloud's own address, billing off is early access: said, with nothing to buy.
+    expect(planLabel(billing(null, false), now, true)).toBe("Early access");
+    expect(canUpgrade(billing(null, false), "owner")).toBe(false);
     expect(planLabel(null, now)).toBeNull();
     expect(planLabel("error", now)).toBeNull();
     // A mocked or older brain answers [] where the plan should be: no plan is advertised from it.
