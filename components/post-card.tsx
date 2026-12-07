@@ -10,8 +10,8 @@ import { authorName, relativeTime, type Item, type PostSummary } from "@/lib/inb
 import { proxiedImage } from "@/lib/posts";
 
 // The post a comment or mention answers, drawn the way its network draws a post: the author's picture and name,
-// the handle and the time, the words, the picture or video and the network's own quiet action row. It is the
-// reader opens it from the line under the author, above the thread, so it never scrolls with it. Everything in the row is read only:
+// the handle and the time, the words, the picture or video and the network's own quiet action row. The reader
+// opens it from the line under the author, above the thread, so it never scrolls with it. Everything in the row is read only:
 // this app changes a post from its own page, never through a comment.
 type Family = "bluesky" | "x" | "meta" | "threads";
 
