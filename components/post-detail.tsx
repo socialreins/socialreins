@@ -8,6 +8,7 @@ import { platformName } from "@/components/platform-icons";
 import { fileName, Preview } from "@/components/post-preview";
 import { PostPagePanel } from "@/components/post-page-panel";
 import { RefreshStats, TargetStats } from "@/components/post-analytics";
+import { PostShortLinks } from "@/components/short-links";
 import { PlatformMark, TrialBadge, eventText } from "@/components/posts";
 import { isFailure } from "@/components/team-ui";
 import { Icon } from "@/components/ui";
@@ -459,6 +460,8 @@ function Version({ v, d, byId, onAskDown, confirming, confirmCard }: { v: Post; 
         )}
         {v.error && v.targets.length === 0 && <p className="waitlist-error">What went wrong: {v.error}</p>}
       </section>
+
+      <PostShortLinks postId={v.id} clicks={v.clicks} headingClass={heading} />
 
       <section aria-labelledby={`v-${v.id}-content`} className="grid gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">

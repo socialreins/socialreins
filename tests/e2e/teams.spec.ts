@@ -401,6 +401,34 @@ test("the likes answer comments switch saves through the team update and reads t
   expect(saved[1]).toEqual({ likes_answer: false });
 });
 
+test("short links are off until the team turns them on, beside link tags", async ({ page }) => {
+  await signedIn(page, "owner");
+  const saved: unknown[] = [];
+  await page.route("**/v1/team", (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    const body = route.request().postDataJSON();
+    saved.push(body);
+    return route.fulfill({ json: { ...acme("owner"), short_links: body.short_links } });
+  });
+  await page.goto("/team/link-tags");
+  const card = page.getByRole("region", { name: "Short links" });
+  const on = card.getByRole("checkbox", { name: "Shorten the links in posts and count clicks" });
+  await expect(on).not.toBeChecked();
+  await expect(card).toContainText("each web link in it goes out as a socialreins.com/l/ link that leads to the same place");
+  await expect(card).toContainText("without identifying anyone");
+  // The link tags above are as they were.
+  await expect(page.getByRole("checkbox", { name: /Tag the links in posts with UTM parameters/ })).not.toBeChecked();
+  expect(saved).toEqual([]);
+  await on.click();
+  await expect(card.getByText("Links in posts you make from now on go out as short links when they publish. Posts already made or scheduled keep what they had.")).toBeVisible();
+  await expect(on).toBeChecked();
+  expect(saved).toEqual([{ short_links: true }]);
+  await on.click();
+  await expect(card.getByText("Short links are off for new posts. Posts already made or scheduled keep what they had.")).toBeVisible();
+  await expect(on).not.toBeChecked();
+  expect(saved[1]).toEqual({ short_links: false });
+});
+
 test("link tags are off until the team turns them on, and save as typed with the saved slugs read back", async ({ page }) => {
   await signedIn(page, "owner");
   const saved: unknown[] = [];

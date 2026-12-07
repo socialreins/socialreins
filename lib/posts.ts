@@ -181,6 +181,10 @@ export type Post = {
   instagram?: { trial_reel?: TrialReel | null } | null;
   // The post's own UTM template over the team's (see lib/utm.ts); null for none.
   utm?: UtmTemplate | null;
+  // Whether the post's links go out as short links (lib/short-links.ts), settled when the post was made.
+  short_links?: boolean;
+  // The clicks on the post's short links, all days together; null for a post with no short link.
+  clicks?: number | null;
   status: PostStatus;
   scheduled_at: string | null;
   published_at: string | null;
@@ -299,6 +303,8 @@ export type PostInput = {
   instagram?: { trial_reel: TrialReel };
   // The post's own UTM template over the team's; absent on an edit clears it, so send it back as it was.
   utm?: UtmTemplate;
+  // Whether the post's links go out as short links. Absent, a new post takes the team's and an edit keeps the post's.
+  short_links?: boolean;
   // ISO time to publish; null keeps the post a draft. A past time means now. Left out with `queue`.
   scheduled_at?: string | null;
   // New posts only: brain schedules the post at the set's earliest free queue slot.
@@ -312,7 +318,7 @@ export type PostInput = {
 // (a first_comment of "" leaves it out on a platform that can't post one).
 export type PostGroupInput = Omit<PostInput, "platform"> & {
   platforms: Platform[];
-  overrides?: Partial<Record<Platform, { body?: string; media?: string[]; media_alt?: string[]; thread?: ThreadPart[]; first_comment?: string; cover?: string }>>;
+  overrides?: Partial<Record<Platform, { body?: string; media?: string[]; media_alt?: string[]; thread?: ThreadPart[]; first_comment?: string; cover?: string; short_links?: boolean }>>;
 };
 // `limit` (1 to 2000) and `order` "desc" (newest first) keep a long history to what a screen shows; without them brain answers the oldest 2000.
 export type PostFilter = { social_set_id?: string; status?: PostStatus; from?: string; to?: string; group_id?: string; approval?: Approval; label_id?: string; limit?: number; order?: "asc" | "desc" };

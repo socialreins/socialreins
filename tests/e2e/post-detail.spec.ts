@@ -29,6 +29,48 @@ async function group(page: Page, instaError = "Instagram: too many requests (429
   return posts;
 }
 
+test("a published post lists its short links with their clicks, and a post without any asks for none", async ({ page }) => {
+  const posts = await group(page);
+  const asks: string[] = [];
+  await page.route(/\/v1\/posts\/[^/]+\/short-links$/, (route) => {
+    asks.push(new URL(route.request().url()).pathname);
+    return route.fulfill({
+      json: {
+        links: [
+          { code: "Ab3dEf9", short_url: "https://socialreins.com/l/Ab3dEf9", url: "https://example.com/launch?utm_source=bluesky", clicks: 1234, disabled: false, created_at: "2026-11-03T08:00:00Z" },
+          { code: "Xy7zQr4", short_url: "https://socialreins.com/l/Xy7zQr4", url: "https://example.com/pricing", clicks: 0, disabled: true, created_at: "2026-11-03T08:00:01Z" },
+        ],
+      },
+    });
+  });
+  // Without short links (`clicks` absent or null) the page is as it was, and brain is not asked.
+  await page.goto("/posts/11");
+  await expect(page.getByRole("heading", { name: "Launch day" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /What Bluesky got/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Short links" })).toHaveCount(0);
+  expect(asks).toEqual([]);
+
+  const clicked = [{ ...posts[0]!, short_links: true, clicks: 1234 }, { ...posts[1]!, clicks: null }];
+  await page.route(/\/v1\/posts\/(p-b|11)$/, (route) => route.fulfill({ json: clicked[0] }));
+  await page.route(/\/v1\/posts\?group_id=g1$/, (route) => route.fulfill({ json: clicked }));
+  await page.goto("/posts/11");
+  const block = page.getByRole("region", { name: "Short links" });
+  const rows = block.getByRole("row");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0).getByRole("columnheader")).toHaveText(["Short link", "Goes to", "Clicks"]);
+  await expect(rows.nth(1)).toContainText("socialreins.com/l/Ab3dEf9");
+  await expect(rows.nth(1).getByRole("link", { name: "https://example.com/launch?utm_source=bluesky" })).toHaveAttribute("href", "https://example.com/launch?utm_source=bluesky");
+  await expect(rows.nth(1).getByRole("cell").last()).toHaveText("1,234");
+  await expect(rows.nth(2)).toContainText("Switched off");
+  await expect(rows.nth(2).getByRole("cell").last()).toHaveText("0");
+  await expect(block).toContainText("Crawlers and link previews are not counted, and nothing about a visitor is kept.");
+  expect(asks).toEqual(["/v1/posts/p-b/short-links"]);
+  // On a phone the table scrolls inside its block, not the page.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(block).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
 test("a post made for two networks is one post: status, author, tabs, a failure with what to do, media with alt text and a timeline", async ({ page }) => {
   await group(page);
   await page.goto("/posts/11");
