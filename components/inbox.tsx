@@ -2370,8 +2370,8 @@ function Detail({
         className={`grid grid-cols-[minmax(0,1fr)] content-start gap-3 lg:-m-1 lg:min-h-24 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:p-1 ${dm ? "max-lg:max-h-[55dvh] max-lg:overflow-y-auto" : ""}`}
       >
         {dm && !convo && !convoProblem && (
-          <li role="status" className="h-24 rounded-2xl bg-ink/5 motion-safe:animate-pulse">
-            <span className="sr-only">Loading the conversation...</span>
+          <li className="h-24 rounded-2xl bg-ink/5 motion-safe:animate-pulse">
+            <span role="status" className="sr-only">Loading the conversation...</span>
           </li>
         )}
         {dm && convoProblem && (
@@ -2393,8 +2393,9 @@ function Detail({
         )}
         {item.platform === "youtube" && <YouTubeContext item={item} />}
         {aboveId && above === null && (
-          <li role="status" className="h-16 rounded-2xl bg-ink/5 motion-safe:animate-pulse">
-            <span className="sr-only">Loading the posts above...</span>
+          // The status sits inside the row: a row that is itself a status is no list item, which a list may not hold.
+          <li className="h-16 rounded-2xl bg-ink/5 motion-safe:animate-pulse">
+            <span role="status" className="sr-only">Loading the posts above...</span>
           </li>
         )}
         {aboveId && above && isFailure(above) && (
