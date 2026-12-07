@@ -4,10 +4,12 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import type { Failure } from "@/lib/auth";
 import { useSession } from "@/components/app-shell";
+import { getAi } from "@/lib/ai";
 import { atHandle, listConnections, type Connection } from "@/lib/connections";
 import { createSet, deleteSet, listSets, purgeDate, renameSet, RESTORE_DAYS, restoreSet, type SocialSet } from "@/lib/sets";
 import { manages } from "@/lib/teams";
 import { accountName, NetworkAvatar } from "@/components/connections";
+import { SetReplySetup } from "@/components/reply-setup";
 import { platformName, platforms } from "@/components/platform-icons";
 import { isFailure, problemText, Status, useAction } from "@/components/team-ui";
 import { Icon, LoadFailed, SkeletonRows } from "@/components/ui";
@@ -53,6 +55,10 @@ function SetsPage({ canManage }: { canManage: boolean }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
   const [deleting, setDeleting] = useState<string | null>(null);
+  // AI replies per set: offered while the team's AI is on, by a brain that has reply setup.
+  const [ai, setAi] = useState(false);
+  // The set whose AI replies are open; `?replies=<set>` opens one (the reader's "Set up AI replies" links here).
+  const [replies, setReplies] = useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("replies")));
   const main = useAction();
   const bin = useAction();
   const buttons = useRef(new Map<string, HTMLElement>());
@@ -67,6 +73,7 @@ function SetsPage({ canManage }: { canManage: boolean }) {
     listSets().then(setLive);
     listSets(true).then(setDeleted);
     listConnections().then((r) => Array.isArray(r) && setAccounts(r));
+    getAi().then((r) => setAi(!isFailure(r) && typeof r.reply_setup === "boolean" && r.source !== "off"));
   }, []);
 
   const keep = (key: string) => (el: HTMLElement | null) => {
@@ -227,31 +234,47 @@ function SetsPage({ canManage }: { canManage: boolean }) {
                       </h3>
                       {s.is_default && <span className="badge tone shrink-0">Every account</span>}
                       <p className="shrink-0 text-sm text-ink-soft">{count(s.account_count)}</p>
-                      {canManage && deleting !== s.id && (
+                      {(ai || canManage) && deleting !== s.id && (
                         <div className="ml-auto flex shrink-0 gap-1.5">
-                          <button
-                            ref={keep(`rename:${s.id}`)}
-                            type="button"
-                            className="icon-btn"
-                            disabled={main.busy !== null}
-                            aria-label={`Rename ${s.name}`}
-                            title="Rename"
-                            onClick={() => open("rename", s)}
-                          >
-                            <Icon name="edit" />
-                          </button>
-                          {!s.is_default && (
+                          {ai && (
                             <button
-                              ref={keep(`delete:${s.id}`)}
                               type="button"
-                              className="icon-btn enabled:hover:text-signal-deep"
-                              disabled={main.busy !== null}
-                              aria-label={`Delete ${s.name}`}
-                              title="Delete"
-                              onClick={() => open("delete", s)}
+                              className="icon-btn"
+                              aria-label={`AI replies for ${s.name}`}
+                              aria-expanded={replies === s.id}
+                              title="AI replies"
+                              onClick={() => setReplies((r) => (r === s.id ? null : s.id))}
                             >
-                              <Icon name="trash" />
+                              <Icon name="sparkle" />
                             </button>
+                          )}
+                          {canManage && (
+                            <>
+                              <button
+                                ref={keep(`rename:${s.id}`)}
+                                type="button"
+                                className="icon-btn"
+                                disabled={main.busy !== null}
+                                aria-label={`Rename ${s.name}`}
+                                title="Rename"
+                                onClick={() => open("rename", s)}
+                              >
+                                <Icon name="edit" />
+                              </button>
+                              {!s.is_default && (
+                                <button
+                                  ref={keep(`delete:${s.id}`)}
+                                  type="button"
+                                  className="icon-btn enabled:hover:text-signal-deep"
+                                  disabled={main.busy !== null}
+                                  aria-label={`Delete ${s.name}`}
+                                  title="Delete"
+                                  onClick={() => open("delete", s)}
+                                >
+                                  <Icon name="trash" />
+                                </button>
+                              )}
+                            </>
                           )}
                         </div>
                       )}
@@ -286,6 +309,7 @@ function SetsPage({ canManage }: { canManage: boolean }) {
                       </div>
                     </form>
                   )}
+                  {ai && replies === s.id && <SetReplySetup set={s} canWrite={canManage} />}
                   {s.account_count === 0 && !s.is_default ? (
                     <p className="text-sm text-ink-soft">No accounts yet. Add some from an account&apos;s settings on the Accounts page.</p>
                   ) : members.length === 0 ? null : members.length > FOLD ? (

@@ -562,6 +562,10 @@ function Comments({ mode }: { mode: Mode }) {
         The Rules list under the filters shows each rule with its switch and what it did last. A rule saved from this template never sends by itself. An automation that sends an AI reply without a person is a different step you add yourself, and a deliberate
         choice.
       </p>
+      <p>
+        What AI replies must follow is yours to write: Reply instructions on the AI page holds the team&apos;s instructions and a list of short rules, and each set can add its own or switch a team rule off under Sets. A rule the app can check, such as
+        &quot;No emoji&quot; or &quot;Max 2 sentences&quot;, shows Checked and is checked on every reply. Show the full prompt shows exactly what is sent.
+      </p>
     </>
   );
 }

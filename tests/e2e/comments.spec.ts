@@ -1204,6 +1204,50 @@ test("Generate replies shows compact rows: Use fills the box, Reply sends that o
   expect(picked[2]).toBeNull();
 });
 
+const aiOn = { source: "ours", tone: null, features: { comment_replies: { mode: "suggest", skip_handled: true } }, ours_available: true, metered: false, usage: null, key: null, auto_automation: null, reply_setup: false };
+
+test("Generate replies before the setup is saved sends an owner to the team's setup, or to the set's", async ({ page }) => {
+  await brain(page);
+  await page.route(/\/v1\/team\/ai$/, (route) => route.fulfill({ json: aiOn }));
+  let answer: Record<string, unknown> = { error: "setup_needed", level: "team", set_id: null };
+  await page.route(/\/v1\/inbox-items\/[^/]+\/suggestions$/, (route) => route.fulfill({ status: 409, json: answer }));
+  await page.goto("/comments?item=c2");
+  const detail = page.getByRole("region", { name: "Item" });
+  await detail.getByRole("button", { name: "Generate replies" }).click();
+  const rows = detail.getByRole("region", { name: "Reply suggestions" });
+  await expect(rows.getByRole("status")).toHaveText("AI replies need a setup first. Set up AI replies");
+  await expect(rows.getByRole("link", { name: "Set up AI replies" })).toHaveAttribute("href", "/t/acme22/ai#reply-instructions");
+  // Not an error, and nothing else of the suggestions shows.
+  await expect(rows.getByRole("alert")).toHaveCount(0);
+  await expect(rows.getByText("AI writes them.")).toHaveCount(0);
+  // A set that switched replies on for itself has its own setup, in its row on the Sets page.
+  answer = { error: "setup_needed", level: "set", set_id: "sB" };
+  await detail.getByRole("button", { name: "Generate replies" }).click();
+  await expect(rows.getByRole("link", { name: "Set up AI replies" })).toHaveAttribute("href", "/t/acme22/sets?replies=sB");
+});
+
+test("Generate replies before the setup is saved tells a member whom to ask", async ({ page }) => {
+  await brain(page, { role: "member" });
+  await page.route(/\/v1\/team\/ai$/, (route) => route.fulfill({ json: aiOn }));
+  await page.route(/\/v1\/inbox-items\/[^/]+\/suggestions$/, (route) => route.fulfill({ status: 409, json: { error: "setup_needed", level: "team", set_id: null } }));
+  await page.goto("/comments?item=c2");
+  const detail = page.getByRole("region", { name: "Item" });
+  await detail.getByRole("button", { name: "Generate replies" }).click();
+  const rows = detail.getByRole("region", { name: "Reply suggestions" });
+  await expect(rows.getByRole("status")).toHaveText("Ask an owner or admin to set up AI replies.");
+  await expect(rows.getByRole("link")).toHaveCount(0);
+});
+
+test("Generate replies is offered when only a set switched Comment replies on", async ({ page }) => {
+  await brain(page);
+  await page.route(/\/v1\/team\/ai$/, (route) => route.fulfill({ json: { ...aiOn, features: { comment_replies: { mode: "off", skip_handled: true } }, reply_setup: true } }));
+  await page.route(/\/v1\/team\/ai\/reply-setup$/, (route) =>
+    route.fulfill({ json: { level: "team", set_id: null, setup: true, setup_at: null, mode: null, instructions: null, instructions_from: null, rules: [], rules_off: [], sets: [{ set_id: "sB", name: "Brand B", mode: "suggest", setup: true }], limits: { instructions_chars: 2000, rules: 30, rule_chars: 200 } } }),
+  );
+  await page.goto("/comments?item=c2");
+  await expect(page.getByRole("button", { name: "Generate replies" })).toBeVisible();
+});
+
 test("Generate replies is not offered while the team's Comment replies are off", async ({ page }) => {
   await brain(page);
   await page.route(/\/v1\/team\/ai$/, (route) =>

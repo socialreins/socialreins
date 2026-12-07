@@ -364,6 +364,13 @@ export const codes = [
   "ai_off",
   "feature_off",
   "managed",
+  // PUT /v1/team/ai/reply-setup and /v1/social-sets/{id}/reply-setup.
+  "invalid_instructions",
+  "too_many_rules",
+  "invalid_rule",
+  "invalid_check",
+  "confirm_none",
+  "invalid_rules_off",
 ] as const;
 export type Failure = (typeof codes)[number] | "rate_limited" | "signed_out" | "timeout" | "error";
 export type Passkey = { id: string; name: string; created_at: string; last_used_at: string | null };
