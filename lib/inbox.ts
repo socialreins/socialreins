@@ -746,9 +746,12 @@ export type ReplyResult = Item | Failure | SendError | Unsure;
 // 201 with the item and its replies. Sending waits on Bluesky, so it gets the connect timeout.
 // Only a 4xx with a code brain names is a refusal; anything else is Unsure.
 // `images` are uploaded pictures for a public Bluesky reply (`replyImages`); a failure of any one sends nothing.
-export async function replyToItem(id: string, text: string, conversation = false, images: { url: string; alt: string }[] = []): Promise<ReplyResult> {
+// `suggestion` is the AI suggestion the text started from, when the person picked one (edited or not): its place in
+// the set and the set brain named. A hint only: brain decides where the reply came from.
+export type PickedSuggestion = { index: number; set_id?: string };
+export async function replyToItem(id: string, text: string, conversation = false, images: { url: string; alt: string }[] = [], suggestion?: PickedSuggestion): Promise<ReplyResult> {
   const unsure: Unsure = { unsure: true };
-  const sent = { text, ...whole(conversation), ...(images.length ? { images } : {}) };
+  const sent = { text, ...whole(conversation), ...(images.length ? { images } : {}), ...(suggestion ? { suggestion } : {}) };
   const res = await request(`/v1/inbox-items/${enc(id)}/reply`, "POST", sent, CONNECT_TIMEOUT_MS);
   if (typeof res === "string" || res.status >= 500) return unsure;
   if (res.ok) return ((await res.json().catch(() => null)) as Item | null) ?? unsure;
