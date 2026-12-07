@@ -2,6 +2,8 @@
 
 Next.js frontend for SocialReins (socialreins.com) and the main repo of the project (its README is the entry point for users): the marketing landing page with the waitlist now, the logged-in app later, in one codebase. The backend is the Rust API in github.com/socialreins/brain, included here as the git submodule `brain/` so one `git clone --recurse-submodules` gets everything. Change brain through a PR in socialreins/brain, then open a PR here that bumps the submodule (`git submodule update --remote brain`). `brain/` is excluded from ESLint, TypeScript, Next.js file tracing and `.dockerignore`: the web Dockerfile never needs it.
 
+Project mail is at `socialreins@agentmail.to`, read through the `agentmail-socialreins` MCP (key in the gitignored `.secret/agentmail.env` of the archboss repo, see its `docs/agentmail.md`).
+
 ## Rules
 - No em dashes in any text: copy, code comments, docs, commit messages, PR text. Use a comma, colon, full stop or two sentences. En dashes in numeric ranges are fine.
 - Ship via a branch and a PR to `main`, and merge only with green CI.
