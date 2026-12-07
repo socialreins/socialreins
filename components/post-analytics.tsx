@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { TeamLink as Link } from "@/components/team-link";
 import type { Failure } from "@/lib/auth";
-import { compact, engagement, getAnalytics, hasStats, parseRange, postTotals, RANGES, REFRESH_NOTE, refreshMetrics, STAT_NETWORKS, STATS, statWords, type Analytics, type Stat } from "@/lib/analytics";
+import { analyticsCsv, compact, engagement, getAnalytics, rangeDates, hasStats, parseRange, postTotals, RANGES, REFRESH_NOTE, refreshMetrics, STAT_NETWORKS, STATS, statWords, type Analytics, type Stat } from "@/lib/analytics";
 import { relativeTime } from "@/lib/inbox";
 import { postRef, publishing, type Metrics, type Post } from "@/lib/posts";
 import { useCurrentSet } from "@/components/app-shell";
@@ -120,10 +120,26 @@ export function PostAnalytics() {
           Likes, comments and shares show up here once a post is out.
         </EmptyState>
       ) : (
-        <Report data={data} range={range} />
+        <>
+          <Report data={data} range={range} />
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => download(data, range)}>
+              Download CSV
+            </button>
+            The days, networks and top posts above, for a spreadsheet.
+          </p>
+        </>
       )}
     </div>
   );
+}
+
+// Saves what the page shows as socialreins-analytics-<from>-to-<to>.csv, made in the browser from the answer already loaded.
+function download(data: Analytics, range: number) {
+  const { from, to } = rangeDates(range);
+  const url = URL.createObjectURL(new Blob([analyticsCsv(data)], { type: "text/csv" }));
+  Object.assign(document.createElement("a"), { href: url, download: `socialreins-analytics-${from}-to-${to}.csv` }).click();
+  URL.revokeObjectURL(url);
 }
 
 function Report({ data, range }: { data: Analytics; range: number }) {
