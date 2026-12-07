@@ -703,7 +703,7 @@ test("a DM gets generated replies too, and Reply sends one as part of its conver
   expect(asked).toEqual(["p3"]);
   await rows.getByRole("button", { name: "Reply with: Happy to help." }).click();
   // A DM goes through the same reply path, and brain is asked to cover the whole conversation.
-  await expect.poll(() => state.replies.map((r) => r.body)).toEqual([{ text: "Happy to help.", conversation: true }]);
+  await expect.poll(() => state.replies.map((r) => r.body)).toEqual([{ text: "Happy to help.", conversation: true, suggestion: { index: 1 } }]);
   await expect(rows.getByText("Reply sent.")).toBeVisible();
   // No blind retry: the same text is never sent a second time by itself.
   expect(state.replies).toHaveLength(1);

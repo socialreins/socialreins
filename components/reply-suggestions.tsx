@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Failure } from "@/lib/auth";
 import { getAi, MAX_FEEDBACK, suggestReplies } from "@/lib/ai";
+import type { PickedSuggestion } from "@/lib/inbox";
 import { closeDialog, Dialog } from "@/components/dialog";
 import { isFailure, problemText } from "@/components/team-ui";
 import { TeamLink } from "@/components/team-link";
@@ -30,6 +31,8 @@ const messages: Partial<Record<Failure, string>> = {
 export function useReplySuggestions(item: string) {
   const [on, setOn] = useState(false);
   const [list, setList] = useState<string[]>([]);
+  // The set brain kept these as, sent back with a reply that uses one; null while the team's learning is off.
+  const [setId, setSetId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Failure | null>(null);
   useEffect(() => {
@@ -49,9 +52,14 @@ export function useReplySuggestions(item: string) {
     const r = await suggestReplies(item, list, feedback);
     setBusy(false);
     if (isFailure(r)) setProblem(r);
-    else setList(r.suggestions);
+    else {
+      setList(r.suggestions);
+      setSetId(r.set_id ?? null);
+    }
   }
-  return { on, list, busy, problem, ask };
+  // Which one of the list a text is, for the reply that sends or starts from it.
+  const pick = (text: string): PickedSuggestion => ({ index: list.indexOf(text), ...(setId ? { set_id: setId } : {}) });
+  return { on, list, busy, problem, ask, pick };
 }
 
 export type Suggestions = ReturnType<typeof useReplySuggestions>;
@@ -69,10 +77,10 @@ export function ReplySuggestions({
   onUse,
 }: {
   suggestions: Suggestions;
-  onReply: (text: string) => Promise<Suggested>;
-  onUse: (text: string) => void;
+  onReply: (text: string, picked: PickedSuggestion) => Promise<Suggested>;
+  onUse: (text: string, picked: PickedSuggestion) => void;
 }) {
-  const { list, busy, problem, ask } = suggestions;
+  const { list, busy, problem, ask, pick } = suggestions;
   // Keyed by the text, so a new list never shows an old sent or failed line under a reply it was not about.
   const [rows, setRows] = useState<Record<string, Row>>({});
   const box = useRef<HTMLElement>(null);
@@ -81,7 +89,7 @@ export function ReplySuggestions({
 
   async function go(text: string) {
     setRows((r) => ({ ...r, [text]: { busy: true } }));
-    const out = await onReply(text);
+    const out = await onReply(text, pick(text));
     setRows((r) => ({
       ...r,
       [text]: out.state === "sent" ? { sent: true, line: "Reply sent." } : out.state === "unsure" ? { line: "This may have been sent. Check the conversation before sending again.", unsure: true } : { line: <>Not sent. {out.line}</> },
@@ -109,7 +117,7 @@ export function ReplySuggestions({
                       <button type="button" className="btn btn-primary btn-sm" disabled={sending || row.busy} onClick={() => go(s)} aria-label={`Reply with: ${s}`}>
                         {row.busy ? "Sending..." : "Reply"}
                       </button>
-                      <button type="button" className="btn btn-quiet btn-sm" disabled={sending} onClick={() => onUse(s)} aria-label={`Use: ${s}`}>
+                      <button type="button" className="btn btn-quiet btn-sm" disabled={sending} onClick={() => onUse(s, pick(s))} aria-label={`Use: ${s}`}>
                         Use
                       </button>
                     </span>

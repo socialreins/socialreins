@@ -1125,7 +1125,12 @@ test("Generate replies shows compact rows: Use fills the box, Reply sends that o
   await page.route(/\/v1\/inbox-items\/[^/]+\/suggestions$/, (route) => {
     asked.push(route.request().postDataJSON());
     const fresh = asked.length === 1 ? ["Thanks so much!", "Glad you like it", "It ships Friday"] : ["New one here", "Another fresh one", "A third take"];
-    return route.fulfill({ json: { suggestions: fresh, model: "m" } });
+    return route.fulfill({ json: { suggestions: fresh, model: "m", set_id: `set-${asked.length}` } });
+  });
+  // What each reply says about the suggestion it came from.
+  const picked: unknown[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST" && /\/v1\/inbox-items\/[^/]+\/reply$/.test(r.url())) picked.push(r.postDataJSON().suggestion ?? null);
   });
   await page.goto("/comments?item=c2");
   const detail = page.getByRole("region", { name: "Item" });
@@ -1143,6 +1148,8 @@ test("Generate replies shows compact rows: Use fills the box, Reply sends that o
   await rows.getByRole("button", { name: "Reply with: It ships Friday" }).click();
   await expect.poll(() => b.replies).toEqual([{ id: "c2", text: "It ships Friday" }]);
   await expect(rows.getByText("Reply sent.")).toBeVisible();
+  // The reply names the suggestion it is: the third of the set brain kept.
+  expect(picked).toEqual([{ index: 2, set_id: "set-1" }]);
   await expect(detail.getByRole("list", { name: "Thread" })).toContainText("It ships Friday");
   // What Use put in the box stays there.
   await expect(detail.getByLabel("Reply publicly")).toHaveValue("Glad you like it");
@@ -1184,6 +1191,17 @@ test("Generate replies shows compact rows: Use fills the box, Reply sends that o
   await panel.getByRole("button", { name: "Regenerate" }).click();
   await expect.poll(() => asked.length).toBe(4);
   expect(asked.at(-1)).toMatchObject({ feedback: "More casual, ask a question" });
+  // Use, then a change, then the box's own button: the reply still says which suggestion it started from.
+  await rows.getByRole("button", { name: "Use: Another fresh one" }).click();
+  await detail.getByLabel("Reply publicly").fill("Another fresh one, see you Friday");
+  await detail.getByRole("button", { name: "Reply publicly" }).click();
+  await expect.poll(() => picked.length).toBe(2);
+  expect(picked[1]).toEqual({ index: 1, set_id: "set-4" });
+  // A reply typed by hand after that names none.
+  await detail.getByLabel("Reply publicly").fill("Typed by hand");
+  await detail.getByRole("button", { name: "Reply publicly" }).click();
+  await expect.poll(() => picked.length).toBe(3);
+  expect(picked[2]).toBeNull();
 });
 
 test("Generate replies is not offered while the team's Comment replies are off", async ({ page }) => {
