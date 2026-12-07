@@ -1406,6 +1406,44 @@ test("a sent reply makes the comment done and opens the next one, like Mark done
   await expect(page.locator("li[data-row-id]").filter({ hasText: "Love this post" })).toHaveCount(0);
 });
 
+test("answering a post's newest comment keeps the posts in their order and the next comment in view", async ({ page }) => {
+  const b = await brain(page);
+  await page.route(/\/v1\/inbox-items\/[^/]+\/reply$/, (route) => {
+    const id = new URL(route.request().url()).pathname.split("/")[3]!;
+    const found = b.rows.find((i) => i.id === id)!;
+    Object.assign(found, { state: "done", replied_at: new Date().toISOString() });
+    return route.fulfill({ status: 201, json: found });
+  });
+  // Three posts. The first leads only by its newest comment: without that one its next comment is the oldest of all.
+  const post = (n: number, text: string) => ({ post_id: `post-${n}`, post: { ...ourPost, id: `post-${n}`, number: n, remote_id: `root-${n}`, text }, parent_remote_id: `root-${n}` });
+  b.rows = [
+    item("c1", "bsky1", "bluesky", "comment", "Newest on the bank post", 5, post(1, "The bank post")),
+    item("c2", "bsky1", "bluesky", "comment", "On the login post", 10, post(2, "The login post")),
+    item("c3", "bsky1", "bluesky", "comment", "On the third post", 20, post(3, "The third post")),
+    ...[4, 5, 6, 7, 8].map((n) => item(`c${n}`, "bsky1", "bluesky", "comment", `More on the third post ${n}`, 20 + n, post(3, "The third post"))),
+    item("c9", "bsky1", "bluesky", "comment", "Older on the bank post", 90, post(1, "The bank post")),
+  ];
+  await page.setViewportSize({ width: 1280, height: 620 });
+  await page.goto("/comments?item=c1");
+  const groups = page.getByRole("region", { name: /^Comments on / });
+  const names = ["Comments on The bank post", "Comments on The login post", "Comments on The third post"];
+  for (const [at, name] of names.entries()) await expect(groups.nth(at)).toHaveAccessibleName(name);
+  const detail = page.getByRole("region", { name: "Item" });
+  await detail.getByLabel("Reply publicly").fill("Thanks!");
+  await detail.getByRole("button", { name: "Reply publicly" }).click();
+  // The next comment of the same post opens, and its post has not sunk under the others.
+  await expect(detail.getByRole("heading", { name: "Fan c9" })).toBeVisible();
+  await expect(page.locator("#row-c1")).toHaveCount(0);
+  for (const [at, name] of names.entries()) await expect(groups.nth(at)).toHaveAccessibleName(name);
+  const current = page.locator('li[data-row-id] > a[aria-current="true"]');
+  await expect(current).toContainText("Fan c9");
+  await expect(current).toBeInViewport({ ratio: 1 });
+  // A reload takes the order again: the bank post's open comment is now the oldest.
+  await page.reload();
+  await expect(groups.first()).toHaveAccessibleName("Comments on The login post");
+  await expect(groups.last()).toHaveAccessibleName("Comments on The bank post");
+});
+
 test("Mark done works with a reply box open and a draft in it, by button, by Esc then E, and keeps the draft", { tag: "@cross-browser" }, async ({ page }) => {
   const b = await brain(page);
   await page.goto("/comments?item=c1");
