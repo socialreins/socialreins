@@ -8,7 +8,9 @@ test("privacy policy covers Google user data and is dated", async ({ page }) => 
   await expect(page.getByText(/AI is off for a team until an owner or admin turns it on/)).toBeVisible();
   await expect(page.getByText(/Reply suggestions, when a member asks for them/)).toBeVisible();
   // Learning: per team only, never to train a model, gone with the comment.
-  await expect(page.getByText(/used only for that team.s suggestions, never for another team or\s+to train any model/)).toBeVisible();
+  await expect(page.getByText(/used only for that team.s suggestions, never for another team and\s+never to train any model/)).toBeVisible();
+  await expect(page.getByText(/whether it was typed by hand, an AI suggestion sent as it was/)).toBeVisible();
+  await expect(page.getByText(/With learning off, none of this is kept/)).toBeVisible();
   await expect(page.getByText(/openid, email and profile/)).toBeVisible();
   await expect(page.getByText(/including the Limited Use requirements/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Google API Services User Data Policy" })).toHaveAttribute(
