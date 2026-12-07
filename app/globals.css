@@ -338,3 +338,13 @@ body { margin: 0; font-family: var(--font-body); font-size: 1.0625rem; line-heig
   .featured-track { animation: none; }
   .featured-group[aria-hidden="true"] { display: none; }
 }
+
+/* Printing a page of the app (Analytics: Print or save as PDF): the page alone, on white, without the side menu, the
+   top bar or its own controls; a wide table shows whole instead of scrolling in its card. */
+@media print {
+  .app-root { display: block; padding: 0; }
+  .app-root > aside, .app-root header, [data-print="hide"] { display: none !important; }
+  .app-main { max-width: none; padding: 0; }
+  .app-main .card { break-inside: avoid; overflow: visible; }
+  .app-main .enter { animation: none; opacity: 1; }
+}
