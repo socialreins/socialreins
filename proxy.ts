@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { brainUrl } from "@/lib/brain-url";
 import { gaId } from "@/lib/ga";
 import { permissionsPolicy } from "@/lib/security";
+import { isShortCode, isVisit, resolveShortLink, shortLinkPage } from "@/lib/short-link-redirect";
 import { retiredAddress, retiredRedirect } from "@/lib/slug-redirect";
 import { legacyRedirect, splitTeamPath } from "@/lib/team-path";
 import { bioPage, wallExists } from "@/lib/wall-address";
@@ -90,6 +91,24 @@ export async function proxy(req: NextRequest) {
   // address for good; a link already shared never leads to someone else's page.
   if (path.startsWith("/l/")) {
     const handle = path.slice("/l/".length).replace(/\/+$/, "");
+    // A short link (/l/<code>, decision 0038) is asked first: only text shaped like a code, which no handle is, since a
+    // handle is lower case and a code has a capital. brain counts the click from the visitor's user agent, which goes
+    // on only for a person's GET, never a HEAD or a load ahead. A code brain does not know falls through to the handle.
+    if (isShortCode(handle)) {
+      const link = await resolveShortLink(handle, brainUrl(), isVisit(req.method, req.headers) ? req.headers.get("user-agent") : null);
+      if (link !== "none") {
+        // An answer that is not a destination is a page saying so, never a guess at where to go.
+        let res: NextResponse;
+        if (typeof link === "string") {
+          const { html, status } = shortLinkPage(link);
+          res = new NextResponse(html, { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
+        } else res = NextResponse.redirect(link.to, 302);
+        // Never kept and never indexed: the next visit is asked and counted again, and a link switched off stops at once.
+        res.headers.set("Cache-Control", "no-store");
+        res.headers.set("X-Robots-Tag", "noindex, nofollow");
+        return harden(res, policy());
+      }
+    }
     const page = await bioPage(handle, brainUrl());
     if (page.to) {
       const to = req.nextUrl.clone();

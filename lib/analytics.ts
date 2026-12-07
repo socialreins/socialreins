@@ -8,13 +8,21 @@ export const STATS = ["likes", "comments", "shares", "views"] as const;
 export type Stat = (typeof STATS)[number];
 // null: no network in the sum gives that number.
 export type Numbers = Record<Stat, number | null>;
+// Clicks on the posts' short links (lib/short-links.ts), counted by brain for every network: null where no post has a
+// short link, and absent from a brain without short links.
+type Clicks = { clicks?: number | null };
 export type Analytics = {
   supported: string[];
-  totals: Numbers & { posts: number };
-  by_platform: (Numbers & { platform: string; posts: number; supported: boolean })[];
-  by_day: (Numbers & { date: string; posts: number })[];
+  totals: Numbers & Clicks & { posts: number };
+  by_platform: (Numbers & Clicks & { platform: string; posts: number; supported: boolean })[];
+  by_day: (Numbers & Clicks & { date: string; posts: number })[];
   top_posts: Post[];
 };
+// Whether any number in the report is a click count. A team without short links has none, and then no clicks tile,
+// column or word is shown anywhere, and the CSV is as it always was.
+export const hasClicks = (data: Analytics) => [data.totals, ...data.by_platform, ...data.by_day, ...data.top_posts].some((x) => x.clicks != null);
+// "12 clicks", or "" for a post with no short link.
+export const clickWords = (clicks?: number | null) => (clicks == null ? "" : `${compact(clicks)} ${clicks === 1 ? "click" : "clicks"}`);
 
 // The networks brain reads stats from; the Analytics page takes the list from brain's `supported` instead.
 export const STAT_NETWORKS: Platform[] = ["bluesky", "facebook", "instagram", "youtube"];
@@ -55,19 +63,22 @@ export const engagement = (n: Numbers) => (n.likes ?? 0) + (n.comments ?? 0) + (
 
 // The report as one CSV file for a spreadsheet or a client: the days, then the networks, then the top posts, each
 // block under its own header row with a blank line between. A number the network does not give is an empty cell,
-// never a 0; a network brain reads no stats from has only its post count.
+// never a 0; a network brain reads no stats from has only its post count. With short links in the report each block
+// ends in a clicks column (brain counts those for every network), empty where no post has a short link.
 export function analyticsCsv(data: Analytics): string {
   const num = (n: number | null) => (n === null ? "" : String(n));
   const stats = (n: Numbers) => STATS.map((k) => num(n[k])).join(",");
   const blank = STATS.map(() => "").join(",");
-  const days = data.by_day.map((d) => `${d.date},${d.posts},${stats(d)}`);
-  const networks = data.by_platform.map((p) => `${csvCell(p.platform)},${p.posts},${p.supported ? stats(p) : blank}`);
+  const clicked = hasClicks(data);
+  const clicks = (x: { clicks?: number | null }) => (clicked ? `,${num(x.clicks ?? null)}` : "");
+  const days = data.by_day.map((d) => `${d.date},${d.posts},${stats(d)}${clicks(d)}`);
+  const networks = data.by_platform.map((p) => `${csvCell(p.platform)},${p.posts},${p.supported ? stats(p) : blank}${clicks(p)}`);
   const posts = data.top_posts.map((p) => {
     const n = postTotals([p]);
     const url = p.targets.find((t) => t.remote_url)?.remote_url ?? "";
-    return `${csvCell(p.body.trim())},${csvCell(p.platform)},${p.published_at ?? ""},${csvCell(url)},${n ? stats(n) : blank}`;
+    return `${csvCell(p.body.trim())},${csvCell(p.platform)},${p.published_at ?? ""},${csvCell(url)},${n ? stats(n) : blank}${clicks(p)}`;
   });
-  const cols = STATS.join(",");
+  const cols = `${STATS.join(",")}${clicked ? ",clicks" : ""}`;
   return [`date,posts,${cols}`, ...days, "", `network,posts,${cols}`, ...networks, "", `top_post,network,published_at,url,${cols}`, ...posts].join("\r\n") + "\r\n";
 }
 

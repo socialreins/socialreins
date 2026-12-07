@@ -817,6 +817,66 @@ test("link tags: off by default, the preview shows each link as the network gets
   expect(sent).toMatchObject({ platform: "linkedin", utm: { on: true, campaign: "Spring" } });
 });
 
+test("short links: off by default and nothing is sent; ticked, the post saves its own choice and keeps it", async ({ page }) => {
+  await brain(page, { accounts: [linkedinAcc] });
+  const sent: Record<string, unknown>[] = [];
+  await page.route("**/v1/posts", (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ status: 201, json: post("p1", sent.at(-1)) });
+  });
+  await page.route("**/v1/posts/p1", (route) => {
+    if (route.request().method() !== "PUT") return route.fallback();
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ json: post("p1", sent.at(-1)) });
+  });
+  await page.goto("/posts/new");
+  await page.getByLabel("Post", { exact: true }).fill("Read https://example.com/a now");
+  const on = page.getByRole("checkbox", { name: "Shorten links and count clicks" });
+  await expect(on).not.toBeChecked();
+  await expect(page.getByText("Off for the team. Each web link goes out as a socialreins.com/l/ link when the post publishes, and its clicks are counted.")).toBeVisible();
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page).toHaveURL("/t/acme22/posts/p1");
+  // Left alone, the field is not in the request at all: brain takes the team's setting.
+  expect(sent[0]).toMatchObject({ platform: "linkedin", body: "Read https://example.com/a now" });
+  expect(sent[0]).not.toHaveProperty("short_links");
+  await on.check();
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1]).toMatchObject({ platform: "linkedin", short_links: true });
+  // The post has its own setting now: it stays ticked, and a save that does not move it sends nothing again.
+  await expect(on).toBeChecked();
+  await page.getByLabel("Post", { exact: true }).fill("Read https://example.com/a today");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect.poll(() => sent.length).toBe(3);
+  expect(sent[2]).not.toHaveProperty("short_links");
+});
+
+test("short links on for the team: a new post starts ticked, a group sends an unticked choice, and an older post keeps its own", async ({ page }) => {
+  await brain(page, { accounts: [alice, linkedinAcc] });
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { ...me, current_team: { ...me.current_team, short_links: true } } }));
+  let sent: Record<string, unknown> | undefined;
+  const made = ["bluesky", "linkedin"].map((p) => post(`g-${p}`, { platform: p, group_id: "g1", body: "Read https://example.com/a", short_links: false }));
+  await page.route("**/v1/post-groups", (route) => {
+    sent = route.request().postDataJSON();
+    return route.fulfill({ status: 201, json: { group_id: "g1", posts: made } });
+  });
+  await page.route(/\/v1\/posts\?group_id=g1$/, (route) => route.fulfill({ json: made }));
+  await page.route("**/v1/posts/p6", (route) => route.fulfill({ json: post("p6", { body: "Made before the switch" }) }));
+  await page.goto("/posts/new");
+  const on = page.getByRole("checkbox", { name: "Shorten links and count clicks" });
+  await expect(on).toBeChecked();
+  await expect(page.getByText("On for the team. Untick it to send this post's links as they are.")).toBeVisible();
+  await page.getByLabel("Post", { exact: true }).fill("Read https://example.com/a");
+  await on.uncheck();
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect.poll(() => sent).toBeTruthy();
+  expect(sent).toMatchObject({ platforms: ["bluesky", "linkedin"], short_links: false });
+  // A post made before the team's switch has none, whatever the team says today.
+  await page.goto("/posts/p6");
+  await expect(page.getByLabel("Post", { exact: true })).toHaveValue("Made before the switch");
+  await expect(on).not.toBeChecked();
+});
+
 test("a platform without first comments hides the box and a group sends empty overrides there", async ({ page }) => {
   await brain(page, { accounts: [alice, linkedinAcc] });
   let sent: Record<string, unknown> | undefined;

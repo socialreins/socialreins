@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { TeamLink as Link } from "@/components/team-link";
 import type { Failure } from "@/lib/auth";
-import { analyticsCsv, compact, engagement, getAnalytics, rangeDates, hasStats, parseRange, postTotals, RANGES, REFRESH_NOTE, refreshMetrics, STAT_NETWORKS, STATS, statWords, type Analytics, type Stat } from "@/lib/analytics";
+import { analyticsCsv, clickWords, compact, engagement, getAnalytics, rangeDates, hasClicks, hasStats, parseRange, postTotals, RANGES, REFRESH_NOTE, refreshMetrics, STAT_NETWORKS, STATS, statWords, type Analytics, type Stat } from "@/lib/analytics";
 import { relativeTime } from "@/lib/inbox";
 import { postRef, publishing, type Metrics, type Post } from "@/lib/posts";
 import { useCurrentSet } from "@/components/app-shell";
@@ -14,7 +14,7 @@ import { isFailure, problemText } from "@/components/team-ui";
 import { EmptyState, LoadFailed, Skeleton, SkeletonRows } from "@/components/ui";
 import { LabelChips, useLabels } from "@/components/labels";
 
-const statName: Record<Stat | "posts", string> = { posts: "Posts", likes: "Likes", comments: "Comments", shares: "Shares", views: "Views" };
+const statName: Record<Stat | "posts" | "clicks", string> = { posts: "Posts", likes: "Likes", comments: "Comments", shares: "Shares", views: "Views", clicks: "Clicks" };
 const names = (ids: string[]) => new Intl.ListFormat("en-GB").format(ids.map(platformName));
 const dayName = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
 const cell = "px-4 py-2 text-right tabular-nums";
@@ -22,7 +22,9 @@ const head = "px-4 py-2 font-semibold";
 const title = "border-b border-[var(--line)] px-4 py-2.5 font-semibold";
 
 // A number in a table: the full figure, or a dash when the network does not give it.
-const Num = ({ n }: { n: number | null }) => (n === null ? <span title="Not given by this network">-<span className="sr-only"> (not given)</span></span> : <>{n.toLocaleString()}</>);
+const Num = ({ n, why = ["Not given by this network", "not given"] }: { n: number | null; why?: [string, string] }) => (n === null ? <span title={why[0]}>-<span className="sr-only"> ({why[1]})</span></span> : <>{n.toLocaleString()}</>);
+// A clicks cell without a number: none of those posts has a short link.
+const noClicks: [string, string] = ["No short links in these posts", "no short links"];
 
 // The Analytics page: what the picked set's published posts got in the last 7, 30 or 90 days (?range=).
 export function PostAnalytics() {
@@ -151,14 +153,17 @@ function download(data: Analytics, range: number) {
 }
 
 function Report({ data, range }: { data: Analytics; range: number }) {
+  // Clicks on short links: shown only when the report has some, so a team without short links sees no empty column.
+  const clicked = hasClicks(data);
+  const totals = { ...data.totals, clicks: data.totals.clicks ?? null };
   return (
     <>
-      <dl aria-label="Totals" className="enter grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {(["posts", ...STATS] as const).map((k) => (
+      <dl aria-label="Totals" className={`enter grid grid-cols-2 gap-3 ${clicked ? "sm:grid-cols-3 lg:grid-cols-6" : "sm:grid-cols-5"}`}>
+        {(["posts", ...STATS, ...(clicked ? (["clicks"] as const) : [])] as const).map((k) => (
           <div key={k} className="card grid gap-1 px-4 py-3">
             <dt className="text-sm text-ink-soft">{statName[k]}</dt>
-            <dd className="text-2xl font-semibold tabular-nums" title={data.totals[k]?.toLocaleString()}>
-              {data.totals[k] === null ? "-" : compact(data.totals[k])}
+            <dd className="text-2xl font-semibold tabular-nums" title={totals[k]?.toLocaleString()}>
+              {totals[k] === null ? "-" : compact(totals[k])}
             </dd>
           </div>
         ))}
@@ -176,6 +181,7 @@ function Report({ data, range }: { data: Analytics; range: number }) {
               {(["posts", ...STATS] as const).map((k) => (
                 <th key={k} scope="col" className={`${head} text-right`}>{statName[k]}</th>
               ))}
+              {clicked && <th scope="col" className={`${head} text-right`}>{statName.clicks}</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--line-soft)]">
@@ -196,6 +202,8 @@ function Report({ data, range }: { data: Analytics; range: number }) {
                     Not available yet
                   </td>
                 )}
+                {/* brain counts clicks itself, so a network without stats has them too. */}
+                {clicked && <td className={cell}><Num n={p.clicks ?? null} why={noClicks} /></td>}
               </tr>
             ))}
           </tbody>
@@ -211,13 +219,14 @@ function Report({ data, range }: { data: Analytics; range: number }) {
           <ol className="divide-y divide-[var(--line-soft)]">
             {data.top_posts.map((p) => {
               const n = postTotals([p]);
+              const words = [n ? statWords(n) : "", clickWords(p.clicks)].filter(Boolean).join(", ");
               return (
                 <li key={p.id}>
                   <Link href={`/posts/${postRef(p)}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 px-4 py-2.5 hover:bg-ink/[0.025]">
                     <span className="min-w-0 truncate">
                       <PlatformMark platform={p.platform} /> {snippet(p)}
                     </span>
-                    <span className="text-sm text-ink-soft tabular-nums">{(n && statWords(n)) || "No numbers yet"}</span>
+                    <span className="text-sm text-ink-soft tabular-nums">{words || "No numbers yet"}</span>
                   </Link>
                 </li>
               );

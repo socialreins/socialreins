@@ -32,6 +32,7 @@ import {
   type Subscribers,
 } from "@/lib/teams";
 import { reachable, subscribersCsv } from "@/lib/newsletter";
+import { setShortLinks, SHORT_LINK_PREFIX } from "@/lib/short-links";
 import { setUtm, teamUtm, utmValueOk } from "@/lib/utm";
 import { TeamLink as Link, useTeamRouter } from "@/components/team-link";
 import { SlugField, slugOk, useSlugCheck } from "@/components/slug-field";
@@ -138,7 +139,12 @@ export const TeamApprovals = () => (
 
 export const TeamLinkTags = () => (
   <ManagedTab intro="Add UTM tags to the links in your posts, so your analytics can tell which network sent a visit.">
-    {(team, set) => <LinkTags team={team} onChanged={set} />}
+    {(team, set) => (
+      <>
+        <LinkTags team={team} onChanged={set} />
+        <ShortLinks team={team} onChanged={set} />
+      </>
+    )}
   </ManagedTab>
 );
 
@@ -398,6 +404,34 @@ function LinkTags({ team, onChanged }: { team: Team; onChanged: (t: Team) => voi
         </div>
         <Status problem={problem} done={done} />
       </form>
+    </Card>
+  );
+}
+
+// The team's short links: off by default, then each web link of a new post goes out as <site>/l/<code> and brain counts its clicks.
+function ShortLinks({ team, onChanged }: { team: Team; onChanged: (t: Team) => void }) {
+  const { busy, problem, done, run } = useAction();
+  return (
+    <Card id="short-links-heading" title="Short links" help="Off by default. Each post can turn them on or off in the composer.">
+      <label className="flex cursor-pointer items-center gap-2 font-medium">
+        <input
+          type="checkbox"
+          checked={!!team.short_links}
+          disabled={busy !== null}
+          onChange={() =>
+            run("short", () => setShortLinks(!team.short_links), (t) => {
+              onChanged(t);
+              return t.short_links ? "Links in posts you make from now on go out as short links when they publish. Posts already made or scheduled keep what they had." : "Short links are off for new posts. Posts already made or scheduled keep what they had.";
+            })
+          }
+        />
+        Shorten the links in posts and count clicks
+      </label>
+      <p className="hint pl-6">
+        When a post publishes, each web link in it goes out as a {SHORT_LINK_PREFIX} link that leads to the same place. Clicks are counted per link and
+        shown on the post&apos;s page and in Analytics, without identifying anyone.
+      </p>
+      <Status problem={problem} done={done} />
     </Card>
   );
 }

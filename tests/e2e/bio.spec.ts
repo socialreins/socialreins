@@ -16,13 +16,28 @@ const published = {
   ],
 };
 let standIn: Server | null = null;
+// Every question the stand-in got about a short link, with the visitor's user agent the web server passed on.
+const asked: { code: string; method: string; agent?: string }[] = [];
 
 test.beforeAll(async () => {
   standIn = createServer((req, res) => {
+    // A short link (GET /v1/public/short-links/{code}): one that goes somewhere, one switched off, one brain cannot read.
+    const code = (req.url ?? "").split("/public/short-links/")[1];
+    if (code !== undefined) {
+      asked.push({ code, method: req.method ?? "", agent: req.headers["x-visitor-user-agent"] as string | undefined });
+      const [status, body] = code === "Ab3dEf9" ? [200, { url: "http://localhost:8080/landing?utm_source=bluesky" }] : code === "GaneXY7" ? [410, { error: "gone" }] : code === "BrakeN5" ? [500, { error: "internal" }] : [404, { error: "not_found" }];
+      res.writeHead(status, { "content-type": "application/json" });
+      return res.end(JSON.stringify(body));
+    }
+    if (req.url?.startsWith("/landing")) {
+      res.writeHead(200, { "content-type": "text/html" });
+      return res.end("<!doctype html><title>Landing</title><h1>Where the link goes</h1>");
+    }
     const handle = decodeURIComponent((req.url ?? "").split("/public/bio/")[1]?.split("/")[0] ?? "");
-    const found = handle === "acme-coffee";
+    // "acmecaf" is a handle with the length and letters of a short link's code.
+    const found = handle === "acme-coffee" || handle === "acmecaf";
     res.writeHead(found ? 200 : 404, { "content-type": "application/json" });
-    res.end(JSON.stringify(found ? published : handle === "old-coffee" ? { error: "not_found", moved_to: "acme-coffee" } : { error: "not_found" }));
+    res.end(JSON.stringify(found ? { ...published, handle } : handle === "old-coffee" ? { error: "not_found", moved_to: "acme-coffee" } : { error: "not_found" }));
   });
   // Another spec binds the same port for its own server, so wait for it to be free.
   for (let tries = 0; ; tries++) {
@@ -95,6 +110,66 @@ test("a handle that was renamed leads to the new address", async ({ page }) => {
   // Upper case is the same page.
   await page.goto("/l/ACME-COFFEE");
   await expect(page.getByRole("heading", { name: "Acme Coffee", level: 1 })).toBeVisible();
+});
+
+test("a short link redirects with a 302 that is never kept, and brain gets the visitor's user agent to count the click", async ({ page }) => {
+  asked.length = 0;
+  const res = await page.request.get("/l/Ab3dEf9", { maxRedirects: 0, headers: { "user-agent": "Mozilla/5.0 (a visitor)" } });
+  expect(res.status()).toBe(302);
+  expect(res.headers()["location"]).toBe("http://localhost:8080/landing?utm_source=bluesky");
+  expect(res.headers()["cache-control"]).toBe("no-store");
+  expect(res.headers()["x-robots-tag"]).toBe("noindex, nofollow");
+  expect(asked).toEqual([{ code: "Ab3dEf9", method: "GET", agent: "Mozilla/5.0 (a visitor)" }]);
+  // A HEAD is answered the same way, without the user agent, so nothing is counted.
+  const head = await page.request.head("/l/Ab3dEf9", { maxRedirects: 0, headers: { "user-agent": "Mozilla/5.0 (a visitor)" } });
+  expect(head.status()).toBe(302);
+  expect(asked[1]).toEqual({ code: "Ab3dEf9", method: "GET", agent: undefined });
+  // In a browser the visitor lands on the destination.
+  await page.goto("/l/Ab3dEf9");
+  await expect(page).toHaveURL("http://localhost:8080/landing?utm_source=bluesky");
+  await expect(page.getByRole("heading", { name: "Where the link goes" })).toBeVisible();
+});
+
+test("a lower-case handle still opens the link in bio page, and brain is not asked about a short link", async ({ page }) => {
+  asked.length = 0;
+  const res = await page.goto("/l/acmecaf");
+  expect(res?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Acme Coffee", level: 1 })).toBeVisible();
+  await page.goto("/l/acme-coffee");
+  await expect(page.getByRole("heading", { name: "Acme Coffee", level: 1 })).toBeVisible();
+  expect(asked).toEqual([]);
+});
+
+test("a code brain does not know falls back to the link in bio page of that handle", async ({ page }) => {
+  asked.length = 0;
+  // A visitor typed the handle with capitals: it has the shape of a code, so brain is asked first and says no.
+  const res = await page.goto("/l/AcmeCaf");
+  expect(res?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Acme Coffee", level: 1 })).toBeVisible();
+  expect(asked.map((a) => a.code)).toEqual(["AcmeCaf"]);
+  // Neither a link nor a page: the bio page's own 404.
+  const none = await page.goto("/l/NeverX2");
+  expect(none?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "No page at this address" })).toBeVisible();
+});
+
+test("a short link that was switched off says so with a 410, and one brain cannot read is an error page, never a redirect", async ({ page }) => {
+  const gone = await page.goto("/l/GaneXY7");
+  expect(gone?.status()).toBe(410);
+  expect(gone?.headers()["cache-control"]).toBe("no-store");
+  expect(gone?.headers()["x-robots-tag"]).toBe("noindex, nofollow");
+  expect(gone?.headers()["content-security-policy"]).toMatch(/frame-ancestors 'none'/);
+  await expect(page).toHaveTitle("This link was switched off");
+  await expect(page.getByRole("heading", { name: "This link was switched off", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "SocialReins" })).toHaveAttribute("href", "/");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  const serious = (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "best-practice"]).analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+  expect(serious.map((v) => v.id)).toEqual([]);
+
+  const broken = await page.goto("/l/BrakeN5");
+  expect(broken?.status()).toBe(503);
+  await expect(page).toHaveURL(/\/l\/BrakeN5$/);
+  await expect(page.getByRole("heading", { name: "This link couldn't be opened", level: 1 })).toBeVisible();
 });
 
 const me = (role: string) => ({ id: "u-me", email: "me@example.com", name: "Me", username: null, current_team: { id: "t1", name: "Acme", code: "acme22", role } });

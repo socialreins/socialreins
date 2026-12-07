@@ -125,6 +125,75 @@ test("Download CSV saves the days, networks and top posts the page shows", async
   expect(rows).toContain("The big launch,bluesky,2026-11-08T08:00:00Z,https://bsky.app/profile/alice.bsky.social/post/1,1200,50,7,");
 });
 
+// The same report from a team with short links: brain adds `clicks`, null where no post has a short link.
+const clickReport = {
+  ...report,
+  totals: { ...report.totals, clicks: 1530 },
+  by_platform: [{ ...report.by_platform[0]!, clicks: 1500 }, { ...report.by_platform[1]!, clicks: null }, { ...report.by_platform[2]!, clicks: 30 }],
+  by_day: [{ ...report.by_day[0]!, clicks: 1530 }, { ...report.by_day[1]!, clicks: null }, { ...report.by_day[2]!, clicks: null }],
+  top_posts: [{ ...report.top_posts[0]!, clicks: 1500 }, { ...report.top_posts[1]!, clicks: null }],
+};
+
+test("clicks on short links show in the totals, by network and on the top posts, and in the CSV", async ({ page }) => {
+  await brain(page, clickReport);
+  await page.goto("/analytics?range=7");
+  const totals = page.getByLabel("Totals");
+  await expect(totals).toContainText("Views8.9K");
+  await expect(totals).toContainText("Clicks1.5K");
+  const networks = page.getByRole("region", { name: "By network" });
+  await expect(networks.getByRole("columnheader")).toHaveText(["Network", "Posts", "Likes", "Comments", "Shares", "Views", "Clicks"]);
+  await expect(networks.getByRole("row", { name: /Bluesky/ }).getByRole("cell")).toHaveText(["2", "1,200", "50", "7", /not given/, "1,500"]);
+  await expect(networks.getByRole("row", { name: /YouTube/ }).getByRole("cell")).toHaveText(["1", "34", "6", /not given/, "8,900", /no short links/]);
+  // brain counts clicks itself, so a network without stats has them too.
+  await expect(networks.getByRole("row", { name: /LinkedIn/ }).getByRole("cell")).toHaveText(["1", "Not available yet", "30"]);
+  const top = page.getByRole("region", { name: "Top posts" }).getByRole("link");
+  await expect(top.nth(0)).toContainText("1.2K likes, 50 comments, 7 shares, 1.5K clicks");
+  await expect(top.nth(1)).toContainText("34 likes, 6 comments, 8.9K views");
+  await expect(top.nth(1)).not.toContainText("click");
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download CSV" }).click();
+  const rows = readFileSync((await (await download).path())!, "utf8").split("\r\n");
+  expect(rows[0]).toBe("date,posts,likes,comments,shares,views,clicks");
+  expect(rows[1]).toBe("2026-11-08,3,1200,50,7,0,1530");
+  // No short link on a day or a network is an empty cell, never a 0.
+  expect(rows[2]).toBe("2026-11-09,0,0,0,0,0,");
+  expect(rows).toContain("network,posts,likes,comments,shares,views,clicks");
+  expect(rows).toContain("youtube,1,34,6,,8900,");
+  expect(rows).toContain("linkedin,1,,,,,30");
+  expect(rows).toContain("The big launch,bluesky,2026-11-08T08:00:00Z,https://bsky.app/profile/alice.bsky.social/post/1,1200,50,7,,1500");
+
+  // On a phone the wider table still scrolls inside its card, not the page.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(networks).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("a team without short links sees no clicks anywhere, with the field absent or null", async ({ page }) => {
+  const nulled = {
+    ...report,
+    totals: { ...report.totals, clicks: null },
+    by_platform: report.by_platform.map((p) => ({ ...p, clicks: null })),
+    by_day: report.by_day.map((d) => ({ ...d, clicks: null })),
+    top_posts: report.top_posts.map((p) => ({ ...p, clicks: null })),
+  };
+  for (const answer of [report, nulled]) {
+    await brain(page, answer);
+    await page.goto("/analytics?range=7");
+    await expect(page.getByLabel("Totals")).toContainText("Views8.9K");
+    await expect(page.getByLabel("Totals").locator("dt")).toHaveText(["Posts", "Likes", "Comments", "Shares", "Views"]);
+    const networks = page.getByRole("region", { name: "By network" });
+    await expect(networks.getByRole("columnheader")).toHaveText(["Network", "Posts", "Likes", "Comments", "Shares", "Views"]);
+    await expect(networks.getByRole("row", { name: /LinkedIn/ }).getByRole("cell")).toHaveText(["1", "Not available yet"]);
+    await expect(page.getByRole("main")).not.toContainText(/clicks?/i);
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download CSV" }).click();
+    const text = readFileSync((await (await download).path())!, "utf8");
+    expect(text.split("\r\n")[0]).toBe("date,posts,likes,comments,shares,views");
+    expect(text).not.toContain("clicks");
+  }
+});
+
 test("Print or save as PDF prints the report alone: no menu, top bar, chips or buttons", async ({ page }) => {
   await brain(page);
   await page.setViewportSize({ width: 1280, height: 800 });

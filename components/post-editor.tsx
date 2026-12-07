@@ -94,10 +94,12 @@ import { hasStats } from "@/lib/analytics";
 import { useCurrentSet, useSession } from "@/components/app-shell";
 import { ReconnectNotice } from "@/components/connections";
 import { TikTokConsent, TikTokPanel } from "@/components/tiktok-settings";
+import { ShortLinksToggle } from "@/components/short-links";
 import { UtmPanel, type UtmForm } from "@/components/utm-panel";
 import { LabelPicker, useLabels } from "@/components/labels";
 import { setPostLabels, unionLabels } from "@/lib/labels";
 import { decisionName } from "@/lib/review";
+import { shortLinksOut } from "@/lib/short-links";
 import { teamUtm, utmOut, type UtmTemplate } from "@/lib/utm";
 import { noPin, PinterestPanel, pinForm, pinLinkOk, pinNeedsBoard, pinOut, pinTitleOk, type PinForm } from "@/components/pinterest-settings";
 import { listMembers, manages } from "@/lib/teams";
@@ -170,6 +172,9 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
   const [utm, setUtm] = useState<UtmForm>(() => ({ on: !!teamUtm(user.current_team).on, campaign: "" }));
   // The template the post being edited already has, sent back whole (utmOut).
   const [utmKept, setUtmKept] = useState<UtmTemplate | null>(null);
+  // Short links: the team's switch to start with, the post's own on an edit; sent only when it was changed (shortLinksOut).
+  const [shortLinks, setShortLinks] = useState(() => !!user.current_team.short_links);
+  const [shortLinksStart, setShortLinksStart] = useState(() => !!user.current_team.short_links);
   // The labels picked (lib/labels.ts); an edit sends them whole, so the post keeps exactly these.
   const [labelIds, setLabelIds] = useState<string[]>([]);
   // Whether the picker was used since the form loaded: only then does a save of one version change the labels.
@@ -255,6 +260,8 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
     setCommentCustom({});
     setUtm({ on: p.utm?.on ?? !!teamUtm(user.current_team).on, campaign: p.utm?.campaign ?? "" });
     setUtmKept(p.utm ?? null);
+    setShortLinks(!!p.short_links);
+    setShortLinksStart(!!p.short_links);
     setLabelIds(unionLabels([p]).map((l) => l.id));
     setLabelsTouched(false);
     setCover(p.cover ?? "");
@@ -468,6 +475,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
       ...(mode === "queue" ? { queue: true as const } : { scheduled_at: mode === "schedule" ? at : null }),
       list_id: listChoices.some((l) => l.id === listId) ? listId : undefined,
       utm: utmOut(utm.on, utm.campaign, teamUtm(user.current_team), utmKept),
+      short_links: shortLinksOut(shortLinks, shortLinksStart),
       // Only while the picker shows: a failed load must not send [] and take a post's labels off.
       // An edit of one version of a group sends them only when they were changed, so a save never rewrites its siblings' labels.
       label_ids: Array.isArray(teamLabels) && teamLabels.length > 0 && (labelsTouched || !postId || together.length > 1) ? labelIds : undefined,
@@ -1334,6 +1342,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
         </fieldset>
       )}
       <UtmPanel form={utm} onChange={setUtm} team={teamUtm(user.current_team)} texts={selected.map((p) => ({ platform: p, text: customFor(p) ?? body }))} listId={listChoices.some((l) => l.id === listId) ? listId : undefined} />
+      <ShortLinksToggle on={shortLinks} onChange={setShortLinks} team={!!user.current_team.short_links} />
       {threadable.length > 0 && (
         <fieldset className="grid gap-2">
           <legend className="label">Thread</legend>

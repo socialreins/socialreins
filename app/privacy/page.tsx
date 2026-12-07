@@ -45,6 +45,10 @@ export default function Privacy() {
           Billing: your team&apos;s plan, its status and renewal dates, its Stripe customer and subscription ids, and its
           credit balance. Card details stay with Stripe; we never see or store your full card number.
         </li>
+        <li>
+          Short links, if a team uses them: when someone opens a socialreins.com/l/ link from a post, we count one click
+          for that link and that day. We store no IP address, cookie or visitor id with it.
+        </li>
         <li>Basic security records, such as counts of recent attempts used for rate limits.</li>
         <li>
           Site visits, only if you accept analytics cookies: our public pages (not the app, not public post pages) then

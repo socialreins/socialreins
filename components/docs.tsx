@@ -185,7 +185,7 @@ function Start({ mode }: { mode: Mode }) {
 
 // The how-to parts of the Use guide, by the id of their heading. Labels follow the app: components/queue.tsx,
 // bulk-upload.tsx, repeat.tsx, feeds.tsx, team.tsx, library.tsx, inbox.tsx, automation-form.tsx, broadcasts.tsx,
-// newsletters.tsx and post-analytics.tsx. Change a label there and here together.
+// newsletters.tsx, post-analytics.tsx and short-links.tsx. Change a label there and here together.
 const howTos: [string, string][] = [
   ["telegram", "Telegram"],
   ["queue", "Queue"],
@@ -199,6 +199,7 @@ const howTos: [string, string][] = [
   ["broadcasts", "Broadcasts"],
   ["newsletters", "Newsletters"],
   ["analytics", "Analytics"],
+  ["short-links", "Short links"],
   ["team-address", "Team address"],
   ["install-app", "Install the app"],
 ];
@@ -391,6 +392,11 @@ function Use({ mode }: { mode: Mode }) {
       <h2 id="analytics">Read your analytics</h2>
       <p>
         Open Analytics and pick the last 7, 30 or 90 days. It shows the totals, engagement by day, a table by network and your top posts, for the set picked in the top bar. It reads likes and comments on Bluesky, Facebook, Instagram and YouTube, shares on Bluesky and Facebook, and views on YouTube; the other networks say Not available yet. A published post&apos;s own page shows the numbers of each account, with Refresh stats. There are no reach, audience or follower reports yet.
+      </p>
+
+      <h2 id="short-links">Shorten links and count clicks</h2>
+      <p>
+        An owner or admin opens Team, Link tags and, under Short links, ticks &quot;Shorten the links in posts and count clicks&quot;. It is off by default. From then on, when a new post publishes, each web link in its text, thread and first comment goes out as a short link that leads to the same place, after any link tags are added. A post can turn it on or off for itself in the composer with &quot;Shorten links and count clicks&quot;, and a post already made or scheduled keeps the setting it was made with. A published post&apos;s page lists its short links with their clicks, and Analytics shows Clicks in the totals, by network and on the top posts. Clicks are counted per link and day, without identifying anyone: crawlers and link previews are not counted.
       </p>
 
       <h2 id="install-app">Install the app</h2>
