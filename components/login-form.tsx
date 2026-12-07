@@ -113,7 +113,7 @@ export function LoginForm({
           <Link href="/#waitlist" className="font-bold underline decoration-signal decoration-2 underline-offset-4">
             join the waitlist
           </Link>{" "}
-          and we&apos;ll email you when it opens.
+          and we&apos;ll email you an invite.
         </p>
       )}
       {linkError !== null && !tried && (

@@ -15,7 +15,7 @@ import { networkCounters, tools } from "@/lib/tools";
 export const SITE_URL = "https://socialreins.com";
 export const SITE_NAME = "SocialReins";
 export const SITE_DESCRIPTION =
-  "Open-source social media manager for Facebook, Instagram, Threads, LinkedIn, Bluesky, X, TikTok, YouTube and Pinterest. Self-host it free; Cloud is not open.";
+  "Open-source social media manager for Facebook, Instagram, Threads, LinkedIn, Bluesky, X, TikTok, YouTube and Pinterest. Self-host it free; Cloud by invitation.";
 
 // The share image files are app/opengraph-image.png and app/twitter-image.png; their .alt.txt files hold
 // the same words. A page-level openGraph replaces the file-based image, so name it again here.
@@ -64,7 +64,7 @@ export const docTitles: Record<Guide, Record<Mode, string>> = {
 const docDescriptions: Record<Guide, Record<Mode, string>> = {
   start: {
     "self-hosted": "Install SocialReins on your own server with Docker Compose: the settings to change, the first sign-in, domains, updates and the platform apps.",
-    cloud: "SocialReins Cloud is not open yet. Join the waitlist to hear when it opens, or self-host SocialReins for free today with the same features.",
+    cloud: "SocialReins Cloud is open by invitation. Join the waitlist for an invite, or self-host SocialReins for free today with the same features.",
   },
   use: {
     "self-hosted": "How to use your own SocialReins install: connect accounts, schedule posts, set up the queue, feeds, approvals, the inbox, automations and more.",
