@@ -68,6 +68,12 @@ const items = (): Row[] => [
 
 // A small in-memory brain: the inbox list and count with the filters Comments sends, and saved views.
 async function brain(page: Page, opts: { views?: View[]; accounts?: typeof accounts; role?: string; automations?: Record<string, unknown>[]; inboxes?: Record<string, unknown>[] } = {}) {
+  // Post pictures come through brain's image proxy: a 1 pixel picture for every link but ones marked "gone".
+  await page.route(/\/v1\/public\/image\?/, (r) =>
+    r.request().url().includes("gone")
+      ? r.fulfill({ status: 404, body: "" })
+      : r.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64") }),
+  );
   const state = {
     rows: items(),
     views: opts.views ?? ([] as View[]),
@@ -849,22 +855,31 @@ test("the post is drawn first like Bluesky, with its author, words, picture and 
   await page.goto("/comments?item=c1");
   const reader = page.getByRole("region", { name: "Item" });
   const post = reader.getByRole("article", { name: "Bluesky post" });
-  // The person comes first, then the post as one line that says what it is and opens it: the comment being
-  // answered is on screen rather than pushed out by the post.
-  const strip = reader.getByRole("button", { name: /^On Our new summer range is here.*Show post$/ });
-  await expect(strip).toHaveAttribute("aria-expanded", "false");
-  await expect(post).toBeHidden();
-  const nameAt = await reader.getByRole("heading", { level: 2 }).boundingBox();
-  const stripAt = await strip.boundingBox();
-  expect(nameAt!.y).toBeLessThan(stripAt!.y);
-  await expect(reader.getByRole("tablist", { name: "Sections" })).toBeVisible();
+  // The post leads the reader, small: who posted it, the first lines and the picture as a thumbnail. The person
+  // and the conversation follow, with nothing between, and the comment being answered is on screen.
+  await expect(post).toBeVisible();
+  await expect(post).toContainText("Alice");
+  await expect(post).toContainText("Our new summer range is here");
+  await expect(post.locator("img[data-media]")).toHaveAttribute("src", /\/v1\/public\/image\?url=https%3A%2F%2Fimg\.test%2Fsummer\.jpg/);
+  await expect(post.getByRole("group", { name: "Bluesky actions, read only" })).toHaveCount(0);
+  const postAt = await post.boundingBox();
+  const threadAt = await reader.getByRole("list", { name: "Thread" }).boundingBox();
+  const tabsAt = await reader.getByRole("tablist", { name: "Sections" }).boundingBox();
+  // No large header for the commenter: the comment names its person itself, in the thread right under the post.
+  expect(postAt!.y).toBeLessThan(threadAt!.y);
+  await expect(reader.getByRole("list", { name: "Thread" }).locator('[data-row="them"]').first()).toContainText("Fan c1");
+  expect(threadAt!.y - (postAt!.y + postAt!.height)).toBeLessThan(80);
+  // One scrollbar: the thread is not a scroll box of its own.
+  expect(await reader.getByRole("list", { name: "Thread" }).evaluate((el) => getComputedStyle(el).overflowY)).toBe("visible");
+  // The sections sit at the foot, not between the post and the conversation.
+  expect(threadAt!.y).toBeLessThan(tabsAt!.y);
+  expect(postAt!.height).toBeLessThan(140);
   await expect(reader.getByRole("list", { name: "Thread" }).locator("li").first()).toBeInViewport();
   // And the thread has room, not a sliver: the panel's own row used to allow zero.
-  const threadBox = await reader.getByRole("list", { name: "Thread" }).boundingBox();
-  expect(threadBox!.height).toBeGreaterThan(100);
-  // Opened, the post is drawn like its network, and the choice is remembered for the next item.
-  await strip.click();
-  await expect(reader.getByRole("button", { name: /Hide post$/ })).toHaveAttribute("aria-expanded", "true");
+  expect(threadAt!.height).toBeGreaterThan(100);
+  // Opened, the post is drawn like its network at full size, and the choice is remembered for the next item.
+  await reader.getByRole("button", { name: "Show the whole post" }).click();
+  await expect(reader.getByRole("button", { name: "Show less of the post" })).toHaveAttribute("aria-expanded", "true");
   // The comment is ours, so the account that received it is the post's author.
   await expect(post).toBeVisible();
   await expect(post).toContainText("Alice");
@@ -894,6 +909,15 @@ test("the post is drawn first like Bluesky, with its author, words, picture and 
   const plain = page.getByRole("region", { name: "Item" });
   await expect(plain).toContainText("Where is my refund?");
   await expect(plain.locator('[data-row="context"]')).toHaveCount(0);
+});
+
+test("a post picture that no longer loads leaves a plain tile, in the list and in the reader", async ({ page }) => {
+  const b = await brain(page);
+  for (const r of b.rows as { post?: { media_url: string } | null }[]) if (r.post) r.post = { ...r.post, media_url: "https://img.test/gone.jpg" };
+  await page.goto("/comments?item=c1");
+  const reader = page.getByRole("region", { name: "Item" });
+  await expect(reader.getByRole("article", { name: "Bluesky post" }).locator('[data-media="none"]')).toBeVisible();
+  await expect(reader.getByRole("article", { name: "Bluesky post" }).locator("img")).toHaveCount(0);
 });
 
 test("the shortcut help lists the view keys, and not the inbox stepping keys", { tag: "@cross-browser" }, async ({ page }) => {
@@ -1179,6 +1203,8 @@ test("the reader's tabs hold the reply, the item's own details and its automatio
   await expect(detail.getByRole("status").filter({ hasText: "Assigned to Me." })).toBeVisible();
   expect(b.patches).toEqual([{ assigned_to: "u-me" }]);
   // The Actions menu keeps the network's own actions, closed until it is asked for.
+  // It sits on the comment itself, so in the Reply section.
+  await detail.getByRole("tab", { name: "Reply" }).click();
   const opener = detail.getByRole("button", { name: "Actions for Fan c1" });
   await opener.click();
   await expect(detail.getByRole("group", { name: "Actions for Fan c1" })).toBeVisible();
@@ -1310,7 +1336,7 @@ test("an item whose account was removed folds its notice open, takes no reply, a
   await expect(page.getByRole("status").filter({ hasText: "Marked done." })).toBeVisible();
 });
 
-test("an account that needs reconnecting is one banner above the list, a short hint in its comments, and Reconnect opens a popup", { tag: "@cross-browser" }, async ({ page, context }) => {
+test("an account that needs reconnecting is one banner above the filters, a short hint in its comments, and Reconnect opens a popup", { tag: "@cross-browser" }, async ({ page, context }) => {
   let fixed = false;
   await brain(page);
   await page.route("**/v1/connections", (route) => route.fulfill({ json: accounts.map((a) => (a.id === "yt1" && !fixed ? { ...a, status: "reconnect" } : a)) }));
@@ -1335,7 +1361,8 @@ test("an account that needs reconnecting is one banner above the list, a short h
   const above = await banner.evaluate((el) => {
     const filters = document.querySelector('[aria-label="Views and filters"]')!;
     const rows = document.querySelector("li[data-row-id]")!;
-    return Boolean(filters.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) && Boolean(el.compareDocumentPosition(rows) & Node.DOCUMENT_POSITION_FOLLOWING);
+    // A notice, not a row of the list: it leads the page, above the filters.
+    return Boolean(el.compareDocumentPosition(filters) & Node.DOCUMENT_POSITION_FOLLOWING) && Boolean(filters.compareDocumentPosition(rows) & Node.DOCUMENT_POSITION_FOLLOWING);
   });
   expect(above).toBe(true);
   // The reply box stays: a send that fails says why, and the hint says what to do first.
@@ -1354,6 +1381,29 @@ test("a member sees the reconnect banner without a button, and says who can", { 
   const banner = page.getByRole("status").filter({ hasText: "Bluesky Alice: Reconnect to reply" });
   await expect(banner).toContainText("Ask a team owner or admin.");
   await expect(banner.getByRole("button")).toHaveCount(0);
+});
+
+test("a sent reply makes the comment done and opens the next one, like Mark done", { tag: "@cross-browser" }, async ({ page }) => {
+  const b = await brain(page);
+  // Brain marks an answered comment done (brain #301).
+  await page.route(/\/v1\/inbox-items\/[^/]+\/reply$/, (route) => {
+    const id = new URL(route.request().url()).pathname.split("/")[3]!;
+    const found = b.rows.find((i) => i.id === id)!;
+    Object.assign(found, { state: "done", replied_at: new Date().toISOString() });
+    return route.fulfill({ status: 201, json: found });
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/comments?item=c1");
+  const detail = page.getByRole("region", { name: "Item" });
+  await expect(detail.getByRole("heading", { name: "Fan c1" })).toBeVisible();
+  await detail.getByLabel("Reply publicly").fill("Thanks!");
+  await detail.getByRole("button", { name: "Reply publicly" }).click();
+  // The answered comment leaves the Open list and the next one in it is open, highlighted and in focus.
+  await expect(detail.getByRole("heading", { name: "Fan c3" })).toBeVisible();
+  await expect(page).not.toHaveURL(/item=c1/);
+  await expect(page.locator('li[data-row-id] > a[aria-current="true"]')).toContainText("Fan c3");
+  await expect(page.locator('li[data-row-id] > a[aria-current="true"]')).toBeFocused();
+  await expect(page.locator("li[data-row-id]").filter({ hasText: "Love this post" })).toHaveCount(0);
 });
 
 test("Mark done works with a reply box open and a draft in it, by button, by Esc then E, and keeps the draft", { tag: "@cross-browser" }, async ({ page }) => {

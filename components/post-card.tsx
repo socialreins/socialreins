@@ -111,6 +111,53 @@ export function Face({ url, name, size = "size-10" }: { url: string | null; name
   );
 }
 
+// A post's picture as a small square, fetched through brain. A link that no longer answers (an expired network
+// link, a file the host will not serve) leaves a plain tile, never the browser's broken-image mark.
+export function Thumb({ src, className = "size-10 rounded-md" }: { src: string; className?: string }) {
+  const [broken, setBroken] = useState(false);
+  return broken ? (
+    <span data-media="none" aria-hidden="true" className={`grid shrink-0 place-items-center bg-ink/5 text-ink-soft/50 ${className}`}>
+      <Icon name="image" className="size-4" />
+    </span>
+  ) : (
+    // eslint-disable-next-line @next/next/no-img-element -- fetched by brain, never from the network's host
+    <img data-media src={proxiedImage(src)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} className={`shrink-0 bg-ink/5 object-cover ${className}`} />
+  );
+}
+
+// The same post, small, at the top of the reader: who posted it, where and when, the first lines and the picture
+// as a thumbnail. The reader's Show the whole post swaps it for `PostCard`.
+export function PostPreview({ item, account }: { item: Item; account?: Connection }) {
+  const post = item.post;
+  if (!post || !hasPostCard(item)) return null;
+  const network = platformName(item.platform);
+  const glyph = platformOf(item.platform);
+  const who = postAuthor(item, account);
+  const text = post.text.trim();
+  const time = post.posted_at ? <time dateTime={post.posted_at}>{relativeTime(post.posted_at)}</time> : null;
+  return (
+    <article data-row="context" aria-label={`${network} post`} className="flex items-start gap-3 rounded-xl bg-ink/[0.04] p-3 text-sm">
+      <div className="grid min-w-0 flex-1 gap-1">
+        <p className="flex min-w-0 items-center gap-1.5 text-xs text-ink-soft">
+          {glyph && <PlatformIcon platform={glyph} className="size-3.5 shrink-0" />}
+          <strong className="min-w-0 truncate text-ink">{who.name}</strong>
+          {(time || post.url) && <span aria-hidden="true">·</span>}
+          {post.url ? (
+            <a href={post.url} target="_blank" rel="noopener noreferrer" className="shrink-0 font-bold hover:text-ink">
+              {time ?? `Open on ${network}`}
+              <span className="sr-only"> Open on {network}</span>
+            </a>
+          ) : (
+            <span className="shrink-0">{time}</span>
+          )}
+        </p>
+        {text ? <p className="line-clamp-3 break-words whitespace-pre-wrap">{text}</p> : <p className="text-ink-soft">{post.media_url ? "A post with no caption." : `A ${network} post.`}</p>}
+      </div>
+      {post.media_url && <Thumb src={post.media_url} className="size-16 rounded-lg" />}
+    </article>
+  );
+}
+
 export function PostCard({ item, account }: { item: Item; account?: Connection }) {
   const post = item.post;
   if (!post || !hasPostCard(item)) return null;
