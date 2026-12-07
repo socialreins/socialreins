@@ -14,6 +14,7 @@ import {
   type Item,
 } from "@/lib/inbox";
 import { isFailure, problemText } from "@/components/team-ui";
+import { Icon } from "@/components/ui";
 import { REACTIONS } from "@/lib/inbox";
 
 type Read = { id: string; actions: ItemActions | null; failed: boolean };
@@ -53,6 +54,33 @@ async function perform(id: string, input: ActionInput): Promise<Outcome & { unsu
 }
 
 const note = "text-sm";
+
+// Like on the comment itself, for a Bluesky comment or mention: one press, no menu. The heart follows the account's
+// live state, read again after each press. Other networks' likes are LikeButton in inbox-moderation.tsx.
+export function BlueskyLike({ item, state, reload }: { item: Pick<Item, "id" | "kind" | "platform">; state: ItemActions | null; reload: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<ReactNode>(null);
+  const viewer = state?.viewer;
+  if (item.platform !== "bluesky" || (item.kind !== "comment" && item.kind !== "mention") || !viewer) return null;
+  const liked = viewer.liked;
+  async function press() {
+    setBusy(true);
+    setProblem(null);
+    const r = await perform(item.id, { action: liked ? "unlike" : "like" });
+    setBusy(false);
+    if ("error" in r) setProblem(r.error);
+    reload();
+  }
+  return (
+    <>
+      <button type="button" aria-pressed={liked} disabled={busy} className="flex items-center gap-1 font-bold hover:text-ink aria-pressed:text-signal-deep disabled:opacity-60" onClick={press}>
+        <Icon name="heart" className={`size-3.5 ${liked ? "fill-current" : ""}`} />
+        {liked ? "Liked" : "Like"}
+      </button>
+      {problem && <span role="alert">{problem}</span>}
+    </>
+  );
+}
 
 export function ItemActionsMenu({ item, canManage, state, loading, failed, reload }: { item: Item; canManage: boolean; state: ItemActions | null; loading: boolean; failed: boolean; reload: () => void }) {
   const [asking, setAsking] = useState<ActionButton | "report" | null>(null);
