@@ -1163,6 +1163,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     // A conversation row: its latest DM, with the count and whether anything in it is still open.
     const c = i.conversation;
     const dot = c ? (c.open_count > 0 ? "Unread" : null) : i.replied_at ? null : "Unanswered";
+    const lastReply = i.replied_at ? i.replies.findLast((r) => r.kind === "public")?.text : undefined;
     return (
       <li
         key={i.id}
@@ -1205,6 +1206,13 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               </time>
             </span>
             <span className="line-clamp-2 text-sm text-ink-soft">{itemSummary(i)}</span>
+            {/* A comment already answered stays in its place, marked, with what was said under it. */}
+            {comments && !c && lastReply && (
+              <span className="flex min-w-0 items-baseline gap-1 text-xs text-ink-soft">
+                <span className="shrink-0 font-bold">Replied:</span>
+                <span className="line-clamp-1 min-w-0">{lastReply}</span>
+              </span>
+            )}
             {comments && !byPost && postLine(i) && <span className="truncate text-xs text-ink-soft">On: {postLine(i)}</span>}
             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 empty:hidden">
               {/* Each page's own kind goes without saying: comments on Comments, DMs in the Inbox. */}

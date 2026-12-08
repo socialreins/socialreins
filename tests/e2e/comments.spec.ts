@@ -1203,6 +1203,8 @@ test("Generate replies shows compact rows: Use fills the box, Reply sends that o
   await detail.getByRole("button", { name: "Reply publicly" }).click();
   await expect.poll(() => picked.length).toBe(3);
   expect(picked[2]).toBeNull();
+  // The answered comment stays in the list, marked, with what was said under it.
+  await expect(page.getByRole("link", { name: /Where is my refund\? Replied: Typed by hand/ })).toHaveCount(1);
 });
 
 const aiOn = { source: "ours", tone: null, features: { comment_replies: { mode: "suggest", skip_handled: true } }, ours_available: true, metered: false, usage: null, key: null, auto_automation: null, reply_setup: false };
