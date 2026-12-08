@@ -333,7 +333,7 @@ await beat(page, 500);
 await reply.pressSequentially("Hi Owen, yes, we ship to Ireland. Orders placed before noon go out the same day, so it will arrive well before the 14th.", { delay: 16 });
 await beat(page, 1200);
 await shot(page, "04-reply-typed");
-await reader.getByRole("button", { name: "Reply publicly" }).click();
+await reader.getByRole("button", { name: "Reply", exact: true }).click();
 await page.getByText("Reply sent.").first().waitFor();
 await beat(page, 2000);
 await shot(page, "05-replied");

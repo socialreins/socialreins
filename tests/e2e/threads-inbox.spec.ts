@@ -139,9 +139,9 @@ test("a Threads reply shows the post above it, counts an emoji by its bytes and 
   await expect(detail.getByText("12 of 500 characters")).toBeVisible();
   await box.fill("😀".repeat(126));
   await expect(detail.getByText("504 of 500 characters")).toBeVisible();
-  await expect(detail.getByRole("button", { name: "Reply publicly" })).toBeDisabled();
+  await expect(detail.getByRole("button", { name: "Reply", exact: true })).toBeDisabled();
   await box.fill("Yes, it does. Thanks for asking!");
-  await detail.getByRole("button", { name: "Reply publicly" }).click();
+  await detail.getByRole("button", { name: "Reply", exact: true }).click();
   await expect.poll(() => state.replies).toEqual([{ text: "Yes, it does. Thanks for asking!" }]);
   await expect(detail.getByText("Reply sent.")).toBeVisible();
 });
@@ -223,7 +223,7 @@ test("a comment shows its replies nested under it, and Reply picks which one the
   await expect(detail.getByText("Replying to @cy")).toBeVisible();
   await expect(box).toHaveValue("");
   await box.fill("Thanks Cy");
-  await detail.getByRole("button", { name: "Reply publicly" }).click();
+  await detail.getByRole("button", { name: "Reply", exact: true }).click();
   await expect.poll(() => state.sent).toEqual([{ id: "u2", text: "Thanks Cy" }]);
   expect(state.replies).toEqual([]);
   // Back to the comment: its own draft is still there.

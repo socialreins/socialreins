@@ -191,6 +191,20 @@ export const maxFor = (kind: Item["kind"], provider?: string) => {
   return kind === "dm" ? MAX_DM : MAX_PUBLIC;
 };
 
+// What a network takes of a reply, said when the count is hovered: the limit and what else it holds to.
+export function limitNote(provider: string | undefined, dm: boolean): string {
+  const name = provider ? platformName(provider) : "This network";
+  const n = (v: number) => v.toLocaleString("en-US");
+  const kind = dm ? "messages" : provider === "facebook" || provider === "instagram" ? "comments" : "replies";
+  const max = maxFor(dm ? "dm" : "comment", provider);
+  const extra: Record<string, string> = {
+    x: " A link counts as 23 characters.",
+    threads: " An emoji counts as its bytes, usually 4.",
+    bluesky: dm ? "" : " A reply can carry up to 4 pictures.",
+  };
+  return `${name} takes ${kind} of up to ${n(max)} characters.${extra[provider ?? ""] ?? ""}`;
+}
+
 export const kindName: Record<Item["kind"], string> = { comment: "Comment", mention: "Mention", dm: "DM", follow: "Follow", like: "Like", repost: "Repost" };
 
 const enc = encodeURIComponent;
@@ -371,6 +385,10 @@ export function mergeFresh(loaded: Page, fresh: ItemPage): Page {
 }
 
 export const getItem = (id: string) => api<Item>(`/v1/inbox-items/${enc(id)}`);
+// Whether Meta still has a Facebook or Instagram comment: `exists` is false only when Meta says it does not, null when it cannot be told.
+export const checkItem = (id: string) => api<{ exists: boolean | null }>(`/v1/inbox-items/${enc(id)}/check`, "POST");
+// A comment Meta no longer has, kept as deleted and done: brain asks Meta again first (409 still_there when it is there after all).
+export const settleGone = (id: string) => api<Item>(`/v1/inbox-items/${enc(id)}/gone`, "POST");
 // `conversation` applies the change, or the reply's Mark done, to every DM of the item's conversation.
 const whole = (conversation: boolean) => (conversation ? { conversation: true } : {});
 export const setItemState = (id: string, state: ItemState, conversation = false) =>

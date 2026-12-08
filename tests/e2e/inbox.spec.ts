@@ -612,7 +612,7 @@ test("reply publicly, then mark done and reopen", { tag: "@cross-browser" }, asy
   const detail = page.getByRole("region", { name: "Item" });
   await detail.getByLabel("Reply publicly").fill("It is free!");
   await expect(detail.getByText("11 of 300 characters")).toBeVisible();
-  await detail.getByRole("button", { name: "Reply publicly" }).click();
+  await detail.getByRole("button", { name: "Reply", exact: true }).click();
   await expect(detail.getByText("Reply sent.")).toBeFocused();
   expect(sent).toEqual({ text: "It is free!" });
   await expect(detail.getByRole("list", { name: "Thread" })).toContainText("It is free!");
@@ -663,7 +663,7 @@ test("a paste into the reply box counts and sends like typed text", async ({ pag
   await page.keyboard.press("ControlOrMeta+V");
   await expect(box).toHaveValue("Pasted reply");
   await expect(detail.getByText("12 of 300 characters")).toBeVisible();
-  await expect(detail.getByRole("button", { name: "Reply publicly" })).toBeEnabled();
+  await expect(detail.getByRole("button", { name: "Reply", exact: true })).toBeEnabled();
 });
 
 test("a DM that can't be sent says why", { tag: "@cross-browser" }, async ({ page }) => {
@@ -1427,7 +1427,7 @@ test.describe("conversations", () => {
     await expect(chat(page)).toHaveCount(0);
     await expect(reader(page)).toContainText("Comment to Alice");
     await reader(page).getByLabel("Reply publicly").fill("Ten euros.");
-    await reader(page).getByRole("button", { name: "Reply publicly" }).click();
+    await reader(page).getByRole("button", { name: "Reply", exact: true }).click();
     await expect(reader(page).getByText("Reply sent.")).toBeFocused();
     await expect(thread.getByRole("listitem")).toHaveText([/What is the price\?/, /Ten euros\..*Team, public reply/]);
     expect(state.replies).toEqual([{ id: "m1", body: { text: "Ten euros." } }]);

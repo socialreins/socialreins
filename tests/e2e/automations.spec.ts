@@ -571,7 +571,7 @@ test("builds a flow of three steps with a wait and buttons, and saves steps with
   await expect(doThis.getByRole("alert")).toHaveCount(0);
   await expect(step(page, 1).getByLabel("DM text")).toHaveValue("Hi {name}, want the price list?");
   // A DM trigger has no thread to reply under.
-  await expect(doThis.getByRole("button", { name: "Reply publicly" })).toHaveCount(0);
+  await expect(doThis.getByRole("button", { name: "Reply", exact: true })).toHaveCount(0);
 
   await step(page, 1).getByRole("button", { name: "Add a button" }).click();
   await expect(step(page, 1).getByLabel("Button 1 label")).toBeFocused();

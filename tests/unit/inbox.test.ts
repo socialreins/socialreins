@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { accountGroups, actionButtons, belowPost, isTopComment, repliesUnder, replyTarget, replyTree, assignItem, bulkChange, bulkModerationWords, bulkWords, moderatePlan, chatRows, countItems, dayLabel, getConversation, getThread, hasThread, inboxBadge, isActivity, itemSummary, listItems, missingContent, maxFor, mergeConversation, mergeFresh, messageCount, moderateItem, readByThem, relativeTime, replyLength, replyToItem, runAction, sentAlready, setItemState, threadKey, type Inbox, type Item, windowNote } from "@/lib/inbox";
+import { accountGroups, actionButtons, belowPost, isTopComment, repliesUnder, replyTarget, replyTree, assignItem, bulkChange, bulkModerationWords, bulkWords, moderatePlan, chatRows, countItems, dayLabel, getConversation, getThread, hasThread, inboxBadge, isActivity, itemSummary, limitNote, listItems, missingContent, maxFor, mergeConversation, mergeFresh, messageCount, moderateItem, readByThem, relativeTime, replyLength, replyToItem, runAction, sentAlready, setItemState, threadKey, type Inbox, type Item, windowNote } from "@/lib/inbox";
 import { apiUrl } from "@/lib/waitlist";
 
 const call = (fetch: ReturnType<typeof vi.fn>) => fetch.mock.calls[0] as unknown as [string, RequestInit];
@@ -612,5 +612,15 @@ describe("a comment's reply thread", () => {
     expect(replyTarget(li, c("l2", "l1", "", { platform: "linkedin" })).to).toBe(li);
     const yt = c("Ug1", null, "", { platform: "youtube" });
     expect(replyTarget(yt, r1)).toEqual({ to: r1, note: "YouTube adds it to the comment's thread." });
+  });
+});
+
+describe("limitNote", () => {
+  it("names the network and its limit, with what is special about it", () => {
+    expect(limitNote("threads", false)).toContain("500");
+    expect(limitNote("threads", false)).toContain("emoji");
+    expect(limitNote("x", false)).toContain("A link counts as 23 characters.");
+    expect(limitNote("bluesky", false)).toContain("up to 4 pictures");
+    expect(limitNote("bluesky", true)).not.toContain("pictures");
   });
 });
