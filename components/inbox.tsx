@@ -605,6 +605,25 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     router.replace(next.size ? `${path}?${next}` : path, { scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a change of the set
   }, [setId]);
+  // Comments only: a new list (another tab, filter, set or search, or the page loaded again) opens its own first item. The item the address
+  // names stays only while it is in that list; a link that opens the page keeps what it names, even a done comment beside
+  // the open list, and a list with more pages may hold it further down.
+  const listed = useRef<string | null>(null);
+  const reloaded = useRef(typeof performance !== "undefined" && (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "reload");
+  useEffect(() => {
+    if (!comments || !page || isFailure(page)) return;
+    const was = listed.current;
+    listed.current = key;
+    // Only the first list soon after the browser reloaded the page counts as a reload, not a later visit to the page.
+    // eslint-disable-next-line react-hooks/purity -- read once, in an effect
+    const byReload = was === null && reloaded.current && performance.now() < 20_000;
+    if (was === key || (was === null && !byReload) || !urlItem) return;
+    if (page.next || page.items.some((i) => isItem(i, urlItem))) return;
+    const next = new URLSearchParams(params);
+    next.delete("item");
+    router.replace(next.size ? `${comments ? "/comments" : base}?${next}` : comments ? "/comments" : base, { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a list that has just loaded
+  }, [page, key]);
   // A move of the filters (a tick, a view, Clear) keeps the open item, and the keyword box follows the
   // address. Comments also keeps its Done tab: its views never hold the tab, while an Inbox view does.
   const goFilters = (to: string) => {
@@ -1348,7 +1367,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                 <span className="sr-only">Open on {platformName(g.platform)} (opens a new tab)</span>
               </a>
             )}
-            {g.post?.ours && cf.post !== g.post.ours.id && (
+            {g.post?.ours && cf.post !== g.post.ours.id && g.rows.length > 1 && (
               // A chip, not another link: the post chip under the filters is the one place it narrows the list.
               <button
                 type="button"

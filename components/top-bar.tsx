@@ -163,17 +163,21 @@ function TeamMenu() {
     <div className="flex min-w-0 shrink-[99] items-center gap-1">
       <Menu
         id="team-menu"
-        className="flex min-w-16 items-center gap-1.5 rounded-md px-2 py-1 font-bold hover:bg-ink/[0.045]"
+        className="flex min-w-16 items-center gap-2 rounded-md px-2 py-0.5 font-bold hover:bg-ink/[0.045]"
         onOpen={() => listTeams().then(setTeams)}
         trigger={
           <>
-            <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-md bg-signal-deep text-xs font-bold text-paper">
+            {/* The team's mark stands beside both lines: the name, and the plan under it. */}
+            <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-md bg-signal-deep text-xs font-bold text-paper sm:size-8 sm:text-sm">
               {current.name.charAt(0).toUpperCase()}
             </span>
-            {/* Named "Team: Acme" by its own text, so the name read out starts with what is on screen. */}
-            <span className="max-w-40 min-w-0 truncate" title={current.name}>
-              <span className="sr-only">Team: </span>
-              {current.name}
+            <span className="flex min-w-0 flex-col items-start text-left">
+              {/* Named "Team: Acme" by its own text, so the name read out starts with what is on screen. */}
+              <span className="max-w-40 min-w-0 truncate leading-5" title={current.name}>
+                <span className="sr-only">Team: </span>
+                {current.name}
+              </span>
+              <PlanLine />
             </span>
           </>
         }
@@ -281,18 +285,28 @@ function TeamMenu() {
   );
 }
 
-// Beside the team's name, on the same row so the h-12 bar holds one line: the plan, and for an owner who can buy one a
-// small Upgrade that opens the plan picker. A phone has no room for it (the name truncates first), so the account menu
-// says the plan there instead.
+// Under the team's name, inside the team button and level with the name, the team's mark spanning both lines. A phone has
+// no room for it (the name truncates first), so the account menu says the plan there instead.
+function PlanLine() {
+  const label = planLabel(useTeamBilling());
+  if (!label) return null;
+  return (
+    <span data-plan="" className="hidden max-w-40 truncate text-[0.6875rem] leading-4 font-normal text-ink-soft sm:block">
+      {label}
+    </span>
+  );
+}
+
+// Beside the team button, for an owner who can buy a plan: a small Upgrade that opens the plan picker (a button cannot sit
+// inside the team button).
 function TeamPlan() {
   const { user } = useSession();
   const billing = useTeamBilling();
   const [open, setOpen] = useState(false);
-  const label = planLabel(billing);
   const upgrade = canUpgrade(billing, user.current_team.role);
+  if (!upgrade && !open) return null;
   return (
-    <div data-plan="" className="hidden min-w-0 items-center gap-1.5 pr-1 text-xs leading-none text-ink-soft empty:hidden sm:flex">
-      {label && <span className="truncate">{label}</span>}
+    <div className="hidden min-w-0 items-center pr-1 text-xs leading-none sm:flex">
       {upgrade && (
         <button type="button" className="shrink-0 rounded font-semibold text-signal-deep hover:underline" aria-haspopup="dialog" onClick={() => setOpen(true)}>
           Upgrade
