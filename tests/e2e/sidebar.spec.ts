@@ -349,7 +349,8 @@ test("the top bar starts with the team switcher, its menu ends with Upgrade, whi
   const acme = page.locator("header button[popovertarget=team-menu]");
   // In the top bar, left of the set and the page title. The sidebar has no team.
   await expect(acme).toContainText("Acme");
-  await expect(acme).toHaveAccessibleName("Team: Acme");
+  // The plan line joins the name once billing has loaded, so the name may or may not end with it.
+  await expect(acme).toHaveAccessibleName(/^Team: Acme( \S.* plan)?$/);
   expect((await acme.boundingBox())!.x).toBeLessThan((await page.getByRole("navigation", { name: "Breadcrumb" }).boundingBox())!.x);
   await expect(page.locator("aside")).not.toContainText("Acme");
   await expect(page.locator("aside").getByRole("link", { name: "Upgrade" })).toBeHidden();
