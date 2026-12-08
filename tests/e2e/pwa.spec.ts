@@ -71,3 +71,31 @@ test("the worker and the offline page keep the site's security headers", async (
   }
   expect((await request.get("/sw.js")).headers()["content-type"]).toMatch(/javascript/);
 });
+
+test("an app left open says when a newer version is out, and reloading takes it", async ({ page }) => {
+  let version = "aaa111";
+  await page.route("**/version", (route) => route.fulfill({ json: { version } }));
+  await page.goto("/pricing");
+  await expect.poll(() => page.evaluate(() => document.readyState)).toBe("complete");
+  await expect(page.getByText("A new version of SocialReins is ready.")).toHaveCount(0);
+
+  // Same version when the app comes back to the front: nothing to say.
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByText("A new version of SocialReins is ready.")).toHaveCount(0);
+
+  version = "bbb222";
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  const banner = page.getByRole("status").filter({ hasText: "A new version of SocialReins is ready." });
+  await expect(banner).toBeVisible();
+  const loaded = page.waitForEvent("load");
+  await banner.getByRole("button", { name: "Reload" }).click();
+  await loaded;
+  await expect(page.getByText("A new version of SocialReins is ready.")).toHaveCount(0);
+});
+
+test("the version route answers the running deploy and is never cached", async ({ request }) => {
+  const res = await request.get("/version");
+  expect(res.status()).toBe(200);
+  expect(res.headers()["cache-control"]).toBe("no-store");
+  expect(typeof (await res.json()).version).toBe("string");
+});
