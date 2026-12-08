@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { TeamLink as Link } from "@/components/team-link";
 import { isFailure, problemText } from "@/components/team-ui";
 import { Icon } from "@/components/ui";
-import { moderateItem, type Item, type ModerationAction } from "@/lib/inbox";
+import { moderateItem, REACTIONS, reactToItem, type Item, type ModerationAction } from "@/lib/inbox";
 
 const done: Record<ModerationAction, string> = {
   hide: "Hidden.",
@@ -29,7 +29,8 @@ const advice: Record<string, ReactNode> = {
       .
     </>
   ),
-  not_supported: "The platform does not allow that on this comment.",
+  not_supported: "The platform does not allow that here.",
+  invalid_emoji: "Meta takes one emoji as a reaction.",
   youtube_reconnect_required: (
     <>
       YouTube refused this channel&apos;s sign-in or a permission is missing.{" "}
@@ -73,6 +74,41 @@ export function LikeButton({ item, onChange }: { item: Item; onChange: (i: Item)
       </button>
       {problem && <span role="alert">{problem}</span>}
     </>
+  );
+}
+
+// React to a person's Messenger or Instagram message with an emoji, right under it. Pressed is the one the account
+// put there; pressing it again takes it back, and another one replaces it. A refusal says why beside the row.
+export function MessageReaction({ item, onChange }: { item: Item; onChange: (i: Item) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<ReactNode>(null);
+  if (!item.can_react) return null;
+  async function pick(emoji: string) {
+    setBusy(true);
+    setProblem(null);
+    const r = await reactToItem(item.id, item.my_reaction === emoji ? null : emoji);
+    setBusy(false);
+    if (isFailure(r)) return setProblem(problemText(r));
+    if ("code" in r) return setProblem(advice[r.code] ?? r.message);
+    onChange(r);
+  }
+  return (
+    <span role="group" aria-label="React to this message" className="flex flex-wrap items-center gap-0.5 text-xs">
+      {REACTIONS.map((emoji) => (
+        <button
+          key={emoji}
+          type="button"
+          aria-label={item.my_reaction === emoji ? `Remove your ${emoji} reaction` : `React ${emoji}`}
+          aria-pressed={item.my_reaction === emoji}
+          disabled={busy}
+          className="rounded-full px-1.5 py-0.5 hover:bg-ink/10 aria-pressed:bg-signal/20 disabled:opacity-60"
+          onClick={() => pick(emoji)}
+        >
+          {emoji}
+        </button>
+      ))}
+      {problem && <span role="alert">{problem}</span>}
+    </span>
   );
 }
 

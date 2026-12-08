@@ -96,7 +96,7 @@ import { CommentsPanel, excerpt, Group as FilterGroup, usePosts } from "@/compon
 import { SavedViews, useViews } from "@/components/saved-views";
 import { InboxEditor, inboxMessages } from "@/components/inbox-editor";
 import { BlueskyLike, DeleteReply, DmTools, ItemActionsMenu, MessageTools, useItemActions } from "@/components/inbox-actions";
-import { LikeButton, ModerationBar } from "@/components/inbox-moderation";
+import { LikeButton, MessageReaction, ModerationBar } from "@/components/inbox-moderation";
 import { ItemAutomations, automationLine, useItemAutomations } from "@/components/item-automations";
 import { SnippetMenu } from "@/components/library";
 import { platformName, platformOf, PlatformIcon } from "@/components/platform-icons";
@@ -2602,6 +2602,7 @@ function Detail({
               <Attachments items={r.item.attachments} />
               <Reactions items={r.item.reactions} />
               {dm && r.item.platform === "bluesky" && <MessageTools itemId={r.item.id} canManage={canManage} />}
+              {dm && <MessageReaction item={r.item} onChange={(i) => setConvo((c) => c && { ...c, items: c.items.map((x) => (x.id === i.id ? i : x)) })} />}
               <p className="flex flex-wrap items-center gap-x-3 text-xs text-ink-soft">
                 <time dateTime={r.at}>{when(r.at)}</time>
                 {r.item.remote_url && (

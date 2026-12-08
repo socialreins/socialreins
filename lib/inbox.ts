@@ -117,6 +117,9 @@ export type Item = {
   attachments?: Attachment[];
   // Reactions people put on a message (Messenger, Instagram), oldest first; none on a comment. Missing from an older brain.
   reactions?: Reaction[];
+  // Facebook and Instagram DMs: the emoji this account reacted with, and whether a reaction can be sent. Missing from an older brain.
+  my_reaction?: string | null;
+  can_react?: boolean;
   // On a list row that stands for a whole DM conversation (the row is its latest DM); null or missing otherwise.
   conversation?: Conversation | null;
   // Facebook and Instagram comments: what was done to it from here and what still can be. Missing for anything else or from an older brain.
@@ -624,6 +627,16 @@ export const REPORT_REASONS: [string, string][] = [
 export type ActionInput = { action: ActionName; reply_id?: string; reason_type?: string; reason?: string; account?: boolean; emoji?: string };
 // The reactions offered on a message: Bluesky takes one emoji.
 export const REACTIONS = ["👍", "❤️", "😂", "😮", "😢"];
+// Facebook and Instagram DMs: react to a person's message with an emoji (a new one replaces the old), or null to take it back.
+// The item as it now stands, or what went wrong; a 422 with a code and words from brain is a SendError.
+export async function reactToItem(id: string, emoji: string | null): Promise<Item | Failure | SendError> {
+  const res = await request(`/v1/inbox-items/${enc(id)}/reaction`, "POST", { emoji }, CONNECT_TIMEOUT_MS);
+  if (typeof res === "string") return res;
+  if (res.ok) return (await res.json().catch(() => null)) ?? "error";
+  const body = await res.clone().json().catch(() => null);
+  if (res.status === 422 && typeof body?.message === "string") return { code: String(body.error), message: body.message };
+  return failure(res);
+}
 export type ActionResult = { remote_id: string | null } | Failure | SendError;
 // Sends one action, confirmed. A 4xx with a code and message from brain is a SendError saying what to do.
 export async function runAction(id: string, input: ActionInput): Promise<ActionResult> {

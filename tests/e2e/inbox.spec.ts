@@ -1917,6 +1917,42 @@ test("a Facebook DM shows the reactions on it, compact, named where brain knows 
   await expect(page.getByRole("region", { name: "Item" }).getByRole("list", { name: "Reactions" })).toHaveCount(0);
 });
 
+test("a Facebook DM takes a reaction from the account: pick, replace, take back; a comment offers none", { tag: "@cross-browser" }, async ({ page }) => {
+  const dana = { id: "psid-9", handle: null, name: "Dana", avatar_url: null };
+  const dm = item("p9", "dm", "Is this still available?", { platform: "facebook", social_account_id: "f1", convo_id: "psid-9", author: dana, can_react: true, my_reaction: null });
+  await brain(page, "owner", {
+    accounts: [alice, fbPage],
+    items: [dm, item("p10", "comment", "Nice post", { can_react: false })],
+    inboxes: [inbox("all", "All"), inbox("i2", "Questions", { account_ids: ["c1"] })],
+  });
+  const sent: { emoji: string | null }[] = [];
+  await page.route(/\/v1\/inbox-items\/p9\/reaction$/, async (route) => {
+    const body = route.request().postDataJSON() as { emoji: string | null };
+    sent.push(body);
+    await route.fulfill({ json: { ...dm, my_reaction: body.emoji } });
+  });
+  await page.goto("/inbox?item=p9");
+  const detail = page.getByRole("region", { name: "Item" });
+  const group = detail.getByRole("group", { name: "React to this message" });
+  await expect(group.getByRole("button")).toHaveCount(5);
+  // Nothing is pressed until the account reacts.
+  await expect(group.getByRole("button", { pressed: true })).toHaveCount(0);
+  await group.getByRole("button", { name: "React 👍" }).click();
+  await expect(group.getByRole("button", { name: "Remove your 👍 reaction", pressed: true })).toBeVisible();
+  // Another emoji replaces it.
+  await group.getByRole("button", { name: "React ❤️" }).click();
+  await expect(group.getByRole("button", { name: "Remove your ❤️ reaction", pressed: true })).toBeVisible();
+  await expect(group.getByRole("button", { pressed: true })).toHaveCount(1);
+  // Pressing the same one takes it back.
+  await group.getByRole("button", { name: "Remove your ❤️ reaction" }).click();
+  await expect(group.getByRole("button", { pressed: true })).toHaveCount(0);
+  expect(sent).toEqual([{ emoji: "👍" }, { emoji: "❤️" }, { emoji: null }]);
+  // A comment is not a message.
+  await page.goto("/inbox/i2?item=p10");
+  await expect(page.getByRole("region", { name: "Item" })).toContainText("Nice post");
+  await expect(page.getByRole("group", { name: "React to this message" })).toHaveCount(0);
+});
+
 test("a Facebook DM says under our last reply when it was read, in the reader's zone, and a comment never does", { tag: "@cross-browser" }, async ({ page }) => {
   // One instant for the mock and for the expected text: ago(5) called twice can cross a minute, and the line shows minutes.
   const readAt = ago(5);
