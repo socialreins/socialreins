@@ -4,9 +4,9 @@ import { expect, test, type Page } from "@playwright/test";
 type Role = "owner" | "admin" | "member";
 type Check = { kind: string; text?: string; max?: number };
 type Rule = { id: string; text: string; checked: boolean; check: Check | null; recognised: boolean };
-type Layer = { mode: string | null; instructions: string | null; rules: Rule[]; rules_off: string[]; setup: boolean };
+type Layer = { mode: string | null; instructions: string | null; rules: Rule[]; rules_off: string[]; setup: boolean; language: string | null; extra_languages: string[] };
 const me = (role: Role) => ({ id: "u-me", email: "me@example.com", name: "Me", username: null, current_team: { id: "t1", name: "Acme", code: "acme22", role } });
-const limits = { instructions_chars: 2000, rules: 30, rule_chars: 200 };
+const limits = { instructions_chars: 2000, rules: 30, rule_chars: 200, languages: [{ code: "bn", name: "Bengali" }, { code: "en", name: "English" }, { code: "hi", name: "Hindi" }], extra_languages: 5 };
 const set = (id: string, name: string) => ({ id, name, is_default: id === "d", account_ids: [], account_count: 0, created_at: "2026-10-01T10:00:00Z", deleted_at: null });
 const rule = (id: string, text: string, check: Check | null = null): Rule => ({ id, text, checked: true, check, recognised: check !== null });
 // The wordings brain reads a check from, as far as these tests use them.
@@ -21,7 +21,7 @@ const recognise = (text: string): Check | null => {
 // `old`: the brain live before reply setup, with no `reply_setup` in the AI settings and 404 on the new addresses.
 async function brain(page: Page, role: Role, opts: { old?: boolean; setup?: boolean; voice?: string; refuse?: string } = {}) {
   const state = {
-    team: { mode: null, instructions: null, rules: [], rules_off: [], setup: opts.setup ?? true } as Layer,
+    team: { mode: null, instructions: null, rules: [], rules_off: [], setup: opts.setup ?? true, language: null, extra_languages: [] } as Layer,
     sets: {} as Record<string, Layer>,
     voice: opts.voice ?? null,
     puts: [] as { set: string | null; body: Record<string, unknown> }[],
@@ -45,6 +45,8 @@ async function brain(page: Page, role: Role, opts: { old?: boolean; setup?: bool
       instructions_from: instructions ? (voice ? "voice" : "saved") : null,
       rules: l?.rules ?? [],
       rules_off: l?.rules_off ?? [],
+      language: l?.language ?? (level === "team" ? "en" : null),
+      extra_languages: l?.extra_languages ?? [],
       sets: level === "team" ? Object.entries(state.sets).map(([set_id, s]) => ({ set_id, name: names[set_id], mode: s.mode, setup: s.setup })) : [],
       limits,
     };
@@ -61,7 +63,11 @@ async function brain(page: Page, role: Role, opts: { old?: boolean; setup?: bool
     const off = (body.rules_off ?? []) as string[];
     const content = instructions !== "" || rules.length > 0 || off.length > 0;
     if (!content && !body.none && !body.mode) return "confirm_none";
-    return { mode: (body.mode as string | null) ?? null, instructions, rules, rules_off: off, setup: before?.setup || content || body.none === true };
+    // Languages not sent stay as they were; sent ones replace them.
+    const sentLanguages = body.languages as { primary: string | null; extra: string[] } | undefined;
+    const language = sentLanguages ? sentLanguages.primary : (before?.language ?? null);
+    const extra = sentLanguages ? sentLanguages.extra : (before?.extra_languages ?? []);
+    return { mode: (body.mode as string | null) ?? null, instructions, rules, rules_off: off, setup: before?.setup || content || body.none === true, language, extra_languages: extra };
   };
   await page.route("**/auth/me", (route) => route.fulfill({ json: me(role) }));
   await page.route("**/v1/connections", (route) => route.fulfill({ json: [] }));
@@ -161,7 +167,7 @@ test("a new team sets AI replies up: start without instructions, or write some",
   // With nothing written, the one button says what saving means.
   await s.getByRole("button", { name: "Start without instructions" }).click();
   await expect(s.getByRole("status")).toHaveText("Saved.");
-  expect(state.puts).toEqual([{ set: null, body: { instructions: "", rules: [], none: true } }]);
+  expect(state.puts).toEqual([{ set: null, body: { instructions: "", rules: [], none: true, languages: { primary: "en", extra: [] } } }]);
   await expect(s.getByText("Setup needed")).toHaveCount(0);
   await expect(s.getByRole("button", { name: "Save", exact: true })).toBeVisible();
 });
@@ -176,7 +182,7 @@ test("a new team that writes instructions gets Save, and a rule typed but not ad
   await s.getByLabel("Add a rule").fill("No emoji");
   await s.getByRole("button", { name: "Save", exact: true }).click();
   await expect(s.getByRole("status")).toHaveText("Saved.");
-  expect(state.puts).toEqual([{ set: null, body: { instructions: "Reply in the commenter's language.", rules: [{ text: "No emoji" }] } }]);
+  expect(state.puts).toEqual([{ set: null, body: { instructions: "Reply in the commenter's language.", rules: [{ text: "No emoji" }], languages: { primary: "en", extra: [] } } }]);
   await expect(s.getByRole("textbox", { name: "Rule 1", exact: true })).toHaveValue("No emoji");
   await expect(s.getByLabel("Add a rule")).toHaveValue("");
 });
@@ -193,7 +199,7 @@ test("an existing team sees its voice as the instructions until it saves", async
   await expect(page.getByRole("checkbox", { name: /Learn from our replies/ })).toBeChecked();
   await s.getByRole("button", { name: "Save", exact: true }).click();
   await expect(s.getByRole("status")).toHaveText("Saved.");
-  expect(state.puts.at(-1)!.body).toEqual({ instructions: "Warm and brief, first names.", rules: [] });
+  expect(state.puts.at(-1)!.body).toEqual({ instructions: "Warm and brief, first names.", rules: [], languages: { primary: "en", extra: [] } });
   await expect(s.getByText("This is your Voice.")).toHaveCount(0);
 });
 
@@ -232,6 +238,7 @@ test("rules are added with Enter, edited in place and deleted, and show Checked 
   expect(state.puts.at(-1)!.body).toEqual({
     instructions: "",
     rules: [{ id: "t1", text: "Never apologise for the bank or its fees", checked: true }, { text: "No em dashes" }, { text: "Max 2 sentences" }],
+    languages: { primary: "en", extra: [] },
   });
   // The rules as brain returned them: the two it could read a check from say so.
   await expect(rules.getByRole("listitem").nth(0).getByTitle(/^Every reply is checked/)).toHaveCount(0);
@@ -314,7 +321,7 @@ test("a set gets its own switch, instructions and rules, switches a team rule of
   await expect(team.getByRole("switch", { name: "No emoji" })).not.toBeChecked();
   await s.getByRole("button", { name: "Save", exact: true }).click();
   await expect(s.getByRole("status")).toHaveText("Saved.");
-  expect(state.puts).toEqual([{ set: "s1", body: { instructions: "Clients are addressed formally.", rules: [{ text: "Max 2 sentences" }], mode: "suggest", rules_off: ["t1"] } }]);
+  expect(state.puts).toEqual([{ set: "s1", body: { instructions: "Clients are addressed formally.", rules: [{ text: "Max 2 sentences" }], mode: "suggest", rules_off: ["t1"], languages: { primary: null, extra: [] } } }]);
   await expect(s.getByRole("list", { name: "Rules", exact: true }).getByTitle(/^Every reply is checked/)).toHaveAttribute("title", "Every reply is checked: at most 2 sentences.");
   // The set's preview has the team's lines and its own, without the rule it switched off.
   await s.getByText("Show the full prompt").click();
@@ -347,7 +354,7 @@ test("a link to a set's AI replies opens them, a set switched off saves its swit
   await s.getByRole("button", { name: "Save", exact: true }).click();
   await expect(s.getByRole("status")).toHaveText("Saved.");
   // No `none`: switching it on later still asks for its setup.
-  expect(state.puts).toEqual([{ set: "s1", body: { instructions: "", rules: [], mode: "off", rules_off: [] } }]);
+  expect(state.puts).toEqual([{ set: "s1", body: { instructions: "", rules: [], mode: "off", rules_off: [], languages: { primary: null, extra: [] } } }]);
   await page.goto("/ai");
   await expect(section(page).getByRole("link", { name: "Clients" })).toHaveAttribute("href", "/t/acme22/sets?replies=s1");
 });
@@ -355,7 +362,7 @@ test("a link to a set's AI replies opens them, a set switched off saves its swit
 test("a member reads a set's AI replies as text", async ({ page }) => {
   const state = await brain(page, "member");
   state.team.rules = [rule("t1", "No emoji", { kind: "no_emoji" })];
-  state.sets.s1 = { mode: "off", instructions: "Clients are addressed formally.", rules: [rule("s1r", "Max 2 sentences", { kind: "max_sentences", max: 2 })], rules_off: ["t1"], setup: true };
+  state.sets.s1 = { mode: "off", instructions: "Clients are addressed formally.", rules: [rule("s1r", "Max 2 sentences", { kind: "max_sentences", max: 2 })], rules_off: ["t1"], setup: true, language: null, extra_languages: [] };
   await page.goto("/sets");
   await page.getByRole("button", { name: "AI replies for Clients" }).click();
   const s = page.getByRole("region", { name: "AI replies for Clients" });
@@ -426,4 +433,48 @@ test("on a phone the reply setup controls are thumb sized and nothing scrolls si
   await page.getByRole("button", { name: "AI replies for Clients" }).click();
   await expect(page.getByRole("region", { name: "AI replies for Clients" }).getByRole("switch", { name: "No emoji" })).toBeVisible();
   expect(await audit()).toEqual({ overflow: 0, small: [] });
+});
+
+test("the team picks the languages replies are in: English first, a primary language and others beside it", async ({ page }) => {
+  const state = await brain(page, "owner");
+  await page.goto("/ai");
+  const s = page.getByRole("region", { name: "Reply instructions" });
+  const primary = s.getByLabel("Primary language");
+  // English until the team picks.
+  await expect(primary).toHaveValue("en");
+  await expect(s.getByRole("checkbox", { name: "English" })).toHaveCount(0);
+  await primary.selectOption("bn");
+  await s.getByRole("checkbox", { name: "English" }).check();
+  await s.getByRole("checkbox", { name: "Hindi" }).check();
+  await expect(s.getByText("in Bengali when it is any other")).toBeVisible();
+  await s.getByLabel("Instructions").fill("Warm.");
+  await s.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(s.getByRole("status")).toHaveText("Saved.");
+  expect(state.puts.at(-1)!.body.languages).toEqual({ primary: "bn", extra: ["en", "hi"] });
+  // The new primary language is no longer one of the others.
+  await primary.selectOption("hi");
+  await expect(s.getByRole("checkbox", { name: "Hindi" })).toHaveCount(0);
+  await expect(s.getByRole("checkbox", { name: "Bengali" })).not.toBeChecked();
+});
+
+test("a set follows the team's languages until it picks a primary language of its own", async ({ page }) => {
+  const state = await brain(page, "owner");
+  await page.goto("/sets?replies=s1");
+  const s = page.getByRole("region", { name: "AI replies for Clients" });
+  const primary = s.getByLabel("Primary language");
+  await expect(primary).toHaveValue("");
+  await expect(s.getByText("This set replies in the languages the team picked.")).toBeVisible();
+  await primary.selectOption("hi");
+  await s.getByRole("checkbox", { name: "English" }).check();
+  await s.getByLabel("Instructions").fill("Hindi desk.");
+  await s.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => state.puts.at(-1)?.body.languages).toEqual({ primary: "hi", extra: ["en"] });
+});
+
+test("a member reads the languages and cannot change them", async ({ page }) => {
+  await brain(page, "member");
+  await page.goto("/ai");
+  const s = page.getByRole("region", { name: "Reply instructions" });
+  await expect(s.getByText("English", { exact: true })).toBeVisible();
+  await expect(s.getByLabel("Primary language")).toHaveCount(0);
 });
