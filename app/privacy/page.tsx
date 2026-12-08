@@ -10,7 +10,7 @@ export const metadata: Metadata = pageMetadata("/privacy");
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy Policy" updated="7 December 2026">
+    <LegalPage title="Privacy Policy" updated="8 December 2026">
       <p>
         SocialReins is an open-source social media manager. The hosted service at socialreins.com is operated by Binary Labs
         LLC, a company in Wyoming, United States, and built and supported by Bytech, a company in Bangladesh, which controls
@@ -133,6 +133,19 @@ export default function Privacy() {
       </p>
       <p>
         With learning off, none of this is kept. A reply sent by an automation is still marked as sent by an automation.
+      </p>
+      <p>
+        With learning on, SocialReins reads your team&apos;s own sent replies, the suggestions you were shown and your
+        Regenerate notes from time to time, and writes a short list of learned lines that describe how your team writes.
+        These lines are added to the prompt for your team&apos;s reply suggestions. For such a run the AI provider receives
+        your team&apos;s instructions and rules, its learned lines, up to 60 of its sent replies with the comments they
+        answered, up to 30 sets of suggestions it was shown and up to 30 of its notes.
+      </p>
+      <p>
+        We keep the learned lines and a history of each run (when it ran, how much it read, what it changed and what it
+        cost). They are kept per team, never shared with other teams and never used to train a model. You can edit or
+        delete any line. Turning learning off stops the runs and stops the lines being used. The lines and the run
+        history are in your data export and are deleted with the set or team.
       </p>
       <p>
         With SocialReins AI, the provider is Anthropic, using our account. A team can instead use its own key for any

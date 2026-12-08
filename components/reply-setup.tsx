@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useImperativeHandle, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from "react";
 import type { Failure } from "@/lib/auth";
 import {
   chars,
@@ -21,7 +21,9 @@ import {
   type Rule,
   type SetMode,
 } from "@/lib/reply-setup";
+import type { LearningSummary } from "@/lib/reply-learning";
 import { ConfirmDialog } from "@/components/dialog";
+import { SetLearned, TeamLearned } from "@/components/reply-learning";
 import { isFailure, linkButton, problemText, Status, useAction } from "@/components/team-ui";
 import { TeamLink } from "@/components/team-link";
 import { Icon, LoadFailed, Skeleton } from "@/components/ui";
@@ -50,11 +52,17 @@ function Checked({ rule }: { rule: Rule }) {
   );
 }
 
-// The team's instructions and rules on the AI page. `onSetup` tells the page the team finished its setup.
-export function TeamReplySetup({ canWrite, onSetup }: { canWrite: boolean; onSetup: () => void }) {
+// What the editor lets the learned lines beside it do: show the level's rules after a line became one.
+export type EditorHandle = { ruled: (rules: Rule[]) => void };
+
+// The team's instructions and rules on the AI page, and under them what its replies learned. `onSetup` tells the page
+// the team finished its setup. `learning` comes from a brain that has the learning run: without it nothing about
+// learned lines shows or is asked for. `learn` is the team's learning switch as last saved.
+export function TeamReplySetup({ canWrite, onSetup, learning, learn = true }: { canWrite: boolean; onSetup: () => void; learning?: LearningSummary; learn?: boolean }) {
   // undefined: loading.
   const [s, setS] = useState<ReplySetup | Failure | undefined>(undefined);
   const ref = useRef<HTMLElement>(null);
+  const editor = useRef<EditorHandle>(null);
   const load = () => getReplySetup().then(setS);
   useEffect(() => {
     getReplySetup().then((r) => {
@@ -64,51 +72,70 @@ export function TeamReplySetup({ canWrite, onSetup }: { canWrite: boolean; onSet
     });
   }, []);
   return (
-    <section ref={ref} id="reply-instructions" aria-labelledby="reply-instructions-heading" className="grid scroll-mt-20 gap-4">
-      <h2 id="reply-instructions-heading" className="font-display text-xl font-extrabold tracking-tight">
-        Reply instructions
-      </h2>
-      {s === undefined ? (
-        <Skeleton className="h-32 w-full" />
-      ) : isFailure(s) ? (
-        <LoadFailed what="reply instructions" retry={load}>
-          The reply instructions couldn&apos;t be loaded.
-        </LoadFailed>
-      ) : (
-        <>
-          <ReplySetupEditor
-            initial={s}
-            canWrite={canWrite}
-            onChanged={(r) => {
-              if (r?.setup) onSetup();
-            }}
-          />
-          {s.sets.length > 0 && (
-            <p className="hint">
-              Sets with their own:{" "}
-              {s.sets.map((x, n) => (
-                <span key={x.set_id}>
-                  {n > 0 && ", "}
-                  <TeamLink href={`/sets?replies=${encodeURIComponent(x.set_id)}`} className="underline">
-                    {x.name}
-                  </TeamLink>
-                </span>
-              ))}
-            </p>
-          )}
-        </>
+    <>
+      <section ref={ref} id="reply-instructions" aria-labelledby="reply-instructions-heading" className="grid scroll-mt-20 gap-4">
+        <h2 id="reply-instructions-heading" className="font-display text-xl font-extrabold tracking-tight">
+          Reply instructions
+        </h2>
+        {s === undefined ? (
+          <Skeleton className="h-32 w-full" />
+        ) : isFailure(s) ? (
+          <LoadFailed what="reply instructions" retry={load}>
+            The reply instructions couldn&apos;t be loaded.
+          </LoadFailed>
+        ) : (
+          <>
+            <ReplySetupEditor
+              initial={s}
+              canWrite={canWrite}
+              handle={editor}
+              onChanged={(r) => {
+                if (r?.setup) onSetup();
+              }}
+            />
+            {s.sets.length > 0 && (
+              <p className="hint">
+                Sets with their own:{" "}
+                {s.sets.map((x, n) => (
+                  <span key={x.set_id}>
+                    {n > 0 && ", "}
+                    <TeamLink href={`/sets?replies=${encodeURIComponent(x.set_id)}`} className="underline">
+                      {x.name}
+                    </TeamLink>
+                  </span>
+                ))}
+              </p>
+            )}
+          </>
+        )}
+      </section>
+      {learning && (
+        <TeamLearned
+          key={String(learn)}
+          canWrite={canWrite}
+          notice={learning.notice}
+          onRuled={(rules) => {
+            editor.current?.ruled(rules);
+            // A rule is content: it finishes the setup, as saving it would.
+            onSetup();
+          }}
+        />
       )}
-    </section>
+    </>
   );
 }
 
 const readSet = (id: string) =>
   Promise.all([getReplySetup(id), getReplySetup()]).then(([own, team]) => (isFailure(own) ? own : isFailure(team) ? team : { own, team: team.rules }));
 
-// One set's own, in its row on the Sets page: it loads the set's level and the team's rules it can switch off.
-export function SetReplySetup({ set, canWrite }: { set: { id: string; name: string }; canWrite: boolean }) {
+// One set's own, in its row on the Sets page: it loads the set's level and the team's rules it can switch off, and
+// with `learning` (a brain that has the learning run) the set's own learned lines.
+export function SetReplySetup({ set, canWrite, learning = false }: { set: { id: string; name: string }; canWrite: boolean; learning?: boolean }) {
   const [s, setS] = useState<{ own: ReplySetup; team: Rule[] } | Failure | undefined>(undefined);
+  // Counts the saves: a set gets a level of its own, or loses it, by saving, so its learned lines are read again.
+  const [saves, setSaves] = useState(0);
   const ref = useRef<HTMLElement>(null);
+  const editor = useRef<EditorHandle>(null);
   useEffect(() => {
     readSet(set.id).then(setS);
     ref.current?.scrollIntoView({ block: "nearest" });
@@ -129,7 +156,10 @@ export function SetReplySetup({ set, canWrite }: { set: { id: string; name: stri
           AI replies couldn&apos;t be loaded. {problemText(s)}
         </LoadFailed>
       ) : (
-        <ReplySetupEditor initial={s.own} canWrite={canWrite} set={set} teamRules={s.team} />
+        <>
+          <ReplySetupEditor initial={s.own} canWrite={canWrite} set={set} teamRules={s.team} handle={editor} onChanged={() => setSaves((n) => n + 1)} />
+          {learning && <SetLearned key={saves} set={set} canWrite={canWrite} onRuled={(rules) => editor.current?.ruled(rules)} />}
+        </>
       )}
     </section>
   );
@@ -143,12 +173,14 @@ export function ReplySetupEditor({
   set,
   teamRules = [],
   onChanged,
+  handle,
 }: {
   initial: ReplySetup;
   canWrite: boolean;
   set?: { id: string; name: string };
   teamRules?: Rule[];
   onChanged?: (s: ReplySetup) => void;
+  handle?: RefObject<EditorHandle | null>;
 }) {
   const id = useId();
   // What brain last answered.
@@ -181,6 +213,18 @@ export function ReplySetupEditor({
     onChanged?.(r);
   }
   const touch = () => setEdited(true);
+  // A learned line became a rule: brain answered the level's rules. The new one joins the list; rules being edited stay.
+  useImperativeHandle(
+    handle,
+    () => ({
+      ruled(list) {
+        setNow((n) => ({ ...n, rules: list, setup: true }));
+        setRules((d) => [...d, ...drafts(list.filter((r) => !d.some((x) => x.id === r.id)))]);
+        setAnswers((n) => n + 1);
+      },
+    }),
+    [],
+  );
 
   // The typed rule counts too, so Save right after typing one does not lose it.
   const all = oneLine(fresh) ? [...rules, { key: "new", text: fresh }] : rules;
@@ -484,6 +528,19 @@ function PromptPreview({ set, edited }: { set?: string; edited: boolean }) {
                 </li>
               ))}
             </ul>
+            {!!p.learned_off?.length && (
+              <ul aria-label="Left out" className="grid gap-1.5">
+                {p.learned_off.map((l) => (
+                  <li key={l.line_id} className="flex items-start gap-2 text-sm text-ink-soft">
+                    <span className="badge tone shrink-0">Left out</span>
+                    <span className="min-w-0 break-words">
+                      {l.text}
+                      <span className="block">Conflicts with rule: {l.rule}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
             <pre role="group" aria-label="Prompt" tabIndex={0} className="max-h-80 overflow-y-auto rounded-md bg-ink/[0.05] p-3 font-mono text-xs break-words whitespace-pre-wrap">
               {[p.guidance, p.prompt].filter((t) => t.trim()).join("\n\n")}
             </pre>

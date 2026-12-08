@@ -566,6 +566,10 @@ function Comments({ mode }: { mode: Mode }) {
         What AI replies must follow is yours to write: Reply instructions on the AI page holds the team&apos;s instructions and a list of short rules, and each set can add its own or switch a team rule off under Sets. A rule the app can check, such as
         &quot;No emoji&quot; or &quot;Max 2 sentences&quot;, shows Checked and is checked on every reply. Show the full prompt shows exactly what is sent.
       </p>
+      <p>
+        Learned, under Reply instructions, lists what a learning run picked up from the replies your team sent, as short plain lines. Edit, pin or delete a line, mark it right or wrong, or make it a rule. Pick how often the run goes (Off, Weekly or
+        Daily) or press Update now. A set with its own instructions gets its own lines under Sets.
+      </p>
     </>
   );
 }

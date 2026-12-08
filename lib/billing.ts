@@ -15,9 +15,10 @@ export type Billing = {
   enabled: boolean;
   plan: Plan | null;
   // ai_monthly: AI replies a month (UTC) on our key before AI credits; null when not metered. Optional until brain sends it.
-  limits: { accounts: number | null; members: number | null; automation: boolean; contacts: number | null; inboxes?: number | null; ai_monthly?: number | null };
-  // ai_replies: this month's AI replies paid from the plan's allowance.
-  usage: { accounts: number; members: number; contacts?: number; inboxes?: number; ai_replies?: number };
+  limits: { accounts: number | null; members: number | null; automation: boolean; contacts: number | null; inboxes?: number | null; ai_monthly?: number | null; learn_daily?: boolean };
+  // ai_replies: this month's AI replies paid from the plan's allowance. learning_runs: this month's learning runs
+  // that asked the model, and learning_run_calls the AI calls they were charged (lib/reply-learning.ts).
+  usage: { accounts: number; members: number; contacts?: number; inboxes?: number; ai_replies?: number; learning_runs?: number; learning_run_calls?: number };
   // Whether checkout starts with the 7-day trial: once for each person, not for each team. Optional until brain sends it.
   trial_available?: boolean;
 };

@@ -65,7 +65,7 @@ export function AiSettingsPage() {
     <div className="grid max-w-2xl gap-10">
       {owner ? <SettingsForm key={keyed} s={s} onSaved={setS} /> : <ReadOnly s={s} />}
       {/* Only from a brain that has reply setup (it answers `reply_setup`), and with AI on. */}
-      {typeof s.reply_setup === "boolean" && s.source !== "off" && <TeamReplySetup canWrite={owner} onSetup={() => setS((x) => (x && !isFailure(x) ? { ...x, reply_setup: true } : x))} />}
+      {typeof s.reply_setup === "boolean" && s.source !== "off" && <TeamReplySetup canWrite={owner} learning={s.learning} learn={s.learn} onSetup={() => setS((x) => (x && !isFailure(x) ? { ...x, reply_setup: true } : x))} />}
       {owner && <KeySection current={s.key} onChanged={keyChanged} />}
     </div>
   );
