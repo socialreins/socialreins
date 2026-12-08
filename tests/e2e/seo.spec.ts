@@ -129,7 +129,7 @@ test("/pricing answers its own questions in FAQPage data", async ({ request }) =
   expect(faq?.mainEntity.map((q) => q.name)).toContain("What does the cloud version cost?");
   expect(faq?.mainEntity.every((q) => q.acceptedAnswer.text.length > 20)).toBe(true);
   const app = blocks.find((block) => block["@type"] === "SoftwareApplication") as { offers: { price: string; priceCurrency: string }[] };
-  expect(app.offers.map((o) => o.price)).toEqual(["190", "490", "0"]);
+  expect(app.offers.map((o) => o.price)).toEqual(["190", "490", "990", "0"]);
   expect(app.offers.every((o) => o.priceCurrency === "USD")).toBe(true);
   // We have no reviews or ratings, so no markup pretends we do.
   expect(JSON.stringify(blocks)).not.toMatch(/AggregateRating|"Review"/);

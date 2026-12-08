@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Failure } from "@/lib/auth";
 import { useSession } from "@/components/app-shell";
 import { buyCredits, checkoutText, getCredits, isLive, loadBilling, openPortal, startCheckout, type Billing, type Credits, type Interval, type Pack, type Plan } from "@/lib/billing";
-import { cloudPlans } from "@/lib/pricing";
+import { sellable } from "@/lib/pricing";
 import { learningUsageText } from "@/lib/reply-learning";
 import { TeamLink } from "@/components/team-link";
 import { isFailure, linkButton, Status, useAction } from "@/components/team-ui";
@@ -27,7 +27,7 @@ const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 // When the plan ends or renews, in a sentence.
 function planDate(p: Plan, owner: boolean) {
-  if (p.comped && p.status === "active") return "Free plan, given by SocialReins. Nothing to pay.";
+  if (p.comped && p.status === "active") return "A plan given by SocialReins. Nothing to pay.";
   if (p.status === "trialing" && p.trial_ends_at) return `Trial ends ${date(p.trial_ends_at)}.`;
   if (p.status === "past_due") return owner ? "Payment failed, update your card in Manage billing." : "Payment failed, retrying.";
   if (!p.current_period_end) return null;
@@ -175,8 +175,8 @@ function PlanSection({ polling }: { polling: boolean }) {
               </label>
             ))}
           </fieldset>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {cloudPlans.map((c) => (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {sellable(billing.offers).map((c) => (
               <div key={c.id} className="card grid content-between gap-4 p-5">
                 <div className="grid gap-2">
                   <h3 className="font-bold">{c.name}</h3>

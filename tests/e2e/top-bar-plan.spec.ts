@@ -37,11 +37,21 @@ const upgrade = (page: Page) => header(page).getByRole("button", { name: "Upgrad
 // The quiet line beside the team's name (the team menu says the plan too, so it is named by its own mark).
 const planLine = (page: Page) => header(page).locator("[data-plan]");
 
+test("Upgrade lists Agency too once brain says it can be bought", async ({ page }) => {
+  await signedIn(page, "owner", { ...noPlan, offers: ["scheduler", "automation", "agency"] });
+  await page.goto("/posts");
+  await upgrade(page).click();
+  const dialog = page.getByRole("dialog", { name: "Upgrade" });
+  await expect(dialog).toContainText("Agency");
+  await expect(dialog).toContainText("$990 a year");
+  await expect(dialog.getByRole("button", { name: /Cancel|Upgrade to/ })).toHaveCount(4);
+});
+
 test("an owner sees the plan beside the team's name, and Upgrade lists the paid plans with the price of each interval", async ({ page }) => {
   await signedIn(page, "owner", noPlan);
   await page.goto("/posts");
   // The bar keeps its h-12 whether the plan line is there or not.
-  await expect(planLine(page)).toContainText("Free plan");
+  await expect(planLine(page)).toContainText("No plan");
   expect((await header(page).boundingBox())!.height).toBe(48);
   // Two lines in the team button: the name, and the plan under it, both inside the bar and beside the team's mark.
   const bar = (await header(page).boundingBox())!;
@@ -101,7 +111,7 @@ test("Upgrade starts checkout for the plan and interval picked", async ({ page }
 test("a member sees the plan and no Upgrade", async ({ page }) => {
   await signedIn(page, "member", noPlan);
   await page.goto("/posts");
-  await expect(planLine(page)).toContainText("Free plan");
+  await expect(planLine(page)).toContainText("No plan");
   await expect(upgrade(page)).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
@@ -126,7 +136,7 @@ test("with billing off the header says no plan and offers nothing to buy", async
 test("the plan is read once a session, not once a page", async ({ page }) => {
   const reads = await signedIn(page, "owner", noPlan);
   await page.goto("/posts");
-  await expect(planLine(page)).toContainText("Free plan");
+  await expect(planLine(page)).toContainText("No plan");
   expect(reads.plan).toBe(1);
   // A client-side move to another page keeps the same answer.
   await openGroup(page, "Workspace");
@@ -142,5 +152,5 @@ test("a phone has no room for the line: the account menu says the plan instead",
   await expect(planLine(page)).toBeHidden();
   await page.getByRole("button", { name: "Menu" }).click();
   await page.locator("aside button[data-account]:visible").click();
-  await expect(page.locator(".account-menu")).toContainText("Plan: Free plan");
+  await expect(page.locator(".account-menu")).toContainText("Plan: No plan");
 });

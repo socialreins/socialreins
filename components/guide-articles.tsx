@@ -662,7 +662,7 @@ export function OpenSourceHosted() {
       <h2>Cost is more than the plan price</h2>
       <p>
         SocialReins is free to self-host, and Cloud is priced at $190 a year or $19 a month for Scheduler and $490 a
-        year or $49 a month with automation, with a 7-day trial on a first plan; the{" "}
+        year or $49 a month with automation, and $990 a year or $99 a month for Agency, with a 7-day trial on a first plan; the{" "}
         <Link href="/pricing" className={link}>
           pricing page
         </Link>{" "}

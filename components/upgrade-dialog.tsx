@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { closeDialog, Dialog } from "@/components/dialog";
 import { TeamLink } from "@/components/team-link";
 import { Status, useAction } from "@/components/team-ui";
-import { checkoutText, startCheckout, type Interval, type PlanChoice } from "@/lib/billing";
-import { cloudPlans, planPrice } from "@/lib/pricing";
+import { checkoutText, loadBilling, startCheckout, type Interval, type PlanChoice } from "@/lib/billing";
+import { isFailure } from "@/components/team-ui";
+import { planPrice, sellable } from "@/lib/pricing";
 
 // The top bar's Upgrade, for an owner: the paid plans with the price of the interval picked and one Upgrade each,
 // then a link to the Billing page. Nothing else lives here: cards, downgrades and usage stay on that page.
@@ -14,6 +15,15 @@ export function UpgradeDialog({ onClose }: { onClose: () => void }) {
   // The plan whose Stripe page is opening: every button stays off meanwhile, so a second click can't start a second session.
   const [leaving, setLeaving] = useState<PlanChoice | null>(null);
   const action = useAction();
+  // Which plans can be bought: Agency joins once brain says its prices are set.
+  const [offers, setOffers] = useState<string[] | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    loadBilling().then((b) => live && !isFailure(b) && setOffers(b.offers));
+    return () => {
+      live = false;
+    };
+  }, []);
   const off = action.busy !== null || leaving !== null;
   const go = (plan: PlanChoice) =>
     action.run(plan, () => startCheckout(plan, period), ({ url }) => {
@@ -33,7 +43,7 @@ export function UpgradeDialog({ onClose }: { onClose: () => void }) {
         ))}
       </fieldset>
       <ul className="grid gap-2">
-        {cloudPlans.map((p) => (
+        {sellable(offers).map((p) => (
           <li key={p.id} className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 shadow-[0_0_0_1px_var(--line)]">
             <span className="grid min-w-0">
               <span className="font-bold">{p.name}</span>

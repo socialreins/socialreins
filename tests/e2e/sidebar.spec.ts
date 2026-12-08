@@ -357,7 +357,7 @@ test("the top bar starts with the team switcher, its menu ends with Upgrade, whi
   await expect(logo.getByText("SocialReins")).toBeInViewport();
   await acme.click();
   const menu = page.locator("#team-menu");
-  await expect(menu.locator("> :last-child")).toHaveText("Free plan·Upgrade");
+  await expect(menu.locator("> :last-child")).toHaveText("No plan·Upgrade");
   await menu.getByRole("link", { name: "Upgrade" }).click();
   await expect(page).toHaveURL("/t/acme22/billing");
   await expect(menu).toBeHidden();

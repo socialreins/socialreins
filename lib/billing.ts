@@ -21,6 +21,8 @@ export type Billing = {
   usage: { accounts: number; members: number; contacts?: number; inboxes?: number; ai_replies?: number; learning_runs?: number; learning_run_calls?: number };
   // Whether checkout starts with the 7-day trial: once for each person, not for each team. Optional until brain sends it.
   trial_available?: boolean;
+  // The plans checkout can sell now. Agency is left out until its Stripe prices are set. Optional until brain sends it.
+  offers?: string[];
 };
 export type Credits = { x: number; ai: number };
 
@@ -38,7 +40,7 @@ export function loadBilling(force = false): Promise<Billing | Failure> {
   return value;
 }
 
-export type PlanChoice = "scheduler" | "automation";
+export type PlanChoice = "scheduler" | "automation" | "agency";
 export type Interval = "year" | "month";
 // Only Stripe's own pages are followed, so a wrong or tampered answer can't send the browser elsewhere.
 export function stripeUrl(url: unknown): string | null {
@@ -72,7 +74,7 @@ const DAY = 86_400_000;
 const CLOUD_HOST = "socialreins.com";
 const onCloud = () => typeof window !== "undefined" && window.location.hostname === CLOUD_HOST;
 
-// What the top bar says under the team's name: "Free plan" when a plan can be bought and the team has no live one,
+// What the top bar says under the team's name: "No plan" (there is no free plan: self-hosting is the free way) when a plan can be bought and the team has no live one,
 // the plan's own name once it is live, "Trial" with the days left while it is trialing, and nothing at all when
 // billing is off (the header never advertises a plan nobody can buy).
 // On SocialReins Cloud itself billing being off means early access (invited teams, nothing to pay yet), and the bar
@@ -83,7 +85,7 @@ export function planLabel(billing: Billing | Failure | null | undefined, now = D
   if (enabled === false) return cloud ? "Early access" : null;
   if (enabled !== true) return null;
   const plan = billing.plan;
-  if (!isLive(plan)) return "Free plan";
+  if (!isLive(plan)) return "No plan";
   // A trial is named as the trial it is, with how long is left: the plan's name alone would read as paid.
   if (plan.status !== "trialing") return plan.name;
   const days = plan.trial_ends_at ? Math.ceil((Date.parse(plan.trial_ends_at) - now) / DAY) : null;

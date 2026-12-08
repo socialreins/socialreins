@@ -71,7 +71,7 @@ test("a team with no plan sees two plan cards with no price, and owners choose o
   await brain(page, "owner", noPlan);
   const state = await stripeRoutes(page);
   await page.goto("/billing");
-  await expect(page.getByText("No plan", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("No plan", { exact: true })).toBeVisible();
   const cards = page.getByRole("region", { name: "Choose a plan" });
   await expect(cards.getByText("10 connected accounts")).toBeVisible();
   await expect(cards.getByText("25 connected accounts")).toBeVisible();
@@ -94,6 +94,27 @@ test("a team with no plan sees two plan cards with no price, and owners choose o
     { plan: "automation", interval: "year" },
     { plan: "scheduler", interval: "month" },
   ]);
+});
+
+test("Agency is a card only once brain says it can be bought, and its checkout names it", async ({ page }) => {
+  await brain(page, "owner", noPlan);
+  await page.goto("/billing");
+  const cards = page.getByRole("region", { name: "Choose a plan" });
+  await expect(cards.getByText("25 connected accounts")).toBeVisible();
+  await expect(cards.getByRole("heading", { name: "Agency" })).toHaveCount(0);
+
+  const state = await stripeRoutes(page, { status: 200, json: { url: stripe } });
+  await brain(page, "owner", { ...noPlan, offers: ["scheduler", "automation", "agency"] });
+  await page.goto("/billing");
+  await expect(cards.getByRole("heading", { name: "Agency" })).toBeVisible();
+  await expect(cards.getByText("100 connected accounts")).toBeVisible();
+  await expect(cards.getByText("25,000 contacts")).toBeVisible();
+  await expect(cards).toContainText("$990 a year");
+  await page.getByRole("radio", { name: "Monthly" }).check();
+  await expect(cards).toContainText("$99 a month");
+  await page.getByRole("button", { name: "Choose Agency" }).click();
+  await expect(page).toHaveURL(stripe);
+  expect(state.checkout).toEqual([{ plan: "agency", interval: "month" }]);
 });
 
 test("checkout says to sign in again, or to use Manage billing, in plain words", async ({ page }) => {
@@ -291,7 +312,7 @@ test("only the owner sees the credit packs", async ({ page }) => {
 test("an unknown return value shows no banner and the page still works", async ({ page }) => {
   await brain(page, "owner", noPlan);
   await page.goto("/billing?checkout=__proto__");
-  await expect(page.getByText("No plan", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("No plan", { exact: true })).toBeVisible();
   await expect(page.getByRole("status")).toHaveCount(0);
 });
 
@@ -299,7 +320,7 @@ test("a comped plan says it is free and offers nothing to manage or buy as a pla
   const comped = { ...trial, status: "active", trial_ends_at: null, comped: true };
   await brain(page, "owner", { ...noPlan, plan: comped, limits });
   await page.goto("/billing");
-  await expect(page.getByText("Free plan, given by SocialReins. Nothing to pay.")).toBeVisible();
+  await expect(page.getByText("A plan given by SocialReins. Nothing to pay.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Manage billing" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Choose/ })).toHaveCount(0);
 });
