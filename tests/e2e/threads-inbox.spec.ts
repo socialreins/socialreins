@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { queueReplies } from "./reply-queue";
 
 type Role = "owner" | "member";
 const me = (role: Role) => ({
@@ -76,7 +77,7 @@ async function brain(page: Page, role: Role, opts: { account?: object; refuse?: 
     });
     return route.fulfill({ json: { changed: results.filter((r: { changed: boolean }) => r.changed).length, results } });
   });
-  await page.route(/\/v1\/inbox-items\/u\d+\/reply$/, (route) => {
+  await queueReplies(page, /\/v1\/inbox-items\/u\d+\/reply-jobs$/, (route) => {
     const id = route.request().url().split("/").at(-2)!;
     state.sent.push({ id, text: route.request().postDataJSON().text });
     return route.fulfill({ status: 201, json: state.under.find((x) => x.id === id) });
@@ -101,7 +102,7 @@ async function brain(page: Page, role: Role, opts: { account?: object; refuse?: 
     }
     return route.fulfill({ json: { viewer: null, viewer_error: "unsupported_platform", convo: null, hidden: state.hidden, log: state.log } });
   });
-  await page.route(/\/v1\/inbox-items\/t1\/reply$/, (route) => {
+  await queueReplies(page, /\/v1\/inbox-items\/t1\/reply-jobs$/, (route) => {
     const body = route.request().postDataJSON();
     state.replies.push(body);
     state.item = comment({ replied_at: new Date().toISOString(), replies: [{ id: "r1", kind: "public", text: body.text, remote_id: "R1", remote_url: "https://www.threads.com/@the_nomadic_dev/post/R1", sent_by: "u-me", automation_id: null, created_at: new Date().toISOString() }] });

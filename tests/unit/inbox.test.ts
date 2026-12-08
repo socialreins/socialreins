@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { accountGroups, actionButtons, belowPost, isTopComment, repliesUnder, replyTarget, replyTree, assignItem, bulkChange, bulkModerationWords, bulkWords, moderatePlan, chatRows, countItems, dayLabel, getConversation, getThread, hasThread, inboxBadge, isActivity, itemSummary, listItems, maxFor, mergeConversation, mergeFresh, messageCount, moderateItem, readByThem, relativeTime, replyLength, replyToItem, runAction, sentAlready, setItemState, threadKey, type Inbox, type Item, windowNote } from "@/lib/inbox";
+import { accountGroups, actionButtons, belowPost, isTopComment, repliesUnder, replyTarget, replyTree, assignItem, bulkChange, bulkModerationWords, bulkWords, moderatePlan, chatRows, countItems, dayLabel, getConversation, getThread, hasThread, inboxBadge, isActivity, itemSummary, listItems, missingContent, maxFor, mergeConversation, mergeFresh, messageCount, moderateItem, readByThem, relativeTime, replyLength, replyToItem, runAction, sentAlready, setItemState, threadKey, type Inbox, type Item, windowNote } from "@/lib/inbox";
 import { apiUrl } from "@/lib/waitlist";
 
 const call = (fetch: ReturnType<typeof vi.fn>) => fetch.mock.calls[0] as unknown as [string, RequestInit];
@@ -63,6 +63,20 @@ describe("inboxBadge", () => {
     // Nothing open and nothing counted: no badge at all.
     expect(inboxBadge(box("sales"), "sales", null).n).toBe(0);
     expect(inboxBadge(box("sales"), "sales", { n: 0, word: "open" }).n).toBe(0);
+  });
+});
+
+describe("missingContent", () => {
+  const blank = { text: "", kind: "comment" as const, platform: "facebook", attachments: [] };
+  it("says a Facebook or Instagram comment arrived empty, and how to see it", () => {
+    expect(missingContent(blank)).toBe("Facebook did not pass on what this comment holds (a sticker, an emoji or a picture). Use View on Facebook to see it.");
+    expect(missingContent({ ...blank, platform: "instagram" })).toMatch(/^Instagram did not pass on/);
+  });
+  it("says nothing when the comment holds text or a file, or is not a comment of theirs", () => {
+    expect(missingContent({ ...blank, text: "hi" })).toBeNull();
+    expect(missingContent({ ...blank, attachments: [{ kind: "sticker", url: "https://x.fbcdn.net/s.png" }] })).toBeNull();
+    expect(missingContent({ ...blank, platform: "bluesky" })).toBeNull();
+    expect(missingContent({ ...blank, kind: "dm" })).toBeNull();
   });
 });
 
@@ -137,14 +151,19 @@ describe("inbox requests", () => {
     expect(sent(1)[1].body).toBe(JSON.stringify({ assigned_to: "u1", conversation: true }));
     await assignItem("p1", null);
     expect(sent(2)[1].body).toBe(JSON.stringify({ assigned_to: null }));
+    // A reply is queued: this answer ends it at once, and the call is what is looked at.
+    const queue = vi.fn(async () => Response.json({ error: "reply_in_progress" }, { status: 409 }));
+    vi.stubGlobal("fetch", queue);
     await replyToItem("p1", "hi", true);
-    expect(sent(3)[1].body).toBe(JSON.stringify({ text: "hi", conversation: true }));
+    expect((queue.mock.calls[0] as unknown as [string])[0]).toBe(`${apiUrl}/v1/inbox-items/p1/reply-jobs`);
+    expect((queue.mock.calls[0] as unknown as [string, RequestInit])[1].body).toBe(JSON.stringify({ text: "hi", conversation: true }));
     await replyToItem("p1", "hi");
-    expect(sent(4)[1].body).toBe(JSON.stringify({ text: "hi" }));
+    expect((queue.mock.calls[1] as unknown as [string, RequestInit])[1].body).toBe(JSON.stringify({ text: "hi" }));
+    vi.stubGlobal("fetch", fetch);
     await getConversation("p 1");
-    expect(sent(5)[0]).toBe(`${apiUrl}/v1/inbox-items/p%201/conversation`);
+    expect(sent(3)[0]).toBe(`${apiUrl}/v1/inbox-items/p%201/conversation`);
     await getConversation("p1", "p0");
-    expect(sent(6)[0]).toBe(`${apiUrl}/v1/inbox-items/p1/conversation?before=p0`);
+    expect(sent(4)[0]).toBe(`${apiUrl}/v1/inbox-items/p1/conversation?before=p0`);
   });
 
   it("changes many items in one request, with the same fields as one", async () => {
@@ -228,31 +247,75 @@ describe("inbox requests", () => {
     expect(moderatePlan([item("youtube", "comment", yt), item("youtube", "comment", held)], "publish")).toEqual({ ready: 1, already: 1, cannot: [] });
   });
 
+  // The queue as brain answers it: 202 with a job, then the job's own answers in turn.
+  const queued = (...jobs: object[]) => {
+    const later = [...jobs];
+    return vi.fn(async (url: string) => {
+      if (url.endsWith("/reply-jobs")) return Response.json({ id: "j1", inbox_item_id: "p1", state: "queued" }, { status: 202 });
+      if (url.includes("/reply-jobs/")) return Response.json(later.length > 1 ? later.shift() : later[0]);
+      return Response.json({ id: "p1", state: "done" });
+    });
+  };
+  const waited = async <T,>(run: () => Promise<T>) => {
+    vi.useFakeTimers();
+    try {
+      const done = run();
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      return await done;
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it("waits for a queued reply and gives the item once it went out", async () => {
+    const fetch = queued({ id: "j1", state: "queued" }, { id: "j1", state: "sending" }, { id: "j1", state: "sent", item: { id: "p1", state: "done", replies: [1] } });
+    vi.stubGlobal("fetch", fetch);
+    expect(await waited(() => replyToItem("p1", "hi"))).toEqual({ id: "p1", state: "done", replies: [1] });
+    const urls = fetch.mock.calls.map((c) => (c as unknown as [string])[0]);
+    expect(urls[0]).toBe(`${apiUrl}/v1/inbox-items/p1/reply-jobs`);
+    expect(urls.filter((u) => u.endsWith("/reply-jobs/j1"))).toHaveLength(3);
+    // An older brain's sent job carries no item: it is read.
+    vi.stubGlobal("fetch", queued({ state: "sent" }));
+    expect(await waited(() => replyToItem("p1", "hi"))).toEqual({ id: "p1", state: "done" });
+  });
+
   it("returns brain's code and message when a reply is not sent", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "dm_not_allowed", message: "Not taken." }, { status: 422 })));
-    expect(await replyToItem("p1", "hi")).toEqual({ code: "dm_not_allowed", message: "Not taken." });
+    vi.stubGlobal("fetch", queued({ state: "failed", status: 422, error: "dm_not_allowed", message: "Not taken." }));
+    expect(await waited(() => replyToItem("p1", "hi"))).toEqual({ code: "dm_not_allowed", message: "Not taken." });
+    // A refusal with no words of its own is named by its code, as a refused call would be.
+    vi.stubGlobal("fetch", queued({ state: "failed", status: 429, error: "rate_limited" }));
+    expect(await waited(() => replyToItem("p1", "hi"))).toBe("rate_limited");
+    vi.stubGlobal("fetch", queued({ state: "failed", status: 422, error: "invalid_text" }));
+    expect(await waited(() => replyToItem("p1", "hi"))).toBe("invalid_text");
+    // Queueing itself refused: a second reply while one is going out.
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "reply_in_progress" }, { status: 409 })));
     expect(await replyToItem("p1", "hi")).toBe("reply_in_progress");
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "rate_limited" }, { status: 429 })));
     expect(await replyToItem("p1", "hi")).toBe("rate_limited");
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "invalid_text" }, { status: 422 })));
-    expect(await replyToItem("p1", "hi")).toBe("invalid_text");
   });
 
   it("calls a reply unsure, never refused, when brain may have sent it", async () => {
     const unsure = { unsure: true };
+    vi.stubGlobal("fetch", queued({ state: "unsure", error: "internal" }));
+    expect(await waited(() => replyToItem("p1", "hi"))).toEqual(unsure);
+    // Still sending when the time is up.
+    vi.stubGlobal("fetch", queued({ state: "sending" }));
+    expect(await waited(() => replyToItem("p1", "hi"))).toEqual(unsure);
+    // A lost answer is asked again, not taken for an end.
+    let lost = 2;
+    const flaky = queued({ state: "sent" });
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (url.includes("/reply-jobs/") && lost-- > 0 ? Promise.reject(new TypeError("Failed to fetch")) : flaky(url))));
+    expect(await waited(() => replyToItem("p1", "hi"))).toEqual({ id: "p1", state: "done" });
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "server_error" }, { status: 500 })));
-    expect(await replyToItem("p1", "hi")).toEqual(unsure);
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "bad_gateway" }, { status: 502 })));
     expect(await replyToItem("p1", "hi")).toEqual(unsure);
     vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
     expect(await replyToItem("p1", "hi")).toEqual(unsure);
     vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new DOMException("slow", "TimeoutError"))));
     expect(await replyToItem("p1", "hi")).toEqual(unsure);
-    // A 4xx brain gives no known code for, and a 201 that can't be read.
+    // A 4xx brain gives no known code for, and a 202 that can't be read.
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "something_new" }, { status: 400 })));
     expect(await replyToItem("p1", "hi")).toEqual(unsure);
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("not json", { status: 201 })));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("not json", { status: 202 })));
     expect(await replyToItem("p1", "hi")).toEqual(unsure);
   });
 });

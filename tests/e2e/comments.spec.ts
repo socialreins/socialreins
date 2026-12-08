@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { queueReplies } from "./reply-queue";
 import { openGroup } from "./nav";
 
 test.use({ timezoneId: "Europe/Berlin" });
@@ -235,7 +236,7 @@ async function brain(page: Page, opts: { views?: View[]; accounts?: typeof accou
       return { id, state: "skipped", error: "not_supported" };
     });
     return route.fulfill({ json: { action: body.action, results } });
-  });  await page.route(/\/v1\/inbox-items\/[^/]+\/reply$/, (route) => {
+  });  await queueReplies(page, /\/v1\/inbox-items\/[^/]+\/reply-jobs$/, (route) => {
     const id = new URL(route.request().url()).pathname.split("/")[3]!;
     const found = state.rows.find((i) => i.id === id)!;
     const body = route.request().postDataJSON();
@@ -1130,7 +1131,7 @@ test("Generate replies shows compact rows: Use fills the box, Reply sends that o
   // What each reply says about the suggestion it came from.
   const picked: unknown[] = [];
   page.on("request", (r) => {
-    if (r.method() === "POST" && /\/v1\/inbox-items\/[^/]+\/reply$/.test(r.url())) picked.push(r.postDataJSON().suggestion ?? null);
+    if (r.method() === "POST" && /\/v1\/inbox-items\/[^/]+\/reply-jobs$/.test(r.url())) picked.push(r.postDataJSON().suggestion ?? null);
   });
   await page.goto("/comments?item=c2");
   const detail = page.getByRole("region", { name: "Item" });
@@ -1462,7 +1463,7 @@ test("a member sees the reconnect banner without a button, and says who can", { 
 test("a sent reply makes the comment done and opens the next one, like Mark done", { tag: "@cross-browser" }, async ({ page }) => {
   const b = await brain(page);
   // Brain marks an answered comment done (brain #301).
-  await page.route(/\/v1\/inbox-items\/[^/]+\/reply$/, (route) => {
+  await queueReplies(page, /\/v1\/inbox-items\/[^/]+\/reply-jobs$/, (route) => {
     const id = new URL(route.request().url()).pathname.split("/")[3]!;
     const found = b.rows.find((i) => i.id === id)!;
     Object.assign(found, { state: "done", replied_at: new Date().toISOString() });
@@ -1484,7 +1485,7 @@ test("a sent reply makes the comment done and opens the next one, like Mark done
 
 test("answering a post's newest comment keeps the posts in their order and the next comment in view", async ({ page }) => {
   const b = await brain(page);
-  await page.route(/\/v1\/inbox-items\/[^/]+\/reply$/, (route) => {
+  await queueReplies(page, /\/v1\/inbox-items\/[^/]+\/reply-jobs$/, (route) => {
     const id = new URL(route.request().url()).pathname.split("/")[3]!;
     const found = b.rows.find((i) => i.id === id)!;
     Object.assign(found, { state: "done", replied_at: new Date().toISOString() });

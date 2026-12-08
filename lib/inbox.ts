@@ -158,6 +158,13 @@ export function itemSummary(i: Pick<Item, "text" | "attachments"> & { kind?: Ite
   if (!first) return "(no text)";
   return rest.length ? `${attachmentName[first.kind]} and ${rest.length} more` : attachmentName[first.kind];
 }
+// A Facebook or Instagram comment that arrives with no text and nothing attached: the network did not pass on what it holds
+// (a sticker, an emoji or a picture are the usual). Said so in the reader, with the way to see it; null for anything else.
+export function missingContent(i: Pick<Item, "text" | "kind" | "platform" | "attachments">): string | null {
+  if (i.text || i.attachments?.length || i.kind !== "comment" || (i.platform !== "facebook" && i.platform !== "instagram")) return null;
+  const name = platformName(i.platform);
+  return `${name} did not pass on what this comment holds (a sticker, an emoji or a picture). Use View on ${name} to see it.`;
+}
 export type Conversation = { count: number; open_count: number; first_at: string; last_at: string };
 // What a post holds under the filters sent, counted over the whole post rather than the page.
 export type PostCount = { comments: number; unanswered: number };
@@ -743,23 +750,61 @@ export type SendError = { code: string; message: string };
 export type Unsure = { unsure: true };
 export type ReplyResult = Item | Failure | SendError | Unsure;
 
-// 201 with the item and its replies. Sending waits on Bluesky, so it gets the connect timeout.
-// Only a 4xx with a code brain names is a refusal; anything else is Unsure.
+// A reply is queued and sent in the background: brain answers 202 with a job at once, and this waits for the job's
+// end by asking after it. A slow network (a Threads reply waits about 30 seconds) is then just a longer wait, never a
+// timeout that leaves the person unsure. Only a 4xx with a code brain names is a refusal; anything else is Unsure.
 // `images` are uploaded pictures for a public Bluesky reply (`replyImages`); a failure of any one sends nothing.
 // `suggestion` is the AI suggestion the text started from, when the person picked one (edited or not): its place in
 // the set and the set brain named. A hint only: brain decides where the reply came from.
 export type PickedSuggestion = { index: number; set_id?: string };
+// `item` comes with a `sent` job: the item as it stands with the reply on it.
+export type ReplyJob = { id: string; inbox_item_id: string; state: "queued" | "sending" | "sent" | "failed" | "unsure"; status?: number; error?: string; message?: string; item?: Item };
+// How long the answer is waited for, and how often it is asked after: quickly at first, since most replies go out in a second.
+export const REPLY_WAIT_MS = 4 * 60_000;
+export const replyPolls = (n: number) => [300, 500, 800, 1200][n] ?? 2000;
+const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
 export async function replyToItem(id: string, text: string, conversation = false, images: { url: string; alt: string }[] = [], suggestion?: PickedSuggestion): Promise<ReplyResult> {
   const unsure: Unsure = { unsure: true };
   const sent = { text, ...whole(conversation), ...(images.length ? { images } : {}), ...(suggestion ? { suggestion } : {}) };
-  const res = await request(`/v1/inbox-items/${enc(id)}/reply`, "POST", sent, CONNECT_TIMEOUT_MS);
+  const res = await request(`/v1/inbox-items/${enc(id)}/reply-jobs`, "POST", sent, CONNECT_TIMEOUT_MS);
   if (typeof res === "string" || res.status >= 500) return unsure;
-  if (res.ok) return ((await res.json().catch(() => null)) as Item | null) ?? unsure;
-  const body = await res.clone().json().catch(() => null);
-  if (res.status === 422 && typeof body?.message === "string") return { code: String(body.error), message: body.message };
-  const refused = await failure(res);
-  return refused === "error" ? unsure : refused;
+  if (!res.ok) {
+    const refused = await failure(res);
+    return refused === "error" ? unsure : refused;
+  }
+  const queued = (await res.json().catch(() => null)) as ReplyJob | null;
+  if (!queued?.id) return unsure;
+  return waitForReply(queued.id, id);
 }
+
+// The job's end as the result a reply used to give: the item once it went out, a refusal with brain's words, else Unsure.
+export async function waitForReply(job: string, item: string, now = Date.now): Promise<ReplyResult> {
+  const unsure: Unsure = { unsure: true };
+  const until = now() + REPLY_WAIT_MS;
+  for (let n = 0; now() < until; n++) {
+    await pause(replyPolls(n));
+    const res = await request(`/v1/reply-jobs/${enc(job)}`);
+    // A lost answer is not an end: ask again until the time is up.
+    if (typeof res === "string" || !res.ok) continue;
+    const got = (await res.json().catch(() => null)) as ReplyJob | null;
+    if (!got) continue;
+    if (got.state === "sent") {
+      if (got.item) return got.item;
+      const there = await getItem(item);
+      return isFailureResult(there) ? unsure : there;
+    }
+    if (got.state === "unsure") return unsure;
+    if (got.state === "failed") {
+      if (got.status === 422 && got.message) return { code: String(got.error), message: got.message };
+      // A refusal with no words of its own (a rate limit, a text too long): the code names it, as a refused call would.
+      const refused = await failure(Response.json({ error: got.error }, { status: got.status ?? 400 }));
+      return refused === "error" ? unsure : refused;
+    }
+  }
+  return unsure;
+}
+const isFailureResult = (r: Item | Failure): r is Failure => typeof r === "string";
 
 // A moderation that Meta did not take, or took: the item brain now holds. Delete and the rest are one call each.
 // On YouTube `delete_reply` with a reply id takes back one of the channel's own replies.

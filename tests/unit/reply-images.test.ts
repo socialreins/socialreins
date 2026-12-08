@@ -78,14 +78,16 @@ describe("uploadProblem", () => {
 
 describe("replyToItem with images", () => {
   const sentBody = (fetch: ReturnType<typeof vi.fn>) => JSON.parse(((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as string) ?? "{}");
+  // Queueing ends at once when brain refuses it, which is all these tests need of the wait.
+  const refused = () => vi.fn(async () => Response.json({ error: "reply_in_progress" }, { status: 409 }));
 
   it("names the uploads in the body, and leaves `images` out when there are none", async () => {
-    const fetch = vi.fn(async () => Response.json({ id: "p1" }, { status: 201 }));
+    const fetch = refused();
     vi.stubGlobal("fetch", fetch);
     await replyToItem("p1", "hi", false, [{ url: "https://brain.test/media/a.png", alt: "A cat" }]);
-    expect((fetch.mock.calls[0] as unknown as [string, RequestInit])[0]).toBe(`${apiUrl}/v1/inbox-items/p1/reply`);
+    expect((fetch.mock.calls[0] as unknown as [string, RequestInit])[0]).toBe(`${apiUrl}/v1/inbox-items/p1/reply-jobs`);
     expect(sentBody(fetch)).toEqual({ text: "hi", images: [{ url: "https://brain.test/media/a.png", alt: "A cat" }] });
-    const plain = vi.fn(async () => Response.json({ id: "p1" }, { status: 201 }));
+    const plain = refused();
     vi.stubGlobal("fetch", plain);
     await replyToItem("p1", "hi");
     expect(sentBody(plain)).toEqual({ text: "hi" });
@@ -93,7 +95,21 @@ describe("replyToItem with images", () => {
 
   it("returns brain's code and message when a picture was not taken: a refusal, never a sent reply", async () => {
     const message = "Bluesky did not take an image, so the reply was not sent. Try again.";
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "image_upload_failed", message }, { status: 422 })));
-    expect(await replyToItem("p1", "hi", false, [{ url: "u", alt: "" }])).toEqual({ code: "image_upload_failed", message });
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) =>
+          url.endsWith("/reply-jobs")
+            ? Response.json({ id: "j1", inbox_item_id: "p1", state: "queued" }, { status: 202 })
+            : Response.json({ id: "j1", state: "failed", status: 422, error: "image_upload_failed", message }),
+        ),
+      );
+      const done = replyToItem("p1", "hi", false, [{ url: "u", alt: "" }]);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(await done).toEqual({ code: "image_upload_failed", message });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

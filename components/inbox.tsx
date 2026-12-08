@@ -43,6 +43,7 @@ import {
   inboxName,
   isActivity,
   itemSummary,
+  missingContent,
   kindName,
   listeningSummary,
   listInboxes,
@@ -2517,7 +2518,7 @@ function Detail({
                   {automations?.some((v) => v.outcome === "ran") ? `, ${automationLine(automations)}` : ""}
                 </p>
               )}
-              {(r.text || !r.item.attachments?.length) && <p className="max-w-[90%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl rounded-tl-md bg-canvas px-4 py-3">{r.text || itemSummary(r.item)}</p>}
+              {(r.text || !r.item.attachments?.length) && <p className="max-w-[90%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl rounded-tl-md bg-canvas px-4 py-3">{r.text || missingContent(r.item) || itemSummary(r.item)}</p>}
               <Attachments items={r.item.attachments} />
               <Reactions items={r.item.reactions} />
               {dm && r.item.platform === "bluesky" && <MessageTools itemId={r.item.id} canManage={canManage} />}
@@ -2619,7 +2620,8 @@ function Detail({
               </div>
             ) : (
               <p role="status" className="text-xs text-ink-soft">
-                Sending...
+                {/* A Threads reply waits about 30 seconds before it can go up: said, so the wait is not taken for a stall. */}
+                {item.platform === "threads" ? "Sending... Threads takes about half a minute for a reply." : "Sending..."}
               </p>
             )}
           </li>
