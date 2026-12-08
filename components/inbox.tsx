@@ -895,8 +895,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     setDelivered((d) => ({ name, n: (d?.n ?? 0) + 1 }));
   }
   function unsent(row: Item) {
+    // The reader may still show it as answered (no next item opened): it is open again there too, and the counts move back.
+    changed(row);
     putBack({ row, under: [] });
-    refreshCounts();
   }
 
   // Back in its place, unless the list already holds its thread: a poll may have brought a newer row of the conversation.
