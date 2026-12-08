@@ -204,6 +204,12 @@ export default function Privacy() {
         <li>We keep your account data for as long as your account exists.</li>
         <li>Email sign-in links expire after 15 minutes and sessions end when you sign out or they expire.</li>
         <li>Disconnecting a social account deletes its stored token or app password at once.</li>
+        <li>
+          Disconnecting a social account keeps its inbox history (comments, replies, direct messages and the contacts they
+          came from) for 30 days, out of sight and unused, so that connecting the same account to the same team again brings
+          it back. After 30 days it is deleted for good, and it is deleted at once with the team. To have it deleted sooner,
+          <ContactLink />.
+        </li>
         <li>A deleted set can be restored for 30 days, then it is purged for good.</li>
         <li>
           Images and video that SocialReins downloads from a link for a post are deleted once the post is done, and any left

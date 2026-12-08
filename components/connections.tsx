@@ -768,7 +768,7 @@ function AccountSettings({
         (confirming ? (
           <div className="grid gap-2 rounded-xl bg-canvas p-3">
             <p id="confirm-disconnect" className="text-sm">
-              Disconnect {name}? SocialReins will forget its stored {c.provider === "bluesky" ? "password" : c.provider === "telegram" ? "bot token" : "sign-in"}.
+              Disconnect {name}? SocialReins will forget its stored {c.provider === "bluesky" ? "password" : c.provider === "telegram" ? "bot token" : "sign-in"}. Its inbox history is kept for 30 days and comes back if you connect the same account again.
             </p>
             <div className="flex flex-wrap gap-2">
               <button
