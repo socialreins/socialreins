@@ -709,6 +709,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const [drafts] = useState(() => new Map<string, string>());
   // The row that took the place of one that left: it holds the focus.
   const [landed, setLanded] = useState<{ id: string } | null>(null);
+  // A reply just sent moved the list on: the next comment's reply box takes the focus, so the next answer can be typed at once.
+  const afterReply = useRef(false);
   // The open row left the list (done, reopened, ticked and changed in bulk): the next one in the order drawn opens, or the
   // one before it when it was the last. It is the highlighted row, in view and in focus, and the reader shows it; with
   // nothing left the reader closes. `leaving` holds the other threads going with it.
@@ -726,6 +728,23 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       link.scrollIntoView({ block: "nearest" });
       link.focus({ preventScroll: true });
     } else queueMicrotask(() => setOpened(landed.id));
+    if (!afterReply.current) return;
+    afterReply.current = false;
+    // The reader of the next comment takes a moment to draw: tried for a few frames, and never over a focus the person moved.
+    // The box of the comment just answered is still there until the next one's reader replaces it.
+    const old = document.getElementById("reply-text");
+    let frames = 0;
+    let frame = 0;
+    const tryFocus = () => {
+      const now = document.activeElement;
+      // Not over a field the person went to meanwhile (the search box, another reply box).
+      if (now instanceof HTMLElement && now.id !== "reply-text" && (now.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(now.tagName))) return;
+      const box = document.getElementById("reply-text");
+      if (replyBox.current && box && box !== old) return replyBox.current();
+      if (++frames < 30) frame = requestAnimationFrame(tryFocus);
+    };
+    frame = requestAnimationFrame(tryFocus);
+    return () => cancelAnimationFrame(frame);
   }, [landed]);
   // The open row stays in view when the list under it changes (rows that left, a poll's new ones).
   const openRow = landed?.id;
@@ -887,7 +906,10 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
 
   // A reply to a comment or mention was just written: it counts as answered at once and the next one opens, so the work
   // never waits on the network. The send goes on behind it; `unsent` puts the comment back if it did not go out.
-  const answeredNow = (i: Item) => replied(i);
+  const answeredNow = (i: Item) => {
+    afterReply.current = true;
+    replied(i);
+  };
   // It went out after the reader had moved on: what brain holds is laid over the list; a comment brain left open comes back.
   function wentOutLater(name: string, r: Item) {
     changed(r);
