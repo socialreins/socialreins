@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { queueReplies } from "./reply-queue";
 
 type Role = "owner" | "member";
 const me = (role: Role) => ({
@@ -76,7 +77,7 @@ async function brain(page: Page, role: Role, opts: { account?: object; refuse?: 
     });
     return route.fulfill({ json: { changed: results.filter((r: { changed: boolean }) => r.changed).length, results } });
   });
-  await page.route(/\/v1\/inbox-items\/u\d+\/reply$/, (route) => {
+  await queueReplies(page, /\/v1\/inbox-items\/u\d+\/reply-jobs$/, (route) => {
     const id = route.request().url().split("/").at(-2)!;
     state.sent.push({ id, text: route.request().postDataJSON().text });
     return route.fulfill({ status: 201, json: state.under.find((x) => x.id === id) });
@@ -101,7 +102,7 @@ async function brain(page: Page, role: Role, opts: { account?: object; refuse?: 
     }
     return route.fulfill({ json: { viewer: null, viewer_error: "unsupported_platform", convo: null, hidden: state.hidden, log: state.log } });
   });
-  await page.route(/\/v1\/inbox-items\/t1\/reply$/, (route) => {
+  await queueReplies(page, /\/v1\/inbox-items\/t1\/reply-jobs$/, (route) => {
     const body = route.request().postDataJSON();
     state.replies.push(body);
     state.item = comment({ replied_at: new Date().toISOString(), replies: [{ id: "r1", kind: "public", text: body.text, remote_id: "R1", remote_url: "https://www.threads.com/@the_nomadic_dev/post/R1", sent_by: "u-me", automation_id: null, created_at: new Date().toISOString() }] });
@@ -138,9 +139,9 @@ test("a Threads reply shows the post above it, counts an emoji by its bytes and 
   await expect(detail.getByText("12 of 500 characters")).toBeVisible();
   await box.fill("😀".repeat(126));
   await expect(detail.getByText("504 of 500 characters")).toBeVisible();
-  await expect(detail.getByRole("button", { name: "Reply publicly" })).toBeDisabled();
+  await expect(detail.getByRole("button", { name: "Reply", exact: true })).toBeDisabled();
   await box.fill("Yes, it does. Thanks for asking!");
-  await detail.getByRole("button", { name: "Reply publicly" }).click();
+  await detail.getByRole("button", { name: "Reply", exact: true }).click();
   await expect.poll(() => state.replies).toEqual([{ text: "Yes, it does. Thanks for asking!" }]);
   await expect(detail.getByText("Reply sent.")).toBeVisible();
 });
@@ -222,7 +223,7 @@ test("a comment shows its replies nested under it, and Reply picks which one the
   await expect(detail.getByText("Replying to @cy")).toBeVisible();
   await expect(box).toHaveValue("");
   await box.fill("Thanks Cy");
-  await detail.getByRole("button", { name: "Reply publicly" }).click();
+  await detail.getByRole("button", { name: "Reply", exact: true }).click();
   await expect.poll(() => state.sent).toEqual([{ id: "u2", text: "Thanks Cy" }]);
   expect(state.replies).toEqual([]);
   // Back to the comment: its own draft is still there.

@@ -42,7 +42,10 @@ import {
   inboxFiltersHref,
   inboxName,
   isActivity,
+  checkItem,
   itemSummary,
+  limitNote,
+  missingContent,
   kindName,
   listeningSummary,
   listInboxes,
@@ -56,6 +59,7 @@ import {
   relativeTime,
   replyLength,
   replyToItem,
+  settleGone,
   type PickedSuggestion,
   discardDraft,
   runAction,
@@ -97,7 +101,7 @@ import { ItemAutomations, automationLine, useItemAutomations } from "@/component
 import { SnippetMenu } from "@/components/library";
 import { platformName, platformOf, PlatformIcon } from "@/components/platform-icons";
 import { ShortcutsDialog } from "@/components/shortcuts-dialog";
-import { Dialog } from "@/components/dialog";
+import { closeDialog, Dialog } from "@/components/dialog";
 import { TagEditor } from "@/components/tag-editor";
 import { AddAsTestimonial } from "@/components/testimonials";
 import { ReplySuggestions, useReplySuggestions, type Suggested } from "@/components/reply-suggestions";
@@ -118,6 +122,9 @@ import { needsReconnectToReply, reconnectInPopup, reconnectToReply } from "@/lib
 const REFRESH_MS = 30_000;
 // The open counts of every inbox cost brain a pass over the team's open items: they refresh when 2.5 minutes have passed since the last time, and when the tab shows again.
 const COUNTS_AFTER_MS = 150_000;
+
+// The Facebook and Instagram comments already asked about this session, so opening one again does not ask Meta again.
+const checkedGone = new Set<string>();
 
 const replyMessages: Partial<Record<Failure, ReactNode>> = {
   reply_in_progress: "Another reply to this is going out right now. Wait a moment, then reload.",
@@ -584,6 +591,20 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   useLayoutEffect(() => {
     openRef.current = { asked, thread: openKey ?? null, state: detail && !isFailure(detail) ? detail.state : null };
   });
+  // Another set is another list: the item named in the address may not be in it, and the reader would stay on it while the
+  // list changed. The address drops it, so the reader follows the new list's first item. Only a move from one set to another
+  // counts: the header learning its set when the page opens must keep an item the address names.
+  const lastSet = useRef(setId);
+  useEffect(() => {
+    const before = lastSet.current;
+    lastSet.current = setId;
+    if (!before || !setId || before === setId || !urlItem) return;
+    const path = comments ? "/comments" : base;
+    const next = new URLSearchParams(params);
+    next.delete("item");
+    router.replace(next.size ? `${path}?${next}` : path, { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a change of the set
+  }, [setId]);
   // A move of the filters (a tick, a view, Clear) keeps the open item, and the keyword box follows the
   // address. Comments also keeps its Done tab: its views never hold the tab, while an Inbox view does.
   const goFilters = (to: string) => {
@@ -1162,6 +1183,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     // A conversation row: its latest DM, with the count and whether anything in it is still open.
     const c = i.conversation;
     const dot = c ? (c.open_count > 0 ? "Unread" : null) : i.replied_at ? null : "Unanswered";
+    const lastReply = i.replied_at ? i.replies.findLast((r) => r.kind === "public")?.text : undefined;
     return (
       <li
         key={i.id}
@@ -1204,6 +1226,13 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               </time>
             </span>
             <span className="line-clamp-2 text-sm text-ink-soft">{itemSummary(i)}</span>
+            {/* A comment already answered stays in its place, marked, with what was said under it. */}
+            {comments && !c && lastReply && (
+              <span className="flex min-w-0 items-baseline gap-1 text-xs text-ink-soft">
+                <span className="shrink-0 font-bold">Replied:</span>
+                <span className="line-clamp-1 min-w-0">{lastReply}</span>
+              </span>
+            )}
             {comments && !byPost && postLine(i) && <span className="truncate text-xs text-ink-soft">On: {postLine(i)}</span>}
             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 empty:hidden">
               {/* Each page's own kind goes without saying: comments on Comments, DMs in the Inbox. */}
@@ -2156,6 +2185,35 @@ function Detail({
   const platform = platformName(account?.provider ?? "bluesky");
   const count = replyLength(account?.provider, text);
   const sending = generating || pending.some((p) => !settled(p));
+  // A Facebook or Instagram comment that is no longer there: asked of brain once for each comment opened, in the background.
+  // When it is gone the person is told, and OK keeps it as deleted and done and opens the next one.
+  const [goneId, setGoneId] = useState<string | null>(null);
+  const [goneBusy, setGoneBusy] = useState(false);
+  const [goneProblem, setGoneProblem] = useState<string | null>(null);
+  const checkable = !dm && item.kind === "comment" && (item.platform === "facebook" || item.platform === "instagram") && !item.replied_at && item.moderation?.deleted !== true;
+  useEffect(() => {
+    if (!checkable || checkedGone.has(item.id)) return;
+    checkedGone.add(item.id);
+    let live = true;
+    checkItem(item.id).then((r) => {
+      if (live && !isFailure(r) && r.exists === false) setGoneId(item.id);
+    });
+    return () => {
+      // Not answered before the person moved on: asked again when it is opened next.
+      if (live) checkedGone.delete(item.id);
+      live = false;
+    };
+  }, [checkable, item.id]);
+  async function closeGone() {
+    setGoneBusy(true);
+    setGoneProblem(null);
+    const r = await settleGone(item.id);
+    setGoneBusy(false);
+    if (isFailure(r)) return setGoneProblem("That did not work: Facebook or Instagram may still show this comment. Try again in a moment.");
+    setGoneId(null);
+    setGoneProblem(null);
+    onReplied(r);
+  }
   // Pictures on a reply: Bluesky comments only. A picture still uploading or failed holds the reply back, so
   // it never goes out as text alone.
   const imagesOn = replyImageSupport(item.platform, dm).supported;
@@ -2277,7 +2335,11 @@ function Detail({
     if (!isFailure(r) && "id" in r) return wentOut(p, r);
     if (isFailure(r)) return change(p.id, { failed: problemText(r, replyMessages) });
     // An upload brain no longer holds: a plain Retry would send the same dead link, so Edit puts the pictures back to upload again.
-    if ("code" in r) return change(p.id, { failed: sendMessages[r.code] ?? r.message, stale: r.code === "image_gone" });
+    if ("code" in r) {
+      // Meta says the comment is gone: asked again, and when it is, the person is told what to do with it.
+      if (r.code === "not_found" && checkable) checkItem(item.id).then((c) => !isFailure(c) && c.exists === false && setGoneId(item.id));
+      return change(p.id, { failed: sendMessages[r.code] ?? r.message, stale: r.code === "image_gone" });
+    }
     const again = dm ? await getConversation(item.id) : await getItem(p.itemId);
     const got = isFailure(again) ? [] : "items" in again ? again.items : [again];
     const there = sentAlready(got, p.text);
@@ -2517,7 +2579,7 @@ function Detail({
                   {automations?.some((v) => v.outcome === "ran") ? `, ${automationLine(automations)}` : ""}
                 </p>
               )}
-              {(r.text || !r.item.attachments?.length) && <p className="max-w-[90%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl rounded-tl-md bg-canvas px-4 py-3">{r.text || itemSummary(r.item)}</p>}
+              {(r.text || !r.item.attachments?.length) && <p className="max-w-[90%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl rounded-tl-md bg-canvas px-4 py-3">{r.text || missingContent(r.item) || itemSummary(r.item)}</p>}
               <Attachments items={r.item.attachments} />
               <Reactions items={r.item.reactions} />
               {dm && r.item.platform === "bluesky" && <MessageTools itemId={r.item.id} canManage={canManage} />}
@@ -2619,7 +2681,8 @@ function Detail({
               </div>
             ) : (
               <p role="status" className="text-xs text-ink-soft">
-                Sending...
+                {/* A Threads reply waits about 30 seconds before it can go up: said, so the wait is not taken for a stall. */}
+                {item.platform === "threads" ? "Sending... Threads takes about half a minute for a reply." : "Sending..."}
               </p>
             )}
           </li>
@@ -2627,6 +2690,25 @@ function Detail({
       </ol>
 
       <ReaderNotices item={item} account={account} canManage={canManage} accountsLoaded={accountsLoaded} onReconnect={onReconnect} />
+
+      {goneId === item.id && (
+        <Dialog title="This comment is gone" sticky onClose={() => setGoneId(null)}>
+          <p className="text-sm">{authorName(item.author)}&apos;s comment is no longer on {platform}: it was deleted, or the person removed it. OK keeps it as deleted and opens the next one.</p>
+          {goneProblem && (
+            <p role="alert" className="text-sm font-bold text-signal-deep">
+              {goneProblem}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn btn-quiet" disabled={goneBusy} onClick={closeDialog}>
+              Not now
+            </button>
+            <button type="button" className="btn btn-primary" disabled={goneBusy} onClick={closeGone}>
+              {goneBusy ? "Saving..." : "OK"}
+            </button>
+          </div>
+        </Dialog>
+      )}
 
       {deleted && <p className="text-sm text-ink-soft">This comment was {item.platform === "youtube" ? "rejected" : "deleted"} on {platform}, so it takes no reply.</p>}
       {/* A follow, like or repost has nothing to reply to, nor does a deleted comment. */}
@@ -2711,12 +2793,18 @@ function Detail({
               document.getElementById("saved-reply-name")?.focus();
             }}
           />
-          <p id="reply-count" className={`hint ml-auto ${count > max ? "font-bold text-signal-deep" : ""}`}>
-            {count} of {max} characters
+          <p id="reply-count" title={limitNote(item.platform, dm)} className={`hint ml-auto cursor-help ${count > max ? "font-bold text-signal-deep" : ""}`}>
+            <span aria-hidden="true">
+              {count.toLocaleString("en-US")} / {max.toLocaleString("en-US")}
+            </span>
+            <span className="sr-only">
+              {count} of {max} characters. {limitNote(item.platform, dm)}
+            </span>
           </p>
           <button type="submit" className="btn btn-primary" disabled={sending || !text.trim() || count > max || note?.blocked || !!block} aria-describedby={block ? "reply-block" : undefined}>
             <Icon name="send" className="size-4" />
-            {dm ? "Send DM" : "Reply publicly"}
+            {/* A comment's reply says "Reply"; the full name stays for screen readers, which also read the box's own label. */}
+            {dm ? "Send DM" : "Reply"}
           </button>
         </div>
         {block && (

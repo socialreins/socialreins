@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { queueReplies } from "./reply-queue";
 import { openGroup } from "./nav";
 
 // Day rows and times are read in one fixed time zone.
@@ -274,7 +275,7 @@ async function brain(page: Page, role: Role, opts: { accounts?: unknown[]; items
     }
     return route.fulfill({ json: { viewer: state.viewer, viewer_error: null, convo: state.convo, hidden: false, log: [] } });
   });
-  await page.route(/\/v1\/inbox-items\/[^/]+\/reply$/, (route) => {
+  await queueReplies(page, /\/v1\/inbox-items\/[^/]+\/reply-jobs$/, (route) => {
     const found = state.items.find((i) => i.id === itemId(route.request().url()))!;
     const body = route.request().postDataJSON();
     state.replies.push({ id: found.id, body });
@@ -597,7 +598,7 @@ test("a message request waits for Accept, a group says who a reply reaches, a co
 test("reply publicly, then mark done and reopen", { tag: "@cross-browser" }, async ({ page }) => {
   const state = await brain(page, "member");
   let sent: unknown;
-  await page.route("**/v1/inbox-items/p1/reply", (route) => {
+  await queueReplies(page, "**/v1/inbox-items/p1/reply-jobs", (route) => {
     sent = route.request().postDataJSON();
     const p1 = state.items.find((i) => i.id === "p1")!;
     p1.replied_at = new Date().toISOString();
@@ -611,7 +612,7 @@ test("reply publicly, then mark done and reopen", { tag: "@cross-browser" }, asy
   const detail = page.getByRole("region", { name: "Item" });
   await detail.getByLabel("Reply publicly").fill("It is free!");
   await expect(detail.getByText("11 of 300 characters")).toBeVisible();
-  await detail.getByRole("button", { name: "Reply publicly" }).click();
+  await detail.getByRole("button", { name: "Reply", exact: true }).click();
   await expect(detail.getByText("Reply sent.")).toBeFocused();
   expect(sent).toEqual({ text: "It is free!" });
   await expect(detail.getByRole("list", { name: "Thread" })).toContainText("It is free!");
@@ -662,12 +663,12 @@ test("a paste into the reply box counts and sends like typed text", async ({ pag
   await page.keyboard.press("ControlOrMeta+V");
   await expect(box).toHaveValue("Pasted reply");
   await expect(detail.getByText("12 of 300 characters")).toBeVisible();
-  await expect(detail.getByRole("button", { name: "Reply publicly" })).toBeEnabled();
+  await expect(detail.getByRole("button", { name: "Reply", exact: true })).toBeEnabled();
 });
 
 test("a DM that can't be sent says why", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner");
-  await page.route("**/v1/inbox-items/p3/reply", (route) =>
+  await queueReplies(page, "**/v1/inbox-items/p3/reply-jobs", (route) =>
     route.fulfill({ status: 422, json: { error: "no_dm_access", message: "The app password has no DM access." } }),
   );
   await page.goto("/inbox?item=p3");
@@ -680,7 +681,7 @@ test("a DM that can't be sent says why", { tag: "@cross-browser" }, async ({ pag
   await expect(detail.getByRole("list", { name: "Conversation" })).toContainText("Sure");
   await expect(detail.getByRole("button", { name: "Retry" })).toBeVisible();
   // Retry sends the same words once the account takes them, and the failure line goes with it.
-  await page.unroute("**/v1/inbox-items/p3/reply");
+  await page.unroute("**/v1/inbox-items/p3/reply-jobs");
   await detail.getByRole("button", { name: "Retry" }).click();
   await expect(detail.getByRole("alert")).toHaveCount(0);
   await expect(detail.getByRole("list", { name: "Conversation" })).toContainText("Team, DM");
@@ -1188,7 +1189,7 @@ test.describe("conversations", () => {
     let attempt = 0;
     let release = () => {};
     const held = new Promise<void>((done) => (release = done));
-    await page.route(/\/v1\/inbox-items\/[^/]+\/reply$/, async (route) => {
+    await queueReplies(page, /\/v1\/inbox-items\/[^/]+\/reply-jobs$/, async (route) => {
       attempt += 1;
       if (attempt === 1) return route.fulfill({ status: 422, json: { error: "dm_not_allowed", message: "Not taken." } });
       await held;
@@ -1426,7 +1427,7 @@ test.describe("conversations", () => {
     await expect(chat(page)).toHaveCount(0);
     await expect(reader(page)).toContainText("Comment to Alice");
     await reader(page).getByLabel("Reply publicly").fill("Ten euros.");
-    await reader(page).getByRole("button", { name: "Reply publicly" }).click();
+    await reader(page).getByRole("button", { name: "Reply", exact: true }).click();
     await expect(reader(page).getByText("Reply sent.")).toBeFocused();
     await expect(thread.getByRole("listitem")).toHaveText([/What is the price\?/, /Ten euros\..*Team, public reply/]);
     expect(state.replies).toEqual([{ id: "m1", body: { text: "Ten euros." } }]);
@@ -1446,7 +1447,7 @@ test.describe("conversations", () => {
     // brain answers 500 each time; the first time it had sent the DM before failing.
     let mode: "sent" | "lost" | "ok" = "sent";
     const tries: string[] = [];
-    await page.route(/\/v1\/inbox-items\/[^/]+\/reply$/, (route) => {
+    await queueReplies(page, /\/v1\/inbox-items\/[^/]+\/reply-jobs$/, (route) => {
       const id = new URL(route.request().url()).pathname.split("/")[3]!;
       tries.push(id);
       if (mode === "ok") return route.fallback();
@@ -1501,7 +1502,7 @@ test.describe("conversations", () => {
     // Bob refuses DMs; the DM to Cara waits until the test lets it through.
     let release = () => {};
     const held = new Promise<void>((done) => (release = done));
-    await page.route(/\/v1\/inbox-items\/[^/]+\/reply$/, async (route) => {
+    await queueReplies(page, /\/v1\/inbox-items\/[^/]+\/reply-jobs$/, async (route) => {
       if (route.request().url().includes("/b4/")) return route.fulfill({ status: 422, json: { error: "dm_not_allowed", message: "Not taken." } });
       await held;
       return route.fallback();

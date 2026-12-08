@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { queueReplies } from "./reply-queue";
 import { openGroup } from "./nav";
 
 test.use({ timezoneId: "Europe/Berlin" });
@@ -235,7 +236,7 @@ async function brain(page: Page, opts: { views?: View[]; accounts?: typeof accou
       return { id, state: "skipped", error: "not_supported" };
     });
     return route.fulfill({ json: { action: body.action, results } });
-  });  await page.route(/\/v1\/inbox-items\/[^/]+\/reply$/, (route) => {
+  });  await queueReplies(page, /\/v1\/inbox-items\/[^/]+\/reply-jobs$/, (route) => {
     const id = new URL(route.request().url()).pathname.split("/")[3]!;
     const found = state.rows.find((i) => i.id === id)!;
     const body = route.request().postDataJSON();
@@ -561,9 +562,49 @@ test("follows the set picked in the header: the list, the counts and the address
   await page.locator("#set-menu").getByRole("button", { name: "Brand B" }).click();
   await expect(list(page)).toHaveCount(3);
   expect((await texts(page)).join(" ")).toContain("Where is my refund?");
+  // The reader follows the new list: it shows the list's first comment.
+  const reader = page.getByRole("region", { name: "Item" });
+  const firstAuthor = async () => (await list(page).first().locator("strong").first().innerText()).trim();
+  await expect(reader).toContainText(await firstAuthor());
   await page.reload();
   await expect(page.getByRole("button", { name: "Set: Brand B" })).toBeVisible();
   await expect(list(page)).toHaveCount(3);
+  // A comment opened by hand stays in the address, until another set is picked: then the address drops it and the
+  // reader moves to the first comment of that set instead of staying on one that may not be in it.
+  await list(page).nth(1).getByRole("link").first().click();
+  await expect(page).toHaveURL(/item=/);
+  await page.getByRole("button", { name: "Set: Brand B" }).click();
+  await page.locator("#set-menu").getByRole("button", { name: "Acme" }).click();
+  await expect(list(page)).toHaveCount(3);
+  await expect(page).not.toHaveURL(/item=/);
+  await expect(reader).toContainText(await firstAuthor());
+});
+
+test("a Facebook comment Meta no longer has is said to be gone, and OK keeps it as deleted and done", async ({ page }) => {
+  const b = await brain(page);
+  const asked: string[] = [];
+  await page.route(/\/v1\/inbox-items\/[^/]+\/check$/, (route) => {
+    asked.push(new URL(route.request().url()).pathname.split("/")[3]!);
+    return route.fulfill({ json: { exists: false } });
+  });
+  await page.route(/\/v1\/inbox-items\/[^/]+\/gone$/, (route) => {
+    const id = new URL(route.request().url()).pathname.split("/")[3]!;
+    const row = b.rows.find((i) => i.id === id)!;
+    row.state = "done";
+    return route.fulfill({ json: row });
+  });
+  // Not answered yet: a comment with no reply is the one worth asking about.
+  b.rows.find((i) => i.id === "c3")!.replied_at = null;
+  await page.goto("/comments?item=c3");
+  const dialog = page.getByRole("dialog", { name: "This comment is gone" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("Fan c3");
+  expect(asked).toEqual(["c3"]);
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(dialog).toBeHidden();
+  // The comment is done, so the reader moves on to another one.
+  await expect(page).not.toHaveURL(/item=c3/);
+  expect(b.rows.find((i) => i.id === "c3")!.state).toBe("done");
 });
 
 test("an old address or view with its own set moves that set to the header", { tag: "@cross-browser" }, async ({ page }) => {
@@ -1130,7 +1171,7 @@ test("Generate replies shows compact rows: Use fills the box, Reply sends that o
   // What each reply says about the suggestion it came from.
   const picked: unknown[] = [];
   page.on("request", (r) => {
-    if (r.method() === "POST" && /\/v1\/inbox-items\/[^/]+\/reply$/.test(r.url())) picked.push(r.postDataJSON().suggestion ?? null);
+    if (r.method() === "POST" && /\/v1\/inbox-items\/[^/]+\/reply-jobs$/.test(r.url())) picked.push(r.postDataJSON().suggestion ?? null);
   });
   await page.goto("/comments?item=c2");
   const detail = page.getByRole("region", { name: "Item" });
@@ -1194,14 +1235,16 @@ test("Generate replies shows compact rows: Use fills the box, Reply sends that o
   // Use, then a change, then the box's own button: the reply still says which suggestion it started from.
   await rows.getByRole("button", { name: "Use: Another fresh one" }).click();
   await detail.getByLabel("Reply publicly").fill("Another fresh one, see you Friday");
-  await detail.getByRole("button", { name: "Reply publicly" }).click();
+  await detail.getByRole("button", { name: "Reply", exact: true }).click();
   await expect.poll(() => picked.length).toBe(2);
   expect(picked[1]).toEqual({ index: 1, set_id: "set-4" });
   // A reply typed by hand after that names none.
   await detail.getByLabel("Reply publicly").fill("Typed by hand");
-  await detail.getByRole("button", { name: "Reply publicly" }).click();
+  await detail.getByRole("button", { name: "Reply", exact: true }).click();
   await expect.poll(() => picked.length).toBe(3);
   expect(picked[2]).toBeNull();
+  // The answered comment stays in the list, marked, with what was said under it.
+  await expect(page.getByRole("link", { name: /Where is my refund\? Replied: Typed by hand/ })).toHaveCount(1);
 });
 
 const aiOn = { source: "ours", tone: null, features: { comment_replies: { mode: "suggest", skip_handled: true } }, ours_available: true, metered: false, usage: null, key: null, auto_automation: null, reply_setup: false };
@@ -1386,7 +1429,7 @@ test("the reply box sends from its own toolbar, the count beside Send", { tag: "
   await expect(detail.getByRole("button", { name: "Insert saved reply into the reply" })).toBeVisible();
   await box.fill("A new pair is on its way.");
   await expect(detail.getByText("25 of 300 characters")).toBeVisible();
-  await detail.getByRole("button", { name: "Reply publicly" }).click();
+  await detail.getByRole("button", { name: "Reply", exact: true }).click();
   await expect.poll(() => b.replies).toEqual([{ id: "c2", text: "A new pair is on its way." }]);
   await expect(detail.getByText("Reply sent.")).toBeVisible();
   await expect(detail.getByRole("list", { name: "Thread" })).toContainText("A new pair is on its way.");
@@ -1462,7 +1505,7 @@ test("a member sees the reconnect banner without a button, and says who can", { 
 test("a sent reply makes the comment done and opens the next one, like Mark done", { tag: "@cross-browser" }, async ({ page }) => {
   const b = await brain(page);
   // Brain marks an answered comment done (brain #301).
-  await page.route(/\/v1\/inbox-items\/[^/]+\/reply$/, (route) => {
+  await queueReplies(page, /\/v1\/inbox-items\/[^/]+\/reply-jobs$/, (route) => {
     const id = new URL(route.request().url()).pathname.split("/")[3]!;
     const found = b.rows.find((i) => i.id === id)!;
     Object.assign(found, { state: "done", replied_at: new Date().toISOString() });
@@ -1473,7 +1516,7 @@ test("a sent reply makes the comment done and opens the next one, like Mark done
   const detail = page.getByRole("region", { name: "Item" });
   await expect(detail.getByRole("heading", { name: "Fan c1" })).toBeVisible();
   await detail.getByLabel("Reply publicly").fill("Thanks!");
-  await detail.getByRole("button", { name: "Reply publicly" }).click();
+  await detail.getByRole("button", { name: "Reply", exact: true }).click();
   // The answered comment leaves the Open list and the next one in it is open, highlighted and in focus.
   await expect(detail.getByRole("heading", { name: "Fan c3" })).toBeVisible();
   await expect(page).not.toHaveURL(/item=c1/);
@@ -1484,7 +1527,7 @@ test("a sent reply makes the comment done and opens the next one, like Mark done
 
 test("answering a post's newest comment keeps the posts in their order and the next comment in view", async ({ page }) => {
   const b = await brain(page);
-  await page.route(/\/v1\/inbox-items\/[^/]+\/reply$/, (route) => {
+  await queueReplies(page, /\/v1\/inbox-items\/[^/]+\/reply-jobs$/, (route) => {
     const id = new URL(route.request().url()).pathname.split("/")[3]!;
     const found = b.rows.find((i) => i.id === id)!;
     Object.assign(found, { state: "done", replied_at: new Date().toISOString() });
@@ -1506,7 +1549,7 @@ test("answering a post's newest comment keeps the posts in their order and the n
   for (const [at, name] of names.entries()) await expect(groups.nth(at)).toHaveAccessibleName(name);
   const detail = page.getByRole("region", { name: "Item" });
   await detail.getByLabel("Reply publicly").fill("Thanks!");
-  await detail.getByRole("button", { name: "Reply publicly" }).click();
+  await detail.getByRole("button", { name: "Reply", exact: true }).click();
   // The next comment of the same post opens, and its post has not sunk under the others.
   await expect(detail.getByRole("heading", { name: "Fan c9" })).toBeVisible();
   await expect(page.locator("#row-c1")).toHaveCount(0);
