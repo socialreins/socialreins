@@ -42,6 +42,24 @@ export default function Docs() {
             </section>
           ))}
         </div>
+        <section aria-labelledby="docs-dev" className="grid max-w-2xl gap-2 rounded-3xl border border-ink/10 bg-paper p-6">
+          <h2 id="docs-dev" className="font-display text-2xl font-extrabold tracking-tight">
+            For developers
+          </h2>
+          <p className="text-ink-soft">Build on SocialReins with an API token, or let an AI assistant use it through the built-in MCP server.</p>
+          <ul className="grid gap-2">
+            <li>
+              <Link href="/docs/api" className="font-bold underline decoration-signal decoration-2 underline-offset-4 hover:text-signal-deep">
+                REST API
+              </Link>
+            </li>
+            <li>
+              <Link href="/docs/mcp" className="font-bold underline decoration-signal decoration-2 underline-offset-4 hover:text-signal-deep">
+                MCP server
+              </Link>
+            </li>
+          </ul>
+        </section>
         <section aria-labelledby="docs-guides" className="grid max-w-2xl gap-2 rounded-3xl border border-ink/10 bg-paper p-6">
           <h2 id="docs-guides" className="font-display text-2xl font-extrabold tracking-tight">
             Guides
