@@ -48,7 +48,7 @@ import { PlatformIcon, platformName, platformOf, platforms } from "@/components/
 import { getPinterestBoards, setDefaultBoard, type PinterestBoard } from "@/lib/posts";
 import { isFailure, planLimit, problemText, Status, useAction } from "@/components/team-ui";
 import { EmptyState, Icon, LoadFailed, SkeletonRows } from "@/components/ui";
-import { XInboxSettings } from "@/components/x-inbox";
+import { XInboxAsk, XInboxSettings } from "@/components/x-inbox";
 import { YouTubeInboxSettings } from "@/components/youtube-inbox";
 
 const heading = "font-display text-xl font-extrabold tracking-tight";
@@ -215,6 +215,8 @@ function ConnectionsPage({ canManage, team }: { canManage: boolean; team: string
   // The Add account dialog: open on the list of networks, or (`chat`) on Telegram's form to connect that chat again.
   const [adding, setAdding] = useState<{ chat?: string } | null>(null);
   const [settingsId, setSettingsId] = useState<string | null>(null);
+  // A new X account is asked whether its inbox may be read, with what that costs, before anything else opens (`then`: the settings to open after).
+  const [xAsk, setXAsk] = useState<{ id: string; then: string | null } | null>(null);
   const [currentSet] = useCurrentSet();
   const { problem, done, run } = useAction();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -255,7 +257,10 @@ function ConnectionsPage({ canManage, team }: { canManage: boolean; team: string
         const ask = l.filter((c) => c.provider === "x" && xPlanAsk(c));
         // Only an account that just arrived: a reconnect keeps the plan its owner chose.
         const target = ask.find((c) => added.some((a) => a.id === c.id));
-        if (target) setSettingsId(target.id);
+        // The inbox question comes first: reading X costs money, so it is never on without a yes.
+        const fresh = l.find((c) => c.provider === "x" && added.some((a) => a.id === c.id));
+        if (fresh && canManage) setXAsk({ id: fresh.id, then: target?.id ?? null });
+        else if (target) setSettingsId(target.id);
       }
       // Back from Pinterest: a pin goes to the account's default board when its post names none, so a new account is asked for one.
       if (back?.error === null && back.provider === "pinterest" && Array.isArray(l)) {
@@ -444,6 +449,15 @@ function ConnectionsPage({ canManage, team }: { canManage: boolean; team: string
         </div>
       )}
       {!canManage && <p className="text-ink-soft">Only team owners and admins can connect or disconnect accounts.</p>}
+      {xAsk && (
+        <XInboxAsk
+          id={xAsk.id}
+          onClose={() => {
+            if (xAsk.then) setSettingsId(xAsk.then);
+            setXAsk(null);
+          }}
+        />
+      )}
       {opened && (
         <AccountSettings
           key={opened.id}
@@ -1061,6 +1075,9 @@ function AddAccount({
           <p className="hint">
             Facebook and Instagram connect together: you sign in with Facebook, then pick your Pages and linked Instagram professional
             accounts. Connecting an account again renews its sign-in and keeps its posts and sets.
+          </p>
+          <p className="hint">
+            X charges for reading mentions, replies and DMs, so its inbox stays off until you allow it, with a monthly limit you set, once the account is connected.
           </p>
         </>
       ) : step === "telegram" ? (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Dialog } from "@/components/dialog";
 import { isFailure, problemText } from "@/components/team-ui";
 import { connectUrl } from "@/lib/connections";
 import type { Item } from "@/lib/inbox";
@@ -159,6 +160,82 @@ export function XInboxSettings({ id, canManage }: { id: string; canManage: boole
         </button>
       )}
     </form>
+  );
+}
+
+// Asked once, when an X account has just been connected: the inbox stays off until a person says yes, after reading what X
+// charges. Yes turns on mentions and replies with the budget written here; DMs stay a choice in the account's settings.
+export function XInboxAsk({ id, onClose }: { id: string; onClose: () => void }) {
+  const [state, setState] = useState<XInbox | null>(null);
+  const [problem, setProblem] = useState<ReactNode>(null);
+  const [busy, setBusy] = useState(false);
+  const [budget, setBudget] = useState("2");
+  useEffect(() => {
+    let live = true;
+    getXInbox(id).then((r) => {
+      if (!live) return;
+      if (isFailure(r) || isRefusal(r)) return setProblem(<>The inbox settings couldn&apos;t be read. {said(r)}</>);
+      setState(r);
+      setBudget(String(r.budget_usd));
+    });
+    return () => {
+      live = false;
+    };
+  }, [id]);
+
+  async function allow(e: FormEvent) {
+    e.preventDefault();
+    if (busy || !state) return;
+    const { min_budget_usd: low, max_budget_usd: high } = state.limits;
+    const dollars = /^\d+(\.\d{1,2})?$/.test(budget.trim()) ? Number(budget) : NaN;
+    if (!(dollars >= low && dollars <= high)) return setProblem(`Write the budget as a number of dollars, from ${usd(low)} to ${usd(high)}, for example 5 or 2.50.`);
+    setBusy(true);
+    setProblem(null);
+    const r = await setXInbox(id, { enabled: true, poll_minutes: state.poll_minutes, budget_usd: dollars });
+    setBusy(false);
+    if (isFailure(r) || isRefusal(r)) return setProblem(said(r));
+    onClose();
+  }
+
+  return (
+    <Dialog title="Read this X account's mentions and replies?" onClose={onClose}>
+      <form onSubmit={allow} className="grid gap-3">
+        <p className="text-sm">
+          Connecting only lets SocialReins post for this account. Reading is separate, and <strong>it costs money</strong>: X charges for every post, user and DM it sends back. Nothing is read, and nothing is charged, until you allow it here.
+        </p>
+        {state ? (
+          <>
+            <p className="text-sm text-ink-soft">
+              Each new mention or reply costs about {usd(state.estimate.per_mention_usd)}. Nothing new costs nothing. DMs cost about {usd(state.estimate.per_dm_usd)} each and are a separate choice in this account&apos;s settings.{" "}
+              {state.credits ? `On Cloud your X credits pay for it: 1 for every ${state.reads_per_credit} items read, and 1 for each reply or action.` : "X bills this to the X developer app's credits."}
+            </p>
+            <div className="grid gap-1">
+              <label htmlFor={`x-ask-budget-${id}`} className="label">
+                Most to spend a month ($)
+              </label>
+              <input id={`x-ask-budget-${id}`} className="field w-32" inputMode="decimal" value={budget} onChange={(ev) => setBudget(ev.target.value)} />
+              <p className="text-sm text-ink-soft">Reading stops at this amount until the month turns or you raise it.</p>
+            </div>
+          </>
+        ) : (
+          !problem && <p className="text-sm text-ink-soft">Loading what it costs...</p>
+        )}
+        {problem && (
+          <p role="alert" className="waitlist-error">
+            {problem}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" className="btn btn-primary" disabled={busy || !state}>
+            {busy ? "Turning on..." : "Allow, with this budget"}
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
+            Not now
+          </button>
+        </div>
+        <p className="text-sm text-ink-soft">You can change this any time in this account&apos;s settings.</p>
+      </form>
+    </Dialog>
   );
 }
 

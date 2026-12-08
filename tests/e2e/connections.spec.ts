@@ -726,18 +726,70 @@ test("a member sees the X plan but cannot change it", async ({ page }) => {
   await expect(dialog.getByRole("button", { name: "Save plan" })).toHaveCount(0);
 });
 
-test("back from connecting X, the settings open on the plan question unless X reported a paid plan", async ({ page }) => {
+const xInboxState = (extra = {}) => ({
+  enabled: false,
+  read_dms: false,
+  poll_minutes: 60,
+  budget_usd: 2,
+  spent_usd: 0,
+  paused: null,
+  message: null,
+  last_error: null,
+  last_read_at: null,
+  can_read_dms: false,
+  can_like: false,
+  can_hide: false,
+  reconnect: false,
+  credits: false,
+  reads_per_credit: 3,
+  estimate: { per_mention_usd: 0.015, per_dm_usd: 0.02, idle_month_usd: 0, projected_month_usd: 0 },
+  limits: { min_poll_minutes: 15, max_poll_minutes: 1440, default_poll_minutes: 60, min_budget_usd: 0.1, max_budget_usd: 100, default_budget_usd: 2 },
+  ...extra,
+});
+
+test("back from connecting X, the inbox is asked about first, with its cost, then the plan question", async ({ page }) => {
   // Connected a moment ago, so it is the account that just arrived.
   await signedIn(page, "owner", [{ ...xAccount, created_at: new Date().toISOString() }]);
+  const saved: unknown[] = [];
+  await page.route(/\/v1\/connections\/[^/]+\/x-inbox$/, (route) => {
+    if (route.request().method() === "PUT") {
+      saved.push(route.request().postDataJSON());
+      return route.fulfill({ json: xInboxState({ enabled: true, budget_usd: 5 }) });
+    }
+    return route.fulfill({ json: xInboxState() });
+  });
   await page.goto("/connections?connected=x");
+  const ask = page.getByRole("dialog", { name: "Read this X account's mentions and replies?" });
+  await expect(ask.getByText("it costs money")).toBeVisible();
+  await expect(ask.getByText(/about \$0\.015/)).toBeVisible();
+  // Nothing is turned on by itself.
+  expect(saved).toEqual([]);
+  await ask.getByLabel("Most to spend a month ($)").fill("5");
+  await ask.getByRole("button", { name: "Allow, with this budget" }).click();
+  expect(saved).toEqual([{ enabled: true, poll_minutes: 60, budget_usd: 5 }]);
+  // Then the settings open on the plan question.
   await expect(page.getByRole("dialog").getByText("Which X plan is this account on?")).toBeVisible();
 });
 
-test("back from connecting X with a paid plan reported, no question opens", async ({ page }) => {
+test("back from connecting X, Not now leaves the inbox off", async ({ page }) => {
   await signedIn(page, "owner", [{ ...xAccount, long_posts: true, detected_long_posts: true, created_at: new Date().toISOString() }]);
+  let put = false;
+  await page.route(/\/v1\/connections\/[^/]+\/x-inbox$/, (route) => {
+    if (route.request().method() === "PUT") put = true;
+    return route.fulfill({ json: xInboxState() });
+  });
+  await page.goto("/connections?connected=x");
+  const ask = page.getByRole("dialog", { name: "Read this X account's mentions and replies?" });
+  await ask.getByRole("button", { name: "Not now" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(put).toBe(false);
+  await expect(page.getByText("Connected your X account.")).toBeVisible();
+});
+
+test("a reconnect of X does not ask about the inbox again", async ({ page }) => {
+  await signedIn(page, "owner", [{ ...xAccount, created_at: "2026-10-20T10:00:00Z", long_posts: true, detected_long_posts: true }]);
   await page.goto("/connections?connected=x");
   await expect(page.getByText("Connected your X account.")).toBeVisible();
-  await expect(page.getByRole("tabpanel")).toContainText("Ann Lee");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
