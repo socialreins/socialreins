@@ -160,7 +160,7 @@ export default function Home() {
       <footer className="flex flex-wrap items-center justify-between gap-4 py-10 text-ink-soft">
         <span className="flex items-center gap-2">
           <LogoMark className="size-6" />
-          Built by Bytech
+          Run by Binary Labs LLC, built with Bytech
         </span>
         <span className="flex flex-wrap gap-x-6 gap-y-2">
           <Link href="/privacy" className={headerLink}>
