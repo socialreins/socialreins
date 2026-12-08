@@ -13,7 +13,7 @@ export type { Guide, Mode };
 export { docPath };
 
 const repo = "https://github.com/socialreins/socialreins";
-const link = "font-bold underline decoration-signal decoration-2 underline-offset-4 hover:text-signal-deep";
+export const link = "font-bold underline decoration-signal decoration-2 underline-offset-4 hover:text-signal-deep";
 
 const modes: Record<Mode, { name: string; web: string; api: string }> = {
   "self-hosted": { name: "Self-hosted", web: "https://app.example.com", api: "https://api.example.com" },
@@ -38,7 +38,7 @@ export function docMetadata(mode: Mode, guide: Guide): Metadata {
   return pageMetadata(docPath(mode, guide));
 }
 
-function Code({ children }: { children: string }) {
+export function Code({ children }: { children: string }) {
   // Long lines scroll on a narrow screen, so the block takes focus to be reachable by keyboard.
   return (
     <pre tabIndex={0} className="min-w-0 overflow-x-auto rounded-xl bg-ink p-4 font-mono text-sm leading-relaxed text-paper">
@@ -47,7 +47,7 @@ function Code({ children }: { children: string }) {
   );
 }
 
-const C = ({ children }: { children: ReactNode }) => <code className="rounded bg-ink/5 px-1 py-0.5 font-mono text-[0.9em] [overflow-wrap:anywhere]">{children}</code>;
+export const C = ({ children }: { children: ReactNode }) => <code className="rounded bg-ink/5 px-1 py-0.5 font-mono text-[0.9em] [overflow-wrap:anywhere]">{children}</code>;
 
 export function CloudNotice() {
   return (
@@ -80,7 +80,7 @@ function Start({ mode }: { mode: Mode }) {
         </ol>
         <h2>What it will cost</h2>
         <p>
-          The price is not set yet. It will be a paid subscription, and we publish the price on the <Link href="/pricing" className={link}>pricing page</Link> before anyone is charged.
+          Three paid plans, from $19 a month, with a 7-day free trial on a first plan. See the <Link href="/pricing" className={link}>pricing page</Link>.
         </p>
       </>
     );
@@ -745,18 +745,13 @@ function Ai({ mode }: { mode: Mode }) {
       <p>In an assistant that reads a JSON settings file:</p>
       <Code>{`{\n  "mcpServers": {\n    "socialreins": {\n      "type": "http",\n      "url": "${api}/mcp",\n      "headers": { "Authorization": "Bearer YOUR_TOKEN" }\n    }\n  }\n}`}</Code>
       <h2>3. Ask it to do something</h2>
-      <p>Try &quot;list my connected accounts&quot; or &quot;schedule this post to my English set for tomorrow at 9&quot;. The assistant gets these tools:</p>
-      <ul>
-        <li>
-          Accounts and sets: <C>list-social-accounts</C>, <C>list-social-sets</C>.
-        </li>
-        <li>
-          Posts: <C>list-posts</C>, <C>get-post</C>, <C>create-post</C>, <C>create-post-group</C> (one post to several networks), <C>update-post</C>, <C>delete-post</C>.
-        </li>
-        <li>
-          Lists: <C>list-lists</C>, <C>get-list</C>, <C>create-list</C>, <C>add-post-to-list</C>, <C>remove-post-from-list</C>, <C>reorder-list</C>.
-        </li>
-      </ul>
+      <p>
+        Try &quot;list my connected accounts&quot; or &quot;schedule this post to my English set for tomorrow at 9&quot;. The assistant can read accounts, sets, posts, lists, the queue and analytics, and create, change, approve and delete posts. The full tool list is on the{" "}
+        <Link href="/docs/mcp" className={link}>
+          MCP server page
+        </Link>
+        .
+      </p>
       <p>
         A read-only token can call the list and get tools only. It may also send <C>validate_only</C> with a create tool, which checks a post against the rules of each network without creating it.
       </p>
@@ -764,10 +759,10 @@ function Ai({ mode }: { mode: Mode }) {
       <p>The same token works with the REST API, for scripts and other tools:</p>
       <Code>{`curl -H "Authorization: Bearer YOUR_TOKEN" ${api}/v1/posts`}</Code>
       <p>
-        Every route is listed in the{" "}
-        <a href="https://github.com/socialreins/brain#endpoints" target="_blank" rel="noopener noreferrer" className={link}>
-          brain README
-        </a>
+        Every route is on the{" "}
+        <Link href="/docs/api" className={link}>
+          REST API page
+        </Link>
         .
       </p>
     </>
