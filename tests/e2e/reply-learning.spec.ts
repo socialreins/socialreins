@@ -53,7 +53,7 @@ const run = (id: string, extra: Partial<Run> = {}): Run => {
   };
 };
 const cost = { unit: "ai_call", charged: true, paid_from: "plan_then_credits", per_run_cap: 10, levels: 1, per_run: 1, monthly_weekly: 5, monthly_daily: 31 };
-const limits = { instructions_chars: 2000, rules: 30, rule_chars: 200 };
+const limits = { instructions_chars: 2000, rules: 30, rule_chars: 200, languages: [{ code: "bn", name: "Bengali" }, { code: "en", name: "English" }, { code: "hi", name: "Hindi" }], extra_languages: 5 };
 
 // A small in-memory brain for the learning run: the team's learned lines, one set's, the schedule, Update now and what
 // every call sent. `old`: the brain live before the learning run, with no `learning` in the AI settings and 404 on the
@@ -131,6 +131,8 @@ async function brain(page: Page, role: Role, opts: { old?: boolean } = {}) {
     instructions_from: null,
     rules,
     rules_off: [],
+    language: "en",
+    extra_languages: [],
     sets: [],
     limits,
   });
@@ -372,6 +374,7 @@ test("a line made a rule leaves the list and shows in the rules without a reload
   await expect(setup.getByRole("status")).toHaveText("Saved.");
   expect(state.bodies.at(-1)).toEqual({
     instructions: "",
+    languages: { primary: "en", extra: [] },
     rules: [
       { id: "t1", text: "No emoji at all", checked: true },
       { id: "made1", text: "Signs off with the shop's name.", checked: true, check: null, recognised: false },

@@ -14,7 +14,9 @@ export type Rule = { id: string; text: string; checked: boolean; check: Check | 
 export type Level = "team" | "set";
 // A set's own switch: null follows the team.
 export type SetMode = "off" | "suggest" | null;
-export type Limits = { instructions_chars: number; rules: number; rule_chars: number };
+export type Language = { code: string; name: string };
+// `languages`: the ones a level may pick; `extra_languages`: how many it may add beside the primary one.
+export type Limits = { instructions_chars: number; rules: number; rule_chars: number; languages: Language[]; extra_languages: number };
 export type ReplySetup = {
   level: Level;
   set_id: string | null;
@@ -28,6 +30,10 @@ export type ReplySetup = {
   rules: Rule[];
   // A set only: the team rules it switched off for itself.
   rules_off: string[];
+  // The language replies fall back to (decision 0040). The team: English until picked. A set: null follows the team's.
+  language: string | null;
+  // The others replies may be in, beside `language`.
+  extra_languages: string[];
   // The team only: the sets that saved a level of their own.
   sets: { set_id: string; name: string; mode: SetMode; setup: boolean }[];
   limits: Limits;
@@ -36,13 +42,15 @@ export type ReplySetup = {
 export type PreviewLine = { kind: "tone" | "voice" | "instructions" | "rule" | "learned"; from: "team" | "set" | "default"; text: string; rule_id: string | null; check: Check | null; line_id?: string | null };
 // A learned line a checked rule keeps out of the prompt.
 export type LearnedOff = { line_id: string; from: "team" | "set"; text: string; rule: string };
-export type Preview = { level: Level; set_id: string | null; prompt: string; guidance: string; lines: PreviewLine[]; rules_off: Rule[]; learned_off?: LearnedOff[] };
+export type Preview = { level: Level; set_id: string | null; prompt: string; guidance: string; languages?: string[]; lines: PreviewLine[]; rules_off: Rule[]; learned_off?: LearnedOff[] };
 
 // A rule in the editor: one brain answered (with its id), or one typed since. `saved` is the text brain answered, so a
 // rule whose words changed is sent without its old check and brain reads the new words.
 export type Draft = { key: string; id?: string; text: string; saved?: Rule };
 type RuleInput = { id?: string; text: string; checked?: boolean; check?: Check | null; recognised?: boolean };
-export type SetupInput = { instructions: string; rules: RuleInput[]; none?: true; mode?: SetMode; rules_off?: string[] };
+// `primary` null: the team's English, or for a set the team's languages.
+export type LanguagesInput = { primary: string | null; extra: string[] };
+export type SetupInput = { instructions: string; rules: RuleInput[]; none?: true; mode?: SetMode; rules_off?: string[]; languages?: LanguagesInput };
 
 const enc = encodeURIComponent;
 const at = (set?: string) => (set ? `/v1/social-sets/${enc(set)}/reply-setup` : "/v1/team/ai/reply-setup");
@@ -69,7 +77,7 @@ export const unchanged = (d: Draft) => !!d.saved && oneLine(d.text) === d.saved.
 // with its id and words only. Empty rules are dropped, and a repeated one is sent once (brain keeps the first).
 // Nothing to save is "I want none" (the button then says Start without instructions until the level is set up).
 // A set switched off saves its switch alone, so switching it on later still asks for its setup.
-export function setupInput(instructions: string, rules: Draft[], set?: { mode: SetMode; rulesOff: string[] }): SetupInput {
+export function setupInput(instructions: string, rules: Draft[], set?: { mode: SetMode; rulesOff: string[] }, languages?: LanguagesInput): SetupInput {
   const seen = new Set<string>();
   const list: RuleInput[] = [];
   for (const d of rules) {
@@ -84,6 +92,7 @@ export function setupInput(instructions: string, rules: Draft[], set?: { mode: S
     out.mode = set.mode;
     out.rules_off = set.rulesOff;
   }
+  if (languages) out.languages = languages;
   const empty = !out.instructions && list.length === 0 && !set?.rulesOff.length;
   if (empty && set?.mode !== "off") out.none = true;
   return out;
@@ -119,3 +128,6 @@ const kinds: Record<PreviewLine["kind"], string> = { tone: "Tone", voice: "Voice
 const froms: Record<PreviewLine["from"], string> = { team: "Team", set: "Set", default: "Default" };
 // "Team rule", "Set instructions", "Default tone", "Team learned".
 export const lineSource = (l: Pick<PreviewLine, "kind" | "from">) => `${froms[l.from] ?? l.from} ${(kinds[l.kind] ?? l.kind).toLowerCase()}`;
+
+// The languages as words: "Bengali, English". A code brain no longer lists is shown as it is.
+export const languageNames = (codes: string[], list: Language[]) => codes.map((c) => list.find((l) => l.code === c)?.name ?? c).join(", ");

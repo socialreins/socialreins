@@ -1312,7 +1312,7 @@ test("Generate replies is offered when only a set switched Comment replies on", 
   await brain(page);
   await page.route(/\/v1\/team\/ai$/, (route) => route.fulfill({ json: { ...aiOn, features: { comment_replies: { mode: "off", skip_handled: true } }, reply_setup: true } }));
   await page.route(/\/v1\/team\/ai\/reply-setup$/, (route) =>
-    route.fulfill({ json: { level: "team", set_id: null, setup: true, setup_at: null, mode: null, instructions: null, instructions_from: null, rules: [], rules_off: [], sets: [{ set_id: "sB", name: "Brand B", mode: "suggest", setup: true }], limits: { instructions_chars: 2000, rules: 30, rule_chars: 200 } } }),
+    route.fulfill({ json: { level: "team", set_id: null, setup: true, setup_at: null, mode: null, instructions: null, instructions_from: null, rules: [], rules_off: [], language: "en", extra_languages: [], sets: [{ set_id: "sB", name: "Brand B", mode: "suggest", setup: true }], limits: { instructions_chars: 2000, rules: 30, rule_chars: 200, languages: [{ code: "en", name: "English" }], extra_languages: 5 } } }),
   );
   await page.goto("/comments?item=c2");
   await expect(page.getByRole("button", { name: "Generate replies" })).toBeVisible();

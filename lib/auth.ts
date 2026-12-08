@@ -371,6 +371,8 @@ export const codes = [
   "invalid_check",
   "confirm_none",
   "invalid_rules_off",
+  "invalid_language",
+  "too_many_languages",
   // /v1/team/ai/learning (the learning run and learned lines).
   "learn_off",
   "setup_needed",

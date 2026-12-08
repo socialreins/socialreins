@@ -10,6 +10,7 @@ import {
   getReplyPreview,
   getReplySetup,
   isEmpty,
+  languageNames,
   lineSource,
   oneLine,
   saveReplySetup,
@@ -38,6 +39,8 @@ const overrides = (s: ReplySetup): Partial<Record<Failure, string>> => ({
   confirm_none: "Write instructions or a rule first.",
   invalid_mode: "Pick Follow the team, On or Off.",
   invalid_rules_off: "Too many team rules are switched off. Reload the page and try again.",
+  invalid_language: "Pick the languages from the list.",
+  too_many_languages: `${s.limits.extra_languages} other languages at most.`,
   forbidden: "Only team owners and admins can change AI replies.",
 });
 
@@ -190,6 +193,9 @@ export function ReplySetupEditor({
   const [fresh, setFresh] = useState("");
   const [mode, setMode] = useState<SetMode>(initial.mode);
   const [off, setOff] = useState<string[]>(initial.rules_off);
+  // The primary language ("" for a set: follow the team's) and the others beside it.
+  const [language, setLanguage] = useState(initial.language ?? "");
+  const [extra, setExtra] = useState<string[]>(initial.extra_languages);
   // Edited since the last answer: the preview then says it shows what is saved.
   const [edited, setEdited] = useState(false);
   // Counts the answers, so the preview closes and loads again after each.
@@ -208,6 +214,8 @@ export function ReplySetupEditor({
     setFresh("");
     setMode(r.mode);
     setOff(r.rules_off);
+    setLanguage(r.language ?? "");
+    setExtra(r.extra_languages);
     setEdited(false);
     setAnswers((n) => n + 1);
     onChanged?.(r);
@@ -230,9 +238,9 @@ export function ReplySetupEditor({
   const all = oneLine(fresh) ? [...rules, { key: "new", text: fresh }] : rules;
   const empty = isEmpty(instructions, all, off);
   // A set with nothing of its own and no switch is a set that follows the team.
-  const follows = !!set && mode === null && empty;
+  const follows = !!set && mode === null && empty && !language;
   const needsSetup = set ? mode === "suggest" && !now.setup : !now.setup;
-  const own = now.setup || now.mode !== null || !!now.instructions || now.rules.length > 0 || now.rules_off.length > 0;
+  const own = now.setup || now.mode !== null || !!now.instructions || now.rules.length > 0 || now.rules_off.length > 0 || !!now.language;
   const full = rules.length >= limits.rules;
 
   function add() {
@@ -253,7 +261,7 @@ export function ReplySetupEditor({
 
   const unfollow = async () => {
     const r = await followTeam(set!.id);
-    return r === "ok" ? { ...now, setup: false, setup_at: null, mode: null, instructions: null, instructions_from: null, rules: [], rules_off: [] } : r;
+    return r === "ok" ? { ...now, setup: false, setup_at: null, mode: null, instructions: null, instructions_from: null, rules: [], rules_off: [], language: null, extra_languages: [] } : r;
   };
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -263,13 +271,79 @@ export function ReplySetupEditor({
         show(r);
         return "Saved. This set follows the team.";
       });
-    action.run("save", () => saveReplySetup(setupInput(instructions, all, set && { mode, rulesOff: off }), set?.id), (r) => {
+    action.run("save", () => saveReplySetup(setupInput(instructions, all, set && { mode, rulesOff: off }, hasLanguages ? { primary: language || null, extra: language || !set ? extra : [] } : undefined), set?.id), (r) => {
       show(r);
       return "Saved.";
     });
   }
 
   const count = chars(instructions);
+  // The languages replies may be in (decision 0040). A team always has a primary one (English until it picks); a set may
+  // follow the team's instead.
+  // A brain from before the languages sends none: the block is left out, and nothing about them is sent.
+  const hasLanguages = (limits.languages ?? []).length > 0;
+  const primary = set ? language : language || "en";
+  const others = (limits.languages ?? []).filter((l) => l.code !== primary);
+  const picked = extra.filter((c) => c !== primary);
+  const languagesBlock = hasLanguages && (
+    <fieldset className="grid gap-2" disabled={busy}>
+      <legend className="label">Languages</legend>
+      <div className="grid gap-1.5">
+        <label htmlFor={`${id}-language`} className="text-sm font-bold">
+          Primary language
+        </label>
+        <select
+          id={`${id}-language`}
+          className="field w-auto justify-self-start"
+          value={primary}
+          onChange={(e) => {
+            setLanguage(e.target.value);
+            setExtra((x) => x.filter((c) => c !== e.target.value));
+            touch();
+          }}
+          aria-invalid={action.problem === "invalid_language" || undefined}
+        >
+          {set && <option value="">Follow the team</option>}
+          {limits.languages.map((l) => (
+            <option key={l.code} value={l.code}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      {primary && (
+        <div role="group" aria-labelledby={`${id}-others`} className="grid gap-1.5">
+          <p id={`${id}-others`} className="text-sm font-bold">
+            Also reply in
+          </p>
+          <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+            {others.map((l) => {
+              const on = picked.includes(l.code);
+              return (
+                <label key={l.code} className="flex items-center gap-1.5 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    disabled={!on && picked.length >= limits.extra_languages}
+                    onChange={() => {
+                      setExtra(on ? picked.filter((c) => c !== l.code) : [...picked, l.code]);
+                      touch();
+                    }}
+                  />
+                  {l.name}
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      <p className="hint">
+        {primary
+          ? `A reply is in the commenter's language when it is one of these, and in ${languageNames([primary], limits.languages)} when it is any other.`
+          : "This set replies in the languages the team picked."}
+      </p>
+    </fieldset>
+  );
   const teamList = teamRules.length > 0 && (
     <div className="grid gap-1.5">
       <p id={`${id}-team`} className="label">
@@ -315,6 +389,12 @@ export function ReplySetupEditor({
           <p>
             AI replies: <span className="font-bold">{modeName(now.mode)}</span>
           </p>
+        )}
+        {hasLanguages && (
+          <div className="grid gap-1">
+            <p className="label">Languages</p>
+            <p className="text-sm">{now.language ? languageNames([now.language, ...now.extra_languages], limits.languages) : set ? "Follows the team" : "English"}</p>
+          </div>
         )}
         <div className="grid gap-1">
           <p className="label">Instructions</p>
@@ -373,6 +453,7 @@ export function ReplySetupEditor({
           </select>
         </div>
       )}
+      {languagesBlock}
       <div className="grid gap-1.5">
         <label htmlFor={`${id}-instructions`} className="label">
           Instructions
@@ -382,7 +463,7 @@ export function ReplySetupEditor({
           rows={4}
           maxLength={limits.instructions_chars}
           className="field"
-          placeholder="Reply in the commenter's language. Never promise a refund."
+          placeholder="Never promise a refund. Sign off with our first name."
           value={instructions}
           disabled={busy}
           onChange={(e) => {
