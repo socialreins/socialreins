@@ -29,7 +29,7 @@ export function Account({ collapsed }: { collapsed: boolean }) {
   const id = useId();
   const name = user.name || user.email;
   const status = useStatusUrl();
-  // A phone has no room for the plan under the team's name in the top bar, so it is said here instead.
+  // A phone has no room for the plan beside the team's name in the top bar, so it is said here instead.
   const plan = planLabel(useTeamBilling());
 
   const links: { href: string; label: string; icon: IconName }[] = [
@@ -109,7 +109,7 @@ export function Account({ collapsed }: { collapsed: boolean }) {
           ))}
         </ul>
         {/* On a phone the top bar has no room for these three, so they are here. */}
-        {/* A phone has no room for the plan under the team's name in the top bar, so it is said here instead. */}
+        {/* A phone has no room for the plan beside the team's name in the top bar, so it is said here instead. */}
         {plan && (
           <p className="px-2 pb-1.5 text-xs text-ink-soft sm:hidden">
             Plan: <strong className="font-semibold text-ink">{plan}</strong>

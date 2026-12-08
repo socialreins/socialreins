@@ -160,7 +160,7 @@ function TeamMenu() {
   }
 
   return (
-    <div className="flex min-w-0 shrink-[99] flex-col justify-center gap-0.5">
+    <div className="flex min-w-0 shrink-[99] items-center gap-1">
       <Menu
         id="team-menu"
         className="flex min-w-16 items-center gap-1.5 rounded-md px-2 py-1 font-bold hover:bg-ink/[0.045]"
@@ -281,9 +281,9 @@ function TeamMenu() {
   );
 }
 
-// Under the team's name: the plan, and for an owner who can buy one a small Upgrade that opens the plan picker.
-// A phone has no room for it (the name truncates first), so the account menu says the plan there instead. The row
-// keeps its height while the answer is on its way, so the bar never shifts and stays h-12.
+// Beside the team's name, on the same row so the h-12 bar holds one line: the plan, and for an owner who can buy one a
+// small Upgrade that opens the plan picker. A phone has no room for it (the name truncates first), so the account menu
+// says the plan there instead.
 function TeamPlan() {
   const { user } = useSession();
   const billing = useTeamBilling();
@@ -291,7 +291,7 @@ function TeamPlan() {
   const label = planLabel(billing);
   const upgrade = canUpgrade(billing, user.current_team.role);
   return (
-    <div data-plan="" className="hidden h-4 min-w-0 items-center gap-1.5 px-2 text-[0.6875rem] leading-none text-ink-soft sm:flex">
+    <div data-plan="" className="hidden min-w-0 items-center gap-1.5 pr-1 text-xs leading-none text-ink-soft empty:hidden sm:flex">
       {label && <span className="truncate">{label}</span>}
       {upgrade && (
         <button type="button" className="shrink-0 rounded font-semibold text-signal-deep hover:underline" aria-haspopup="dialog" onClick={() => setOpen(true)}>

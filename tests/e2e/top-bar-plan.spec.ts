@@ -32,17 +32,24 @@ test.beforeEach(async ({ page }) => {
 });
 
 const header = (page: Page) => page.getByRole("banner");
-// The tiny Upgrade under the team's name, never the menu's link of the same name.
+// The tiny Upgrade beside the team's name, never the menu's link of the same name.
 const upgrade = (page: Page) => header(page).getByRole("button", { name: "Upgrade", exact: true });
-// The quiet line under the team's name (the team menu says the plan too, so it is named by its own mark).
+// The quiet line beside the team's name (the team menu says the plan too, so it is named by its own mark).
 const planLine = (page: Page) => header(page).locator("[data-plan]");
 
-test("an owner sees the plan under the team's name, and Upgrade lists the paid plans with the price of each interval", async ({ page }) => {
+test("an owner sees the plan beside the team's name, and Upgrade lists the paid plans with the price of each interval", async ({ page }) => {
   await signedIn(page, "owner", noPlan);
   await page.goto("/posts");
   // The bar keeps its h-12 whether the plan line is there or not.
   await expect(planLine(page)).toContainText("Free plan");
   expect((await header(page).boundingBox())!.height).toBe(48);
+  // One row: the plan sits level with the team's name and inside the bar, never spilling over its border.
+  const bar = (await header(page).boundingBox())!;
+  const plan = (await planLine(page).boundingBox())!;
+  const name = (await header(page).getByRole("button", { name: /^Team:/ }).boundingBox())!;
+  expect(plan.y).toBeGreaterThanOrEqual(bar.y);
+  expect(plan.y + plan.height).toBeLessThanOrEqual(bar.y + bar.height);
+  expect(Math.abs(plan.y + plan.height / 2 - (name.y + name.height / 2))).toBeLessThan(4);
 
   await upgrade(page).click();
   const dialog = page.getByRole("dialog", { name: "Upgrade" });
