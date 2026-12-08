@@ -617,6 +617,8 @@ test("reply publicly: answered at once, the next item opens, and the answered on
   // Answered at once: the row goes and the next item opens while the reply goes out behind it.
   await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p2");
   await expect(page.getByRole("region", { name: "Questions" }).getByRole("link", { name: /What is the price/ })).toHaveCount(0);
+  // The next comment's reply box is ready to type in.
+  await expect(detail.getByLabel("Reply publicly")).toBeFocused();
   await expect.poll(() => sent).toEqual({ text: "It is free!" });
   await expect(page.getByTestId("reply-status")).toContainText(/Sending a reply|Reply to .* sent\./);
   await page.getByRole("link", { name: "Done", exact: true }).click();

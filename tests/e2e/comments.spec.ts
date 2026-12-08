@@ -1557,11 +1557,11 @@ test("a sent reply makes the comment done and opens the next one, like Mark done
   await expect(detail.getByRole("heading", { name: "Fan c1" })).toBeVisible();
   await detail.getByLabel("Reply publicly").fill("Thanks!");
   await detail.getByRole("button", { name: "Reply", exact: true }).click();
-  // The answered comment leaves the Open list and the next one in it is open, highlighted and in focus.
+  // The answered comment leaves the Open list and the next one in it is open and highlighted, with its reply box in focus.
   await expect(detail.getByRole("heading", { name: "Fan c3" })).toBeVisible();
   await expect(page).not.toHaveURL(/item=c1/);
   await expect(page.locator('li[data-row-id] > a[aria-current="true"]')).toContainText("Fan c3");
-  await expect(page.locator('li[data-row-id] > a[aria-current="true"]')).toBeFocused();
+  await expect(detail.getByLabel("Reply publicly")).toBeFocused();
   await expect(page.locator("li[data-row-id]").filter({ hasText: "Love this post" })).toHaveCount(0);
 });
 
