@@ -282,7 +282,9 @@ function UndoNotice({ u, who, why, setUndos, onUndo }: { u: Undo; who: string; w
 // A reply shown in the thread before brain answered: on its way, refused (`failed` says why), or `unsure`,
 // when no clear answer came and it may have gone out. Kept by the Inbox per thread, so it survives opening another item.
 // `pictures` are the ones attached (all uploaded: a reply with one still uploading or failed is never sent).
-type Pending = { id: number; thread: string; itemId: string; itemNo?: number; name: string; text: string; pictures?: Picture[]; suggestion?: PickedSuggestion; failed?: ReactNode; unsure?: boolean; stale?: boolean };
+// `fresh`: the first send of a reply to a comment or mention, which counted as answered at once (the next one opened and the
+// send went on behind it); `back` is the row it came from, to put back in the list if the reply did not go out.
+type Pending = { id: number; thread: string; itemId: string; itemNo?: number; name: string; text: string; pictures?: Picture[]; suggestion?: PickedSuggestion; failed?: ReactNode; unsure?: boolean; stale?: boolean; fresh?: boolean; back?: Item };
 const settled = (p: Pending) => p.failed !== undefined || p.unsure === true;
 let lastId = 0;
 // No row ticked: one set for every empty selection, so it never reads as a change on render.
@@ -437,6 +439,13 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const [opened, setOpened] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
   const [undos, setUndos] = useState<Undo[]>([]);
+  // The last reply that went out after the next comment had opened: said for a few seconds, then gone.
+  const [delivered, setDelivered] = useState<{ name: string; n: number } | null>(null);
+  useEffect(() => {
+    if (!delivered) return;
+    const t = setTimeout(() => setDelivered(null), 4000);
+    return () => clearTimeout(t);
+  }, [delivered]);
   // The rows ticked for a bulk change, by `threadKey`, and the filters they were ticked under: a
   // new list starts with nothing ticked. `bulkSaid` is what the last change said.
   const [sel, setSel] = useState<{ key: string; keys: ReadonlySet<string> }>({ key: "", keys: EMPTY_PICKED });
@@ -876,8 +885,23 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     if (i.state !== state && at >= 0 && threadKey(i) === openKey) advance(at);
   }
 
+  // A reply to a comment or mention was just written: it counts as answered at once and the next one opens, so the work
+  // never waits on the network. The send goes on behind it; `unsent` puts the comment back if it did not go out.
+  const answeredNow = (i: Item) => replied(i);
+  // It went out after the reader had moved on: what brain holds is laid over the list; a comment brain left open comes back.
+  function wentOutLater(name: string, r: Item) {
+    changed(r);
+    if (r.state === state) putBack({ row: r, under: [] });
+    setDelivered((d) => ({ name, n: (d?.n ?? 0) + 1 }));
+  }
+  function unsent(row: Item) {
+    // The reader may still show it as answered (no next item opened): it is open again there too, and the counts move back.
+    changed(row);
+    putBack({ row, under: [] });
+  }
+
   // Back in its place, unless the list already holds its thread: a poll may have brought a newer row of the conversation.
-  const putBack = (u: Undo) =>
+  const putBack = (u: Pick<Undo, "row" | "under">) =>
     setPage((p) => {
       if (!u.row || !p || isFailure(p)) return p;
       let items = p.items;
@@ -1122,6 +1146,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   );
   // Replies that did not clearly go out, one line per thread, for the threads not on screen.
   const stuck = outbox.filter((p, n) => settled(p) && p.thread !== openKey && outbox.findIndex((x) => settled(x) && x.thread === p.thread) === n);
+  // Replies still on their way for threads not on screen: the work went on, this says it is not lost.
+  const flying = outbox.filter((p) => !settled(p) && p.thread !== openKey).length;
   const noAccounts = Array.isArray(accounts) && accounts.length === 0;
   const accountList = Array.isArray(accounts) ? accounts : [];
   const accountById = new Map(accountList.map((a) => [a.id, a]));
@@ -1651,6 +1677,11 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             </ul>
           )}
         </div>
+        {(flying > 0 || delivered) && (
+          <p role="status" className="card p-2 text-sm lg:mb-3" data-testid="reply-status">
+            {flying > 0 ? `Sending ${flying === 1 ? "a reply" : `${flying} replies`}...` : `Reply to ${delivered?.name} sent.`}
+          </p>
+        )}
         {stuck.map((p) => (
           <p key={p.thread} role="alert" className="waitlist-error lg:mb-3">
             <button type="button" className={linkButton} onClick={() => go({ id: p.itemId, number: p.itemNo }, "push")}>
@@ -1884,6 +1915,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             setPending={setOutbox}
             onChange={changed}
             onReplied={replied}
+            onAnsweredNow={answeredNow}
+            onDelivered={wentOutLater}
+            onUnsent={unsent}
             onDone={markDone}
             onReconnect={() => {
               const c = accountList.find((a) => a.id === detail.social_account_id);
@@ -2041,6 +2075,9 @@ function Detail({
   setPending,
   onChange,
   onReplied,
+  onAnsweredNow,
+  onUnsent,
+  onDelivered,
   onDone,
   onReconnect,
   drafts,
@@ -2065,6 +2102,11 @@ function Detail({
   onChange: (i: Item) => void;
   // A sent reply to a comment or mention: the list moves on to the next one.
   onReplied: (i: Item) => void;
+  // A reply to a comment or mention is on its way: answered at once, the next one opens. `onUnsent` puts the row back.
+  onAnsweredNow: (i: Item) => void;
+  onUnsent: (row: Item) => void;
+  // A reply that counted as answered at once has now gone out.
+  onDelivered: (name: string, r: Item) => void;
   onDone: (i: Item) => void;
   onReconnect: () => void;
   // The reply text written for each thread and not sent, kept by the Inbox so Mark done, J and K never lose it.
@@ -2337,24 +2379,37 @@ function Detail({
     if (dm) onChange(r);
     else onReplied(r);
   }
-  function wentOut(p: Pending, r: Item) {
+  function wentOut(p: Pending, r: Item, quiet = false) {
     p.pictures?.forEach((x) => URL.revokeObjectURL(x.preview));
     drop(p.id);
-    settle(r);
+    // Already answered on screen and the reader has moved on: only what brain holds is laid over the list.
+    if (quiet) {
+      onDelivered(p.name, r);
+    } else settle(r);
   }
+  // The reply did not clearly go out after it counted as answered: the comment comes back open, in its place.
+  const cameBack = (p: Pending, quiet: boolean) => {
+    if (quiet && p.back) onUnsent(p.back);
+  };
 
   // The reply is in the thread before brain answers. A refusal marks it Not sent with Retry. No clear answer
   // is not a refusal: brain may have sent it, so the thread is read again and only a confirmed Send again resends.
   async function send(p: Pending) {
     setSent(null);
     setConfirming(null);
-    setPending((l) => (l.some((x) => x.id === p.id) ? l.map((x) => (x.id === p.id ? { ...x, failed: undefined, unsure: false } : x)) : [...l, p]));
+    // Only the first send of a reply to a comment counted as answered at once; a Retry waits for the answer like a DM does.
+    const quiet = p.fresh === true && !dm;
+    setPending((l) => (l.some((x) => x.id === p.id) ? l.map((x) => (x.id === p.id ? { ...x, failed: undefined, unsure: false, fresh: false } : x)) : [...l, { ...p, fresh: false }]));
     // A retry goes where the reply was first meant to go, whatever the box points at now.
     const r = await replyToItem(dm ? latest.id : p.itemId, p.text, dm, replyImages(p.pictures ?? []), p.suggestion);
-    if (!isFailure(r) && "id" in r) return wentOut(p, r);
-    if (isFailure(r)) return change(p.id, { failed: problemText(r, replyMessages) });
+    if (!isFailure(r) && "id" in r) return wentOut(p, r, quiet);
+    if (isFailure(r)) {
+      cameBack(p, quiet);
+      return change(p.id, { failed: problemText(r, replyMessages) });
+    }
     // An upload brain no longer holds: a plain Retry would send the same dead link, so Edit puts the pictures back to upload again.
     if ("code" in r) {
+      cameBack(p, quiet);
       // Meta says the comment is gone: asked again, and when it is, the person is told what to do with it.
       if (r.code === "not_found" && checkable) checkItem(item.id).then((c) => !isFailure(c) && c.exists === false && setGoneId(item.id));
       return change(p.id, { failed: sendMessages[r.code] ?? r.message, stale: r.code === "image_gone" });
@@ -2362,15 +2417,22 @@ function Detail({
     const again = dm ? await getConversation(item.id) : await getItem(p.itemId);
     const got = isFailure(again) ? [] : "items" in again ? again.items : [again];
     const there = sentAlready(got, p.text);
-    if (!there) return change(p.id, { unsure: true });
+    if (!there) {
+      cameBack(p, quiet);
+      return change(p.id, { unsure: true });
+    }
     if (!isFailure(again) && "items" in again) setConvo((c) => mergeConversation(c, again));
-    wentOut(p, there);
+    wentOut(p, there, quiet);
   }
 
   // A generated reply sent from its row: the same path and the same rule as the box, with no blind retry.
   // The suggestion Use put in the box, until the reply goes out; another item's reader starts without one.
   const used = useRef<{ item: string; picked: PickedSuggestion } | null>(null);
   async function replyWithSuggestion(text: string, picked: PickedSuggestion): Promise<Suggested> {
+    if (!dm) {
+      sendNow({ id: ++lastId, thread: threadKey(item), itemId: latest.id, itemNo: latest.number, name: authorName(latest.author), text, suggestion: picked });
+      return { state: "sent" };
+    }
     setSent(null);
     setGenerating(true);
     try {
@@ -2401,7 +2463,7 @@ function Detail({
     e.preventDefault();
     // Ctrl+Enter submits even while the button is disabled.
     if (sending || !text.trim() || count > max || note?.blocked || block) return;
-    send({
+    const p: Pending = {
       id: ++lastId,
       thread: threadKey(item),
       itemId: dm ? item.id : latest.id,
@@ -2410,10 +2472,27 @@ function Detail({
       text,
       pictures: imagesOn && attached.pictures.length ? attached.pictures : undefined,
       suggestion: used.current?.item === item.id ? used.current.picked : undefined,
-    });
+    };
     used.current = null;
     setText("");
     attached.clear();
+    sendNow(p);
+  }
+
+  // A DM goes out and is waited for, as a chat does. A comment or mention is answered on screen now and the next one opens;
+  // the send follows and brings it back if it fails. Its pictures stay with the reply, kept in the outbox, where a failed one
+  // is shown with Retry.
+  function sendNow(p: Pending) {
+    // A reply under a comment closes that reply alone, not the comment: it is waited for, and nothing advances.
+    if (dm || latest.id !== item.id) return void send(p);
+    const at = new Date().toISOString();
+    void send({ ...p, fresh: true, back: row ?? item });
+    onAnsweredNow({
+      ...item,
+      state: "done",
+      replied_at: at,
+      replies: [...(item.replies ?? []), { id: `sending-${p.id}`, kind: "public", text: p.text, remote_id: null, remote_url: null, sent_by: me.id, automation_id: null, created_at: at }],
+    });
   }
 
   const reopen = () =>

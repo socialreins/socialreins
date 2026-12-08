@@ -143,7 +143,6 @@ test("a Threads reply shows the post above it, counts an emoji by its bytes and 
   await box.fill("Yes, it does. Thanks for asking!");
   await detail.getByRole("button", { name: "Reply", exact: true }).click();
   await expect.poll(() => state.replies).toEqual([{ text: "Yes, it does. Thanks for asking!" }]);
-  await expect(detail.getByText("Reply sent.")).toBeVisible();
 });
 
 test("hiding a Threads reply is confirmed, logged, and can be undone; only hiding is offered", async ({ page }) => {
