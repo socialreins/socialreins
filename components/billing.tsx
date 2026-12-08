@@ -156,6 +156,11 @@ function PlanSection({ polling }: { polling: boolean }) {
             {label("portal", "Manage billing")}
           </button>
         )}
+        {isLive(plan) && !plan.comped && owner && (
+          <p className="max-w-prose text-ink-soft">
+            In Manage billing you can switch plan, change the card, see invoices and cancel. Moving to a bigger plan, or to yearly, starts at once and you pay only the difference for the time left in this period. Moving to a smaller plan, or to monthly, starts when this period ends, and cancelling also ends then, so you keep what you paid for.
+          </p>
+        )}
         {!owner && <p className="text-ink-soft">Only the team owner can change the plan.</p>}
         <Status problem={action.problem} done={action.done} overrides={checkoutText} />
       </section>

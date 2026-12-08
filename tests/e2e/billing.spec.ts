@@ -152,6 +152,9 @@ test("Manage billing opens the portal for an owner with a live plan, and a failu
   const state = await stripeRoutes(page, { status: 409, json: { error: "no_customer" } });
   await page.goto("/billing");
   await expect(page.getByRole("button", { name: /Choose/ })).toHaveCount(0);
+  // How a change of plan is charged, before the owner opens the portal.
+  await expect(page.getByText("Moving to a bigger plan, or to yearly, starts at once and you pay only the difference")).toBeVisible();
+  await expect(page.getByText("Moving to a smaller plan, or to monthly, starts when this period ends")).toBeVisible();
   await page.getByRole("button", { name: "Manage billing" }).click();
   await expect(page.locator("p.waitlist-error")).toContainText("no billing account yet");
   state.answer = { status: 200, json: { url: portal } };
