@@ -595,13 +595,14 @@ test("a message request waits for Accept, a group says who a reply reaches, a co
   expect(state.acted.at(-1)).toEqual({ action: "react", emoji: "👍", confirm: true });
 });
 
-test("reply publicly, then mark done and reopen", { tag: "@cross-browser" }, async ({ page }) => {
+test("reply publicly: answered at once, the next item opens, and the answered one can be reopened", { tag: "@cross-browser" }, async ({ page }) => {
   const state = await brain(page, "member");
   let sent: unknown;
   await queueReplies(page, "**/v1/inbox-items/p1/reply-jobs", (route) => {
     sent = route.request().postDataJSON();
     const p1 = state.items.find((i) => i.id === "p1")!;
     p1.replied_at = new Date().toISOString();
+    p1.state = "done";
     p1.replies = [{ id: "r1", kind: "public", text: sent && (sent as { text: string }).text, remote_id: null, remote_url: null, sent_by: "u-me", automation_id: null, created_at: p1.replied_at }];
     return route.fulfill({ status: 201, json: p1 });
   });
@@ -613,22 +614,59 @@ test("reply publicly, then mark done and reopen", { tag: "@cross-browser" }, asy
   await detail.getByLabel("Reply publicly").fill("It is free!");
   await expect(detail.getByText("11 of 300 characters")).toBeVisible();
   await detail.getByRole("button", { name: "Reply", exact: true }).click();
-  await expect(detail.getByText("Reply sent.")).toBeFocused();
-  expect(sent).toEqual({ text: "It is free!" });
-  await expect(detail.getByRole("list", { name: "Thread" })).toContainText("It is free!");
-  await expect(detail.getByRole("list", { name: "Thread" })).toContainText("Team, public reply");
-  await detail.getByRole("button", { name: "Mark done" }).click();
-  // The row goes at once and the next item opens.
-  await expect(page.getByRole("status").filter({ hasText: "Marked done." })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Questions" }).getByRole("link", { name: /What is the price/ })).toHaveCount(0);
+  // Answered at once: the row goes and the next item opens while the reply goes out behind it.
   await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p2");
-  // A comment is one item: no word of a conversation.
-  expect(state.patches).toEqual([{ id: "p1", body: { state: "done" } }]);
+  await expect(page.getByRole("region", { name: "Questions" }).getByRole("link", { name: /What is the price/ })).toHaveCount(0);
+  await expect.poll(() => sent).toEqual({ text: "It is free!" });
+  await expect(page.getByTestId("reply-status")).toContainText(/Sending a reply|Reply to .* sent\./);
   await page.getByRole("link", { name: "Done", exact: true }).click();
   await page.getByRole("region", { name: "Questions" }).getByRole("link", { name: /What is the price/ }).click();
   await expect(page).toHaveURL("/t/acme22/inbox/i2?state=done&item=p1");
   await detail.getByRole("button", { name: "Reopen" }).click();
   await expect(detail.getByText("Reopened.")).toBeFocused();
+});
+
+test("a reply to a comment does not hold the reader: the next item opens while it goes out, and the line says so", { tag: "@cross-browser" }, async ({ page }) => {
+  const state = await brain(page, "member");
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await queueReplies(page, "**/v1/inbox-items/p1/reply-jobs", async (route) => {
+    await held;
+    const p1 = state.items.find((i) => i.id === "p1")!;
+    p1.replied_at = new Date().toISOString();
+    p1.state = "done";
+    return route.fulfill({ status: 201, json: p1 });
+  });
+  await page.goto("/inbox/i2?item=p1");
+  const detail = page.getByRole("region", { name: "Item" });
+  await detail.getByLabel("Reply publicly").fill("It is free!");
+  await detail.getByRole("button", { name: "Reply", exact: true }).click();
+  // Nothing has answered yet, and the next item is already open with the answered one gone from the list.
+  await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p2");
+  await expect(page.getByRole("region", { name: "Questions" }).getByRole("link", { name: /What is the price/ })).toHaveCount(0);
+  await expect(page.getByTestId("reply-status")).toHaveText("Sending a reply...");
+  release();
+  await expect(page.getByTestId("reply-status")).toContainText(/Reply to .* sent\./);
+  await expect(page.getByRole("alert").filter({ hasText: /not sent|may not have been sent/ })).toHaveCount(0);
+});
+
+test("a reply that did not go out brings its comment back and says so in the list", { tag: "@cross-browser" }, async ({ page }) => {
+  await brain(page, "member");
+  await queueReplies(page, "**/v1/inbox-items/p1/reply-jobs", (route) => route.fulfill({ status: 422, json: { error: "dm_not_allowed", message: "Not taken." } }));
+  await page.goto("/inbox/i2?item=p1");
+  const detail = page.getByRole("region", { name: "Item" });
+  await detail.getByLabel("Reply publicly").fill("It is free!");
+  await detail.getByRole("button", { name: "Reply", exact: true }).click();
+  // The reader moved on at once; the failure puts the comment back where it was and says which reply it was.
+  await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p2");
+  const line = page.getByRole("alert").filter({ hasText: "was not sent" });
+  await expect(line).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "Questions" }).getByRole("link", { name: /What is the price/ })).toHaveCount(1);
+  // The line opens the comment again, with the reply still there to retry.
+  await line.getByRole("button").click();
+  await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p1");
+  await expect(detail.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(detail.getByText("It is free!")).toBeVisible();
 });
 
 test("the reply box grows with its text and stops at its own height", { tag: "@cross-browser" }, async ({ page }) => {
@@ -1428,10 +1466,11 @@ test.describe("conversations", () => {
     await expect(reader(page)).toContainText("Comment to Alice");
     await reader(page).getByLabel("Reply publicly").fill("Ten euros.");
     await reader(page).getByRole("button", { name: "Reply", exact: true }).click();
-    await expect(reader(page).getByText("Reply sent.")).toBeFocused();
-    await expect(thread.getByRole("listitem")).toHaveText([/What is the price\?/, /Ten euros\..*Team, public reply/]);
-    expect(state.replies).toEqual([{ id: "m1", body: { text: "Ten euros." } }]);
-    expect(state.convos).toEqual([]);
+    // The comment counts as answered at once; the reply goes out behind the next one that opens.
+    await expect.poll(() => state.replies).toEqual([{ id: "m1", body: { text: "Ten euros." } }]);
+    await expect(page.getByTestId("reply-status")).toContainText(/Sending a reply|Reply to .* sent\./);
+    // The comment's reply went to the comment, not to a conversation.
+    expect(state.convos.filter((c) => c.id === "m1")).toEqual([]);
   });
 
   // What brain does when it sends: the reply is on the item and the conversation is done.

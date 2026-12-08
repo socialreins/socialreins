@@ -1212,15 +1212,6 @@ test("Generate replies shows compact rows: Use fills the box, Reply sends that o
   await expect(detail.getByLabel("Reply publicly")).toHaveValue("Glad you like it");
   await expect(detail.getByLabel("Reply publicly")).toBeFocused();
   expect(b.replies).toEqual([]);
-  // Reply sends that text through the reader's own path, and the thread shows it.
-  await rows.getByRole("button", { name: "Reply with: It ships Friday" }).click();
-  await expect.poll(() => b.replies).toEqual([{ id: "c2", text: "It ships Friday" }]);
-  await expect(rows.getByText("Reply sent.")).toBeVisible();
-  // The reply names the suggestion it is: the third of the set brain kept.
-  expect(picked).toEqual([{ index: 2, set_id: "set-1" }]);
-  await expect(detail.getByRole("list", { name: "Thread" })).toContainText("It ships Friday");
-  // What Use put in the box stays there.
-  await expect(detail.getByLabel("Reply publicly")).toHaveValue("Glad you like it");
   // Regenerate opens a note first; Esc closes it, asks nothing and gives the focus back.
   expect(asked).toEqual([{ previous: [] }]);
   const again = rows.getByRole("button", { name: "Regenerate" }).first();
@@ -1237,14 +1228,14 @@ test("Generate replies shows compact rows: Use fills the box, Reply sends that o
   await expect(rows.getByText("New one here")).toBeVisible();
   await expect(rows.getByText("It ships Friday")).toHaveCount(0);
   expect(asked.at(-1)).toEqual({ previous: ["Thanks so much!", "Glad you like it", "It ships Friday"] });
-  expect(b.replies).toHaveLength(1);
+  expect(b.replies).toHaveLength(0);
   // A note goes with it as what should change; Enter in the note asks too.
   await again.click();
   await panel.getByLabel(/What should change/).fill("Shorter, mention the free plan");
   await page.keyboard.press("Enter");
   await expect.poll(() => asked.length).toBe(3);
   expect(asked.at(-1)).toEqual({ previous: ["New one here", "Another fresh one", "A third take"], feedback: "Shorter, mention the free plan" });
-  expect(b.replies).toHaveLength(1);
+  expect(b.replies).toHaveLength(0);
   await expect(panel).toHaveCount(0);
   // Quick picks write the note: the first as it is, the next after a comma. Cancel keeps it for the next time.
   await again.click();
@@ -1263,15 +1254,38 @@ test("Generate replies shows compact rows: Use fills the box, Reply sends that o
   await rows.getByRole("button", { name: "Use: Another fresh one" }).click();
   await detail.getByLabel("Reply publicly").fill("Another fresh one, see you Friday");
   await detail.getByRole("button", { name: "Reply", exact: true }).click();
-  await expect.poll(() => picked.length).toBe(2);
-  expect(picked[1]).toEqual({ index: 1, set_id: "set-4" });
-  // A reply typed by hand after that names none.
+  await expect.poll(() => picked.length).toBe(1);
+  expect(picked[0]).toEqual({ index: 1, set_id: "set-4" });
+  // The reader moved on to the next comment at once; a reply typed by hand there names no suggestion.
+  await expect(detail).not.toContainText("Where is my refund?");
   await detail.getByLabel("Reply publicly").fill("Typed by hand");
   await detail.getByRole("button", { name: "Reply", exact: true }).click();
-  await expect.poll(() => picked.length).toBe(3);
-  expect(picked[2]).toBeNull();
-  // The answered comment stays in the list, marked, with what was said under it.
-  await expect(page.getByRole("link", { name: /Where is my refund\? Replied: Typed by hand/ })).toHaveCount(1);
+  await expect.poll(() => picked.length).toBe(2);
+  expect(picked[1]).toBeNull();
+  // The answered comment stays in the list once brain has it, marked, with what was said under it.
+  await expect(page.getByRole("link", { name: /Where is my refund\? Replied: Another fresh one, see you Friday/ })).toHaveCount(1);
+});
+
+test("Reply with a suggestion sends that one at once, and the next comment opens while it goes out", async ({ page }) => {
+  const b = await brain(page);
+  await page.route(/\/v1\/team\/ai$/, (route) =>
+    route.fulfill({ json: { source: "ours", tone: null, features: { comment_replies: { mode: "suggest", skip_handled: true } }, ours_available: true, metered: false, usage: null, key: null, auto_automation: null } }),
+  );
+  await page.route(/\/v1\/inbox-items\/[^/]+\/suggestions$/, (route) => route.fulfill({ json: { suggestions: ["Thanks so much!", "Glad you like it", "It ships Friday"], model: "m", set_id: "set-1" } }));
+  const picked: unknown[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST" && /\/v1\/inbox-items\/[^/]+\/reply-jobs$/.test(r.url())) picked.push(r.postDataJSON().suggestion ?? null);
+  });
+  await page.goto("/comments?item=c2");
+  const detail = page.getByRole("region", { name: "Item" });
+  await detail.getByRole("button", { name: "Generate replies" }).click();
+  const rows = detail.getByRole("region", { name: "Reply suggestions" });
+  await rows.getByRole("button", { name: "Reply with: It ships Friday" }).click();
+  await expect.poll(() => b.replies).toEqual([{ id: "c2", text: "It ships Friday" }]);
+  // The reply names the suggestion it is: the third of the set brain kept.
+  expect(picked).toEqual([{ index: 2, set_id: "set-1" }]);
+  await expect(detail).not.toContainText("Where is my refund?");
+  await expect(page.getByTestId("reply-status")).toContainText(/Sending a reply|Reply to .* sent\./);
 });
 
 const aiOn = { source: "ours", tone: null, features: { comment_replies: { mode: "suggest", skip_handled: true } }, ours_available: true, metered: false, usage: null, key: null, auto_automation: null, reply_setup: false };
@@ -1458,8 +1472,7 @@ test("the reply box sends from its own toolbar, the count beside Send", { tag: "
   await expect(detail.getByText("25 of 300 characters")).toBeVisible();
   await detail.getByRole("button", { name: "Reply", exact: true }).click();
   await expect.poll(() => b.replies).toEqual([{ id: "c2", text: "A new pair is on its way." }]);
-  await expect(detail.getByText("Reply sent.")).toBeVisible();
-  await expect(detail.getByRole("list", { name: "Thread" })).toContainText("A new pair is on its way.");
+  await expect(page.getByTestId("reply-status")).toContainText(/Sending a reply|Reply to .* sent\./);
 });
 
 // The states a real person runs into: the account behind an item is gone, its sign-in expired, a search finds
