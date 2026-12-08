@@ -43,13 +43,14 @@ test("an owner sees the plan beside the team's name, and Upgrade lists the paid 
   // The bar keeps its h-12 whether the plan line is there or not.
   await expect(planLine(page)).toContainText("Free plan");
   expect((await header(page).boundingBox())!.height).toBe(48);
-  // One row: the plan sits level with the team's name and inside the bar, never spilling over its border.
+  // Two lines in the team button: the name, and the plan under it, both inside the bar and beside the team's mark.
   const bar = (await header(page).boundingBox())!;
   const plan = (await planLine(page).boundingBox())!;
-  const name = (await header(page).getByRole("button", { name: /^Team:/ }).boundingBox())!;
+  const name = (await header(page).getByRole("button", { name: /^Team:/ }).locator("[title=\"Acme\"]").boundingBox())!;
   expect(plan.y).toBeGreaterThanOrEqual(bar.y);
   expect(plan.y + plan.height).toBeLessThanOrEqual(bar.y + bar.height);
-  expect(Math.abs(plan.y + plan.height / 2 - (name.y + name.height / 2))).toBeLessThan(4);
+  expect(plan.y).toBeGreaterThanOrEqual(name.y + name.height - 2);
+  expect(Math.abs(plan.x - name.x)).toBeLessThan(2);
 
   await upgrade(page).click();
   const dialog = page.getByRole("dialog", { name: "Upgrade" });
@@ -115,7 +116,7 @@ test("a team already on a live paid plan sees its name and no Upgrade", async ({
 test("with billing off the header says no plan and offers nothing to buy", async ({ page }) => {
   await signedIn(page, "owner", { enabled: false, plan: null, limits: {}, usage: { accounts: 0, members: 1 } });
   await page.goto("/posts");
-  await expect(planLine(page)).not.toContainText(/Free plan|Trial/);
+  await expect(planLine(page)).toHaveCount(0);
   await expect(upgrade(page)).toHaveCount(0);
   // The team menu's own Upgrade goes too: there is no plan to buy.
   await header(page).locator("button[popovertarget=team-menu]").click();

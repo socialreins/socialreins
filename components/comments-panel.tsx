@@ -221,27 +221,14 @@ export function CommentsPanel({
   const inInbox = custom.find((i) => i.id === filters.inbox || String(i.number) === filters.inbox);
 
   return (
-    // A bar across the top: saved filters, then each filter as a pill that opens its controls. It wraps on a phone.
+    // A bar across the top: each filter as a pill that opens its controls, the saved filters at the right end. It wraps on a phone.
     <div className="grid gap-2">
       <h2 id="comments-filters-heading" className="sr-only">
         Filters
       </h2>
       <div className="flex flex-wrap items-center gap-1.5">
-        <Group title={current ? `Saved filters: ${current.name}` : "Saved filters"} wide>
-          <SavedViews
-            id="comments-views-heading"
-            scope="comments"
-            noun="Comments"
-            example="For example: X, unanswered"
-            filters={shown as Record<string, string>}
-            active={active}
-            current={current}
-            views={views}
-            messages={inboxMessages}
-            word="saved filter"
-          />
-        </Group>
-        {custom.length > 0 && (
+        {/* Comments have no inbox of their own: the pill is there only for an old link that still carries one, to clear it. */}
+        {filters.inbox && (
           <Group title={inInbox ? `Inbox: ${inboxName(inInbox)}` : "Inbox"} count={filters.inbox ? 1 : 0}>
             <div role="radiogroup" aria-label="Inbox" className="grid gap-1">
               {[
@@ -323,7 +310,23 @@ export function CommentsPanel({
             <Check label="Activity instead of comments" hint="Follows, likes and reposts." checked={filters.show === "activity"} onChange={(on) => change({ show: on ? "activity" : "" })} />
           </Section>
         </Group>
-        <Group title="Use these comments" icon="more" end wide>
+        {/* At the right end: the saved filters, then what to do with these comments. */}
+        <div className="flex items-center gap-1.5 sm:ml-auto">
+        <Group title={current ? `Saved filters: ${current.name}` : "Saved filters"} wide>
+          <SavedViews
+            id="comments-views-heading"
+            scope="comments"
+            noun="Comments"
+            example="For example: X, unanswered"
+            filters={shown as Record<string, string>}
+            active={active}
+            current={current}
+            views={views}
+            messages={inboxMessages}
+            word="saved filter"
+          />
+        </Group>
+        <Group title="Use these comments" icon="more" wide>
           <div className="grid gap-2">
             {sticky ? (
               <>
@@ -354,6 +357,7 @@ export function CommentsPanel({
           </div>
           <CommentRules canManage={canManage} />
         </Group>
+        </div>
       </div>
       {/* What More filters has set, so it stays visible and removable while the pill is closed. */}
       {moreCount > 0 && (

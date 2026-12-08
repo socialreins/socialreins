@@ -607,6 +607,33 @@ test("a Facebook comment Meta no longer has is said to be gone, and OK keeps it 
   expect(b.rows.find((i) => i.id === "c3")!.state).toBe("done");
 });
 
+test("a reload opens the list's first comment, while a link keeps the comment it names", async ({ page }) => {
+  const b = await brain(page);
+  // A done comment beside the open list.
+  b.rows.find((i) => i.id === "c4")!.state = "done";
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const reader = page.getByRole("region", { name: "Item" });
+  await page.goto("/comments?item=c4");
+  await expect(reader).toContainText("Nice video");
+  await expect(page).toHaveURL(/item=4$/);
+  // The same address after a reload: the open list's first comment, not the done one.
+  await page.reload();
+  await expect(page).not.toHaveURL(/item=/);
+  await expect(reader).not.toContainText("Nice video");
+  await expect(reader).toContainText(await list(page).first().locator("strong").first().innerText());
+});
+
+test("Only this post shows on a post with more than one comment", async ({ page }) => {
+  await brain(page);
+  await page.goto("/comments");
+  await expect(list(page).first()).toBeVisible();
+  // Two comments under the post of Alice and Acme Page: the chip is there. One comment: it is not.
+  await expect(page.getByRole("button", { name: "Only this post" })).toHaveCount(1);
+  await page.goto("/comments?account=bsky1");
+  await expect(list(page).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Only this post" })).toHaveCount(0);
+});
+
 test("an old address or view with its own set moves that set to the header", { tag: "@cross-browser" }, async ({ page }) => {
   const b = await brain(page);
   await page.goto("/comments?set=sB&answer=unanswered");
@@ -650,7 +677,7 @@ test("a view applies by click and by the number keys, Clear and 0 and Esc clear 
   await views.getByRole("button", { name: /Bluesky/ }).click();
   await expect(page).toHaveURL(/network=bluesky/);
   await expect(views.getByRole("button", { name: /Bluesky/ })).toHaveAttribute("aria-pressed", "true");
-  await expect(panel(page).locator("summary").first()).toContainText("Saved filters: Bluesky");
+  await expect(panel(page).locator("summary", { hasText: /^Saved filters/ })).toContainText("Saved filters: Bluesky");
   await expect(list(page)).toHaveCount(3);
   // Key 2 swaps to the second view, 0 clears, Esc clears too (the first Esc shuts the dropdown).
   await page.keyboard.press("Escape");
@@ -658,7 +685,7 @@ test("a view applies by click and by the number keys, Clear and 0 and Esc clear 
   await page.keyboard.press("2");
   await expect(page).toHaveURL(/answer=unanswered/);
   await expect(page).not.toHaveURL(/network=/);
-  await expect(panel(page).locator("summary").first()).toContainText("Saved filters: Unanswered");
+  await expect(panel(page).locator("summary", { hasText: /^Saved filters/ })).toContainText("Saved filters: Unanswered");
   await page.keyboard.press("0");
   await expect(page).toHaveURL(/view=none/);
   await expect(list(page)).toHaveCount(5);
@@ -1673,9 +1700,9 @@ test("filters by one custom inbox: the list goes through it, the address and a s
   const b = await brain(page, { inboxes: [vip] });
   await page.goto("/comments");
   await expect(list(page)).toHaveCount(5);
-  await open(page, "Inbox");
-  await page.getByRole("radio", { name: "VIP" }).click();
-  await expect(page).toHaveURL(/inbox=5/);
+  // Comments have no inbox of their own: there is no Inbox pill until an address carries one.
+  await expect(panel(page).locator("summary").filter({ hasText: "Inbox" })).toHaveCount(0);
+  await page.goto("/comments?inbox=5");
   await expect.poll(() => b.through.at(-1)).toBe("i5");
   await expect(page.getByTestId("inbox-summary")).toContainText('In the inbox "VIP"');
   await expect(panel(page).locator("summary").filter({ hasText: "Inbox: VIP" })).toBeVisible();
