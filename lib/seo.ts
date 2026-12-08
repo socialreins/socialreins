@@ -252,7 +252,7 @@ export const seoPages: SeoPage[] = [
   {
     path: "/pricing",
     title: "Pricing: SocialReins",
-    description: "SocialReins Cloud: Scheduler $190 a year or $19 a month, with Automation $490 or $49. A 7-day free trial on a first plan. Self-hosting is free.",
+    description: "SocialReins Cloud: Scheduler $19 a month, Automation $49, Agency $99, or two months free yearly. A 7-day trial on a first plan. Self-hosting is free.",
     keywords: ["social media manager pricing", "self-hosted social media pricing", "social media scheduler cost"],
     priority: 0.9,
     changeFrequency: "monthly",

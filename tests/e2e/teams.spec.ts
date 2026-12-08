@@ -67,7 +67,7 @@ test("app shows the team switcher, switches and creates a team", async ({ page }
   await expect(side).toContainText("Acme");
   await side.click();
   const team = page.locator("#team-menu");
-  await expect(team.getByText("Free plan")).toBeVisible();
+  await expect(team.getByText("No plan")).toBeVisible();
   await expect(team.getByRole("button", { name: /Acme/ })).toHaveAttribute("aria-current", "true");
   await expect(team.getByRole("link", { name: "Manage team" })).toHaveAttribute("href", "/t/acme22/team");
   await team.getByRole("button", { name: /Beta/ }).click();

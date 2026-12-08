@@ -5,7 +5,7 @@
 
 import type { PlanChoice } from "@/lib/billing";
 
-// The two Cloud plans, with the names brain gives them and the numbers every price on the site is built from:
+// The three Cloud plans (decisions 0006 and 0043), with the names brain gives them and the numbers every price on the site is built from:
 // /pricing, the Billing page's cards and the top bar's Upgrade dialog all read this one list.
 export type CloudPlan = { id: PlanChoice; name: string; monthly: number; yearly: number; features: string[] };
 export const cloudPlans: CloudPlan[] = [
@@ -17,7 +17,17 @@ export const cloudPlans: CloudPlan[] = [
     yearly: 490,
     features: ["25 connected accounts", "Unlimited team members", "10 inboxes", "Automations, broadcasts and newsletters", "2,500 contacts"],
   },
+  {
+    id: "agency",
+    name: "Agency",
+    monthly: 99,
+    yearly: 990,
+    features: ["100 connected accounts", "Unlimited team members", "50 inboxes", "Automations, broadcasts and newsletters", "25,000 contacts", "1,000 AI replies a month"],
+  },
 ];
+// The plans on sale: Agency only once brain says its Stripe prices are set (`offers` from the billing read). An older brain
+// that sends no list leaves it out too.
+export const sellable = (offers: string[] | undefined) => cloudPlans.filter((p) => p.id !== "agency" || offers?.includes("agency") === true);
 // The price in words for the interval picked, so a monthly and a yearly answer never drift apart.
 export const planPrice = (p: CloudPlan, interval: "year" | "month") => (interval === "year" ? `$${p.yearly} a year` : `$${p.monthly} a month`);
 
@@ -32,7 +42,7 @@ export type Plan = {
   offer: { price: string; priceCurrency: "USD" };
 };
 
-const [scheduler, automation] = cloudPlans;
+const [scheduler, automation, agency] = cloudPlans;
 
 export const plans: Plan[] = [
   {
@@ -67,6 +77,22 @@ export const plans: Plan[] = [
     offer: { price: String(automation.yearly), priceCurrency: "USD" },
   },
   {
+    name: agency.name,
+    tag: "Cloud, by invitation",
+    price: planPrice(agency, "year"),
+    note: `Or ${planPrice(agency, "month")}. A team's first plan starts with a 7-day free trial.`,
+    points: [
+      "100 connected accounts, for the clients you manage.",
+      "Unlimited team members.",
+      "Everything in Scheduler and Automation.",
+      "50 inboxes.",
+      "Automations, broadcasts and newsletters, with 25,000 contacts.",
+      "1,000 AI replies a month on our key.",
+    ],
+    cta: { label: "Join the waitlist", href: "/#waitlist", external: false },
+    offer: { price: String(agency.yearly), priceCurrency: "USD" },
+  },
+  {
     name: "Self-hosted",
     tag: "Works today",
     price: "Free",
@@ -87,7 +113,7 @@ export const plans: Plan[] = [
 // The questions already answered on /pricing, word for word, for FAQPage structured data.
 export const questions: [string, string][] = [
   ["Is the self-hosted version limited?", "No. There are no plan limits: it is the same code that runs the cloud version, under the AGPL-3.0 license, and nothing is held back for paying customers."],
-  ["What does the cloud version cost?", "Scheduler is $190 a year or $19 a month. Scheduler and Automation is $490 a year or $49 a month. Yearly is two months free. Prices are in US dollars, and a team's first plan starts with a 7-day free trial."],
+  ["What does the cloud version cost?", "Scheduler is $190 a year or $19 a month. Scheduler and Automation is $490 a year or $49 a month. Agency is $990 a year or $99 a month. Yearly is two months free. Prices are in US dollars, and a team's first plan starts with a 7-day free trial."],
   ["Why do posts to X cost extra?", "X charges us for every post sent through its API, so posting to X on the cloud version uses prepaid credits: 100 posts for $5 or 500 for $20. Each part of a thread counts as one post. Credits never expire. The other networks do not charge for posting."],
   ["Can I cancel or get a refund?", "You can cancel at any time, and your plan keeps working until the end of the period you paid for. A period already started and credit packs are not refunded, except for a duplicate charge or our mistake; the free trial is the time to try it."],
   ["Does self-hosting cost anything at all?", "SocialReins itself is free. You pay for your own server, and X charges for its API. The other networks do not charge for posting."],

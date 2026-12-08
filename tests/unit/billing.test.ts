@@ -59,10 +59,10 @@ describe("the plan line under the team's name", () => {
     expect(planLabel([] as unknown as Billing, now)).toBeNull();
   });
 
-  it("says Free plan when a plan can be bought and this team has none", () => {
-    expect(planLabel(billing(null), now)).toBe("Free plan");
-    // A plan that ended is not live: the team is back on Free.
-    expect(planLabel(billing(plan({ status: "canceled" })), now)).toBe("Free plan");
+  it("says No plan when a plan can be bought and this team has none", () => {
+    expect(planLabel(billing(null), now)).toBe("No plan");
+    // A plan that ended is not live: the team has none again.
+    expect(planLabel(billing(plan({ status: "canceled" })), now)).toBe("No plan");
   });
 
   it("names the plan once it is live", () => {

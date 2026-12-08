@@ -156,7 +156,7 @@ export function AdminUsersList() {
   );
 }
 
-const planNames: Record<string, string> = { scheduler: "Scheduler", automation: "Scheduler and Automation" };
+const planNames: Record<string, string> = { scheduler: "Scheduler", automation: "Scheduler and Automation", agency: "Agency" };
 const live = (status?: string | null) => status === "trialing" || status === "active" || status === "past_due";
 
 // A team's plan in words, with Comp or End comp. A comp is free (no Stripe, no end); a live paid plan is never replaced here.

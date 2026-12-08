@@ -200,7 +200,7 @@ export const listTeams = (p: Page) => api<AdminTeams>(`/v1/admin/teams${pageQuer
 
 // A comped plan is free, with no Stripe and no end. Both need a sign-in from the last 10 minutes (reauth_required);
 // comping answers has_paid_plan over a live paid plan, ending answers not_found when there is no live comp.
-export const compPlan = (team: string, plan: "scheduler" | "automation") => api<"ok">(`/v1/admin/teams/${team}/plan`, "PUT", { plan });
+export const compPlan = (team: string, plan: "scheduler" | "automation" | "agency") => api<"ok">(`/v1/admin/teams/${team}/plan`, "PUT", { plan });
 export const endCompPlan = (team: string) => api<"ok">(`/v1/admin/teams/${team}/plan`, "DELETE");
 
 // The most an admin may give one team: 1 TiB, brain's own limit.
