@@ -1,5 +1,6 @@
 import { cacheLife } from "next/cache";
 import Link from "next/link";
+import { connection } from "next/server";
 import { C, Code, link } from "@/components/docs";
 import { JsonLd } from "@/components/json-ld";
 import { SiteHeader, sitePage } from "@/components/site-header";
@@ -67,28 +68,35 @@ const METHODS = ["get", "post", "put", "patch", "delete"];
 // Operator-only and sign-up routes are not part of what an API token can do.
 const HIDDEN_TAGS = new Set(["admin", "waitlist", "auth", "contact", "review"]);
 
-// brain's own OpenAPI document, grouped by tag. Read at most once an hour; an unreachable brain leaves the link to it.
-async function reference() {
+// brain's own OpenAPI document, grouped by tag. Cached an hour per brain address; a failure throws, so it is never cached
+// and the next visit tries again. The address is read at request time (connection), because a build has no BRAIN_URL and
+// would otherwise bake in the failure.
+async function load(base: string) {
   "use cache";
   cacheLife({ stale: 3600, revalidate: 3600, expire: 86400 });
-  try {
-    const res = await fetch(`${brainUrl()}/openapi.json`, { signal: AbortSignal.timeout(5000) });
-    if (!res.ok) return null;
-    const spec = (await res.json()) as Spec;
-    const groups = new Map<string, { method: string; path: string; summary: string; token: boolean }[]>();
-    for (const [path, ops] of Object.entries(spec.paths ?? {})) {
-      for (const method of METHODS) {
-        const op = ops[method];
-        if (!op) continue;
-        const tag = op.tags?.[0] ?? "other";
-        if (HIDDEN_TAGS.has(tag)) continue;
-        // The first sentence of the summary, without its markdown.
-        const summary = (op.summary ?? "").replace(/`/g, "").replace(/\s+/g, " ").split(/(?<=[.:;])\s/)[0] ?? "";
-        const token = (op.security ?? []).some((s) => "api_token" in s);
-        groups.set(tag, [...(groups.get(tag) ?? []), { method: method.toUpperCase(), path: `/v1${path}`, summary, token }]);
-      }
+  const res = await fetch(`${base}/openapi.json`, { signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error(`openapi ${res.status}`);
+  const spec = (await res.json()) as Spec;
+  const groups = new Map<string, { method: string; path: string; summary: string; token: boolean }[]>();
+  for (const [path, ops] of Object.entries(spec.paths ?? {})) {
+    for (const method of METHODS) {
+      const op = ops[method];
+      if (!op) continue;
+      const tag = op.tags?.[0] ?? "other";
+      if (HIDDEN_TAGS.has(tag)) continue;
+      // The first sentence of the summary, without its markdown.
+      const summary = (op.summary ?? "").replace(/`/g, "").replace(/\s+/g, " ").split(/(?<=[.:;])\s/)[0] ?? "";
+      const token = (op.security ?? []).some((sec) => "api_token" in sec);
+      groups.set(tag, [...(groups.get(tag) ?? []), { method: method.toUpperCase(), path: `/v1${path}`, summary, token }]);
     }
-    return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }
+  return [...groups.entries()].sort(([x], [y]) => x.localeCompare(y));
+}
+
+async function reference() {
+  await connection();
+  try {
+    return await load(brainUrl());
   } catch {
     return null;
   }
