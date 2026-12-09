@@ -148,3 +148,44 @@ test("a member sees only the steps they can do", async ({ page }) => {
   await expect(card).not.toContainText("Create an inbox");
   await expect(card).toContainText("0 of 2 done");
 });
+
+const noPlan = (extra: Record<string, unknown> = {}) => ({
+  enabled: true,
+  plan: null,
+  limits: { accounts: 0, members: 0, automation: false, contacts: 0 },
+  usage: { accounts: 0, members: 1 },
+  trial_available: true,
+  offers: ["scheduler", "automation", "agency"],
+  ...extra,
+});
+
+test("a team with no plan is told to start the trial, with a link to choose one", async ({ page }) => {
+  await brain(page);
+  await page.route(/\/v1\/team\/billing$/, (r) => r.fulfill({ json: noPlan() }));
+  await page.goto("/home");
+  const card = page.getByRole("region", { name: "Start your 7-day free trial" });
+  await expect(card).toContainText("Your first plan starts with a 7-day free trial.");
+  await expect(card.getByRole("link", { name: "Choose a plan" })).toHaveAttribute("href", "/t/acme22/billing");
+});
+
+test("after a trial there is no trial offer, and a member is pointed to the owner", async ({ page }) => {
+  await brain(page);
+  await page.route(/\/v1\/team\/billing$/, (r) => r.fulfill({ json: noPlan({ trial_available: false }) }));
+  await page.goto("/home");
+  const card = page.getByRole("region", { name: "This team has no plan" });
+  await expect(card).toContainText("Posts wait until there is a plan. Choose one to publish again.");
+  await expect(card).not.toContainText("free trial");
+});
+
+test("a member sees who can choose the plan and no button, and a team with a plan sees nothing", async ({ page }) => {
+  await brain(page, { role: "member" });
+  await page.route(/\/v1\/team\/billing$/, (r) => r.fulfill({ json: noPlan() }));
+  await page.goto("/home");
+  const card = page.getByRole("region", { name: "Start your 7-day free trial" });
+  await expect(card).toContainText("Ask the team owner to choose one.");
+  await expect(card.getByRole("link")).toHaveCount(0);
+  await page.route(/\/v1\/team\/billing$/, (r) => r.fulfill({ json: noPlan({ plan: { id: "p1", name: "Scheduler", status: "active", trial_ends_at: null, current_period_end: "2026-12-20T00:00:00Z", cancel_at_period_end: false } }) }));
+  await page.goto("/home");
+  await expect(page.getByRole("heading", { name: "Good afternoon, Me" })).toBeVisible();
+  await expect(page.locator("#plan-note-heading")).toHaveCount(0);
+});

@@ -254,7 +254,7 @@ export default function Privacy() {
         <li>
           A team owner can delete a team on the Team page. That removes the team with its members, invitations, sets, connected
           accounts, posts, inbox, contacts and API tokens. It asks you to sign in again first, you cannot delete the last team
-          you have, and it does not cancel a paid plan, so cancel that on the Billing page first.
+          you have. Its paid plan is cancelled at once, with no refund for the rest of the period.
         </li>
         <li>
           You can still ask by email: <ContactLink /> using the email address on your account to have your data deleted or to get

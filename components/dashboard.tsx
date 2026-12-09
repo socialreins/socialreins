@@ -7,6 +7,7 @@ import { compact, engagement, getAnalytics } from "@/lib/analytics";
 import { setAccountIds } from "@/lib/comments";
 import { listConnections, needingReconnect } from "@/lib/connections";
 import { manages } from "@/lib/teams";
+import { isLive, loadBilling } from "@/lib/billing";
 import { countItems, inboxCapable, listInboxes } from "@/lib/inbox";
 import { approvalState, listPosts, postRef, rows, toZoneInput, type Post } from "@/lib/posts";
 import { loadZones, zoneFor, zoneTag } from "@/lib/queue";
@@ -63,6 +64,34 @@ function useLoad<T>(fn: () => Promise<T | Failure>, key: string): [Load<T>, () =
     };
   }, [k]);
   return [got?.key === k ? got.value : null, () => setTries((t) => t + 1)];
+}
+
+// A team with no live plan, where a plan can be bought: posts wait, so Home says what to do before anything else.
+// The owner starts the trial (or buys a plan); a member is told who can.
+function PlanNote() {
+  const { user } = useSession();
+  const [billing] = useLoad(() => loadBilling(), `plan-note ${user.current_team.id}`);
+  if (!billing || isFailure(billing) || billing.enabled !== true || isLive(billing.plan)) return null;
+  const owner = user.current_team.role === "owner";
+  return (
+    <section aria-labelledby="plan-note-heading" className="card enter grid gap-1.5 px-4 py-3">
+      <h2 id="plan-note-heading" className="font-semibold">
+        {billing.trial_available ? "Start your 7-day free trial" : "This team has no plan"}
+      </h2>
+      <p className="text-ink-soft">
+        {owner
+          ? billing.trial_available
+            ? "Choose a plan to connect accounts and publish. Your first plan starts with a 7-day free trial."
+            : "Posts wait until there is a plan. Choose one to publish again."
+          : "Posts wait until there is a plan. Ask the team owner to choose one."}
+      </p>
+      {owner && (
+        <Link href="/billing" className="btn btn-primary justify-self-start">
+          Choose a plan
+        </Link>
+      )}
+    </section>
+  );
 }
 
 async function loadInbox(): Promise<InboxSummary | Failure> {
@@ -189,6 +218,8 @@ export function Dashboard() {
           New post
         </Link>
       </div>
+
+      <PlanNote />
 
       {counts && <HomeChecklist counts={counts} />}
 
