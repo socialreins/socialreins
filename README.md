@@ -59,14 +59,15 @@ and `linux/arm64`.
    ```
 
    brain creates and migrates its database on start.
-4. Open `WEB_URL`, choose **Sign in**, enter your email. `.env` starts with `MAIL_LOG=true`,
+4. Open `WEB_URL`, choose **Sign up**, enter your name and email (a new install has no account yet, so
+   Sign in would only log a "No SocialReins account" notice). `.env` starts with `MAIL_LOG=true`,
    so the sign-in link is written to brain's log instead of sent:
 
    ```sh
    docker compose logs brain | grep auth/magic
    ```
 
-   Open that link and you land in the app with your own team. To send real mail, set
+   Open that link, press the sign-in button, accept the terms and you land in the app with your own team. To send real mail, set
    `RESEND_API_KEY` or `SMTP_URL`, plus `MAIL_FROM`, remove `MAIL_LOG=true` (or set it to
    `false`), then `docker compose up -d`. With no mail and no `MAIL_LOG=true`, brain refuses to
    start rather than put sign-in links in its log by surprise.
