@@ -298,7 +298,7 @@ test("the library uploads files from the device into the library, and says why o
   const state = await brain(page);
   await uploads(page);
   await page.goto("/library");
-  await expect(page.getByText("Upload a file from your device")).toBeVisible();
+  await expect(page.getByText("Upload a file, or add a link")).toBeVisible();
   await page.getByLabel("Upload files to the library").setInputFiles([
     { name: "logo.png", mimeType: "image/png", buffer: png },
     { name: "big.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(200) },

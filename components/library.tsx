@@ -250,7 +250,7 @@ function MediaPanel() {
           Add media
         </h2>
         <p className="hint">
-          Upload a file from your device, or add a public https link or a Google Drive or Dropbox share link. An upload counts toward the team&apos;s upload storage and is kept while it is in the library.
+          Upload a file, or add a link: public https, Google Drive or Dropbox. An upload counts toward the team&apos;s upload storage.
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <input
