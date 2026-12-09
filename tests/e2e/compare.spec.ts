@@ -4,8 +4,9 @@ const rivals = { postsyncer: "PostSyncer", manychat: "Manychat", buffer: "Buffer
 // Manychat's column was not read again on the 19th, and the last eight tools were read on the 21st (lib/compare.ts).
 const readOn21st = ["post-bridge", "mixpost", "ayrshare", "socialpilot", "agorapulse", "planable", "typefully", "chatfuel"];
 const readOn1st = ["upload-post", "openquok"];
+// Postiz was read again in full on 9 December; Buffer and Manychat were only partly, so their dates stay.
 const checked = (slug: string) =>
-  slug === "manychat" ? "13 November 2026" : readOn1st.includes(slug) ? "1 December 2026" : readOn21st.includes(slug) ? "21 November 2026" : "19 November 2026";
+  slug === "manychat" ? "13 November 2026" : slug === "postiz" ? "9 December 2026" : readOn1st.includes(slug) ? "1 December 2026" : readOn21st.includes(slug) ? "21 November 2026" : "19 November 2026";
 
 test("the compare page lists every tool, and each has its own page with a table, sources and a date", async ({ page }) => {
   await page.goto("/");
