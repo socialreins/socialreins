@@ -1,4 +1,5 @@
 import type { Metadata, MetadataRoute } from "next";
+import { lastChange } from "@/lib/changelog";
 import { rivals } from "@/lib/compare";
 import { features } from "@/lib/features";
 import { org } from "@/lib/github";
@@ -186,6 +187,15 @@ export const seoPages: SeoPage[] = [
     priority: 0.3,
     changeFrequency: "yearly",
     lastModified: LEGAL_UPDATED,
+  },
+  {
+    path: "/changelog",
+    title: "Changelog: what changed in SocialReins",
+    description: "What changed in SocialReins, newest first: replies, the inbox, AI suggestions, short links, the API and MCP docs, and each self-hosted release.",
+    keywords: ["socialreins changelog", "socialreins release notes", "social media scheduler updates"],
+    priority: 0.5,
+    changeFrequency: "weekly",
+    lastModified: lastChange,
   },
   {
     path: "/post-types",
