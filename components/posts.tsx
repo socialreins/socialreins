@@ -738,9 +738,7 @@ function PostList({ rows: all, y, m, title, filters, onClear, review, now }: { r
             Write a post
           </Link>
         }
-      >
-        Posts you schedule for this month show up here by day.
-      </EmptyState>
+      />
     );
   if (days.size === 0)
     return (
