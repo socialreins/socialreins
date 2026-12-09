@@ -766,7 +766,7 @@ test("back from connecting X, the inbox is asked about first, with its cost, the
   expect(saved).toEqual([]);
   await ask.getByLabel("Most to spend a month ($)").fill("5");
   await ask.getByRole("button", { name: "Allow, with this budget" }).click();
-  expect(saved).toEqual([{ enabled: true, poll_minutes: 60, budget_usd: 5 }]);
+  await expect.poll(() => saved).toEqual([{ enabled: true, poll_minutes: 60, budget_usd: 5 }]);
   // Then the settings open on the plan question.
   await expect(page.getByRole("dialog").getByText("Which X plan is this account on?")).toBeVisible();
 });
