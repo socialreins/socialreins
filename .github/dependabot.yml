@@ -14,6 +14,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # Odd Node releases (25, 27) are never LTS; CI runs 24. Upgrade to the next LTS by hand.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
