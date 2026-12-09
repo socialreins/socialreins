@@ -44,6 +44,13 @@ const badges: Badge[] = [
     title: "Found by Valley",
   },
   { href: "https://peerpush.com/p/socialreins-zvvd", src: "https://peerpush.com/p/socialreins-zvvd/badge.png", alt: "SocialReins on PeerPush", w: 230, h: 65 },
+  {
+    href: "https://launchigniter.com/product/socialreins?ref=badge-socialreins",
+    src: "https://launchigniter.com/api/badge/socialreins?theme=light",
+    alt: "Featured on LaunchIgniter",
+    w: 212,
+    h: 55,
+  },
 ];
 
 // The second group is a copy for a seamless loop: hidden from assistive tech and the tab order. See .featured-slider in globals.css.
