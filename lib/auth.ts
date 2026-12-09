@@ -1,3 +1,4 @@
+import { movesAttention, refreshAttention } from "@/lib/attention-signal";
 import { apiUrl, captchaError, type Captcha } from "@/lib/waitlist";
 import { MY_TEAM, teamPath } from "@/lib/team-path";
 import { createCredential, getCredential, type CreationOptionsJSON, type RequestOptionsJSON } from "@/lib/webauthn";
@@ -481,7 +482,10 @@ export async function signInWithPasskey(): Promise<"ok" | Failure | "cancelled">
 export async function request(path: string, method = "GET", body?: unknown, ms = TIMEOUT_MS): Promise<Response | Failure> {
   try {
     const init = body === undefined ? opts({ method, signal: AbortSignal.timeout(ms) }) : send(method, body, ms);
-    return await fetch(`${apiUrl}${path}`, init);
+    const res = await fetch(`${apiUrl}${path}`, init);
+    // What the header says is waiting may just have changed: it asks again now, not at its next minute.
+    if (res.ok && movesAttention(path, method)) refreshAttention();
+    return res;
   } catch (e) {
     return caught(e);
   }

@@ -1,4 +1,5 @@
 import { api, failure, request, type Failure } from "@/lib/auth";
+import { refreshAttention } from "@/lib/attention-signal";
 import { CONNECT_TIMEOUT_MS } from "@/lib/connections";
 import { graphemes, threadsLength } from "@/lib/posts";
 import { platformName } from "@/components/platform-icons";
@@ -821,6 +822,8 @@ export async function waitForReply(job: string, item: string, now = Date.now): P
     const got = (await res.json().catch(() => null)) as ReplyJob | null;
     if (!got) continue;
     if (got.state === "sent") {
+      // The comment is answered now: what the header says is waiting moved.
+      refreshAttention();
       if (got.item) return got.item;
       const there = await getItem(item);
       return isFailureResult(there) ? unsure : there;
