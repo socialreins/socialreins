@@ -38,11 +38,11 @@ test("the Instagram page fits a phone without sideways page scroll", async ({ pa
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
-test("the home page header has a Socials menu that lists every network and links to its page", async ({ page }) => {
+test("the Features menu lists every network under Social media and links to its page", async ({ page }) => {
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Site" });
   await expect(nav.getByRole("link", { name: "TikTok" })).toBeHidden();
-  await nav.getByText("Socials", { exact: true }).click();
+  await nav.getByText("Features", { exact: true }).click();
   for (const [slug, name] of Object.entries(pages)) {
     await expect(nav.getByRole("link", { name, exact: true })).toHaveAttribute("href", `/${slug}`);
   }
@@ -52,10 +52,10 @@ test("the home page header has a Socials menu that lists every network and links
   // Escape and a click elsewhere both close it.
   await page.keyboard.press("Escape");
   await expect(nav.getByRole("link", { name: "TikTok" })).toBeHidden();
-  await nav.getByText("Socials", { exact: true }).click();
+  await nav.getByText("Features", { exact: true }).click();
   await page.getByRole("heading", { level: 1 }).click();
   await expect(nav.getByRole("link", { name: "TikTok" })).toBeHidden();
-  await nav.getByText("Socials", { exact: true }).click();
+  await nav.getByText("Features", { exact: true }).click();
   await nav.getByRole("link", { name: "YouTube", exact: true }).click();
   await expect(page.getByRole("heading", { name: "What you can post to YouTube", level: 1 })).toBeVisible();
 });
@@ -70,17 +70,16 @@ test("on a phone the open Features menu stays inside the screen", async ({ page 
   }
   await page.setViewportSize({ width: 390, height: 844 });
   const nav = page.getByRole("navigation", { name: "Site" });
-  await expect(nav.getByText("Socials", { exact: true })).toBeHidden();
   await nav.getByText("Features", { exact: true }).click();
   const box = await nav.getByRole("link", { name: /^Inboxes/ }).boundingBox();
   expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
-test("a network page has the Socials menu, and choosing a network closes it", async ({ page }) => {
+test("a network page has the Features menu with the networks, and choosing a network closes it", async ({ page }) => {
   await page.goto("/instagram");
   const nav = page.getByRole("navigation", { name: "Site" });
-  await nav.getByText("Socials", { exact: true }).click();
+  await nav.getByText("Features", { exact: true }).click();
   await nav.getByRole("link", { name: "YouTube", exact: true }).click();
   await expect(page.getByRole("heading", { name: "What you can post to YouTube", level: 1 })).toBeVisible();
   await expect(nav.getByRole("link", { name: "TikTok" })).toBeHidden();
@@ -96,9 +95,11 @@ test("every public page has the same menu bar, in the same place", async ({ page
     first ??= { x: box.x, width: box.width };
     expect({ x: box.x, width: box.width }, path).toEqual(first);
     const nav = page.getByRole("navigation", { name: "Site" });
-    await expect(nav.getByText("Socials", { exact: true }), path).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Get started" }), path).toHaveAttribute("href", "/signup");
-    await expect(nav.getByRole("link", { name: /^GitHub/ }), path).toBeVisible();
+    await expect(nav.getByText("Features", { exact: true }), path).toBeVisible();
+    await expect(nav.getByText("Socials", { exact: true }), path).toHaveCount(0);
+    const header = page.locator("header").first();
+    await expect(header.getByRole("link", { name: "Get started" }), path).toHaveAttribute("href", "/signup");
+    await expect(header.getByRole("link", { name: /^GitHub/ }), path).toBeVisible();
   }
 });
 

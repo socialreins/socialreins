@@ -42,7 +42,11 @@ test("following a nav link by keyboard lands on the new page's heading, which is
 
 test("a header link on the public site lands on the new page's heading too", async ({ page }) => {
   await page.goto("/");
-  const docs = page.getByRole("navigation", { name: "Site" }).getByRole("link", { name: "Docs" });
+  const nav = page.getByRole("navigation", { name: "Site" });
+  // The menu opens from the keyboard, and Docs is the first thing in it.
+  await nav.locator("summary", { hasText: "More" }).focus();
+  await page.keyboard.press("Enter");
+  const docs = nav.getByRole("link", { name: /^Docs/ });
   await docs.focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/docs$/);

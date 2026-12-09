@@ -135,36 +135,55 @@ test("the waitlist verify page explains a bad link, a missing token and other fa
   await expect(page.getByRole("status").filter({ hasText: /couldn't be confirmed. Try again/ })).toBeVisible();
 });
 
-test("the header GitHub link is the mark and the star total, with no menu, between Get started and Docs", async ({ page }) => {
+test("the header GitHub link is the mark and the star total, with no menu, left of Sign in", async ({ page }) => {
   await page.route("**/auth/me", (route) => route.fulfill({ status: 401, json: { error: "unauthorized" } }));
   await page.goto("/");
-  const nav = page.getByRole("navigation", { name: "Site" });
-  const github = nav.getByRole("link", { name: /^GitHub/ });
+  const header = page.getByRole("banner");
+  const github = header.getByRole("link", { name: /^GitHub/ });
   await expect(github).toHaveAttribute("href", "https://github.com/socialreins/socialreins");
   // Every GitHub link opens a new tab, so the landing page stays open.
   await expect(github).toHaveAttribute("target", "_blank");
   await expect(github.locator("svg").first()).toBeVisible();
   // The mark and the number show; the name is only for screen readers. No menu: one link, no summary.
   await expect(github.getByText("GitHub", { exact: true })).toHaveClass(/sr-only/);
-  await expect(nav.locator("summary", { hasText: "GitHub" })).toHaveCount(0);
-  // Right edge, left to right: Get started, GitHub, Docs.
-  const x = async (name: string | RegExp) => (await nav.getByRole("link", { name }).first().boundingBox())!.x;
-  expect(await x("Get started")).toBeLessThan(await x(/^GitHub/));
-  expect(await x(/^GitHub/)).toBeLessThan(await x("Docs"));
+  await expect(header.locator("summary", { hasText: "GitHub" })).toHaveCount(0);
+  // Right edge, left to right: GitHub, Sign in, Get started.
+  const x = async (name: string | RegExp) => (await header.getByRole("link", { name }).first().boundingBox())!.x;
+  expect(await x(/^GitHub/)).toBeLessThan(await x("Sign in"));
+  expect(await x("Sign in")).toBeLessThan(await x("Get started"));
   await expect(page.getByRole("main").getByRole("link", { name: /Star on GitHub/ })).toHaveAttribute("target", "_blank");
 });
 
-test("the header has Pricing as a link and Docs as a book icon with no text", async ({ page }) => {
+test("the header has the menus in the middle, Sign in and Get started on the right", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.route("**/auth/me", (route) => route.fulfill({ status: 401, json: { error: "unauthorized" } }));
+  await page.goto("/");
+  const header = page.getByRole("banner");
+  const nav = page.getByRole("navigation", { name: "Site" });
+  await expect(header.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+  await expect(header.getByRole("link", { name: "Get started" })).toHaveAttribute("href", "/signup");
+  // The menus sit in the middle of the page; the account is right of them and the mark left of them.
+  const box = (await nav.boundingBox())!;
+  expect(Math.abs(box.x + box.width / 2 - 1280 / 2)).toBeLessThan(24);
+  expect((await header.getByRole("link", { name: "Sign in" }).boundingBox())!.x).toBeGreaterThan(box.x + box.width);
+  expect((await header.getByRole("link", { name: "SocialReins" }).boundingBox())!.x + 100).toBeLessThan(box.x);
+  // Docs and Contact are no longer on the bar: they are in More.
+  await expect(nav.getByRole("link", { name: /^Docs/ })).toBeHidden();
+});
+
+test("the header has Pricing as a link, and Docs and Contact inside the More menu", async ({ page }) => {
   await page.route("**/auth/me", (route) => route.fulfill({ status: 401, json: { error: "unauthorized" } }));
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Site" });
   await expect(nav.getByRole("link", { name: "Pricing" })).toHaveAttribute("href", "/pricing");
-  const docs = nav.getByRole("link", { name: "Docs" });
-  await expect(docs).toHaveAttribute("href", "/docs");
-  await expect(docs).toHaveAttribute("title", "Docs");
-  await expect(docs.locator("svg")).toBeVisible();
-  await expect(docs).toHaveText("");
-  await nav.getByRole("link", { name: "Pricing" }).click();
+  await nav.locator("summary", { hasText: "More" }).click();
+  await expect(nav.getByRole("link", { name: /^Docs/ })).toHaveAttribute("href", "/docs");
+  await expect(nav.getByRole("link", { name: /^Contact/ })).toHaveAttribute("href", "/contact");
+  // A choice closes the menu.
+  await nav.getByRole("link", { name: /^Contact/ }).click();
+  await expect(page).toHaveURL(/\/contact$/);
+  await expect(page.getByRole("navigation", { name: "Site" }).getByRole("link", { name: /^Docs/ })).toBeHidden();
+  await page.getByRole("navigation", { name: "Site" }).getByRole("link", { name: "Pricing" }).click();
   await expect(page).toHaveURL(/\/pricing$/);
 });
 

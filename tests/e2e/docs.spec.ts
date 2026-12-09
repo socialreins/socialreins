@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 
 test("the docs index lists every guide for both versions and says Cloud is by invitation", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("navigation", { name: "Site" }).getByRole("link", { name: "Docs" }).click();
+  const nav = page.getByRole("navigation", { name: "Site" });
+  await nav.locator("summary", { hasText: "More" }).click();
+  await nav.getByRole("link", { name: /^Docs/ }).click();
   await expect(page.getByRole("heading", { name: "Docs", level: 1 })).toBeVisible();
   const self = page.getByRole("region", { name: "Self-hosted" });
   await expect(self).toContainText("Works today");
