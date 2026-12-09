@@ -107,7 +107,7 @@ test("a refused delete says why and keeps the dialog open", async ({ page }) => 
 
   state.remove = { status: 502, json: { error: "stripe_failed" } };
   await confirm.click();
-  await expect(dialog.getByRole("alert")).toContainText("your account was not deleted");
+  await expect(dialog.getByRole("alert")).toContainText("nothing was deleted");
   await expect(dialog).toBeVisible();
   expect(state.deletes).toHaveLength(3);
 });

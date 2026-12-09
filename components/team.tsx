@@ -960,7 +960,7 @@ function DeleteTeam({ team }: { team: Team }) {
       {asking && (
         <Dialog title={`Delete ${team.name}`} onClose={() => setAsking(false)}>
           <form onSubmit={onDelete} className="grid grid-cols-1 gap-4">
-            <p>This removes the team, its members and its invitations, for good. It needs a sign-in from the last 10 minutes.</p>
+            <p>This removes the team, its members and its invitations, for good. Its paid plan, if it has one, is cancelled at once, with no refund for the rest of the period. It needs a sign-in from the last 10 minutes.</p>
             <div className="grid gap-1.5">
               <label htmlFor="delete-confirm" className="label">
                 Type {team.name} to confirm
