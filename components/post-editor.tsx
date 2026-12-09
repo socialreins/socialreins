@@ -1620,7 +1620,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
                     ))}
                 </select>
                 <p id="post-set-note" className="hint">
-                  {post && together.length < 2 ? `Goes to the ${platformName(post.platform)} accounts ticked below, all of them in this set by default.` : "One post per platform, to the accounts ticked below, all of them by default."}
+                  {post && together.length < 2 ? `Goes to the ${platformName(post.platform)} accounts ticked below.` : "One post per platform, to the accounts ticked below."}
                 </p>
               </div>
               <div className="grid content-start gap-1.5">
@@ -1636,7 +1636,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
                   ))}
                 </select>
                 <p id="post-list-note" className="hint">
-                  {inLists.length > 0 ? `Now ${inLists.map(partLabel).join(", ")}. ` : ""}A list you pick adds the post as its last part.
+                  {inLists.length > 0 ? `Now ${inLists.map(partLabel).join(", ")}. ` : ""}Adds the post as the last part of the list.
                 </p>
               </div>
             </div>
@@ -1884,10 +1884,12 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
                       onChange={setRepeat}
                       onCommit={status === "scheduled" ? changeRepeat : undefined}
                     />
-                    <p id="post-repeat-note" className="hint basis-full text-xs">
-                      {status === "scheduled" ? "Each time it goes out, the next one is scheduled." : "For a scheduled or queued post, not a draft or Publish now."}
-                      {repeat.every !== "none" && ` An end date is a day in ${setQueue ? "this set's" : "your"} time zone, ${zone}.`}
-                    </p>
+                    {(status === "scheduled" || repeat.every !== "none") && (
+                      <p id="post-repeat-note" className="hint basis-full text-xs">
+                        {status === "scheduled" && "Each time it goes out, the next one is scheduled."}
+                        {repeat.every !== "none" && ` An end date is a day in ${setQueue ? "this set's" : "your"} time zone, ${zone}.`}
+                      </p>
+                    )}
                   </>
                 )}
               </div>
@@ -2128,7 +2130,7 @@ function ImageLinks({
       {!post && !own && (
         <div className="grid gap-1">
           <p className="hint">
-            Up to {max}. Upload files from your device (or drop them here), or add public https links, Google Drive or Dropbox share links. An upload is kept while a post that names it has yet to go out, a failed one included, so a retry finds it, and for as long as it is saved in the Library.
+            Up to {max}. Drop files here, upload them, or add a link.
           </p>
           <p className="hint">Add alt text to each image below: {altPlatforms.map(platformName).join(", ")} get it with the post. A pin on Pinterest has one alt text, the first image&apos;s, cut to 500 characters.</p>
           {platforms && platforms.length > 0 && (
