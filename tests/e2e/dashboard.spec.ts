@@ -350,3 +350,20 @@ test("the open messages and comments are those of the picked set's accounts", as
   await expect(attention.getByRole("link", { name: /5 open messages/ })).toBeVisible();
   await expect(attention.getByRole("link", { name: /7 open comments/ })).toBeVisible();
 });
+
+test("on a wide screen the week's numbers and the setup sit to the right of what goes out next, and one column below that", async ({ page }) => {
+  await brain(page, [post("a1", { status: "scheduled", scheduled_at: "2026-11-10T15:00:00Z" })]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/home");
+  const next = page.getByRole("region", { name: "Going out next" });
+  const week = page.getByRole("list", { name: "This week" });
+  await expect(next).toBeVisible();
+  const [n, w] = [(await next.boundingBox())!, (await week.boundingBox())!];
+  expect(w.x).toBeGreaterThan(n.x + n.width - 1);
+  // Level with the first section, not pushed below it.
+  expect(w.y).toBeLessThan(n.y + n.height);
+  await page.setViewportSize({ width: 900, height: 900 });
+  const [n2, w2] = [(await next.boundingBox())!, (await week.boundingBox())!];
+  expect(w2.y).toBeGreaterThan(n2.y + n2.height - 1);
+  expect(Math.abs(w2.x - n2.x)).toBeLessThan(2);
+});
