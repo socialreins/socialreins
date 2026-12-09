@@ -13,6 +13,7 @@ import {
   tasksDueHref,
   type Attention,
 } from "@/lib/attention";
+import { onRefreshAttention } from "@/lib/attention-signal";
 
 // How often the shell asks what is waiting while the tab is visible.
 const REFRESH_MS = 60_000;
@@ -23,7 +24,7 @@ const REFRESH_MS = 60_000;
 const AttentionContext = createContext<Attention | null | undefined>(undefined);
 
 // One read for the whole shell: once when the team is known, then every minute while the tab shows,
-// and at once when the tab comes back.
+// at once when the tab comes back, and a moment after something that moves the number changed.
 export function AttentionProvider({ team, children }: { team: string | null; children: ReactNode }) {
   // The answer carries the team it was read for, so a switch hides the old team's number until the
   // new one arrives, and a team with no answer yet shows nothing.
@@ -39,8 +40,17 @@ export function AttentionProvider({ team, children }: { team: string | null; chi
     const timer = setInterval(ask, REFRESH_MS);
     const onVisible = () => document.visibilityState === "visible" && ask();
     document.addEventListener("visibilitychange", onVisible);
+    // Something that moves the number just changed: asked again at once. Changes that come together (a bulk action, a reply
+    // that sends and settles) are one read, a moment later.
+    let soon: ReturnType<typeof setTimeout> | undefined;
+    const off = onRefreshAttention(() => {
+      clearTimeout(soon);
+      soon = setTimeout(ask, 250);
+    });
     return () => {
       live = false;
+      clearTimeout(soon);
+      off();
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };

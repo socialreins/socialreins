@@ -79,3 +79,18 @@ describe("the read", () => {
     expect(await readAttention()).toBeNull();
   });
 });
+
+describe("what moves the header's count", () => {
+  it("is a change to a task or an inbox item, and not a read, and not the queueing of a reply", async () => {
+    const { movesAttention } = await import("@/lib/attention-signal");
+    expect(movesAttention("/v1/tasks", "POST")).toBe(true);
+    expect(movesAttention("/v1/tasks/abc", "PATCH")).toBe(true);
+    expect(movesAttention("/v1/tasks/abc", "DELETE")).toBe(true);
+    expect(movesAttention("/v1/inbox-items/abc", "PATCH")).toBe(true);
+    expect(movesAttention("/v1/inbox-items/bulk", "POST")).toBe(true);
+    expect(movesAttention("/v1/tasks/counts", "GET")).toBe(false);
+    expect(movesAttention("/v1/inbox-items/abc", "GET")).toBe(false);
+    expect(movesAttention("/v1/inbox-items/abc/reply-jobs", "POST")).toBe(false);
+    expect(movesAttention("/v1/posts", "POST")).toBe(false);
+  });
+});
