@@ -45,6 +45,35 @@ test("landing footer links both pages", async ({ page }) => {
   await expect(sponsor).toHaveAttribute("rel", "noopener noreferrer");
 });
 
+test("the footer groups its links into Product, Resources and Legal, over a copyright line", async ({ page }) => {
+  await page.goto("/");
+  const footer = page.getByRole("contentinfo");
+  const lists: Record<string, string[]> = {
+    Product: ["Features", "Pricing", "Post types", "Tools", "Compare", "Changelog"],
+    Resources: ["Docs", "Guides", "Status", "Contact", "SocialReins on GitHub", "Sponsor"],
+    Legal: ["Privacy", "Terms"],
+  };
+  for (const [title, names] of Object.entries(lists)) {
+    const list = footer.getByRole("list", { name: title });
+    for (const name of names) await expect(list.getByRole("link", { name, exact: true })).toBeVisible();
+  }
+  // The title is a label, not a heading, so the page keeps one outline.
+  await expect(footer.getByRole("heading")).toHaveCount(0);
+  await expect(footer).toContainText("\u00a9 2026 Binary Labs LLC. SocialReins is run by Binary Labs LLC and built with Bytech.");
+});
+
+test("on a phone the footer fits and its groups stack in two columns", async ({ page }) => {
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `fits at ${width}`).toBe(true);
+    const footer = page.getByRole("contentinfo");
+    const product = (await footer.getByRole("list", { name: "Product" }).boundingBox())!;
+    const resources = (await footer.getByRole("list", { name: "Resources" }).boundingBox())!;
+    expect(resources.x, `two columns at ${width}`).toBeGreaterThan(product.x + 40);
+  }
+});
+
 test("data deletion page explains how to delete data", async ({ page }) => {
   await page.goto("/data-deletion");
   await expect(page.getByRole("heading", { name: "Data Deletion", level: 1 })).toBeVisible();
