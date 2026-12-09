@@ -2068,3 +2068,39 @@ test("the Inbox follows the set picked in the header: its list and the All badge
   await expect(page.getByRole("navigation", { name: "Inboxes" }).getByText("DMs from every account in this set")).toBeVisible();
   await expect(page).toHaveURL(/\/inbox$/);
 });
+
+test("with a set picked, the Inbox offers only its accounts and inboxes, and no team-wide number", { tag: "@cross-browser" }, async ({ page }) => {
+  const fbInSet = { ...fbPage, set_ids: ["d", "b"] };
+  await brain(page, "owner", {
+    accounts: [alice, fbInSet],
+    items: [item("p1", "dm", "From Alice's account", { convo_id: "ca" }), item("p2", "dm", "From the Page", { social_account_id: "f1", platform: "facebook", convo_id: "cf", author: { id: "psid-1", handle: null, name: "Pat", avatar_url: null } })],
+    inboxes: [
+      inbox("all", "All", { account_ids: [] }),
+      inbox("i4", "Alice only", { account_ids: ["c1"] }),
+      inbox("i5", "Page only", { account_ids: ["f1"] }),
+    ],
+  });
+  await page.route(/\/v1\/social-sets$/, (route) =>
+    route.fulfill({
+      json: [
+        { id: "d", name: "Default", is_default: true, account_ids: ["c1", "f1"], account_count: 2, created_at: "", deleted_at: null },
+        { id: "b", name: "Brand", is_default: false, account_ids: ["f1"], account_count: 1, created_at: "", deleted_at: null },
+      ],
+    }),
+  );
+  await page.goto("/inbox");
+  const tabs = page.getByRole("navigation", { name: "Inboxes" });
+  // The Default set holds everything: every inbox and the team's number show.
+  await expect(tabs.getByRole("link", { name: /^Alice only/ })).toBeVisible();
+  await expect(tabs.getByText("2 open in Alice only")).toBeAttached();
+  await page.getByRole("button", { name: "Set: Default" }).click();
+  await page.locator("#set-menu").getByRole("button", { name: "Brand" }).click();
+  // An inbox with none of the set's accounts is not offered; the others carry no number for the whole team.
+  await expect(tabs.getByRole("link", { name: /^Alice only/ })).toHaveCount(0);
+  await expect(tabs.getByRole("link", { name: /^Page only/ })).toBeVisible();
+  await expect(tabs.getByText("2 open in Page only")).toHaveCount(0);
+  // The account menu lists the set's accounts alone.
+  const options = await page.locator("label", { hasText: /^Account/ }).locator("option").allTextContents();
+  expect(options.join(" ")).toContain("Acme Page");
+  expect(options.join(" ")).not.toContain("Alice");
+});

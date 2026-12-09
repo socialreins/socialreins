@@ -1175,7 +1175,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const accountById = new Map(accountList.map((a) => [a.id, a]));
   // The accounts this inbox holds ("All inboxes" holds every inbox-capable one), and the account
   // menu built from them, grouped by network.
-  const heldAccounts = current?.is_all ? inboxCapable(accountList) : accountList.filter((a) => current?.account_ids.includes(a.id));
+  // The header's set narrows them too: the menu offers only the set's accounts.
+  const inTheSet = new Set(inSet(accountList, setId).map((a) => a.id));
+  const heldAccounts = (current?.is_all ? inboxCapable(accountList) : accountList.filter((a) => current?.account_ids.includes(a.id))).filter((a) => inTheSet.has(a.id));
   // The accounts this page lists that cannot reply until they are connected again: one banner, not a notice per comment. Comments reads the header's set.
   const reconnecting = (comments ? commentCapable(inSet(accountList, setId)) : heldAccounts).filter(needsReconnectToReply);
   const reconnect = (c: Connection) => reconnectInPopup(c.provider, () => listConnections().then((r) => Array.isArray(r) && setAccounts(r)));
@@ -1192,7 +1194,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the inbox and the chosen filter are the rule; heldAccounts follows both
   }, [currentId, current?.is_all, account, network, accounts]);
   const custom = list.filter((i) => !i.is_all);
-  const left = Array.isArray(inboxes) && Array.isArray(accounts) ? unboxed(accountList, list) : [];
+  const left = Array.isArray(inboxes) && Array.isArray(accounts) ? unboxed(accountList, list).filter((a) => inTheSet.has(a.id)) : [];
   // The plan's inbox count is reached ("All inboxes" never counts); existing ones stay.
   const max = billing?.enabled ? billing.limits.inboxes : null;
   const atLimit = max != null && custom.length >= max;
@@ -1495,9 +1497,10 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               </p>
             ) : (
               <ul className="flex flex-wrap items-center gap-1">
-                {inboxes.map((i) => {
+                {inboxes.filter((i) => i.is_all || i.id === current?.id || !setIds || i.account_ids.some((id) => inTheSet.has(id))).map((i) => {
                   const active = i.id === current?.id;
-                  const badge = inboxBadge(i, current?.id, own);
+                  // A number counts the whole team's open items: with a set picked only the inbox on screen has a count for that set.
+                  const badge = setIds && !active ? { n: 0, word: "" } : inboxBadge(i, current?.id, own);
                   // A comments-only inbox opens on Comments; what it listens to is in its name for a screen reader and on hover.
                   const toComments = inboxCommentsHref(i);
                   const listens = `${i.is_all && setIds ? "DMs from every account in this set" : listeningSummary({ kinds: i.filters.kinds, accountIds: i.account_ids, accounts: accountList, all: i.is_all })}${toComments ? " Opens Comments." : ""}`;
