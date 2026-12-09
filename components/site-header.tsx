@@ -16,7 +16,7 @@ export function SiteHeader({ className = "" }: { className?: string }) {
     <header className={`relative flex items-center justify-between gap-3 ${className}`}>
       <Link href="/" className="flex items-center gap-2.5 font-display text-xl font-extrabold tracking-tight">
         <LogoMark className="size-9" />
-        {/* On a phone the mark alone leaves room for Features, Docs and Get started; the Socials menu (below a laptop) and the GitHub menu (below a tablet) are hidden and the footer links to GitHub. */}
+        {/* On a phone the mark alone leaves room for Features, Pricing, Docs and Get started; the Socials menu (below a laptop) and the GitHub menu (below a tablet) are hidden and the footer links to GitHub. */}
         <span className="max-sm:sr-only">SocialReins</span>
       </Link>
       <nav aria-label="Site" className="flex items-center gap-4 max-[359px]:gap-2.5 max-[359px]:text-sm sm:gap-6">
@@ -25,11 +25,19 @@ export function SiteHeader({ className = "" }: { className?: string }) {
         <div className="max-lg:hidden">
           <SocialsMenu className={navLink} />
         </div>
-        <Link href="/docs" className={navLink}>
-          Docs
+        {/* No room below 400px: the Features menu lists Pricing there too. */}
+        <Link href="/pricing" className={`${navLink} max-[399px]:hidden`}>
+          Pricing
+        </Link>
+        {/* The book is the Docs link; the name is its label and tooltip. */}
+        <Link href="/docs" aria-label="Docs" title="Docs" className="-mx-2 inline-flex min-h-11 min-w-11 items-center justify-center hover:text-signal-deep">
+          <svg viewBox="0 0 24 24" className="size-5" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
+            <path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" />
+          </svg>
         </Link>
         <div className="max-md:hidden">
-          <GitHubMenu className="rounded-full border-2 border-ink px-3.5 py-1.5 font-bold hover:bg-ink hover:text-paper" />
+          <GitHubMenu className="rounded-full border-2 border-ink p-2 hover:bg-ink hover:text-paper" />
         </div>
         <SessionLink className={navLink} />
       </nav>

@@ -55,9 +55,11 @@ export function SiteFooter({ className = "", badges = false }: { className?: str
           Sponsor
         </a>
       </span>
-      <div className="min-w-0 basis-full">
-        <FeaturedBadges />
-      </div>
+      {badges && (
+        <div className="min-w-0 basis-full">
+          <FeaturedBadges />
+        </div>
+      )}
     </footer>
   );
 }

@@ -132,6 +132,8 @@ test("the header GitHub menu shows the GitHub mark and lists the main repo and t
   const banner = page.getByRole("banner");
   const menu = banner.locator("summary", { hasText: "GitHub" });
   await expect(menu.locator("svg").first()).toBeVisible();
+  // The mark alone: the name is only for screen readers.
+  await expect(menu.getByText("GitHub", { exact: true })).toHaveClass(/sr-only/);
   await expect(banner.getByRole("link", { name: /Brain/ })).toBeHidden();
   await menu.click();
   // Every GitHub link opens a new tab, so the landing page stays open.
@@ -145,11 +147,25 @@ test("the header GitHub menu shows the GitHub mark and lists the main repo and t
   await expect(page.getByRole("main").getByRole("link", { name: /Star on GitHub/ })).toHaveAttribute("target", "_blank");
 });
 
+test("the header has Pricing as a link and Docs as a book icon with no text", async ({ page }) => {
+  await page.route("**/auth/me", (route) => route.fulfill({ status: 401, json: { error: "unauthorized" } }));
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Site" });
+  await expect(nav.getByRole("link", { name: "Pricing" })).toHaveAttribute("href", "/pricing");
+  const docs = nav.getByRole("link", { name: "Docs" });
+  await expect(docs).toHaveAttribute("href", "/docs");
+  await expect(docs).toHaveAttribute("title", "Docs");
+  await expect(docs.locator("svg")).toBeVisible();
+  await expect(docs).toHaveText("");
+  await nav.getByRole("link", { name: "Pricing" }).click();
+  await expect(page).toHaveURL(/\/pricing$/);
+});
+
 test("the GitHub menu and the Star button show the same org-wide star total", async ({ page }) => {
   await page.route("**/auth/me", (route) => route.fulfill({ status: 401, json: { error: "unauthorized" } }));
   await page.goto("/");
   // The count comes from GitHub at build time, so it may be absent (rate limit), but never differs.
-  const header = await page.getByRole("banner").locator("summary", { hasText: "GitHub" }).locator(".sr-only").allTextContents();
+  const header = await page.getByRole("banner").locator("summary", { hasText: "GitHub" }).locator(".sr-only", { hasNotText: /^GitHub$/ }).allTextContents();
   const hero = page.getByRole("main").getByRole("link", { name: /Star on GitHub/ });
   expect(await hero.locator(".sr-only").allTextContents()).toEqual(header);
 });
