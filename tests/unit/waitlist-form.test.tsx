@@ -106,6 +106,19 @@ describe("WaitlistForm", () => {
     expect(JSON.parse(String(join[1].body))).toEqual({ email: "a@b.co", source: "landing" });
   });
 
+  it("sends the channel of the tagged link that brought the visitor", async () => {
+    sessionStorage.setItem("sr_utm_source", "bluesky");
+    const fetch = vi.fn((url: string) =>
+      Promise.resolve(url.endsWith("/count") ? Response.json({ count: 1 }) : Response.json({ name_token: TOKEN })),
+    );
+    vi.stubGlobal("fetch", fetch);
+    render(<WaitlistForm />);
+    await submit();
+    const join = fetch.mock.calls.find(([url]) => url.endsWith("/v1/waitlist")) as unknown as [string, RequestInit];
+    expect(JSON.parse(String(join[1].body))).toEqual({ email: "a@b.co", source: "landing:bluesky" });
+    sessionStorage.clear();
+  });
+
   it("invites the first sign-up while nobody has confirmed yet", async () => {
     vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(Response.json({ count: 0 }))));
     render(<WaitlistForm />);

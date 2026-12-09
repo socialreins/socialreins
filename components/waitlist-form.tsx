@@ -10,6 +10,7 @@ import {
   type NameResult,
   type WaitlistResult,
 } from "@/lib/waitlist";
+import { signupSource } from "@/lib/signup-source";
 
 const emailProblems: Record<Exclude<WaitlistResult, "joined">, string> = {
   invalid: "That email address doesn't look right. Check it and try again.",
@@ -60,7 +61,7 @@ export function WaitlistForm() {
       setProblem(null);
       setInvalid(false);
     });
-    const { result, nameToken } = await joinWaitlist(email, "landing");
+    const { result, nameToken } = await joinWaitlist(email, signupSource());
     setBusy(false);
     if (result === "joined") {
       setNameToken(nameToken);
