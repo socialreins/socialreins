@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { JsonLd } from "@/components/json-ld";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { breadcrumbSchema, pageMetadata } from "@/lib/seo";
 import { networkCounters, tools } from "@/lib/tools";
@@ -93,6 +94,7 @@ export default function Tools() {
           </p>
         </div>
       </div>
+      <SiteFooter className="border-t border-ink/10 pt-6" />
     </main>
   );
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { JsonLd } from "@/components/json-ld";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { author, guide, guides, longDate, type Guide } from "@/lib/guides";
 import { SITE_URL, breadcrumbSchema, faqSchema, pageMetadata } from "@/lib/seo";
@@ -55,6 +56,7 @@ export function GuidesIndex() {
           ))}
         </ul>
       </div>
+      <SiteFooter className="border-t border-ink/10 pt-6" />
     </main>
   );
 }
@@ -122,6 +124,7 @@ export function GuideArticle({ slug, children }: { slug: string; children: React
           </ul>
         </nav>
       </article>
+      <SiteFooter className="border-t border-ink/10 pt-6" />
     </main>
   );
 }

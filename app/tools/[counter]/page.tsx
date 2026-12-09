@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CharacterCounter } from "@/components/character-counter";
 import { JsonLd } from "@/components/json-ld";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { breadcrumbSchema, pageMetadata } from "@/lib/seo";
 import { networkCounter, networkCounters } from "@/lib/tools";
@@ -96,6 +97,7 @@ export default async function NetworkCounterPage({ params }: { params: Promise<{
           </ul>
         </div>
       </div>
+      <SiteFooter className="border-t border-ink/10 pt-6" />
     </main>
   );
 }

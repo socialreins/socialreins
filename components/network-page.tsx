@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { JsonLd } from "@/components/json-ld";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { feature } from "@/lib/features";
 import { beyondPosting, network, networks } from "@/lib/networks";
@@ -136,6 +137,7 @@ export function NetworkPage({ slug }: { slug: string }) {
         </nav>
       </div>
       </div>
+      <SiteFooter className="border-t border-ink/10 pt-6" />
     </main>
   );
 }

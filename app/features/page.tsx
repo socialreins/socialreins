@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { groups } from "@/lib/features";
 import { pageMetadata } from "@/lib/seo";
@@ -66,6 +67,7 @@ export default function Features() {
           <Link href="/tools" className={link}>tools</Link>.
         </p>
       </div>
+      <SiteFooter className="border-t border-ink/10 pt-6" />
     </main>
   );
 }

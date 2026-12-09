@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CharacterCounter } from "@/components/character-counter";
 import { JsonLd } from "@/components/json-ld";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { breadcrumbSchema, faqSchema, pageMetadata } from "@/lib/seo";
 import { counterQuestions } from "@/lib/tools";
@@ -87,6 +88,7 @@ export default function CharacterCounterPage() {
           </p>
         </div>
       </div>
+      <SiteFooter className="border-t border-ink/10 pt-6" />
     </main>
   );
 }

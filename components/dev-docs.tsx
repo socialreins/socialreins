@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { C, Code, link } from "@/components/docs";
 import { JsonLd } from "@/components/json-ld";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { brainUrl } from "@/lib/brain-url";
 import { breadcrumbSchema } from "@/lib/seo";
@@ -58,6 +59,7 @@ function Shell({ path, name, title, intro, children }: { path: string; name: str
           <div className="legal grid min-w-0 gap-4 leading-relaxed">{children}</div>
         </article>
       </div>
+      <SiteFooter className="border-t border-ink/10 pt-6" />
     </main>
   );
 }

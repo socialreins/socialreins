@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { JsonLd } from "@/components/json-ld";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { RULES } from "@/lib/broadcasts";
 import { breadcrumbSchema, docPath, docTitles, pageMetadata } from "@/lib/seo";
@@ -1129,6 +1130,7 @@ export function DocPage({ mode, guide }: { mode: Mode; guide: Guide }) {
           </div>
         </article>
       </div>
+      <SiteFooter className="border-t border-ink/10 pt-6" />
     </main>
   );
 }
