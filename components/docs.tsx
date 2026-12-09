@@ -110,13 +110,13 @@ function Start({ mode }: { mode: Mode }) {
       <h2>3. Start it</h2>
       <Code>docker compose up -d</Code>
       <p>brain creates its database and brings it up to date each time it starts.</p>
-      <h2>4. Sign in</h2>
+      <h2>4. Sign up</h2>
       <p>
-        Open your <C>WEB_URL</C>, choose Sign in and enter your email. A new <C>.env</C> has <C>MAIL_LOG=true</C>, so the sign-in link is written to the log and not sent:
+        Open your <C>WEB_URL</C>, choose Sign up and enter your name and email: a new install has no account yet, so Sign in would only log a notice that there is none. A new <C>.env</C> has <C>MAIL_LOG=true</C>, so the sign-in link is written to the log and not sent:
       </p>
       <Code>docker compose logs brain | grep auth/magic</Code>
       <p>
-        Open that link and you land in the app with your own team. To send real email, set <C>RESEND_API_KEY</C> or <C>SMTP_URL</C>, plus <C>MAIL_FROM</C>, remove <C>MAIL_LOG=true</C>, then run <C>docker compose up -d</C> again.
+        Open that link, press the sign-in button, accept the terms and you land in the app with your own team. To send real email, set <C>RESEND_API_KEY</C> or <C>SMTP_URL</C>, plus <C>MAIL_FROM</C>, remove <C>MAIL_LOG=true</C>, then run <C>docker compose up -d</C> again.
       </p>
       <h2>Put it on a domain</h2>
       <p>
