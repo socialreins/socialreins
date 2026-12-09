@@ -11,6 +11,8 @@ import {
   cancelMetaPick,
   connectBluesky,
   connectTelegram,
+  mastodonConnectUrl,
+  mastodonServer,
   connectResult,
   connectResultText,
   connectUrl,
@@ -119,6 +121,11 @@ export function ReconnectNotice({ accounts, title, lead, canManage }: { accounts
             {canManage && (
               oauthProviders.has(c.provider) ? (
                 <a href={connectUrl(c.provider)} className="btn btn-secondary btn-sm">
+                  Reconnect {accountName(c)}
+                </a>
+              ) : c.provider === "mastodon" ? (
+                // Its own server's sign-in again; the server is part of the account.
+                <a href={mastodonConnectUrl(mastodonServer(c))} className="btn btn-secondary btn-sm">
                   Reconnect {accountName(c)}
                 </a>
               ) : c.provider === "telegram" ? (
@@ -770,6 +777,10 @@ function AccountSettings({
           <a href={connectUrl(c.provider)} className={`btn btn-sm justify-self-start ${state || c.replies_denied ? "btn-primary" : "btn-secondary"}`}>
             Reconnect {name}
           </a>
+        ) : c.provider === "mastodon" ? (
+          <a href={mastodonConnectUrl(mastodonServer(c))} className={`btn btn-sm justify-self-start ${state ? "btn-primary" : "btn-secondary"}`}>
+            Reconnect {name}
+          </a>
         ) : c.provider === "telegram" ? (
           <button type="button" className={`btn btn-sm justify-self-start ${state ? "btn-primary" : "btn-secondary"}`} onClick={() => onReconnect(c)}>
             Reconnect {name}
@@ -935,7 +946,7 @@ const stateText = { coming_soon: "Coming soon", not_configured: "Not set up" };
 const tile = "flex items-center gap-3 rounded-xl border border-ink/15 px-3 py-3 font-bold";
 
 // Pick a network, then follow what it needs: a sign-in on the network, Bluesky's app password, or Telegram's bot token and chat.
-type Step = "choose" | "bluesky" | "telegram";
+type Step = "choose" | "bluesky" | "telegram" | "mastodon";
 function AddAccount({
   connected,
   loaded,
@@ -961,11 +972,13 @@ function AddAccount({
   const [appPassword, setAppPassword] = useState("");
   const [botToken, setBotToken] = useState("");
   const [chat, setChat] = useState(startChat ?? "");
+  const [server, setServer] = useState("");
   const { busy, problem, done, run } = useAction();
   // The tile of each form network, to take focus back when its form is left.
   const tiles = useRef<Record<string, HTMLButtonElement | null>>({});
   const handleRef = useRef<HTMLInputElement>(null);
   const tokenRef = useRef<HTMLInputElement>(null);
+  const serverRef = useRef<HTMLInputElement>(null);
   const [currentSet] = useCurrentSet();
 
   useEffect(() => {
@@ -980,7 +993,7 @@ function AddAccount({
   function go(next: Step) {
     const from = step;
     flushSync(() => setStep(next));
-    (next === "bluesky" ? handleRef.current : next === "telegram" ? tokenRef.current : tiles.current[from])?.focus();
+    (next === "bluesky" ? handleRef.current : next === "telegram" ? tokenRef.current : next === "mastodon" ? serverRef.current : tiles.current[from])?.focus();
   }
 
   async function onConnect(e: FormEvent<HTMLFormElement>) {
@@ -1003,6 +1016,16 @@ function AddAccount({
     });
   }
 
+  // Mastodon has no password to hand over: the person types the server and goes to its own sign-in, then comes back to
+  // Accounts, where brain says it connected or why it could not (`connectResultText`). Like every sign-in, the picked set
+  // and the accounts already here wait in the tab to find the new one on the way back.
+  function onConnectMastodon(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!server.trim()) return;
+    if (loaded) rememberConnect(currentSet, connected.map((c) => c.id));
+    window.location.assign(mastodonConnectUrl(server));
+  }
+
   // The bot token stays in its box when Telegram refuses the chat, so only the chat needs fixing. It is gone with the dialog.
   async function onConnectTelegram(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -1023,7 +1046,7 @@ function AddAccount({
 
   const known = Array.isArray(providers) ? providers : [];
   return (
-    <Modal title={step === "bluesky" ? "Connect Bluesky" : step === "telegram" ? "Connect Telegram" : "Add account"} dialogRef={ref} busy={busy !== null} onClose={onClose}>
+    <Modal title={step === "bluesky" ? "Connect Bluesky" : step === "telegram" ? "Connect Telegram" : step === "mastodon" ? "Connect Mastodon" : "Add account"} dialogRef={ref} busy={busy !== null} onClose={onClose}>
       {providers === null ? (
         <div role="status" className="h-40 rounded-2xl bg-ink/5 motion-safe:animate-pulse">
           <span className="sr-only">Loading platforms...</span>
@@ -1080,6 +1103,39 @@ function AddAccount({
             X charges for reading mentions, replies and DMs, so its inbox stays off until you allow it, with a monthly limit you set, once the account is connected.
           </p>
         </>
+      ) : step === "mastodon" ? (
+        <form onSubmit={onConnectMastodon} className="grid gap-4">
+          <div className="grid gap-1.5">
+            <label htmlFor="mastodon-server" className="label">
+              Your Mastodon server
+            </label>
+            <input
+              ref={serverRef}
+              id="mastodon-server"
+              required
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder="mastodon.social"
+              className="field"
+              value={server}
+              onChange={(e) => setServer(e.target.value)}
+              aria-describedby="mastodon-note"
+            />
+          </div>
+          <p id="mastodon-note" className="hint">
+            Type the server your account is on, like mastodon.social. You sign in there and allow SocialReins to post for you. Your password
+            never comes here. Mastodon accounts on other servers can be added the same way.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className="btn btn-primary btn-sm">
+              Continue to Mastodon
+            </button>
+            <button type="button" className="btn btn-quiet btn-sm" onClick={() => go("choose")}>
+              Back
+            </button>
+          </div>
+        </form>
       ) : step === "telegram" ? (
         <form onSubmit={onConnectTelegram} className="grid gap-4">
           <p id="telegram-note" className="hint">

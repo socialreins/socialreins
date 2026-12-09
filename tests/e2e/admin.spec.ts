@@ -23,7 +23,7 @@ const overview = {
   users: 1234,
   new_users_7d: 12,
   teams: 300,
-  accounts: { total: 7, by_provider: { bluesky: 4, x: 2, mastodon: 1 } },
+  accounts: { total: 7, by_provider: { bluesky: 4, x: 2, friendster: 1 } },
   posts: { scheduled: 5, published: 40, failed: 2, draft: 9 },
   waitlist: { total: 1200, verified: 700, approved: 30, signed_up: 12 },
 };
@@ -214,7 +214,7 @@ test("the overview shows the totals and links to the pages", async ({ page }) =>
   await expect(card("Waitlist")).toContainText("Approved30");
   await expect(card("Connected accounts")).toContainText("7");
   // The app's own order and names, then a network this build doesn't know by its id.
-  await expect(card("Connected accounts").locator("dl > div")).toHaveText(["Bluesky4", "X2", "mastodon1"]);
+  await expect(card("Connected accounts").locator("dl > div")).toHaveText(["Bluesky4", "X2", "friendster1"]);
   await expect(card("Posts")).toContainText("56");
   await expect(card("Posts").locator("dl > div")).toHaveText(["Scheduled5", "Published40", "Failed2", "Draft9"]);
 

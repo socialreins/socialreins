@@ -6,7 +6,7 @@
 // Everything here mirrors brain's crates/core/src/post.rs. Change brain first, then this file, then lib/posts.ts
 // re-exports it, so no caller changes.
 
-export type Platform = "bluesky" | "threads" | "linkedin" | "facebook" | "instagram" | "youtube" | "x" | "tiktok" | "pinterest" | "telegram";
+export type Platform = "bluesky" | "threads" | "linkedin" | "facebook" | "instagram" | "youtube" | "x" | "tiktok" | "pinterest" | "telegram" | "mastodon";
 
 // Each platform's limits, as brain's crates/core/src/post.rs checks them. `chars` counts graphemes
 // on Bluesky, X's weighted count on X (`xWeight`), UTF-16 code units on TikTok and Telegram and Unicode code points elsewhere (on YouTube it is the
@@ -29,14 +29,47 @@ export const limits: Record<Platform, { chars: number; media: number; thread: bo
   pinterest: { chars: 800, media: 5, thread: false, comment: null, cover: false },
   // A message; up to 10 photos and videos, mixed, as one album.
   telegram: { chars: 4096, media: 10, thread: false, comment: null, cover: false },
+  // A status: a link counts 23 and a mention of someone on another server only its user part (`mastodonLength`); 4 images, or one
+  // video or GIF. These are Mastodon's defaults: a server's own limits are held to when the post goes out.
+  mastodon: { chars: 500, media: 4, thread: false, comment: null, cover: false },
 };
-// The networks the public pages and tools list (the landing page, /socials, /tools). Telegram is left out until it has had a
+// The networks the public pages and tools list (the landing page, /socials, /tools). Telegram and Mastodon are left out until they have had a
 // live test: public copy states only confirmed facts. The app itself reads `limits` and lists every network.
-export const PUBLIC_PLATFORMS = (Object.keys(limits) as Platform[]).filter((p) => p !== "telegram");
+export const PUBLIC_PLATFORMS = (Object.keys(limits) as Platform[]).filter((p) => p !== "telegram" && p !== "mastodon");
 // With media a Telegram text is the caption, which takes this many UTF-16 code units; brain sends a longer one as its own
 // message, a reply under the media (brain's TELEGRAM_MAX_CAPTION).
 export const TELEGRAM_CAPTION_CHARS = 1024;
 export const telegramTextApart = (text: string, mediaCount: number) => mediaCount > 0 && text.length > TELEGRAM_CAPTION_CHARS;
+
+// What Mastodon counts against its 500: every character 1, an http or https link 23 (trailing punctuation stays out of it), and a mention of
+// someone on another server (`@user@example.social`) only as `@user`. Brain's mastodon_length, word by word.
+const MASTODON_LINK_CHARS = 23;
+const mastodonMention = (word: string) => {
+  const m = /^@([^@]*)@([^@]*)$/.exec(word);
+  if (!m) return null;
+  const [, user, domain] = m as unknown as [string, string, string];
+  const userOk = user.length > 0 && /^[A-Za-z0-9_.-]+$/.test(user);
+  const domainOk = domain.includes(".") && /^[\p{L}\p{N}.-]+$/u.test(domain);
+  return userOk && domainOk ? user : null;
+};
+export const mastodonLength = (text: string) => {
+  let total = 0;
+  for (const part of text.split(/(\s+)/)) {
+    if (part === "") continue;
+    if (/^\s+$/.test(part)) {
+      total += [...part].length;
+      continue;
+    }
+    const bare = part.replace(/[.,;:!?)"']+$/, "");
+    const tail = [...part.slice(bare.length)].length;
+    const lower = bare.toLowerCase();
+    const user = mastodonMention(bare);
+    if ((lower.startsWith("https://") || lower.startsWith("http://")) && bare.length > "http://".length) total += MASTODON_LINK_CHARS + tail;
+    else if (user !== null) total += 1 + [...user].length + tail;
+    else total += [...part].length;
+  }
+  return total;
+};
 
 const segmenter = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
 // What Bluesky counts as characters: user-perceived graphemes, so an emoji family is one.
@@ -109,7 +142,9 @@ export const charCount = (platform: Platform, text: string) =>
         ? text.length
         : platform === "threads"
           ? threadsLength(text)
-          : [...(platform === "youtube" ? youtubeText(text).title : text)].length;
+          : platform === "mastodon"
+            ? mastodonLength(text)
+            : [...(platform === "youtube" ? youtubeText(text).title : text)].length;
 
 // Whether the text is over the platform's limit; YouTube also limits its description's bytes.
 export const overLimit = (platform: Platform, text: string, xLong = false) =>

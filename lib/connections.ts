@@ -32,6 +32,8 @@ export type Connection = {
   // Pinterest: the board a pin goes to when its post names none, and that board's name. Absent when unset.
   default_board_id?: string;
   default_board_name?: string;
+  // Mastodon: the account's server (`mastodon.social`) and what that server allows a status, read at connect and daily. Absent elsewhere.
+  mastodon_limits?: { max_characters: number; max_media_attachments: number; image_size_limit: number; video_size_limit: number };
 };
 export type Provider = { provider: string; configured: boolean };
 
@@ -81,15 +83,17 @@ export const metaName = "Facebook and Instagram";
 // Platforms that connect by OAuth: a full-page navigation to brain, which sends the browser to the
 // platform and back to /connections.
 export const oauthProviders = new Set(["threads", "linkedin", "x", "tiktok", "youtube", "pinterest", "facebook", "instagram"]);
-// Platforms that connect through a form in this web app: Bluesky's app password, Telegram's bot token and chat.
-export const formProviders = new Set(["bluesky", "telegram"]);
+// Platforms that connect through a form in this web app: Bluesky's app password, Telegram's bot token and chat. Mastodon's form asks
+// only for the server, then sends the browser through brain to that server's own sign-in (`mastodonConnectUrl`).
+export const formProviders = new Set(["bluesky", "telegram", "mastodon"]);
 // Platforms with a connect flow in this web app. The rest wait for theirs.
 export const connectable = new Set([...formProviders, ...oauthProviders]);
 // Whether Add account lists the platform at all. A brain from before Telegram does not name it among its providers, and
 // there is nothing an owner could set up to change that, so it is not offered, not shown as "Not set up".
-export const offered = (platform: string, providers: Provider[]) => platform !== "telegram" || providers.some((p) => p.provider === "telegram");
+export const offered = (platform: string, providers: Provider[]) =>
+  (platform !== "telegram" && platform !== "mastodon") || providers.some((p) => p.provider === platform);
 // The provider names brain's callback puts in the URL.
-const callbackProviders = new Set([...oauthProviders].map(providerKey));
+const callbackProviders = new Set([...oauthProviders, "mastodon"].map(providerKey));
 
 // One Meta login connects Pages and their Instagram accounts; brain keeps the granted ones (tokens
 // included) for 15 minutes and lands on ?pick=meta so the user picks which to connect.
@@ -107,6 +111,15 @@ export const connectUrl = (platform: string) => {
   const team = getTabTeam();
   return `${apiUrl}/connections/${encodeURIComponent(providerKey(platform))}/redirect${team ? `?team=${encodeURIComponent(team)}` : ""}`;
 };
+
+// Mastodon's connect starts with the server the person types (`mastodon.social`, a profile link or `@name@mastodon.social`); brain
+// normalises it and says `invalid_host` when it is not one. The server is the only thing in the address besides the team.
+export const mastodonConnectUrl = (host: string) => {
+  const team = getTabTeam();
+  return `${apiUrl}/connections/mastodon/redirect?host=${encodeURIComponent(host.trim())}${team ? `&team=${encodeURIComponent(team)}` : ""}`;
+};
+// What a Mastodon account's server is, for the account's row: `@user@server` names it already, so this is only for a bare handle.
+export const mastodonServer = (c: Pick<Connection, "handle" | "external_id">) => c.external_id.split("@")[1] ?? c.handle?.split("@")[2] ?? "";
 
 // An OAuth connect leaves the page, and brain's callback doesn't say which account it made. So the
 // picked set and the accounts already here wait in sessionStorage, to find the new one on the way back.
@@ -172,6 +185,12 @@ export function connectResultText({ provider, error }: ConnectResult, name: stri
       return "Only team owners and admins can connect or disconnect accounts.";
     case "rate_limited":
       return "Too many connection attempts. Wait a while, then try again.";
+    case "invalid_host":
+      return "That doesn't look like a Mastodon server. Type its name, like mastodon.social.";
+    case "not_mastodon":
+      return "That server doesn't answer as Mastodon does, so SocialReins can't connect to it. Check the name, or try another server.";
+    case "mastodon_unreachable":
+      return "That Mastodon server couldn't be reached. Check the name and try again in a moment.";
     case "expired":
       return `That ${platform} sign-in expired or didn't start in this browser. Try again.`;
     case "cancelled":

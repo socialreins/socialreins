@@ -309,7 +309,7 @@ test("a Telegram post takes 4096 characters, an emoji counting 2, and no thread,
   await page.getByRole("button", { name: "Add image" }).click();
   await page.getByLabel("Image 1 link").fill("https://example.com/pic.jpg");
   // Alt text is offered for every post, as on the other networks without one, and the hint names who gets it: not Telegram.
-  await expect(page.getByText("Add alt text to each image below: Bluesky, Threads, Instagram, LinkedIn, X, Pinterest get it with the post.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Add alt text to each image below: Bluesky, Threads, Instagram, LinkedIn, X, Pinterest, Mastodon get it with the post.", { exact: false })).toBeVisible();
   await expect(page.getByLabel("Cover image link")).toHaveCount(0);
   await page.getByText("What each network takes").click();
   await expect(page.getByText("Telegram takes up to 10 JPEG, PNG or WebP images and MP4 videos, in any mix.")).toBeVisible();
