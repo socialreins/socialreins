@@ -4,6 +4,7 @@ import { JsonLd } from "@/components/json-ld";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { rival, rivals, usIntro } from "@/lib/compare";
+import { guide } from "@/lib/guides";
 import { breadcrumbSchema, pageMetadata } from "@/lib/seo";
 
 // One public page per tool: app/compare/<slug>/page.tsx calls these with its slug.
@@ -13,6 +14,15 @@ export function compareMetadata(slug: string): Metadata {
 
 const link = "font-bold underline decoration-signal decoration-2 underline-offset-4 hover:text-signal-deep";
 const cell = "border-t border-ink/10 px-3 py-2.5 align-top";
+
+// The guides worth reading after a comparison: the comment and DM tools are read for the inbox, every other tool for
+// self-hosting, the open-source choice and the MCP server.
+const inboxTools = ["manychat", "chatfuel"];
+function relatedGuides(slug: string): string[] {
+  return inboxTools.includes(slug)
+    ? ["social-inbox-automations", "answering-social-comments-at-scale", "x-inbox-cost"]
+    : ["self-hosting-a-social-media-scheduler", "open-source-vs-hosted-social-media-tools", "social-media-mcp-server"];
+}
 
 export function ComparePage({ slug }: { slug: string }) {
   const r = rival(slug)!;
@@ -105,6 +115,19 @@ export function ComparePage({ slug }: { slug: string }) {
           </Link>{" "}
           and we will fix it. {r.name} is a trademark of its owner; SocialReins is not connected to it.
         </p>
+        <h2>Related guides</h2>
+        <ul>
+          {relatedGuides(r.slug).map((slug) => {
+            const g = guide(slug)!;
+            return (
+              <li key={slug}>
+                <Link href={`/guides/${slug}`} className={link}>
+                  {g.title}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
         <nav aria-label="Other comparisons">
           <ul className="!flex !list-none flex-wrap !gap-x-4 !gap-y-1 !pl-0">
             {rivals
