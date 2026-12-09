@@ -2,7 +2,7 @@
 
 import { store, useSession, useStored } from "@/components/app-shell";
 import { TeamLink as Link } from "@/components/team-link";
-import { checklistDismissKey, checklistDone, checklistSteps, type ChecklistCounts } from "@/lib/checklist";
+import { checklistDismissKey, checklistDone, checklistSteps, networkPages, type ChecklistCounts } from "@/lib/checklist";
 import { Icon } from "@/components/ui";
 
 // The first-run steps, at the top of Home until every step is done or the person dismisses them.
@@ -17,6 +17,7 @@ export function HomeChecklist({ counts }: { counts: ChecklistCounts }) {
   const steps = checklistSteps(counts);
   if (dismissed || checklistDone(steps)) return null;
   const done = steps.filter((s) => s.done).length;
+  const pages = networkPages(counts.providers);
 
   return (
     <section aria-labelledby="checklist-heading" className="card enter overflow-hidden">
@@ -65,6 +66,25 @@ export function HomeChecklist({ counts }: { counts: ChecklistCounts }) {
           </li>
         ))}
       </ol>
+      {(pages.length > 0 || steps.some((s) => s.id === "inbox")) && (
+        <div className="grid gap-1 border-t border-[var(--line)] px-4 py-2.5 text-sm text-ink-soft">
+          {pages.length > 0 && (
+            <p>
+              What each network takes, with its limits:{" "}
+              {pages.map((n, i) => (
+                <span key={n.slug}>
+                  {i > 0 && ", "}
+                  <a href={`/${n.slug}`} className="font-semibold text-ink underline">
+                    {n.name}
+                  </a>
+                </span>
+              ))}
+              .
+            </p>
+          )}
+          {steps.some((s) => s.id === "inbox") && <p>In the Inbox, press ? to see the keyboard shortcuts.</p>}
+        </div>
+      )}
     </section>
   );
 }
