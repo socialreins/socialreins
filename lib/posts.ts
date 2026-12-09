@@ -343,6 +343,8 @@ export const mediaTypes: Record<Platform, { types: string[]; text: string }> = {
   pinterest: { types: [JPEG, PNG, WEBP, MP4, MOV], text: "1 to 5 JPEG, PNG or WebP images or one MP4 or MOV video" },
   // brain turns WebP images into JPEGs for Telegram at publish. A GIF or a MOV is refused; photos and videos mix in one album.
   telegram: { types: [JPEG, PNG, WEBP, MP4], text: "JPEG, PNG or WebP images or MP4 videos" },
+  // A GIF goes up as a video, so it goes alone like one; a larger still image is shrunk at publish.
+  mastodon: { types: [JPEG, PNG, WEBP, GIF, MP4, MOV], text: "JPEG, PNG, WebP or GIF images or an MP4 or MOV video" },
 };
 // The file sizes brain refuses on save, for the platforms given (crates/core/src/post.rs: VIDEO_LIMITS, size_limit).
 // A still image over a platform's own limit is shrunk at publish, so only brain's 100 MB applies to it.
@@ -351,6 +353,7 @@ const ownSizes: Partial<Record<Platform, { name: string; video: number; gif?: nu
   bluesky: { name: "Bluesky", video: 100, gif: 1 },
   x: { name: "X", video: 512, gif: 15 },
   telegram: { name: "Telegram", video: 50 },
+  mastodon: { name: "Mastodon", video: 99 },
 };
 export function sizeHint(platforms: Platform[]): string {
   const own = platforms.flatMap((p) => ownSizes[p] ?? []);
@@ -362,7 +365,7 @@ export function sizeHint(platforms: Platform[]): string {
 // Most characters of one image's alt text: brain's limit, the strictest of the networks that take one.
 export const ALT_MAX = 1000;
 // Networks that take an image's alt text; the others (Facebook, TikTok, YouTube, Telegram) have no place for it.
-export const altPlatforms: Platform[] = ["bluesky", "threads", "instagram", "linkedin", "x", "pinterest"];
+export const altPlatforms: Platform[] = ["bluesky", "threads", "instagram", "linkedin", "x", "pinterest", "mastodon"];
 // The alt texts the posts carry, by image link: the same link is described once wherever it appears.
 export function altMap(posts: { media: string[]; media_alt?: string[]; thread?: ThreadPart[] }[]): Record<string, string> {
   const out: Record<string, string> = {};
@@ -409,9 +412,9 @@ export function linkType(url: string): string | null {
 }
 // Whether a file of this type must be the post's only media item (a video, a PDF on LinkedIn, a GIF on X).
 const alone = (platform: Platform, t: string) =>
-  ((t === MP4 || t === MOV) && ["bluesky", "facebook", "linkedin", "x", "tiktok", "pinterest"].includes(platform)) ||
+  ((t === MP4 || t === MOV) && ["bluesky", "facebook", "linkedin", "x", "tiktok", "pinterest", "mastodon"].includes(platform)) ||
   (t === PDF && platform === "linkedin") ||
-  (t === GIF && platform === "x");
+  (t === GIF && (platform === "x" || platform === "mastodon"));
 // A hint from the links' extensions of what brain's media checks will likely say. Never blocks a save: brain
 // reads each file's first bytes when the post is saved (a .mov may hold MP4 bytes, a host may not answer), so
 // its answer is the final word, and only it knows sizes (media_too_large).

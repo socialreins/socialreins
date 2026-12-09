@@ -189,6 +189,7 @@ function Start({ mode }: { mode: Mode }) {
 // newsletters.tsx, post-analytics.tsx and short-links.tsx. Change a label there and here together.
 const howTos: [string, string][] = [
   ["telegram", "Telegram"],
+  ["mastodon", "Mastodon"],
   ["queue", "Queue"],
   ["csv", "CSV upload"],
   ["recurring", "Recurring posts"],
@@ -229,7 +230,7 @@ function Use({ mode }: { mode: Mode }) {
       </p>
       <h2>1. Connect your accounts</h2>
       <p>
-        Open Accounts and choose Add account, then pick a network. Bluesky asks for your handle and an app password, and Telegram for your bot&apos;s token and the channel (see <a href="#telegram" className={link}>Telegram</a>). The others send you to the network to sign in and approve. Facebook and Instagram connect together: you sign in with Facebook, then pick your Pages and the Instagram accounts linked to them.
+        Open Accounts and choose Add account, then pick a network. Bluesky asks for your handle and an app password, Telegram for your bot&apos;s token and the channel (see <a href="#telegram" className={link}>Telegram</a>), and Mastodon for your server (see <a href="#mastodon" className={link}>Mastodon</a>). The others send you to the network to sign in and approve. Facebook and Instagram connect together: you sign in with Facebook, then pick your Pages and the Instagram accounts linked to them.
       </p>
       {mode === "self-hosted" && (
         <p>
@@ -273,6 +274,20 @@ function Use({ mode }: { mode: Mode }) {
       </p>
       <p>
         A post to a private chat has no public link. Telegram lets a bot delete a message only for 48 hours, so a take down after that is refused with Telegram&apos;s reason. To change the bot&apos;s token, open the account&apos;s settings on Accounts and choose Reconnect.
+      </p>
+
+      <h2 id="mastodon">Connect a Mastodon account</h2>
+      <p>Mastodon is run by many servers, so you sign in on the one your account is on. SocialReins never sees your password.</p>
+      <ol>
+        <li>Open Accounts, choose Add account and pick Mastodon.</li>
+        <li>Type your server, like mastodon.social. A profile link or @name@mastodon.social works too.</li>
+        <li>Sign in on your server and allow SocialReins to post for you. You come back to Accounts with the account connected.</li>
+      </ol>
+      <p>
+        A Mastodon post is a public status of up to 500 characters, where a link counts as 23 and a mention of someone on another server counts as just their name, with up to 4 JPEG, PNG, WebP or GIF images, or one MP4 or MOV video or GIF, a video of at most 99 MB. Each image takes its alt text. Mastodon has no thread, first comment or cover here. A server can allow less or more than that: SocialReins reads each server&apos;s limits when you connect and again every day, and holds a post to them before anything is uploaded.
+      </p>
+      <p>
+        Mastodon sign-ins do not end by themselves. If a server stops accepting one, the account asks to be reconnected on Accounts, with Reconnect. Delete takes the post down from your server. Replies and mentions do not reach the Inbox yet.
       </p>
 
       <h2 id="queue">Set up the queue</h2>

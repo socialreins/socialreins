@@ -154,9 +154,10 @@ describe("where Telegram is listed", () => {
 
   it("is left out of the public pages and tools until it has had a live test", () => {
     expect(PUBLIC_PLATFORMS).not.toContain("telegram");
-    expect(PUBLIC_PLATFORMS).toHaveLength(publishing.length - 1);
+    // Mastodon waits for its own live test too.
+    expect(PUBLIC_PLATFORMS).toHaveLength(publishing.length - 2);
     expect(publicPlatforms.map((p) => p.id)).not.toContain("telegram");
-    expect(publicPlatforms).toHaveLength(platforms.length - 1);
+    expect(publicPlatforms).toHaveLength(platforms.length - 2);
     expect(limitRows.map((r) => r.platform)).not.toContain("telegram");
     expect(networkCounters.map((n) => n.platform)).not.toContain("telegram");
   });

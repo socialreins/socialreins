@@ -130,6 +130,8 @@ function platformProblem(platform: Platform, failure: Failure, xLong = false): R
   if (failure === "too_long" && platform === "threads") return `Threads takes at most ${limits.threads.chars.toLocaleString("en")} characters, where an emoji counts as its UTF-8 bytes (4 for most).`;
   if (failure === "too_many_images" && platform === "tiktok") return "TikTok takes one video, or up to 35 photos.";
   if (failure === "too_long" && platform === "telegram") return `Telegram takes at most ${limits.telegram.chars.toLocaleString("en")} characters, where an emoji counts as 2.`;
+  if (failure === "too_long" && platform === "mastodon") return `Mastodon takes at most ${limits.mastodon.chars.toLocaleString("en")} characters, where a link counts as 23 and a mention of someone on another server as just their name.`;
+  if (failure === "too_many_images" && platform === "mastodon") return "Mastodon takes at most 4 images, or one video or GIF.";
   if (failure === "too_many_images" && platform === "telegram") return `Telegram takes at most ${limits.telegram.media} photos and videos in one post.`;
   if (failure === "too_long") return `${name} takes at most ${limits[platform].chars.toLocaleString("en")} characters.`;
   if (failure === "too_many_images" && platform === "x") return "X takes at most 4 images, or one GIF or video.";
@@ -2002,6 +2004,7 @@ const mediaRules: Partial<Record<Platform, string>> = {
   x: "X takes up to 4 JPEG, PNG or WebP images, or one GIF or MP4 or MOV video.",
   tiktok: "TikTok takes one MP4 or MOV video, or up to 35 JPEG, PNG or WebP photos.",
   telegram: "Telegram takes up to 10 JPEG, PNG or WebP images and MP4 videos, in any mix.",
+  mastodon: "Mastodon takes up to 4 JPEG, PNG, WebP or GIF images, or one MP4 or MOV video or GIF on its own.",
 };
 const mediaRule = (p: Platform) => `${mediaRules[p] ?? `${platformName(p)} takes ${mediaTypes[p].text}.`} ${sizeHint([p])}`;
 
