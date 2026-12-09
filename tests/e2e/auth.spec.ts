@@ -80,15 +80,17 @@ test("app sends a signed-out visitor to login", async ({ page }) => {
   await expect(page).toHaveURL("/login");
 });
 
-test("header offers Get started, or the dashboard when signed in", async ({ page }) => {
+test("header offers Sign in and Get started, or Open Dashboard when signed in", async ({ page }) => {
   await page.route("**/auth/me", (route) => route.fulfill({ status: 401, json: { error: "unauthorized" } }));
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Get started" })).toHaveAttribute("href", "/signup");
+  await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
   await page.unrouteAll();
   await page.route("**/auth/me", (route) => route.fulfill({ json: user }));
   await page.reload();
-  await expect(page.getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/t/_/home");
+  await expect(page.getByRole("link", { name: "Open Dashboard" })).toHaveAttribute("href", "/t/_/home");
   await expect(page.getByRole("link", { name: "Get started" })).toHaveCount(0);
+  await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toHaveCount(0);
 });
 
 test("old /app links redirect and keep their query", async ({ request }) => {

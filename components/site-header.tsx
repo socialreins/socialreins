@@ -2,46 +2,42 @@ import Link from "next/link";
 import { FeaturesMenu } from "@/components/features-menu";
 import { GitHubStars } from "@/components/github-link";
 import { LogoMark } from "@/components/logo";
-import { SessionLink } from "@/components/session-link";
-import { SocialsMenu } from "@/components/socials-menu";
+import { MoreMenu } from "@/components/more-menu";
+import { SessionActions } from "@/components/session-link";
 
+const button = "inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-ink px-3.5 py-1.5 text-sm font-bold text-paper hover:bg-signal-deep sm:px-4 sm:text-base";
 const navLink = "whitespace-nowrap font-bold underline-offset-4 hover:text-signal-deep hover:underline";
 
 // Every public page sits in this one column, so the menu bar and the left edge never move between pages.
 export const sitePage = "mx-auto grid w-full max-w-6xl gap-8 px-5 pt-6 pb-12 sm:px-8";
 
-// The one menu bar for every public page. `relative` because an open menu panel spans it on a phone.
+// The one menu bar for every public page: the mark on the left, the menus in the middle (the networks are under Features), the account on the right.
+// The side columns share the width, so the menus sit in the middle of the page. `relative` because an open menu panel spans it on a phone.
 export function SiteHeader({ className = "" }: { className?: string }) {
   return (
-    <header className={`relative flex items-center justify-between gap-3 ${className}`}>
-      <Link href="/" className="flex items-center gap-2.5 font-display text-xl font-extrabold tracking-tight">
-        <LogoMark className="size-9" />
-        {/* On a phone the mark alone leaves room for Features, Pricing, Docs and Get started; the Socials menu (below a laptop) and the GitHub link (below a tablet) are hidden and the footer links to GitHub. */}
+    <header className={`relative grid grid-cols-[auto_1fr_auto] items-center gap-x-3 max-[359px]:gap-x-2 lg:grid-cols-[1fr_auto_1fr] ${className}`}>
+      <Link href="/" className="flex items-center gap-2.5 justify-self-start font-display text-xl font-extrabold tracking-tight">
+        <LogoMark className="size-9 max-[359px]:size-8" />
+        {/* On a phone the mark alone leaves room for Features, Pricing, More and Get started; the GitHub link is hidden below a wide laptop and the footer links to GitHub. */}
         <span className="max-sm:sr-only">SocialReins</span>
       </Link>
-      <nav aria-label="Site" className="flex items-center gap-4 max-[359px]:gap-2.5 max-[359px]:text-sm sm:gap-6">
+      <nav aria-label="Site" className="flex items-center justify-center gap-5 max-[359px]:gap-2 max-[359px]:text-sm sm:gap-6">
         <FeaturesMenu className={navLink} />
-        {/* No room below a laptop: Features, Social media lists the same networks. */}
-        <div className="max-lg:hidden">
-          <SocialsMenu className={navLink} />
-        </div>
-        {/* No room below 400px: the Features menu lists Pricing there too. */}
-        <Link href="/pricing" className={`${navLink} max-[399px]:hidden`}>
+        {/* No room below a tablet: the Features menu lists Pricing there too. */}
+        <Link href="/pricing" className={`${navLink} max-md:hidden`}>
           Pricing
         </Link>
-        {/* The right edge, left to right: where to go, the repo with its stars, then Docs as a book. */}
-        <SessionLink className={navLink} />
-        <div className="max-md:hidden">
+        {/* No room below 400px, with Pricing: the footer links to Docs and Contact. */}
+        <div className="max-[399px]:hidden">
+          <MoreMenu className={navLink} />
+        </div>
+      </nav>
+      <div className="flex items-center justify-end gap-4 sm:gap-5">
+        <div className="max-xl:hidden">
           <GitHubStars className="rounded-full border-2 border-ink px-3 py-1.5 hover:bg-ink hover:text-paper" />
         </div>
-        {/* The book is the Docs link; the name is its label and tooltip. */}
-        <Link href="/docs" aria-label="Docs" title="Docs" className="-ml-4 inline-flex min-h-11 min-w-11 items-center justify-end hover:text-signal-deep">
-          <svg viewBox="0 0 24 24" className="size-5" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
-            <path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" />
-          </svg>
-        </Link>
-      </nav>
+        <SessionActions linkClass={navLink} buttonClass={button} />
+      </div>
     </header>
   );
 }

@@ -25,8 +25,8 @@ export function useDismiss(ref: RefObject<HTMLDetailsElement | null>) {
   }, [ref]);
 }
 
-// A header dropdown. On a phone the panel spans the header, so the header must be `relative`.
-export function Menu({ summary, className, children }: { summary: ReactNode; className: string; children: ReactNode }) {
+// A header dropdown. On a phone the panel spans the header, so the header must be `relative`. `panel` adds classes to the panel (a wider one, say).
+export function Menu({ summary, className, panel = "", children }: { summary: ReactNode; className: string; panel?: string; children: ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null);
   useDismiss(ref);
 
@@ -39,7 +39,7 @@ export function Menu({ summary, className, children }: { summary: ReactNode; cla
         </svg>
       </summary>
       <ul
-        className="absolute right-0 z-20 mt-3 grid w-60 gap-0.5 rounded-xl border-2 border-ink/10 bg-paper p-2 font-normal text-ink shadow-lg max-sm:inset-x-0 max-sm:top-full max-sm:mt-0 max-sm:w-auto"
+        className={`absolute right-0 z-20 mt-3 grid w-60 gap-0.5 rounded-xl border-2 border-ink/10 bg-paper p-2 font-normal text-ink shadow-lg max-sm:inset-x-0 max-sm:top-full max-sm:mt-0 max-sm:w-auto ${panel}`}
         // A link to another page of the same kind keeps this component mounted, so close on any choice.
         onClick={() => ref.current?.removeAttribute("open")}
       >
