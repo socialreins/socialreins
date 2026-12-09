@@ -98,7 +98,7 @@ test("every public page has the same menu bar, in the same place", async ({ page
     const nav = page.getByRole("navigation", { name: "Site" });
     await expect(nav.getByText("Socials", { exact: true }), path).toBeVisible();
     await expect(nav.getByRole("link", { name: "Get started" }), path).toHaveAttribute("href", "/signup");
-    await expect(nav.locator("summary", { hasText: "GitHub" }), path).toBeVisible();
+    await expect(nav.getByRole("link", { name: /^GitHub/ }), path).toBeVisible();
   }
 });
 
