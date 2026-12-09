@@ -60,8 +60,13 @@ export async function GitHubMenu({ className }: { className: string }) {
           <svg viewBox="0 0 24 24" className="size-5" aria-hidden="true" fill="currentColor">
             <path d={githubMark} />
           </svg>
-          GitHub
-          {stars && <span className="border-l border-current/25 pl-2 text-sm">{count(stars.total)}</span>}
+          {/* The mark alone is the button; the name and the org-wide total are for screen readers. */}
+          <span className="sr-only">GitHub</span>
+          {stars && (
+            <span className="sr-only">
+              , {stars.total === 1 ? "1 star" : `${stars.total} stars`}
+            </span>
+          )}
         </>
       }
     >
