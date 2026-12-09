@@ -2104,3 +2104,37 @@ test("with a set picked, the Inbox offers only its accounts and inboxes, and no 
   expect(options.join(" ")).toContain("Acme Page");
   expect(options.join(" ")).not.toContain("Alice");
 });
+
+
+test("a comment answered while its reply is still going out stays gone when the list is read again", async ({ page }) => {
+  const state = await brain(page, "member");
+  let done = false;
+  const p1 = () => state.items.find((i) => i.id === "p1")!;
+  await page.route("**/v1/inbox-items/p1/reply-jobs", (route) => route.fulfill({ status: 202, json: { id: "j1", inbox_item_id: "p1", state: "queued" } }));
+  // brain keeps the comment open until the send ends, as it does for a Threads reply that waits half a minute.
+  await page.route("**/v1/reply-jobs/j1", (route) => {
+    if (!done) return route.fulfill({ json: { id: "j1", inbox_item_id: "p1", state: "queued" } });
+    const at = new Date().toISOString();
+    Object.assign(p1(), { replied_at: at, state: "done", replies: [{ id: "r1", kind: "public", text: "It is free!", remote_id: null, remote_url: null, sent_by: "u-me", automation_id: null, created_at: at }] });
+    return route.fulfill({ json: { id: "j1", inbox_item_id: "p1", state: "sent", item: p1() } });
+  });
+  await page.clock.install();
+  await page.goto("/inbox/i2?item=p1");
+  const detail = page.getByRole("region", { name: "Item" });
+  const row = page.getByRole("region", { name: "Questions" }).getByRole("link", { name: /What is the price/ });
+  await detail.getByLabel("Reply publicly").fill("It is free!");
+  await detail.getByRole("button", { name: "Reply", exact: true }).click();
+  await expect(page).toHaveURL(/item=p2/);
+  await expect(row).toHaveCount(0);
+  // The list is read again while the reply is still going out: the comment is not put back.
+  await page.clock.runFor(31_000);
+  await expect(page.getByTestId("reply-status")).toContainText("Sending a reply");
+  await expect(row).toHaveCount(0);
+  await page.clock.runFor(31_000);
+  await expect(row).toHaveCount(0);
+  // It went out: it stays answered.
+  done = true;
+  await page.clock.runFor(5_000);
+  await expect(page.getByTestId("reply-status")).toContainText("Reply to Bob sent.");
+  await expect(row).toHaveCount(0);
+});

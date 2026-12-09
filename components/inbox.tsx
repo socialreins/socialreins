@@ -467,6 +467,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   useEffect(() => () => outboxRef.current.forEach((p) => p.pictures?.forEach((x) => URL.revokeObjectURL(x.preview))), []);
   // Threads with a state PATCH on its way: a second Mark done for one waits its turn by not happening.
   const patching = useRef(new Set<string>());
+  // Threads answered on screen whose reply is still going out: brain keeps them open until it ends, so a page read meanwhile must not put them back.
+  const answering = useRef(new Set<string>());
   // The reader's Assign to me and reply box, which live behind a tab or the Actions menu: a key reaches them.
   const assignMe = useRef<(() => void) | null>(null);
   const replyBox = useRef<(() => void) | null>(null);
@@ -822,8 +824,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       if (comments && commentsKey) fetchChipCounts();
       const r = await fetchItems(currentId);
       if (!live || isFailure(r)) return;
-      // A row whose Mark done is still on its way is not put back by a page read before it landed.
-      const fresh = { ...r, items: r.items.filter((x) => !patching.current.has(threadKey(x))) };
+      // A row whose Mark done or reply is still on its way is not put back by a page read before it landed.
+      const fresh = { ...r, items: r.items.filter((x) => !patching.current.has(threadKey(x)) && !answering.current.has(threadKey(x))) };
       setLoaded((l) => (l?.key === key && !isFailure(l.page) ? { key, page: mergeFresh(l.page, fresh) } : l));
       // Another tab (or an automation) may have changed the open item: Mark done, reopen, a new DM. When the
       // fresh page no longer holds its thread, the reader reads the item again, so a second tab never acts on
@@ -908,15 +910,18 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   // never waits on the network. The send goes on behind it; `unsent` puts the comment back if it did not go out.
   const answeredNow = (i: Item) => {
     afterReply.current = true;
+    answering.current.add(threadKey(i));
     replied(i);
   };
   // It went out after the reader had moved on: what brain holds is laid over the list; a comment brain left open comes back.
   function wentOutLater(name: string, r: Item) {
+    answering.current.delete(threadKey(r));
     changed(r);
     if (r.state === state) putBack({ row: r, under: [] });
     setDelivered((d) => ({ name, n: (d?.n ?? 0) + 1 }));
   }
   function unsent(row: Item) {
+    answering.current.delete(threadKey(row));
     // The reader may still show it as answered (no next item opened): it is open again there too, and the counts move back.
     changed(row);
     putBack({ row, under: [] });

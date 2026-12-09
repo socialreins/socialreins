@@ -135,24 +135,22 @@ test("the waitlist verify page explains a bad link, a missing token and other fa
   await expect(page.getByRole("status").filter({ hasText: /couldn't be confirmed. Try again/ })).toBeVisible();
 });
 
-test("the header GitHub menu shows the GitHub mark and lists the main repo and the brain", async ({ page }) => {
+test("the header GitHub link is the mark and the star total, with no menu, between Get started and Docs", async ({ page }) => {
   await page.route("**/auth/me", (route) => route.fulfill({ status: 401, json: { error: "unauthorized" } }));
   await page.goto("/");
-  const banner = page.getByRole("banner");
-  const menu = banner.locator("summary", { hasText: "GitHub" });
-  await expect(menu.locator("svg").first()).toBeVisible();
-  // The mark alone: the name is only for screen readers.
-  await expect(menu.getByText("GitHub", { exact: true })).toHaveClass(/sr-only/);
-  await expect(banner.getByRole("link", { name: /Brain/ })).toBeHidden();
-  await menu.click();
+  const nav = page.getByRole("navigation", { name: "Site" });
+  const github = nav.getByRole("link", { name: /^GitHub/ });
+  await expect(github).toHaveAttribute("href", "https://github.com/socialreins/socialreins");
   // Every GitHub link opens a new tab, so the landing page stays open.
-  for (const [name, repo] of [["SocialReins", "socialreins"], ["Brain", "brain"]]) {
-    const link = banner.getByRole("link", { name: new RegExp(`^${name}`) }).last();
-    await expect(link).toHaveAttribute("href", `https://github.com/socialreins/${repo}`);
-    await expect(link).toHaveAttribute("target", "_blank");
-  }
-  await page.keyboard.press("Escape");
-  await expect(banner.getByRole("link", { name: /Brain/ })).toBeHidden();
+  await expect(github).toHaveAttribute("target", "_blank");
+  await expect(github.locator("svg").first()).toBeVisible();
+  // The mark and the number show; the name is only for screen readers. No menu: one link, no summary.
+  await expect(github.getByText("GitHub", { exact: true })).toHaveClass(/sr-only/);
+  await expect(nav.locator("summary", { hasText: "GitHub" })).toHaveCount(0);
+  // Right edge, left to right: Get started, GitHub, Docs.
+  const x = async (name: string | RegExp) => (await nav.getByRole("link", { name }).first().boundingBox())!.x;
+  expect(await x("Get started")).toBeLessThan(await x(/^GitHub/));
+  expect(await x(/^GitHub/)).toBeLessThan(await x("Docs"));
   await expect(page.getByRole("main").getByRole("link", { name: /Star on GitHub/ })).toHaveAttribute("target", "_blank");
 });
 
@@ -170,11 +168,11 @@ test("the header has Pricing as a link and Docs as a book icon with no text", as
   await expect(page).toHaveURL(/\/pricing$/);
 });
 
-test("the GitHub menu and the Star button show the same org-wide star total", async ({ page }) => {
+test("the header GitHub link and the Star button show the same org-wide star total", async ({ page }) => {
   await page.route("**/auth/me", (route) => route.fulfill({ status: 401, json: { error: "unauthorized" } }));
   await page.goto("/");
   // The count comes from GitHub at build time, so it may be absent (rate limit), but never differs.
-  const header = await page.getByRole("banner").locator("summary", { hasText: "GitHub" }).locator(".sr-only", { hasNotText: /^GitHub$/ }).allTextContents();
+  const header = await page.getByRole("banner").getByRole("link", { name: /^GitHub/ }).locator(".sr-only", { hasNotText: /^GitHub$/ }).allTextContents();
   const hero = page.getByRole("main").getByRole("link", { name: /Star on GitHub/ });
   expect(await hero.locator(".sr-only").allTextContents()).toEqual(header);
 });

@@ -1,5 +1,4 @@
 import { cacheLife } from "next/cache";
-import { Menu } from "@/components/menu";
 import { fetchStars, formatStars, org } from "@/lib/github";
 
 // Star counts refresh four times a day; a failed fetch (GitHub rate limit) retries in minutes instead.
@@ -38,49 +37,23 @@ export async function GitHubLink({
   );
 }
 
-// The header's "GitHub" menu: the repos worth opening, each with its own stars, under the org-wide total.
-const repos = [
-  { name: "socialreins", title: "SocialReins", about: "The website and the app" },
-  { name: "brain", title: "Brain", about: "The API and MCP server" },
-];
-
-export async function GitHubMenu({ className }: { className: string }) {
+// The header's GitHub link: the mark and the org-wide star total, straight to the main repo.
+export async function GitHubStars({ className }: { className: string }) {
   const stars = await getStars();
-  const count = (n: number) => (
-    <>
-      <span aria-hidden="true">★ {formatStars(n)}</span>
-      <span className="sr-only">, {n === 1 ? "1 star" : `${n} stars`}</span>
-    </>
-  );
   return (
-    <Menu
-      className={`whitespace-nowrap ${className}`}
-      summary={
+    <a href={`${org}/socialreins`} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-2 whitespace-nowrap ${className}`}>
+      <svg viewBox="0 0 24 24" className="size-5" aria-hidden="true" fill="currentColor">
+        <path d={githubMark} />
+      </svg>
+      <span className="sr-only">GitHub</span>
+      {stars && (
         <>
-          <svg viewBox="0 0 24 24" className="size-5" aria-hidden="true" fill="currentColor">
-            <path d={githubMark} />
-          </svg>
-          {/* The mark alone is the button; the name and the org-wide total are for screen readers. */}
-          <span className="sr-only">GitHub</span>
-          {stars && (
-            <span className="sr-only">
-              , {stars.total === 1 ? "1 star" : `${stars.total} stars`}
-            </span>
-          )}
+          <span aria-hidden="true" className="text-sm font-bold">
+            ★ {formatStars(stars.total)}
+          </span>
+          <span className="sr-only">, {stars.total === 1 ? "1 star" : `${stars.total} stars`}</span>
         </>
-      }
-    >
-      {repos.map((r) => (
-        <li key={r.name}>
-          <a href={`${org}/${r.name}`} target="_blank" rel="noopener noreferrer" className="flex items-baseline justify-between gap-3 rounded-lg px-2.5 py-2 hover:bg-ink/5">
-            <span className="grid">
-              <span className="font-bold">{r.title}</span>
-              <span className="text-sm text-ink-soft">{r.about}</span>
-            </span>
-            {stars?.byRepo[r.name] !== undefined && <span className="text-sm whitespace-nowrap">{count(stars.byRepo[r.name])}</span>}
-          </a>
-        </li>
-      ))}
-    </Menu>
+      )}
+    </a>
   );
 }

@@ -216,8 +216,10 @@ export function Dashboard() {
     : null;
 
   return (
-    <div className="grid max-w-3xl gap-10">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+    // One column up to a laptop. From xl the work sits on the left (what needs attention, what goes out next) and the
+    // setup, the notes and the week's numbers on the right, so the page uses its width and the right side is never bare.
+    <div className="grid max-w-3xl gap-10 xl:max-w-6xl xl:grid-cols-[minmax(0,1fr)_23rem] xl:grid-rows-[auto_auto_1fr] xl:gap-x-12">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 xl:col-span-2">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">
             Good {hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}
@@ -231,117 +233,121 @@ export function Dashboard() {
         </Link>
       </div>
 
-      <PlanNote />
+      <div className="grid content-start gap-10 empty:hidden xl:col-start-2 xl:row-start-3">
+        <PlanNote />
 
-      {counts && <HomeChecklist counts={counts} />}
+        {counts && <HomeChecklist counts={counts} />}
 
-      <AccountNote />
+        <AccountNote />
+      </div>
 
-      {calm ? (
-        <p className="enter flex items-center gap-2 text-ink-soft">
-          <Icon name="check" className="size-4 text-[#2f9e5b]" />
-          All clear. Nothing needs your attention.
-        </p>
-      ) : pending ? (
-        <Skeleton className="my-0.5 h-4 w-64 max-w-full" />
-      ) : (
-        (rowCount > 0 || reconnect.length > 0) && (
-          <div className="enter grid gap-3">
-            {rowCount > 0 && (
-              <section id="needs-attention" aria-labelledby="needs-attention-heading" className="scroll-mt-16">
-                <h2 id="needs-attention-heading" className="pb-2 font-semibold">
-                  Needs attention
-                </h2>
-                <ul className="card divide-y divide-[var(--line-soft)] overflow-hidden">
-                  {failures.map((group) => (
-                    <FailureGroup key={`${group[0]!.platform} ${group[0]!.error}`} posts={group} />
-                  ))}
-                  {waiting > 0 && <Waiting href="/posts?approval=pending" text={plural(waiting, "post needs approval", "posts need approval")} action="Review" approval />}
-                  {!!tally?.dms && <Waiting href="/inbox" text={plural(tally.dms, "open message", "open messages")} action="Open inbox" />}
-                  {!!tally?.comments && <Waiting href="/comments" text={plural(tally.comments, "open comment", "open comments")} action="Open comments" />}
-                  {countsDown && (
-                    <Unknown
-                      what="the inbox counts"
-                      problem={isFailure(inbox) ? inbox : isFailure(scoped) ? scoped : undefined}
-                      retry={() => {
-                        if (!open) retryInbox();
-                        else retryScoped();
-                      }}
-                    />
-                  )}
-                  {isFailure(accounts) && <Unknown what="the accounts" problem={accounts} retry={retryAccounts} />}
-                </ul>
-              </section>
-            )}
-            <ReconnectNotice
-              accounts={reconnect}
-              canManage={canManage}
-              title="Accounts need reconnecting"
-              lead="A sign-in that has ended, or ends within a week, stops posts to that account. Reconnect it to keep posting."
-            />
-          </div>
-        )
-      )}
-
-      <section id="next" aria-labelledby="next-heading" className="scroll-mt-16">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 pb-2">
-          <h2 id="next-heading" className="font-semibold">
-            Going out next
-          </h2>
-          <Link href="/calendar" className="text-sm font-semibold text-signal-deep hover:underline">
-            Open calendar
-          </Link>
-        </div>
-        {posts === null ? (
-          <div role="status" className="grid gap-3 py-2">
-            <span className="sr-only">Loading the next posts...</span>
-            {Array.from({ length: 4 }, (_, i) => (
-              <Skeleton key={i} className={`h-4 ${i % 2 ? "w-1/2" : "w-2/3"}`} />
-            ))}
-          </div>
-        ) : isFailure(posts) ? (
-          <div role="alert" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
-            <p className="waitlist-error">This couldn&apos;t be loaded. {problemText(posts)}</p>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={retryPosts}>
-              Retry<span className="sr-only"> the next posts</span>
-            </button>
-          </div>
+      <div className="grid content-start gap-10 xl:col-start-1 xl:row-start-2 xl:row-span-2">
+        {calm ? (
+          <p className="enter flex items-center gap-2 text-ink-soft">
+            <Icon name="check" className="size-4 text-[#2f9e5b]" />
+            All clear. Nothing needs your attention.
+          </p>
+        ) : pending ? (
+          <Skeleton className="my-0.5 h-4 w-64 max-w-full" />
         ) : (
-          <div className="enter">
-            {upcoming.length === 0 && (
-              <p className="py-2 text-ink-soft">
-                Nothing is scheduled.{" "}
-                <Link href="/posts/new" className="font-bold underline">
-                  Schedule a post
-                </Link>
-              </p>
-            )}
-            {[...days].map(([label, group]) => (
-              <div key={label} className="pt-3 first:pt-0">
-                <h3 className="pb-1 text-sm font-medium text-ink-soft">{label}</h3>
-                <ul>
-                  {group.map((r) => (
-                    <li key={r[0]!.id}>
-                      <Link href={`/posts/${postRef(r[0]!)}`} className="-mx-2 grid grid-cols-[4.25rem_minmax(0,1fr)_auto] items-center gap-3 rounded-md px-2 py-2 hover:bg-ink/[0.04]">
-                        <span className="text-sm font-medium tabular-nums">{clock(r[0]!.scheduled_at!, zoneOf(r[0]!))}</span>
-                        <span className="min-w-0 truncate">
-                          {r.map((v) => (
-                            <PlatformMark key={v.id} platform={v.platform} />
-                          ))}{" "}
-                          {snippet(r[0]!)}
-                        </span>
-                        {approvalState(r[0]!) ? <ApprovalBadge post={r[0]!} /> : r[0]!.status === "queued" && <StatusBadge status="queued" />}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
+          (rowCount > 0 || reconnect.length > 0) && (
+            <div className="enter grid gap-3">
+              {rowCount > 0 && (
+                <section id="needs-attention" aria-labelledby="needs-attention-heading" className="scroll-mt-16">
+                  <h2 id="needs-attention-heading" className="pb-2 font-semibold">
+                    Needs attention
+                  </h2>
+                  <ul className="card divide-y divide-[var(--line-soft)] overflow-hidden">
+                    {failures.map((group) => (
+                      <FailureGroup key={`${group[0]!.platform} ${group[0]!.error}`} posts={group} />
+                    ))}
+                    {waiting > 0 && <Waiting href="/posts?approval=pending" text={plural(waiting, "post needs approval", "posts need approval")} action="Review" approval />}
+                    {!!tally?.dms && <Waiting href="/inbox" text={plural(tally.dms, "open message", "open messages")} action="Open inbox" />}
+                    {!!tally?.comments && <Waiting href="/comments" text={plural(tally.comments, "open comment", "open comments")} action="Open comments" />}
+                    {countsDown && (
+                      <Unknown
+                        what="the inbox counts"
+                        problem={isFailure(inbox) ? inbox : isFailure(scoped) ? scoped : undefined}
+                        retry={() => {
+                          if (!open) retryInbox();
+                          else retryScoped();
+                        }}
+                      />
+                    )}
+                    {isFailure(accounts) && <Unknown what="the accounts" problem={accounts} retry={retryAccounts} />}
+                  </ul>
+                </section>
+              )}
+              <ReconnectNotice
+                accounts={reconnect}
+                canManage={canManage}
+                title="Accounts need reconnecting"
+                lead="A sign-in that has ended, or ends within a week, stops posts to that account. Reconnect it to keep posting."
+              />
+            </div>
+          )
         )}
-      </section>
 
-      <ul aria-label="This week" className="grid grid-cols-3 gap-4 border-t border-[var(--line-soft)] pt-6">
+        <section id="next" aria-labelledby="next-heading" className="scroll-mt-16">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 pb-2">
+            <h2 id="next-heading" className="font-semibold">
+              Going out next
+            </h2>
+            <Link href="/calendar" className="text-sm font-semibold text-signal-deep hover:underline">
+              Open calendar
+            </Link>
+          </div>
+          {posts === null ? (
+            <div role="status" className="grid gap-3 py-2">
+              <span className="sr-only">Loading the next posts...</span>
+              {Array.from({ length: 4 }, (_, i) => (
+                <Skeleton key={i} className={`h-4 ${i % 2 ? "w-1/2" : "w-2/3"}`} />
+              ))}
+            </div>
+          ) : isFailure(posts) ? (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
+              <p className="waitlist-error">This couldn&apos;t be loaded. {problemText(posts)}</p>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={retryPosts}>
+                Retry<span className="sr-only"> the next posts</span>
+              </button>
+            </div>
+          ) : (
+            <div className="enter">
+              {upcoming.length === 0 && (
+                <p className="py-2 text-ink-soft">
+                  Nothing is scheduled.{" "}
+                  <Link href="/posts/new" className="font-bold underline">
+                    Schedule a post
+                  </Link>
+                </p>
+              )}
+              {[...days].map(([label, group]) => (
+                <div key={label} className="pt-3 first:pt-0">
+                  <h3 className="pb-1 text-sm font-medium text-ink-soft">{label}</h3>
+                  <ul>
+                    {group.map((r) => (
+                      <li key={r[0]!.id}>
+                        <Link href={`/posts/${postRef(r[0]!)}`} className="-mx-2 grid grid-cols-[4.25rem_minmax(0,1fr)_auto] items-center gap-3 rounded-md px-2 py-2 hover:bg-ink/[0.04]">
+                          <span className="text-sm font-medium tabular-nums">{clock(r[0]!.scheduled_at!, zoneOf(r[0]!))}</span>
+                          <span className="min-w-0 truncate">
+                            {r.map((v) => (
+                              <PlatformMark key={v.id} platform={v.platform} />
+                            ))}{" "}
+                            {snippet(r[0]!)}
+                          </span>
+                          {approvalState(r[0]!) ? <ApprovalBadge post={r[0]!} /> : r[0]!.status === "queued" && <StatusBadge status="queued" />}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      <ul aria-label="This week" className="grid grid-cols-3 gap-4 border-t border-[var(--line-soft)] pt-6 xl:col-start-2 xl:row-start-2 xl:self-start xl:border-t-0 xl:pt-0">
         <Stat href="/calendar" label="Scheduled" sub="next 7 days" value={number(upcoming.filter((r) => Date.parse(r[0]!.scheduled_at!) < now + 7 * DAY).length)} />
         <Stat href="/posts?status=published" label="Published" sub="last 7 days" value={number(published.filter((r) => Date.parse(postTime(r[0]!)) > now - 7 * DAY).length)} />
         <Stat
