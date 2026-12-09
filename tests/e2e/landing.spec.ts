@@ -31,12 +31,16 @@ test("landing page renders and the waitlist form joins", async ({ page }) => {
   );
   // Directory badges: the footer carousel links each listing once for assistive tech, and the CSP lets the images load.
   const badges = page.getByRole("region", { name: "Featured on directory sites" });
-  await expect(badges.getByRole("link")).toHaveCount(11);
+  await expect(badges.getByRole("link")).toHaveCount(12);
   await expect(badges.getByRole("link", { name: "Listed on Turbo0" })).toHaveAttribute("href", "https://turbo0.com/item/socialreins");
   await expect(badges.getByRole("link", { name: "Listed on ShipOrSleep" })).toHaveAttribute("href", "https://shiporsleep.com/");
   await expect(badges.getByRole("link", { name: "Listed on Needle Directory" })).toHaveAttribute(
     "href",
     "https://useneedle.net/directory/socialreins",
+  );
+  await expect(badges.getByRole("link", { name: "Featured on LaunchIgniter" })).toHaveAttribute(
+    "href",
+    "https://launchigniter.com/product/socialreins?ref=badge-socialreins",
   );
   await page.getByLabel("Email for the hosted version waitlist").fill("someone@example.com");
   await page.getByRole("button", { name: "Join the waitlist" }).click();
