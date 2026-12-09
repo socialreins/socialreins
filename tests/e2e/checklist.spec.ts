@@ -45,8 +45,8 @@ const post = (id: string, extra: Record<string, unknown> = {}) => ({
 });
 
 // A mock brain with room for the counts the checklist reads: accounts, posts, inboxes and replies.
-async function brain(page: Page, options: { role?: string; accounts?: unknown[]; posts?: unknown[]; inboxes?: unknown[]; replied?: number } = {}) {
-  const { role = "owner", accounts = [], posts = [], inboxes = [all], replied = 0 } = options;
+async function brain(page: Page, options: { role?: string; accounts?: unknown[]; posts?: unknown[]; inboxes?: unknown[]; replied?: number; members?: number; invited?: number; aiSetup?: boolean | 500 } = {}) {
+  const { role = "owner", accounts = [], posts = [], inboxes = [all], replied = 0, members = 1, invited = 0, aiSetup = false } = options;
   await page.clock.setFixedTime(new Date("2026-11-10T12:00:00Z"));
   await page.addInitScript(() => {
     localStorage.setItem("passkey-prompt-snoozed-at", String(Date.now()));
@@ -54,6 +54,9 @@ async function brain(page: Page, options: { role?: string; accounts?: unknown[];
   });
   await page.route("http://localhost:8080/**", (r) => r.fulfill({ json: [] }));
   await page.route("**/auth/me", (r) => r.fulfill({ json: me(role) }));
+  await page.route(/\/v1\/team\/members$/, (r) => r.fulfill({ json: Array.from({ length: members }, (_, i) => ({ user_id: `u${i}`, email: `u${i}@example.com`, name: `U${i}`, role: i ? "member" : "owner" })) }));
+  await page.route(/\/v1\/team\/invitations$/, (r) => r.fulfill({ json: Array.from({ length: invited }, (_, i) => ({ id: `i${i}`, email: `i${i}@example.com`, role: "member" })) }));
+  await page.route(/\/v1\/team\/ai\/reply-setup$/, (r) => (aiSetup === 500 ? r.fulfill({ status: 500, json: { error: "internal" } }) : r.fulfill({ json: { level: "team", set_id: null, setup: aiSetup, sets: [] } })));
   await page.route(/\/v1\/social-sets$/, (r) => r.fulfill({ json: sets }));
   await page.route("**/v1/connections", (r) => r.fulfill({ json: accounts }));
   await page.route("**/v1/inboxes", (r) => r.fulfill({ json: inboxes }));
@@ -70,18 +73,20 @@ test("a fresh team sees the checklist at the top, with the steps that cannot app
   await page.goto("/home");
   const card = page.getByRole("region", { name: "Get started" });
   await expect(card.getByRole("heading", { name: "Get started", level: 2 })).toBeVisible();
-  await expect(step(page)).toHaveCount(4);
+  await expect(step(page)).toHaveCount(6);
   await expect(step(page).nth(0)).toContainText("Connect your first account");
   await expect(step(page).nth(1)).toContainText("Create an inbox");
   await expect(step(page).nth(2)).toContainText("Schedule your first post");
   await expect(step(page).nth(3)).toContainText("Reply to your first comment or message");
+  await expect(step(page).nth(4).getByRole("link", { name: "Invite a teammate" })).toHaveAttribute("href", "/t/acme22/team/members");
+  await expect(step(page).nth(5).getByRole("link", { name: "Set up AI replies" })).toHaveAttribute("href", "/t/acme22/ai");
   // With no account, nothing else can happen: the steps stay, disabled, with the reason in words.
   await expect(step(page).nth(0).getByRole("link", { name: "Connect your first account" })).toHaveAttribute("href", "/t/acme22/connections");
   await expect(step(page).nth(1).getByText("Connect an account that has an inbox first.")).toBeVisible();
   await expect(step(page).nth(2).getByText("Connect an account first.")).toBeVisible();
   await expect(step(page).nth(3)).toContainText("so a comment or message can arrive.");
   await expect(step(page).nth(2).getByRole("link")).toHaveCount(0);
-  await expect(card).toContainText("0 of 4 done");
+  await expect(card).toContainText("0 of 6 done");
 });
 
 test("scheduling a post ticks its step, and the rest stay as they were", async ({ page }) => {
@@ -110,7 +115,7 @@ test("scheduling a post ticks its step, and the rest stay as they were", async (
 
   await page.goto("/home");
   await expect(step(page).nth(2).getByText("Done", { exact: true })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Get started" })).toContainText("2 of 4 done");
+  await expect(page.getByRole("region", { name: "Get started" })).toContainText("2 of 6 done");
   // The inbox and reply steps are for a person who has done the inbox work, not this one.
   await expect(step(page).nth(1).getByText("Done", { exact: true })).toHaveCount(0);
   await expect(step(page).nth(3).getByText("Done", { exact: true })).toHaveCount(0);
@@ -130,7 +135,7 @@ test("a dismissal is remembered for that person after a reload", async ({ page }
 
 test("the card is gone when every step is done", async ({ page }) => {
   const inbox = { ...all, id: "i2", number: 2, name: "Brand", is_all: false, account_ids: ["c1"] };
-  await brain(page, { accounts: [alice], inboxes: [all, inbox], posts: [post("p1", { status: "scheduled", scheduled_at: "2026-11-12T09:00:00Z" })], replied: 1 });
+  await brain(page, { accounts: [alice], inboxes: [all, inbox], posts: [post("p1", { status: "scheduled", scheduled_at: "2026-11-12T09:00:00Z" })], replied: 1, members: 2, aiSetup: true });
   await page.goto("/home");
   await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening)/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "Get started" })).toHaveCount(0);
@@ -188,4 +193,37 @@ test("a member sees who can choose the plan and no button, and a team with a pla
   await page.goto("/home");
   await expect(page.getByRole("heading", { name: "Good afternoon, Me" })).toBeVisible();
   await expect(page.locator("#plan-note-heading")).toHaveCount(0);
+});
+
+test("inviting someone or saving the AI setup ticks its step; an open invitation counts", async ({ page }) => {
+  await brain(page, { accounts: [alice], invited: 1, aiSetup: true });
+  await page.goto("/home");
+  await expect(step(page).filter({ hasText: "Invite a teammate" }).getByText("Done", { exact: true })).toBeVisible();
+  await expect(step(page).filter({ hasText: "Set up AI replies" }).getByText("Done", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Get started" })).toContainText("3 of 6 done");
+});
+
+test("a step whose data cannot be read is left out, not guessed", async ({ page }) => {
+  await brain(page, { accounts: [alice], aiSetup: 500 });
+  await page.goto("/home");
+  const card = page.getByRole("region", { name: "Get started" });
+  await expect(card).toContainText("1 of 5 done");
+  await expect(card).not.toContainText("Set up AI replies");
+  await expect(card).toContainText("Invite a teammate");
+});
+
+test("the card links to what each connected network takes, and says the Inbox has keyboard shortcuts", async ({ page }) => {
+  await brain(page, { accounts: [alice, { ...alice, id: "c2", provider: "bluesky" }, { ...alice, id: "c3", provider: "linkedin" }] });
+  await page.goto("/home");
+  const card = page.getByRole("region", { name: "Get started" });
+  await expect(card.getByRole("link", { name: "Bluesky" })).toHaveAttribute("href", "/bluesky");
+  await expect(card.getByRole("link", { name: "LinkedIn" })).toHaveAttribute("href", "/linkedin");
+  await expect(card.getByRole("link", { name: "Bluesky" })).toHaveCount(1);
+  await expect(card).toContainText("press ? to see the keyboard shortcuts");
+});
+
+test("a fresh team with no account sees no network links", async ({ page }) => {
+  await brain(page);
+  await page.goto("/home");
+  await expect(page.getByRole("region", { name: "Get started" })).not.toContainText("What each network takes");
 });

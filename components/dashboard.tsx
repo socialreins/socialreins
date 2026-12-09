@@ -6,7 +6,8 @@ import type { Failure } from "@/lib/auth";
 import { compact, engagement, getAnalytics } from "@/lib/analytics";
 import { setAccountIds } from "@/lib/comments";
 import { listConnections, needingReconnect } from "@/lib/connections";
-import { manages } from "@/lib/teams";
+import { listInvitations, listMembers, manages } from "@/lib/teams";
+import { getReplySetup } from "@/lib/reply-setup";
 import { isLive, loadBilling } from "@/lib/billing";
 import { countItems, inboxCapable, listInboxes } from "@/lib/inbox";
 import { approvalState, listPosts, postRef, rows, toZoneInput, type Post } from "@/lib/posts";
@@ -192,6 +193,15 @@ export function Dashboard() {
   // guesses). "Posts" is any scheduled, queued or published post: a draft is not a step done.
   const ready =
     Array.isArray(posts) && Array.isArray(recent) && Array.isArray(accounts) && inbox !== null && !isFailure(inbox) && !isFailure(recent);
+  // Two optional steps for owners and admins: teammates (members besides me, and open invitations) and the AI reply setup.
+  // A failed read leaves its step out rather than guessing.
+  const admin = manages(user.current_team.role);
+  const [teammates] = useLoad(async () => {
+    if (!admin) return -1;
+    const [members, invitations] = await Promise.all([listMembers(), listInvitations()]);
+    return isFailure(members) ? members : isFailure(invitations) ? invitations : Math.max(0, members.length - 1) + invitations.length;
+  }, `teammates ${user.current_team.id}`);
+  const [aiSetup] = useLoad(async () => (admin ? getReplySetup() : ({ setup: false } as const)), `ai-setup ${user.current_team.id}`);
   const counts: ChecklistCounts | null = ready
     ? {
         accounts: accounts.length,
@@ -200,6 +210,9 @@ export function Dashboard() {
         posts: list.some((p) => p.status === "scheduled" || p.status === "queued" || p.status === "published") || recent.length > 0 ? 1 : 0,
         replies: inbox.replies,
         role: user.current_team.role,
+        teammates: typeof teammates === "number" && teammates >= 0 ? teammates : undefined,
+        aiSetup: admin && aiSetup && !isFailure(aiSetup) ? aiSetup.setup : undefined,
+        providers: accounts.map((a) => a.provider),
       }
     : null;
 
