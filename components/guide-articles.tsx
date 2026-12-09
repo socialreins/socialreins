@@ -6,7 +6,7 @@ const C = ({ children }: { children: ReactNode }) => (
   <code className="rounded bg-ink/5 px-1 py-0.5 font-mono text-[0.9em] [overflow-wrap:anywhere]">{children}</code>
 );
 
-// The bodies of the ten guides. One component per article, so the page files stay as small as the compare pages.
+// The bodies of the guides. One component per article, so the page files stay as small as the compare pages.
 // Every article links to at least two product pages and to another guide; the frame adds two more at the end.
 
 export function ScheduleSeveral() {
@@ -1484,6 +1484,95 @@ export function LinkedInPages() {
         get a refresh token. The app marks an account whose token ends within seven days, so a reconnect takes a minute
         rather than costing a scheduled post. Put that check in the same weekly pass as the queue and the inbox, and
         LinkedIn stops being the account nobody remembered to renew.
+      </p>
+    </>
+  );
+}
+
+export function XInboxCost() {
+  return (
+    <>
+      <p>
+        X bills an app for what it reads from its API, on pay-per-use terms. An inbox that checks for new mentions all
+        day can therefore cost real money, so the X inbox in SocialReins is off until you turn it on, and it spends
+        from a budget you set.
+      </p>
+
+      <h2>What X charges</h2>
+      <p>
+        These are the rates on{" "}
+        <a href="https://docs.x.com/x-api/getting-started/pricing" className={link} rel="noopener">
+          X&apos;s pricing page
+        </a>
+        , read on 9 December 2026. Prices change, so check the page before you plan around them.
+      </p>
+      <ul>
+        <li>Reading a post: $0.005 for each post returned.</li>
+        <li>Reading a user: $0.010 for each user returned, so a mention costs a post and the person who wrote it.</li>
+        <li>Reading a DM event: $0.010 for each event returned.</li>
+        <li>Creating a post or sending a DM: $0.015 for each request.</li>
+      </ul>
+      <p>
+        X bills a resource once in a 24-hour UTC day: asking again for one it already charged for is free, which X calls
+        a soft guarantee. A cheaper read rate exists, but only for reading the posts of the account that owns the
+        developer app, so it does not help a team reading its own inbox.
+      </p>
+
+      <h2>What that adds up to</h2>
+      <p>
+        A mention and its author cost at most $0.015 to read ($0.005 plus $0.010). A month with 100 mentions from 100
+        different people costs at most $1.50. The same month with 100 DMs from 100 people costs at most $2, because each
+        DM event and its sender are both billed. Those are ceilings from X&apos;s published rates: a person who writes
+        often is billed once a day, so the real figure is usually lower. They have not yet been compared with a live X
+        bill.
+      </p>
+
+      <h2>How SocialReins keeps it small</h2>
+      <ul>
+        <li>
+          The X inbox is off for every account. A team turns it on for one account in that account&apos;s settings, and
+          it can read mentions, replies and DMs separately from publishing.
+        </li>
+        <li>
+          It reads once an hour by default, and you can set it anywhere from every 15 minutes to once a day. Each read
+          asks only for what is new.
+        </li>
+        <li>
+          Every post, user and DM event X returns is counted against a monthly budget for that account. The default is
+          $2, and you can set anything from $0.10 to $100.
+        </li>
+        <li>
+          When the budget is used up, reading stops until the 1st of the next month (UTC) or until you raise it.
+          Automations that answer on X stop too once the budget cannot pay for one more reply.
+        </li>
+        <li>
+          If X says the app is out of credits or has reached its usage cap, reading pauses until a person resumes it.
+          After five failed reads in a row it pauses, and tries again by itself two hours later.
+        </li>
+      </ul>
+
+      <h2>What you pay for, when you run it yourself</h2>
+      <p>
+        A self-hosted SocialReins uses the X developer app you register, so X bills that app. The{" "}
+        <Link href="/docs/self-hosted/apps" className={link}>
+          network apps guide
+        </Link>{" "}
+        shows where to create it and which permissions the inbox asks for. The budget is SocialReins&apos; own limit on
+        top of whatever X allows, and it is the one you can see before the bill arrives.
+      </p>
+
+      <h2>Where this stands</h2>
+      <p>
+        The X inbox is in testing, as the{" "}
+        <Link href="/features/inboxes" className={link}>
+          inboxes page
+        </Link>{" "}
+        says, and the{" "}
+        <Link href="/guides/social-inbox-automations" className={link}>
+          inbox and automations guide
+        </Link>{" "}
+        covers what the other networks allow. If your replies to X are rare, a $2 budget and an hourly read will
+        probably never be reached. If you expect a lot, raise the interval first and the budget second.
       </p>
     </>
   );

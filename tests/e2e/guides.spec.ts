@@ -5,6 +5,7 @@ const guides = [
   { slug: "schedule-post-to-several-networks", title: "Post to several social networks at once", updated: "4 December 2026" },
   { slug: "social-media-approval-workflow", title: "Self-hosted approvals before team posts go live", updated: "4 December 2026" },
   { slug: "self-hosting-a-social-media-scheduler", title: "Self-hosted social media scheduler setup", updated: "4 December 2026" },
+  { slug: "x-inbox-cost", title: "What an X inbox costs to run", updated: "9 December 2026" },
   { slug: "social-inbox-automations", title: "Social inbox and automations for teams", updated: "2 December 2026" },
   { slug: "open-source-vs-hosted-social-media-tools", title: "Open source or hosted social media tools", updated: "8 December 2026" },
   { slug: "posting-cadence-small-team", title: "A posting cadence for a team of 1 to 5", updated: "2 December 2026" },
