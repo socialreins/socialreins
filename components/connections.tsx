@@ -1174,12 +1174,11 @@ function AddAccount({
             />
           </div>
           <p id="bluesky-app-password-note" className="hint">
-            Use an app password, not your main password: make one in Bluesky under Settings, Privacy and security, App passwords (
+            Use an app password, not your main one:{" "}
             <a href="https://bsky.app/settings/app-passwords" target="_blank" rel="noopener noreferrer" className="underline decoration-2 underline-offset-4">
-              open App passwords
+              make one in Bluesky
             </a>
-            ). Tick &quot;Allow access to your direct messages&quot; so the inbox can read and send DMs; reconnecting an account with a new
-            app password keeps its posts and sets.
+            . Tick &quot;Allow access to your direct messages&quot; so the inbox can read and send DMs.
           </p>
           <div className="flex flex-wrap gap-2">
             <button type="submit" className="btn btn-primary btn-sm" disabled={busy !== null}>

@@ -88,7 +88,7 @@ export function PostAnalytics() {
         </ul>
       )}
       <p className="text-sm text-ink-soft" data-stats-note>
-        Stats come from {names(supported)}.{missing.length > 0 && ` ${names(missing)} ${missing.length === 1 ? "is" : "are"} not available yet.`} {REFRESH_NOTE}
+        Stats come from {names(supported)}.{missing.length > 0 && " The other networks you post to are not available yet."} {REFRESH_NOTE}
       </p>
       {data === null ? (
         <>

@@ -109,7 +109,7 @@ test("lists accounts and the provider grid", { tag: "@cross-browser" }, async ({
   await expect(dialog.getByRole("listitem").filter({ hasText: "YouTube" })).toContainText("Not set up");
   await expect(dialog.getByRole("link", { name: "YouTube" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Bluesky" }).click();
-  const link = page.getByRole("link", { name: "open App passwords" });
+  const link = page.getByRole("link", { name: "make one in Bluesky" });
   await expect(link).toHaveAttribute("href", "https://bsky.app/settings/app-passwords");
   await expect(link).toHaveAttribute("rel", "noopener noreferrer");
 });
