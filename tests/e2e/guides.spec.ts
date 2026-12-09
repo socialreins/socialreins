@@ -2,16 +2,16 @@ import { expect, test } from "@playwright/test";
 
 // Kept here rather than read from lib/guides: the test should fail when the copy or a slug changes unexpectedly.
 const guides = [
-  { slug: "schedule-post-to-several-networks", title: "Post to several social networks at once", updated: "28 November 2026" },
-  { slug: "social-media-approval-workflow", title: "Self-hosted approvals before team posts go live", updated: "28 November 2026" },
-  { slug: "self-hosting-a-social-media-scheduler", title: "Self-hosted social media scheduler setup", updated: "28 November 2026" },
-  { slug: "social-inbox-automations", title: "Social inbox and automations for teams", updated: "28 November 2026" },
-  { slug: "open-source-vs-hosted-social-media-tools", title: "Open source or hosted social media tools", updated: "28 November 2026" },
-  { slug: "posting-cadence-small-team", title: "A posting cadence for a team of 1 to 5", updated: "28 November 2026" },
-  { slug: "slashing-time-per-network", title: "Less time per network on many accounts", updated: "29 November 2026" },
-  { slug: "instagram-facebook-posting-limits", title: "Instagram and Facebook posting limits", updated: "29 November 2026" },
-  { slug: "bluesky-for-brands", title: "Bluesky for brands: posting and replies", updated: "29 November 2026" },
-  { slug: "linkedin-page-posting-what-works", title: "LinkedIn Page posting: what works today", updated: "29 November 2026" },
+  { slug: "schedule-post-to-several-networks", title: "Post to several social networks at once", updated: "4 December 2026" },
+  { slug: "social-media-approval-workflow", title: "Self-hosted approvals before team posts go live", updated: "4 December 2026" },
+  { slug: "self-hosting-a-social-media-scheduler", title: "Self-hosted social media scheduler setup", updated: "4 December 2026" },
+  { slug: "social-inbox-automations", title: "Social inbox and automations for teams", updated: "2 December 2026" },
+  { slug: "open-source-vs-hosted-social-media-tools", title: "Open source or hosted social media tools", updated: "8 December 2026" },
+  { slug: "posting-cadence-small-team", title: "A posting cadence for a team of 1 to 5", updated: "2 December 2026" },
+  { slug: "slashing-time-per-network", title: "Less time per network on many accounts", updated: "2 December 2026" },
+  { slug: "instagram-facebook-posting-limits", title: "Instagram and Facebook posting limits", updated: "2 December 2026" },
+  { slug: "bluesky-for-brands", title: "Bluesky for brands: posting and replies", updated: "2 December 2026" },
+  { slug: "linkedin-page-posting-what-works", title: "LinkedIn Page posting: what works today", updated: "2 December 2026" },
 ];
 
 test("the guides index is in the header and the footer, and lists every guide", async ({ page }) => {
