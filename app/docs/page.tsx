@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { docModes, docPath, docTitle, guides } from "@/components/docs";
 import { JsonLd } from "@/components/json-ld";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { breadcrumbSchema, pageMetadata } from "@/lib/seo";
 
@@ -73,6 +74,7 @@ export default function Docs() {
           </Link>
         </section>
       </div>
+      <SiteFooter className="border-t border-ink/10 pt-6" />
     </main>
   );
 }

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { ContactLink, LegalPage } from "@/components/legal-page";
-import { CookieSettings } from "@/components/cookie-settings";
 
 const link = "font-bold underline decoration-signal decoration-2 underline-offset-4 hover:text-signal-deep";
 
@@ -88,7 +87,7 @@ export default function Privacy() {
         </li>
       </ul>
       <p>
-        You can change your choice at any time: <CookieSettings className={link} />
+        You can change your choice at any time with Cookie settings in the footer of this page.
       </p>
 
       <h2>AI replies and AI steps</h2>

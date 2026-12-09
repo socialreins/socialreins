@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PlatformIcon, publicPlatforms as platforms } from "@/components/platform-icons";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { network } from "@/lib/networks";
 import { pageMetadata } from "@/lib/seo";
@@ -38,6 +39,7 @@ export default function Socials() {
           </Link>
         </p>
       </div>
+      <SiteFooter className="border-t border-ink/10 pt-6" />
     </main>
   );
 }

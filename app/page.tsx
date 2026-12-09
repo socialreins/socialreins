@@ -1,18 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CookieSettings } from "@/components/cookie-settings";
 import { DemoClip } from "@/components/demo-clip";
-import { FeaturedBadges } from "@/components/featured-badges";
 import { GitHubLink } from "@/components/github-link";
-import { LogoMark } from "@/components/logo";
 import { PlatformIcon, publicPlatforms as platforms } from "@/components/platform-icons";
 import { Reins } from "@/components/reins";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { WaitlistForm } from "@/components/waitlist-form";
 import { groups } from "@/lib/features";
 import { pageMetadata } from "@/lib/seo";
-
-const repo = "https://github.com/socialreins/socialreins";
 
 const headerLink = "whitespace-nowrap font-bold underline decoration-signal decoration-2 underline-offset-4 hover:text-signal-deep";
 
@@ -157,54 +153,7 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="flex flex-wrap items-center justify-between gap-4 py-10 text-ink-soft">
-        <span className="flex items-center gap-2">
-          <LogoMark className="size-6" />
-          Run by Binary Labs LLC, built with Bytech
-        </span>
-        <span className="flex flex-wrap gap-x-6 gap-y-2">
-          <Link href="/privacy" className={headerLink}>
-            Privacy
-          </Link>
-          <Link href="/terms" className={headerLink}>
-            Terms
-          </Link>
-          <CookieSettings className={headerLink} />
-          <Link href="/docs" className={headerLink}>
-            Docs
-          </Link>
-          <Link href="/guides" className={headerLink}>
-            Guides
-          </Link>
-          <Link href="/features" className={headerLink}>
-            Features
-          </Link>
-          <Link href="/pricing" className={headerLink}>
-            Pricing
-          </Link>
-          <Link href="/post-types" className={headerLink}>
-            Post types
-          </Link>
-          <Link href="/tools" className={headerLink}>
-            Tools
-          </Link>
-          <Link href="/compare" className={headerLink}>
-            Compare
-          </Link>
-          <Link href="/contact" className={headerLink}>
-            Contact
-          </Link>
-          <a href={repo} target="_blank" rel="noopener noreferrer" className={headerLink}>
-            SocialReins on GitHub
-          </a>
-          <a href="https://github.com/sponsors/HarunRRayhan" target="_blank" rel="noopener noreferrer" className={headerLink}>
-            Sponsor
-          </a>
-        </span>
-        <div className="min-w-0 basis-full">
-          <FeaturedBadges />
-        </div>
-      </footer>
+      <SiteFooter className="py-10" badges />
     </div>
   );
 }

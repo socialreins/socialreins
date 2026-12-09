@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
 
 export const updated = "20 November 2026";
@@ -17,6 +18,7 @@ export function LegalPage({ title, updated: date = updated, children }: { title:
       </div>
       <div className="legal grid gap-4 leading-relaxed">{children}</div>
       </div>
+      <SiteFooter className="border-t border-ink/10 pt-6" />
     </main>
   );
 }

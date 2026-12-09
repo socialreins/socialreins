@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { JsonLd } from "@/components/json-ld";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { ThreadSplitter } from "@/components/thread-splitter";
 import { breadcrumbSchema, faqSchema, pageMetadata } from "@/lib/seo";
@@ -81,6 +82,7 @@ export default function ThreadSplitterPage() {
           </p>
         </div>
       </div>
+      <SiteFooter className="border-t border-ink/10 pt-6" />
     </main>
   );
 }

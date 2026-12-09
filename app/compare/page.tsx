@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { rivals } from "@/lib/compare";
 import { pageMetadata } from "@/lib/seo";
@@ -33,6 +34,7 @@ export default function Compare() {
         ))}
       </ul>
       </div>
+      <SiteFooter className="border-t border-ink/10 pt-6" />
     </main>
   );
 }

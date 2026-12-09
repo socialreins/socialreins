@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { JsonLd } from "@/components/json-ld";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { rival, rivals, usIntro } from "@/lib/compare";
 import { breadcrumbSchema, pageMetadata } from "@/lib/seo";
@@ -119,6 +120,7 @@ export function ComparePage({ slug }: { slug: string }) {
         </nav>
       </div>
       </div>
+      <SiteFooter className="border-t border-ink/10 pt-6" />
     </main>
   );
 }
