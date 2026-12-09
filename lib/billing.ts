@@ -9,7 +9,10 @@ export type Plan = {
   cancel_at_period_end: boolean;
   // A free plan an admin gave: nothing to pay or manage. Optional until brain sends it.
   comped?: boolean;
+  // A change held to the period end (a smaller plan, or monthly instead of yearly), as the portal schedules it. Optional until brain sends it.
+  next?: PlanChange | null;
 };
+export type PlanChange = { plan_id: string; plan_name: string; interval: "month" | "year"; at: string; limits: Billing["limits"] };
 // A limit of null is unlimited.
 export type Billing = {
   enabled: boolean;
@@ -109,3 +112,16 @@ export const checkoutText: Record<string, string> = {
   invalid_plan: "That plan is not available.",
   invalid_pack: "That credit pack is not available.",
 };
+
+// What the team uses beyond the plan it is moving to, in words. Nothing is removed at the change: brain only refuses to add more.
+export function overNext(next: PlanChange, usage: Billing["usage"]): string[] {
+  const rows: [string, number | undefined, number | null | undefined, string][] = [
+    ["connected accounts", usage.accounts, next.limits.accounts, "no more can be connected"],
+    ["members", usage.members, next.limits.members, "no more can join"],
+    ["contacts", usage.contacts, next.limits.contacts, "new people stop being saved as contacts"],
+    ["inboxes", usage.inboxes, next.limits.inboxes, "no more can be made"],
+  ];
+  return rows.flatMap(([what, used, limit, effect]) =>
+    typeof used === "number" && typeof limit === "number" && used > limit ? [`You have ${used} ${what} and ${next.plan_name} allows ${limit}: nothing is removed, but ${effect} until you are under it.`] : [],
+  );
+}

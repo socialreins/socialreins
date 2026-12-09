@@ -327,3 +327,22 @@ test("a comped plan says it is free and offers nothing to manage or buy as a pla
   await expect(page.getByRole("button", { name: "Manage billing" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Choose/ })).toHaveCount(0);
 });
+
+test("a change held to the period end is shown, and a team over the smaller plan is told what that means", async ({ page }) => {
+  const next = { plan_id: "scheduler", plan_name: "Scheduler", interval: "month", at: "2026-12-30T00:00:00Z", limits: { accounts: 3, members: 3, automation: false, contacts: null, inboxes: 1 } };
+  const active = { ...trial, trial_ends_at: null, status: "active", current_period_end: "2026-12-30T00:00:00Z", next };
+  await brain(page, "owner", { enabled: true, plan: active, limits, usage: { accounts: 5, members: 2, inboxes: 4 } });
+  await page.goto("/billing");
+  const box = page.getByTestId("plan-next");
+  await expect(box).toContainText("this becomes Scheduler, billed monthly");
+  await expect(box).toContainText("You have 5 connected accounts and Scheduler allows 3: nothing is removed, but no more can be connected until you are under it.");
+  await expect(box).toContainText("You have 4 inboxes and Scheduler allows 1");
+  await expect(box).not.toContainText("members and");
+  await expect(box).toContainText("Scheduler has no automations, broadcasts or newsletters");
+});
+
+test("no held change shows nothing extra", async ({ page }) => {
+  await brain(page, "owner", { enabled: true, plan: { ...trial, status: "active", next: null }, limits, usage: { accounts: 1, members: 1 } });
+  await page.goto("/billing");
+  await expect(page.getByTestId("plan-next")).toHaveCount(0);
+});
