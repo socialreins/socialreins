@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { DemoClip } from "@/components/demo-clip";
 import { GitHubLink } from "@/components/github-link";
-import { PlatformIcon, publicPlatforms as platforms } from "@/components/platform-icons";
+import { PlatformIcon, hasPublicPage, landingPlatforms as platforms } from "@/components/platform-icons";
 import { Reins } from "@/components/reins";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -43,7 +43,7 @@ export default function Home() {
               Every social account, one set of reins.
             </h1>
             <p className="max-w-[34rem] text-lg text-ink-soft">
-              SocialReins is an open-source social media manager. It publishes and schedules your posts to nine
+              SocialReins is an open-source social media manager. It publishes and schedules your posts to {platforms.length}{" "}
               platforms from one place, with a calendar, a queue and an approval step for your team, and pulls a post
               back from all of them when you need to. You can run it on your
               own server today, free. SocialReins Cloud, where we run it for you, is open by invitation: join the waitlist
@@ -70,17 +70,28 @@ export default function Home() {
           <h2 id="platforms-title" className="text-sm font-bold tracking-wide text-ink-soft uppercase">
             Works with
           </h2>
-          <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:flex sm:flex-wrap sm:justify-between">
-            {platforms.map((p) => (
-              <li key={p.id}>
-                <Link href={`/${p.id}`} className="group flex items-center gap-2.5 font-display font-bold">
+          <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:flex sm:flex-wrap sm:justify-start sm:gap-x-10">
+            {platforms.map((p) => {
+              const tile = (
+                <>
                   <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-ink/10 bg-paper" style={{ color: p.color }}>
                     <PlatformIcon platform={p} className="size-5" />
                   </span>
                   <span className="underline decoration-transparent decoration-2 underline-offset-4 group-hover:decoration-signal">{p.name}</span>
-                </Link>
-              </li>
-            ))}
+                </>
+              );
+              return (
+                <li key={p.id}>
+                  {hasPublicPage(p.id) ? (
+                    <Link href={`/${p.id}`} className="group flex items-center gap-2.5 font-display font-bold">
+                      {tile}
+                    </Link>
+                  ) : (
+                    <span className="flex items-center gap-2.5 font-display font-bold">{tile}</span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </section>
 

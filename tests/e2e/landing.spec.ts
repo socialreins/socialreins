@@ -240,3 +240,21 @@ test("the features page groups every feature and marks what is in testing", asyn
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test("the landing page shows Mastodon and Telegram with the other networks, as names and not links", async ({ page }) => {
+  await page.goto("/");
+  const row = page.getByRole("region", { name: "Works with" });
+  await expect(row.getByRole("listitem")).toHaveCount(11);
+  for (const name of ["Mastodon", "Telegram"]) {
+    await expect(row.getByRole("listitem").filter({ hasText: name })).toBeVisible();
+    // They have no page of their own yet, so there is nothing to open.
+    await expect(row.getByRole("link", { name })).toHaveCount(0);
+  }
+  await expect(row.getByRole("link", { name: "Pinterest" })).toHaveAttribute("href", "/pinterest");
+  // The picture beside the headline holds a rein to each of them, and the copy counts them.
+  await expect(page.getByRole("img", { name: /Bluesky, X, TikTok, YouTube, Pinterest, Mastodon, Telegram$/ })).toBeVisible();
+  await expect(page.getByRole("main")).toContainText("to 11 platforms");
+  // Every network of the picture is inside it: the viewBox is tall enough for the last row, so no tile is cut off.
+  const box = await page.getByRole("img", { name: /Telegram$/ }).getAttribute("viewBox");
+  expect(Number(box!.split(" ")[3])).toBeGreaterThanOrEqual(34 + 10 * 58 + 22);
+});

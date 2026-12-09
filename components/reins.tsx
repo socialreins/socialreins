@@ -1,12 +1,14 @@
-import { publicPlatforms as platforms } from "@/components/platform-icons";
+import { landingPlatforms as platforms } from "@/components/platform-icons";
 
 // Every platform's rein runs back into the one SocialReins mark: the product in one picture.
 export function Reins() {
   const ys = platforms.map((_, i) => 34 + i * 58);
-  const hub = { x: 92, y: 237 };
+  // One row per network, 58 apart, so the picture grows with the list and no tile is cut off.
+  const height = 68 + (platforms.length - 1) * 58;
+  const hub = { x: 92, y: height / 2 };
   return (
     <svg
-      viewBox="0 0 600 474"
+      viewBox={`0 0 600 ${height}`}
       className="h-auto w-full"
       role="img"
       aria-label={`One SocialReins account holding the reins to ${platforms.map((p) => p.name).join(", ")}`}

@@ -23,6 +23,10 @@ export const platforms: Platform[] = [
 // The networks the public pages list (the landing page, /socials, the header menu, the public tools): see PUBLIC_PLATFORMS
 // in lib/counts.ts. The app lists every one of `platforms`.
 export const publicPlatforms = platforms.filter((p) => (PUBLIC_PLATFORMS as string[]).includes(p.id));
+// The landing page shows every network the app has, Mastodon and Telegram too. Those two have no public page of
+// their own yet, so the landing page names them without a link (see PUBLIC_PLATFORMS).
+export const landingPlatforms = platforms;
+export const hasPublicPage = (id: string) => (PUBLIC_PLATFORMS as string[]).includes(id);
 
 export const platformOf = (id: string) => platforms.find((p) => p.id === id);
 // A contact from the team's spreadsheet has no network of its own; brain keeps it as `import`.
