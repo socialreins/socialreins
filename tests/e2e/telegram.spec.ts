@@ -390,13 +390,14 @@ test("the guide says how to connect Telegram", async ({ page }) => {
   await expect(article).toContainText("a text over 1,024 characters goes out as its own message");
 });
 
-test("the public pages do not list Telegram yet", async ({ page }) => {
+test("the public pages have no Telegram page or link yet; only the landing page names it", async ({ page }) => {
   await page.goto("/socials");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByText("Telegram")).toHaveCount(0);
+  // The landing page names it beside the other networks, as text: there is no page of its own to open.
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByText("Telegram")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Telegram/ })).toHaveCount(0);
   await page.goto("/tools/character-counter");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByText("Telegram")).toHaveCount(0);
