@@ -325,7 +325,7 @@ body { margin: 0; font-family: var(--font-body); font-size: 1.0625rem; line-heig
   max-width: 28rem; overflow: hidden; padding-block: 4px;
   mask-image: linear-gradient(90deg, transparent, #000 1.5rem calc(100% - 1.5rem), transparent);
 }
-.featured-track { display: flex; width: max-content; animation: featured-scroll 30s linear infinite; }
+.featured-track { display: flex; width: max-content; animation: featured-scroll 120s linear infinite; }
 .featured-group { display: flex; flex: none; align-items: center; gap: 1.25rem; padding-right: 1.25rem; }
 .featured-badge { display: block; flex: none; border-radius: 6px; opacity: 0.85; transition: opacity 0.2s; }
 .featured-badge:hover, .featured-badge:focus-visible { opacity: 1; }

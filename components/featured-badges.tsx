@@ -1,5 +1,6 @@
 // Directory badges the listings ask for, hotlinked so each site can verify them. Keep the img src and href as the directory gave them.
-const badges = [
+type Badge = { href: string; src: string; alt: string; w: number; h: number; token?: string; title?: string };
+const badges: Badge[] = [
   { href: "https://twelve.tools", src: "https://twelve.tools/badge0-white.svg", alt: "Featured on Twelve Tools", w: 148, h: 40 },
   {
     href: "https://startupfa.me/s/socialreins?utm_source=socialreins.com",
@@ -9,6 +10,40 @@ const badges = [
     h: 36,
   },
   { href: "https://turbo0.com/item/socialreins", src: "https://img.turbo0.com/badge-listed-light.svg", alt: "Listed on Turbo0", w: 0, h: 54 },
+  { href: "https://shiporsleep.com/", src: "https://shiporsleep.com/badges/listed-on-shiporsleep.svg", alt: "Listed on ShipOrSleep", w: 190, h: 56 },
+  { href: "https://launchstag.com", src: "https://launchstag.com/badge-light.svg", alt: "Featured on Launchstag", w: 198, h: 62 },
+  { href: "https://nicklaunches.com/products/socialreins/", src: "https://nicklaunches.com/badges/featured.png", alt: "SocialReins on Nick Launches", w: 244, h: 56 },
+  {
+    href: "https://auraplusplus.com/projects/socialreins",
+    src: "https://auraplusplus.com/images/badges/featured-on-light.svg",
+    alt: "Featured on Aura++",
+    w: 150,
+    h: 44,
+  },
+  {
+    href: "https://useneedle.net/directory/socialreins",
+    src: "https://api.useneedle.net/api/directory/badges/socialreins.svg",
+    alt: "Listed on Needle Directory",
+    w: 0,
+    h: 44,
+  },
+  {
+    href: "https://submitforbacklinks.com/badge/tC3H7RbduB04yWhWNv-2y9Rs?ref=badge",
+    src: "https://submitforbacklinks.com/api/badge/tC3H7RbduB04yWhWNv-2y9Rs.svg?variant=verified&theme=dark",
+    alt: "SocialReins, Verified on SubmitForBacklinks",
+    w: 220,
+    h: 48,
+    token: "tC3H7RbduB04yWhWNv-2y9Rs",
+  },
+  {
+    href: "https://found.joinvalley.co/p/socialreins",
+    src: "https://found.joinvalley.co/badge/socialreins.svg?style=featured&theme=light",
+    alt: "Featured on Found by Valley",
+    w: 220,
+    h: 54,
+    title: "Found by Valley",
+  },
+  { href: "https://peerpush.com/p/socialreins-zvvd", src: "https://peerpush.com/p/socialreins-zvvd/badge.png", alt: "SocialReins on PeerPush", w: 230, h: 65 },
 ];
 
 // The second group is a copy for a seamless loop: hidden from assistive tech and the tab order. See .featured-slider in globals.css.
@@ -16,7 +51,17 @@ function Group({ copy }: { copy?: boolean }) {
   return (
     <div className="featured-group" aria-hidden={copy || undefined}>
       {badges.map((b) => (
-        <a key={b.href} href={b.href} target="_blank" rel="noopener" tabIndex={copy ? -1 : undefined} className="featured-badge">
+        <a
+          key={b.href}
+          href={b.href}
+          target="_blank"
+          rel="noopener"
+          title={b.title}
+          data-s4b-token={b.token}
+          data-s4b-theme={b.token ? "dark" : undefined}
+          tabIndex={copy ? -1 : undefined}
+          className="featured-badge"
+        >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={b.src} alt={b.alt} width={b.w || undefined} height={b.h} loading="lazy" decoding="async" />
         </a>
