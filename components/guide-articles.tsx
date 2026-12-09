@@ -1637,14 +1637,6 @@ export function SocialMediaMcp() {
           Revoke the token to stop an assistant that made a mistake. A published post can be taken down where the
           network allows it.
         </li>
-        <li>
-          If your team needs a person to approve a member&apos;s posts, an assistant&apos;s scheduled post waits for
-          approval like any other member&apos;s. See the{" "}
-          <Link href="/guides/social-media-approval-workflow" className={link}>
-            approval workflow guide
-          </Link>
-          .
-        </li>
       </ul>
 
       <h2>On your own install</h2>
@@ -1688,7 +1680,7 @@ export function AnsweringComments() {
       <h2>Filters a team can share</h2>
       <p>
         Filter by network, account, answered or not, assignee, dates, hidden comments, a keyword or one post. Each filter
-        is in the address, so a link shares it, and a saved filter keeps it for the team. Assign a comment to a
+        is in the address, so a link shares it, and a saved filter keeps it. Assign a comment to a
         teammate so two people do not answer the same one.
       </p>
 
