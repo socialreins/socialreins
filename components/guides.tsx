@@ -5,7 +5,7 @@ import { JsonLd } from "@/components/json-ld";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { author, guide, guides, longDate, type Guide } from "@/lib/guides";
-import { SITE_URL, breadcrumbSchema, faqSchema, pageMetadata } from "@/lib/seo";
+import { SITE_URL, articleSchema, breadcrumbSchema, faqSchema, pageMetadata } from "@/lib/seo";
 
 const link = "font-bold underline decoration-signal decoration-2 underline-offset-4 hover:text-signal-deep";
 
@@ -76,6 +76,16 @@ export function GuideArticle({ slug, children }: { slug: string; children: React
           { name: "Guides", path: "/guides" },
           { name: g.title, path: `/guides/${g.slug}` },
         ])}
+      />
+      <JsonLd
+        data={articleSchema({
+          title: g.title,
+          description: g.description,
+          path: `/guides/${g.slug}`,
+          published: g.published,
+          updated: g.updated,
+          author,
+        })}
       />
       <JsonLd data={faqSchema(g.faq.map((f): [string, string] => [f.question, f.answer]), `${SITE_URL}/guides/${g.slug}`)} />
       <article className="grid w-full max-w-3xl gap-6">

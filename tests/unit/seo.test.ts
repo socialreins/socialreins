@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { plans, questions } from "@/lib/pricing";
 import {
+  articleSchema,
   breadcrumbSchema,
   faqSchema,
   llmsTxt,
@@ -136,6 +137,27 @@ describe("structured data", () => {
       { "@type": "ListItem", position: 2, name: "Features", item: "https://socialreins.com/features" },
       { "@type": "ListItem", position: 3, name: "Automations", item: "https://socialreins.com/features/automations" },
     ]);
+  });
+
+  it("builds an article with the guide's two dates and the team as author", () => {
+    const article = articleSchema({
+      title: "A guide",
+      description: "About a guide.",
+      path: "/guides/a-guide",
+      published: "2026-11-28",
+      updated: "2026-12-01",
+      author: "The SocialReins team",
+    });
+    expect(article).toMatchObject({
+      "@type": "Article",
+      headline: "A guide",
+      url: "https://socialreins.com/guides/a-guide",
+      datePublished: "2026-11-28",
+      dateModified: "2026-12-01",
+      author: { "@type": "Organization", name: "The SocialReins team" },
+      publisher: { "@type": "Organization", name: "SocialReins" },
+    });
+    expect(JSON.stringify(article)).not.toMatch(/AggregateRating|"Review"/);
   });
 
   it("builds a FAQ page from the answers the pages already give", () => {

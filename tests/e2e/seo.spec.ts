@@ -123,6 +123,19 @@ test("breadcrumbs sit on the feature, compare, network, docs and guide pages", a
   }
 });
 
+test("every guide carries Article data with its published and updated dates", async ({ request }) => {
+  for (const path of publicPages.filter((p) => p.startsWith("/guides/"))) {
+    const html = await (await request.get(path)).text();
+    const article = jsonLd(html).find((block) => block["@type"] === "Article") as { datePublished: string; dateModified: string; url: string } | undefined;
+    expect(article, path).toBeTruthy();
+    expect(article?.datePublished, path).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(article?.dateModified, path).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(article?.url, path).toBe(`https://socialreins.com${path}`);
+    // The visible "Last updated" date is the same one the markup carries.
+    expect(html, path).toContain(`dateTime="${article?.dateModified}"`);
+  }
+});
+
 test("/pricing answers its own questions in FAQPage data", async ({ request }) => {
   const blocks = jsonLd(await (await request.get("/pricing")).text());
   const faq = blocks.find((block) => block["@type"] === "FAQPage") as { mainEntity: { name: string; acceptedAnswer: { text: string } }[] } | undefined;

@@ -363,7 +363,7 @@ export function pageMetadata(path: string): Metadata {
 }
 
 // Structured data. One block per type on a page: Organization, WebSite and SoftwareApplication come from
-// the root layout, and a page adds only BreadcrumbList and/or FAQPage.
+// the root layout, and a page adds only BreadcrumbList, FAQPage and, on a guide, Article.
 export const organizationSchema = {
   "@context": "https://schema.org",
   "@type": "Organization",
@@ -410,6 +410,24 @@ export function breadcrumbSchema(items: { name: string; path: string }[]) {
       name: item.name,
       item: `${SITE_URL}${item.path === "/" ? "" : item.path}`,
     })),
+  };
+}
+
+// A guide as an Article, with the two dates machines read. Dates come from the guide's own data, which is
+// also what the page and the feed show, so the three cannot disagree.
+export function articleSchema(a: { title: string; description: string; path: string; published: string; updated: string; author: string }) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: a.title,
+    description: a.description,
+    url: `${SITE_URL}${a.path}`,
+    mainEntityOfPage: `${SITE_URL}${a.path}`,
+    datePublished: a.published,
+    dateModified: a.updated,
+    inLanguage: "en",
+    author: { "@type": "Organization", name: a.author, url: SITE_URL },
+    publisher: { "@type": "Organization", name: SITE_NAME, url: SITE_URL, logo: { "@type": "ImageObject", url: `${SITE_URL}/icon-512.png` } },
   };
 }
 
