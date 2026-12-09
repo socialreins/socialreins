@@ -53,6 +53,9 @@ describe("the guide list", () => {
     for (const g of guides) {
       expect(g.updated, g.slug).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(Number.isNaN(Date.parse(g.updated)), g.slug).toBe(false);
+      expect(g.published, g.slug).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(Number.isNaN(Date.parse(g.published)), g.slug).toBe(false);
+      expect(g.published <= g.updated, `${g.slug} was updated before it was published`).toBe(true);
     }
     expect(longDate("2026-11-28")).toBe("28 November 2026");
     expect(author).toBe("The SocialReins team");

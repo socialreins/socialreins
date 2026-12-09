@@ -13,7 +13,9 @@ export type Guide = {
   keywords: string[];
   // One or two sentences under the heading and on the index card.
   intro: string;
-  // A date, so the page and the feed can show it and sort by it.
+  // The day the guide first went live. Never changes; it is the Article datePublished.
+  published: string;
+  // The day the content last changed, so the page and the feed can show it and sort by it. Change it with the text.
   updated: string;
   // Two other guides, shown at the end; the article also links to product pages in its own text.
   related: string[];
@@ -31,7 +33,8 @@ export const guides: Guide[] = [
     keywords: ["schedule a post to multiple networks", "cross-posting social media", "social media scheduler", "per-network captions"],
     intro:
       "One post goes to several of the nine networks SocialReins supports (Facebook, Instagram, Threads, LinkedIn, Bluesky, X, TikTok, YouTube and Pinterest) at once, and each can get its own text and media. This is the core flow, with the limits to plan for.",
-    updated: "2026-11-28",
+    published: "2026-11-28",
+    updated: "2026-12-04",
     related: ["posting-cadence-small-team", "social-media-approval-workflow"],
     faq: [
       {
@@ -59,7 +62,8 @@ export const guides: Guide[] = [
     keywords: ["social media approval workflow", "post approvals", "content review process", "small marketing team"],
     intro:
       "SocialReins is a self-hosted, open-source scheduler that can hold a team member's post for review: it stays unpublished until an owner or admin approves it or asks for changes. Here is how the switch, the badges and the review work, and how to keep it from becoming a bottleneck.",
-    updated: "2026-11-28",
+    published: "2026-11-28",
+    updated: "2026-12-04",
     related: ["schedule-post-to-several-networks", "posting-cadence-small-team"],
     faq: [
       {
@@ -85,7 +89,8 @@ export const guides: Guide[] = [
     keywords: ["self-hosted social media scheduler", "open source social media tool", "Docker Compose", "social media server"],
     intro:
       "SocialReins is an open-source social media scheduler you run on your own server, free, as three containers with Docker: Postgres, brain (the API) and web. This guide covers what you need, what you must register, what to back up, and what nobody will do for you.",
-    updated: "2026-11-28",
+    published: "2026-11-28",
+    updated: "2026-12-04",
     related: ["open-source-vs-hosted-social-media-tools", "social-inbox-automations"],
     faq: [
       {
@@ -113,7 +118,8 @@ export const guides: Guide[] = [
     keywords: ["social media automations", "comment to DM", "social inbox", "automation triggers"],
     intro:
       "Automations answer comments and DMs while you are busy. This guide covers the triggers and actions that exist, the limits each network sets, and where a person still has to step in.",
-    updated: "2026-11-28",
+    published: "2026-11-28",
+    updated: "2026-12-02",
     related: ["social-media-approval-workflow", "self-hosting-a-social-media-scheduler"],
     faq: [
       {
@@ -141,7 +147,8 @@ export const guides: Guide[] = [
     keywords: ["open source social media tool", "hosted social media scheduler", "self-hosted vs SaaS", "social media tool comparison"],
     intro:
       "Both kinds of tool can publish a post. The choice is really about who runs the servers, who owns the network apps, and what you want to spend your time on.",
-    updated: "2026-11-28",
+    published: "2026-11-28",
+    updated: "2026-12-08",
     related: ["self-hosting-a-social-media-scheduler", "posting-cadence-small-team"],
     faq: [
       {
@@ -169,7 +176,8 @@ export const guides: Guide[] = [
     keywords: ["social media posting schedule", "small team social media", "content calendar", "posting frequency"],
     intro:
       "There is no universal right number of posts. This is a practical starting rhythm for a small team, with the opinion parts labelled.",
-    updated: "2026-11-28",
+    published: "2026-11-28",
+    updated: "2026-12-02",
     related: ["schedule-post-to-several-networks", "social-media-approval-workflow"],
     faq: [
       {
@@ -197,7 +205,8 @@ export const guides: Guide[] = [
     keywords: ["manage multiple social media accounts", "cross-posting workflow", "social media queue", "small social team"],
     intro:
       "More accounts do not have to mean more people. Most of the saving comes from doing one piece of work once, and the rest comes from knowing where a network will still ask for a person.",
-    updated: "2026-11-29",
+    published: "2026-11-29",
+    updated: "2026-12-02",
     related: ["instagram-facebook-posting-limits", "social-media-approval-workflow"],
     faq: [
       {
@@ -225,7 +234,8 @@ export const guides: Guide[] = [
     keywords: ["instagram caption limit", "facebook post character limit", "instagram carousel limit", "facebook page posting"],
     intro:
       "Instagram and Facebook connect together, but they accept different posts. This is what each surface takes, and what the app refuses before a post leaves.",
-    updated: "2026-11-29",
+    published: "2026-11-29",
+    updated: "2026-12-02",
     related: ["slashing-time-per-network", "schedule-post-to-several-networks"],
     faq: [
       {
@@ -253,7 +263,8 @@ export const guides: Guide[] = [
     keywords: ["bluesky for business", "bluesky posting", "bluesky replies", "bluesky automation"],
     intro:
       "Bluesky is the one network where publishing, the inbox and automations all work end to end in SocialReins. It is also the one that rewards a shorter, more direct voice.",
-    updated: "2026-11-29",
+    published: "2026-11-29",
+    updated: "2026-12-02",
     related: ["social-inbox-automations", "posting-cadence-small-team"],
     faq: [
       {
@@ -281,7 +292,8 @@ export const guides: Guide[] = [
     keywords: ["linkedin page posting", "linkedin api posting", "linkedin company page tool", "linkedin scheduling"],
     intro:
       "LinkedIn is the network where the account type decides what a tool may do. A personal profile posts today. A Page waits for LinkedIn's own approval, and messages are not offered to apps at all.",
-    updated: "2026-11-29",
+    published: "2026-11-29",
+    updated: "2026-12-02",
     related: ["social-media-approval-workflow", "slashing-time-per-network"],
     faq: [
       {
