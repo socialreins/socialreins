@@ -45,6 +45,9 @@ export function SiteFooter({ className = "", badges = false }: { className?: str
         <Link href="/compare" className={footerLink}>
           Compare
         </Link>
+        <Link href="/changelog" className={footerLink}>
+          Changelog
+        </Link>
         <Link href="/contact" className={footerLink}>
           Contact
         </Link>
