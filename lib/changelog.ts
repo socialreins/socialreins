@@ -31,7 +31,7 @@ export const changes: Change[] = [
   {
     date: "2026-12-08",
     title: "AI replies learn from your team's replies",
-    body: "Optional and on by default for a team: the replies a team types or edits teach its suggestions, for that team only. Nothing is shared with another team or used to train a model.",
+    body: "Off by default. A team can switch on a learning run, weekly or daily depending on its plan, that writes short plain lines from the replies it typed or edited. Each line can be edited, pinned, deleted or made a rule, and the lines are used for that team only. Not yet tried against a real AI model.",
   },
   {
     date: "2026-12-08",
@@ -47,7 +47,7 @@ export const changes: Change[] = [
   {
     date: "2026-12-07",
     title: "Short links with click counts",
-    body: "Off by default, switched on per team. Links in a post go out as short socialreins.com links, and clicks are counted by link and day with nothing about the visitor. Counts show on the post, in analytics and in the CSV.",
+    body: "Off by default, switched on per team. Links in a post go out as short links, and clicks are counted by link and day with nothing about the visitor. Counts show on the post, in analytics and in the CSV.",
   },
   {
     date: "2026-12-07",
@@ -85,7 +85,7 @@ export const changes: Change[] = [
   {
     date: "2026-12-03",
     title: "Chat alerts and UTM tags",
-    body: "A team can send alerts to a Slack or Discord channel through an incoming webhook: a failed post, a published post, an account to reconnect. A team template can also add UTM tags to the links in its posts.",
+    body: "A team can send alerts to a Slack or Discord channel through an incoming webhook: a failed post, an account to reconnect, an approval and a daily count of comments waiting for an answer. A team template can also add UTM tags to the links in its posts.",
   },
 ];
 
