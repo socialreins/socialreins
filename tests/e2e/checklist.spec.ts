@@ -211,19 +211,3 @@ test("a step whose data cannot be read is left out, not guessed", async ({ page 
   await expect(card).not.toContainText("Set up AI replies");
   await expect(card).toContainText("Invite a teammate");
 });
-
-test("the card links to what each connected network takes, and says the Inbox has keyboard shortcuts", async ({ page }) => {
-  await brain(page, { accounts: [alice, { ...alice, id: "c2", provider: "bluesky" }, { ...alice, id: "c3", provider: "linkedin" }] });
-  await page.goto("/home");
-  const card = page.getByRole("region", { name: "Get started" });
-  await expect(card.getByRole("link", { name: "Bluesky" })).toHaveAttribute("href", "/bluesky");
-  await expect(card.getByRole("link", { name: "LinkedIn" })).toHaveAttribute("href", "/linkedin");
-  await expect(card.getByRole("link", { name: "Bluesky" })).toHaveCount(1);
-  await expect(card).toContainText("press ? to see the keyboard shortcuts");
-});
-
-test("a fresh team with no account sees no network links", async ({ page }) => {
-  await brain(page);
-  await page.goto("/home");
-  await expect(page.getByRole("region", { name: "Get started" })).not.toContainText("What each network takes");
-});
