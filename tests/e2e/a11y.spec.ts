@@ -46,6 +46,7 @@ const pages: [string, string][] = [
   ["login", "/login"],
   ["login with an email link", "/login/email"],
   ["contact", "/contact"],
+  ["status", "/status"],
 ];
 
 // The rules a page keeps on purpose, with the reason. Nothing belongs here without a written trade-off, and
