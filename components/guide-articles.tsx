@@ -1577,3 +1577,225 @@ export function XInboxCost() {
     </>
   );
 }
+
+export function SocialMediaMcp() {
+  return (
+    <>
+      <p>
+        MCP is a standard way for an AI assistant to use a tool. SocialReins has an MCP server built into its API, so an
+        assistant such as Claude, ChatGPT or Cursor can read your accounts and posts and schedule, check and review
+        posts for you. It calls the same code as the app and the REST API, so the rules, limits and errors are the same
+        everywhere.
+      </p>
+
+      <h2>Connect it with a sign-in</h2>
+      <p>
+        The server is at your <C>BRAIN_URL</C> followed by <C>/mcp</C>, and it needs no extra process. An assistant that
+        supports MCP sign-in needs only that address. Add it as a connector or custom MCP server, and the assistant
+        opens SocialReins in your browser. You pick the team, choose Full access or Read only, and allow. You must be an
+        owner or admin. The assistant receives an API token named after it, which you can see and revoke on the API
+        tokens tab of Team.
+      </p>
+      <ul>
+        <li>Claude: Settings, Connectors, add a custom connector and paste the address.</li>
+        <li>ChatGPT: Settings, Connectors, create one with the same address.</li>
+        <li>Cursor and VS Code: add an MCP server of type <C>http</C> with the address; the editor starts the sign-in.</li>
+      </ul>
+      <p>
+        A tool with no sign-in, or a script, can use an API token as a bearer token instead. The{" "}
+        <Link href="/docs/mcp" className={link}>
+          MCP server docs
+        </Link>{" "}
+        have the exact commands.
+      </p>
+
+      <h2>What to ask it</h2>
+      <ul>
+        <li>&quot;List my connected accounts and sets.&quot;</li>
+        <li>&quot;Check this post against each network, then schedule it to my English set for tomorrow at 9.&quot;</li>
+        <li>&quot;Put this in the next free slot of the queue.&quot;</li>
+        <li>&quot;Show last month&apos;s analytics for the Spanish set.&quot;</li>
+        <li>&quot;Approve the posts waiting for review in the client set.&quot;</li>
+      </ul>
+      <p>
+        The tools cover accounts and sets, posts, approvals, repeating posts, the queue, lists, the media library and
+        snippets, feeds and labels, and analytics. What a network accepts is the same as in the app, so the{" "}
+        <Link href="/post-types" className={link}>
+          post types page
+        </Link>{" "}
+        applies to a post an assistant makes too.
+      </p>
+
+      <h2>Keep it on a short lead</h2>
+      <ul>
+        <li>
+          Choose <strong>Read only</strong> when the assistant should only look. It can list and get things, and it can
+          check a post with <C>validate_only</C>, which creates nothing.
+        </li>
+        <li>A token for one set cannot reach other sets, and cannot use the media library, snippets or uploads.</li>
+        <li>
+          Revoke the token to stop an assistant that made a mistake. A published post can be taken down where the
+          network allows it.
+        </li>
+        <li>
+          If your team needs a person to approve a member&apos;s posts, an assistant&apos;s scheduled post waits for
+          approval like any other member&apos;s. See the{" "}
+          <Link href="/guides/social-media-approval-workflow" className={link}>
+            approval workflow guide
+          </Link>
+          .
+        </li>
+      </ul>
+
+      <h2>On your own install</h2>
+      <p>
+        The server is part of the API you already run, so there is nothing to add. SocialReins Cloud is by invitation
+        today, so most people connect an assistant to a{" "}
+        <Link href="/guides/self-hosting-a-social-media-scheduler" className={link}>
+          self-hosted install
+        </Link>
+        . The{" "}
+        <Link href="/docs/api" className={link}>
+          REST API docs
+        </Link>{" "}
+        cover the tokens and scopes both share.
+      </p>
+    </>
+  );
+}
+
+export function AnsweringComments() {
+  return (
+    <>
+      <p>
+        Past a few comments a day, the hard part is not writing replies. It is knowing which comments nobody has
+        answered, on which post, on which network. SocialReins puts every comment and mention in one list and keeps
+        track of what has been answered, so the team works from the list and not from each network&apos;s app.
+      </p>
+
+      <h2>One list, grouped by post</h2>
+      <p>
+        The Comments page shows the comments and mentions of your connected accounts together, with the person, the
+        network, the account and the post. Comments are grouped by post, with the post&apos;s text and picture, how many
+        comments it has and how many are unanswered. The group with the newest unanswered comment comes first, so the
+        top of the page is where to start. The{" "}
+        <Link href="/docs/self-hosted/comments" className={link}>
+          Comments guide
+        </Link>{" "}
+        lists what each network sends.
+      </p>
+
+      <h2>Filters a team can share</h2>
+      <p>
+        Filter by network, account, answered or not, assignee, dates, hidden comments, a keyword or one post. Each filter
+        is in the address, so a link shares it, and a saved filter keeps it for the team. Assign a comment to a
+        teammate so two people do not answer the same one.
+      </p>
+
+      <h2>Replies that are not lost</h2>
+      <p>
+        A reply is saved first and sent in the background, once. If a send fails, the reply comes back with its text
+        kept, so nothing is retyped. After you reply, the next comment opens at once. An answered comment stays in the
+        list marked Replied, with what was said, so the next person sees it was handled.
+      </p>
+      <p>
+        On Facebook and Instagram, a comment that was deleted before you answered would otherwise fail without a clear
+        reason. SocialReins checks once, in the background, that the comment is still there. When Meta no longer has it,
+        it tells you, and you keep it as deleted and move on.
+      </p>
+
+      <h2>Save the typing, not the thinking</h2>
+      <ul>
+        <li>Saved replies hold the answers you give often. Insert one, then edit it for the person.</li>
+        <li>AI drafts suggest a reply in the account&apos;s voice. A person reads it, changes it and sends it.</li>
+        <li>
+          Automations answer on their own for keywords and rules you set, such as a keyword that sends a DM. See the{" "}
+          <Link href="/guides/social-inbox-automations" className={link}>
+            inbox and automations guide
+          </Link>
+          .
+        </li>
+      </ul>
+      <p>
+        Keep a human on anything that needs judgment: a complaint, a refund, a joke that could be taken the wrong way.
+        An automation is for the same question asked the same way a hundred times.
+      </p>
+
+      <h2>Where it stands today</h2>
+      <p>
+        The inbox is live on Bluesky. Facebook Pages, Instagram, Threads, X and YouTube are in testing, as the{" "}
+        <Link href="/features/inboxes" className={link}>
+          inboxes page
+        </Link>{" "}
+        says. X only returns posts that mention the account, and reading it costs money, so its inbox is off until you
+        turn it on; the{" "}
+        <Link href="/guides/x-inbox-cost" className={link}>
+          X inbox cost guide
+        </Link>{" "}
+        has the numbers. TikTok and Pinterest send no comments to read.
+      </p>
+    </>
+  );
+}
+
+export function UtmAndShortLinks() {
+  return (
+    <>
+      <p>
+        There are two ways to learn which post sent a visitor, and SocialReins has a switch for each. UTM tags add
+        parameters to the link, and your analytics tool reads them. Short links go through SocialReins first, and
+        SocialReins counts the clicks. Both are off by default, and both are set for a team under Team, Link tags.
+      </p>
+
+      <h2>UTM tags</h2>
+      <p>
+        When a post publishes, each web link in its text, thread and first comment gets <C>utm_source</C>,{" "}
+        <C>utm_medium</C> and <C>utm_campaign</C>. By default the source is the network&apos;s name, so each network is
+        tagged on its own, the medium is <C>social</C>, and the campaign is the name of the post&apos;s list if it has
+        one. A team can set its own source, medium and campaign, and a single post can set its own campaign or turn tags
+        off. Values are saved in lower case with dashes, as analytics tools expect.
+      </p>
+      <p>The composer shows each network&apos;s link as it will look before you schedule.</p>
+
+      <h2>What tagging leaves alone</h2>
+      <ul>
+        <li>A link that already has a <C>utm_</C> parameter.</li>
+        <li>A link already shortened by another service, such as bit.ly or t.co.</li>
+        <li>Links that are not http or https, and the text around a link.</li>
+        <li>A post that would go over its network&apos;s length limit once tagged: it goes out untagged.</li>
+      </ul>
+      <p>
+        A post keeps the setting it was made with. Turning tags on never changes posts that are already made or
+        scheduled.
+      </p>
+
+      <h2>Short links with click counts</h2>
+      <p>
+        An owner or admin ticks &quot;Shorten the links in posts and count clicks&quot;. From then on, a new post&apos;s
+        links go out as short links to the same place, after any tags are added. A post can turn it on or off for itself
+        in the composer. A published post&apos;s page lists its short links with their clicks, and Analytics shows
+        Clicks in the totals, by network and on the top posts. Clicks are counted per link and day, with nothing about
+        who clicked, and crawlers and link previews are not counted.
+      </p>
+
+      <h2>What neither can tell you</h2>
+      <p>
+        Tags tell your analytics tool where a visit came from, and the short-link count tells you how many people
+        clicked. They are different measurements. A click on a short link is not a visit on your site, so the two will
+        not match, and neither says whether a visitor bought anything. Use the tags for what happens on your site and the
+        click count for which post earned the click.
+      </p>
+      <p>
+        Both work on any post the{" "}
+        <Link href="/guides/schedule-post-to-several-networks" className={link}>
+          scheduler
+        </Link>{" "}
+        publishes. The{" "}
+        <Link href="/docs/self-hosted/use#short-links" className={link}>
+          short links docs
+        </Link>{" "}
+        have the exact steps.
+      </p>
+    </>
+  );
+}

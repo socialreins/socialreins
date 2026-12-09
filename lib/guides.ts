@@ -140,6 +140,93 @@ export const guides: Guide[] = [
     ],
   },
   {
+    slug: "social-media-mcp-server",
+    title: "Run your social media from Claude or Cursor",
+    description:
+      "Connect Claude, ChatGPT or Cursor to SocialReins over MCP: sign in once, then schedule, check and review posts by asking. What it can and cannot do.",
+    keywords: ["social media MCP server", "MCP for social media", "schedule posts with Claude", "open source social media MCP"],
+    intro:
+      "SocialReins has a built-in MCP server, so an AI assistant can list your accounts, check a post against each network and schedule it. This guide shows how to connect one, what to ask, and how to keep it on a short lead.",
+    published: "2026-12-09",
+    updated: "2026-12-09",
+    related: ["self-hosting-a-social-media-scheduler", "social-media-approval-workflow"],
+    faq: [
+      {
+        question: "Does the assistant need my network passwords?",
+        answer:
+          "No. It never sees them. It gets an API token for one SocialReins team, named after the assistant, and SocialReins posts through the accounts you already connected. You can see and revoke the token on the API tokens tab of Team.",
+      },
+      {
+        question: "Can I let it look without letting it change anything?",
+        answer:
+          "Yes. Choose Read only when you allow it. It can list and get things, and it can check a post with validate_only, which creates nothing. Every other write is refused.",
+      },
+      {
+        question: "Is the MCP server on my own install too?",
+        answer:
+          "Yes. It is part of the same API: your BRAIN_URL followed by /mcp. There is nothing extra to run. SocialReins Cloud is by invitation, so the self-hosted address is the one most people use today.",
+      },
+    ],
+  },
+  {
+    slug: "answering-social-comments-at-scale",
+    title: "Answer hundreds of comments, lose none",
+    description:
+      "How a small team keeps up with comments across networks: one list, filters, assignment, saved replies, a reply queue and what to leave to automation.",
+    keywords: ["unified social inbox", "answer social media comments", "social media comment management", "reply to comments faster"],
+    intro:
+      "When comments arrive on five networks, the risk is not typing too slowly. It is losing track of who has been answered. This guide shows how SocialReins keeps one list, what its reply queue guarantees, and where a person should still write the answer.",
+    published: "2026-12-09",
+    updated: "2026-12-09",
+    related: ["social-inbox-automations", "x-inbox-cost"],
+    faq: [
+      {
+        question: "Which networks send comments today?",
+        answer:
+          "Bluesky works end to end. Facebook Pages, Instagram, Threads, X and YouTube are in testing, and LinkedIn is built but off until LinkedIn approves the app. X only returns posts that mention the account, and TikTok and Pinterest send nothing.",
+      },
+      {
+        question: "Can a reply be sent twice?",
+        answer:
+          "No. A reply is saved first and sent in the background, once. If a send fails, the reply comes back with its text kept so nothing has to be retyped.",
+      },
+      {
+        question: "Does the AI answer for me?",
+        answer:
+          "It suggests a draft. A person reads it, edits it and sends it. Automations answer on their own only for the keywords and rules you set, and only where the network allows it.",
+      },
+    ],
+  },
+  {
+    slug: "utm-tags-and-short-links-for-social-posts",
+    title: "UTM tags and short links for social posts",
+    description:
+      "Tag the links in your posts with UTM parameters and count clicks with short links in SocialReins: what each does, what is left alone and what they cannot say.",
+    keywords: ["UTM tags for social media posts", "social media link tracking", "short links with click counts", "UTM source by network"],
+    intro:
+      "Two separate switches help you see which post sent a visitor: UTM tags, which your analytics tool reads, and short links, which SocialReins counts itself. Both are off by default. This guide shows what each does and what it cannot tell you.",
+    published: "2026-12-09",
+    updated: "2026-12-09",
+    related: ["schedule-post-to-several-networks", "slashing-time-per-network"],
+    faq: [
+      {
+        question: "Are UTM tags added to posts I already scheduled?",
+        answer:
+          "No. A post keeps the setting it was made with, so a team turning tags on never changes posts that are already made or scheduled. Tags are added when a post publishes.",
+      },
+      {
+        question: "Which links are left alone?",
+        answer:
+          "A link that already has a utm_ parameter, a link that is already shortened by another service, links that are not http or https, and your text around the link. A post that would go over its network's length limit with the tags goes out untagged.",
+      },
+      {
+        question: "Will SocialReins clicks match my analytics tool?",
+        answer:
+          "Not exactly. SocialReins counts clicks on its own short links, per link and day, and does not count crawlers or link previews. An analytics tool counts visits on your site. Treat the two as different measurements of the same post.",
+      },
+    ],
+  },
+  {
     slug: "social-inbox-automations",
     title: "Social inbox and automations for teams",
     description:
