@@ -111,6 +111,35 @@ export const guides: Guide[] = [
     ],
   },
   {
+    slug: "x-inbox-cost",
+    title: "What an X inbox costs to run",
+    description:
+      "What X charges for each post, user and DM your app reads, how SocialReins counts it against a monthly budget for each account, and what stops reading.",
+    keywords: ["X API pricing", "X inbox cost", "read mentions on X", "X API budget"],
+    intro:
+      "X bills an app for every post, user and message it reads. This guide shows the rates, how SocialReins counts them against a monthly budget for each account, and what happens when the budget runs out.",
+    published: "2026-12-09",
+    updated: "2026-12-09",
+    related: ["social-inbox-automations", "self-hosting-a-social-media-scheduler"],
+    faq: [
+      {
+        question: "Is the X inbox on by default?",
+        answer:
+          "No. It is off for every account until a team turns it on in the account's settings, and it is still in testing. Publishing to X does not depend on it.",
+      },
+      {
+        question: "What happens when the monthly budget is used up?",
+        answer:
+          "Reading for that account stops and the settings say so. It starts again on the 1st of the next month (UTC), or as soon as you raise the budget. Replies a person writes by hand are not blocked by the budget.",
+      },
+      {
+        question: "Can the budget be exceeded?",
+        answer:
+          "SocialReins counts every post, user and DM event X returns, at the rates on X's pricing page, and stops at the budget. X's own bill is the final word, and the counting has not yet been compared with a live X bill, so leave some room.",
+      },
+    ],
+  },
+  {
     slug: "social-inbox-automations",
     title: "Social inbox and automations for teams",
     description:
