@@ -48,6 +48,9 @@ export function SiteFooter({ className = "", badges = false }: { className?: str
         <Link href="/contact" className={footerLink}>
           Contact
         </Link>
+        <Link href="/status" className={footerLink}>
+          Status
+        </Link>
         <a href={repo} target="_blank" rel="noopener noreferrer" className={footerLink}>
           SocialReins on GitHub
         </a>
