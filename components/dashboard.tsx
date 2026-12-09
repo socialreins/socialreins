@@ -199,7 +199,7 @@ export function Dashboard() {
   const [teammates] = useLoad(async () => {
     if (!admin) return -1;
     const [members, invitations] = await Promise.all([listMembers(), listInvitations()]);
-    return isFailure(members) ? members : isFailure(invitations) ? invitations : members.length - 1 + invitations.length;
+    return isFailure(members) ? members : isFailure(invitations) ? invitations : Math.max(0, members.length - 1) + invitations.length;
   }, `teammates ${user.current_team.id}`);
   const [aiSetup] = useLoad(async () => (admin ? getReplySetup() : ({ setup: false } as const)), `ai-setup ${user.current_team.id}`);
   const counts: ChecklistCounts | null = ready
