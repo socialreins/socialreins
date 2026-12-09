@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Failure } from "@/lib/auth";
 import { useSession } from "@/components/app-shell";
-import { buyCredits, checkoutText, getCredits, isLive, loadBilling, openPortal, startCheckout, type Billing, type Credits, type Interval, type Pack, type Plan } from "@/lib/billing";
+import { buyCredits, checkoutText, getCredits, isLive, loadBilling, openPortal, overNext, startCheckout, type Billing, type Credits, type Interval, type Pack, type Plan } from "@/lib/billing";
 import { sellable } from "@/lib/pricing";
 import { learningUsageText } from "@/lib/reply-learning";
 import { TeamLink } from "@/components/team-link";
@@ -147,6 +147,23 @@ function PlanSection({ polling }: { polling: boolean }) {
               <strong>{plan.name}</strong>, {plan.status.replaceAll("_", " ")}
             </p>
             {planDate(plan, owner) && <p className="text-ink-soft">{planDate(plan, owner)}</p>}
+            {plan.next && (
+              <div className="grid gap-1" data-testid="plan-next">
+                <p>
+                  From {date(plan.next.at)} this becomes <strong>{plan.next.plan_name}</strong>, billed {plan.next.interval === "year" ? "yearly" : "monthly"}.
+                </p>
+                {overNext(plan.next, usage).map((line) => (
+                  <p key={line} role="note" className="text-ink-soft">
+                    {line}
+                  </p>
+                ))}
+                {plan.next.limits.automation === false && limits.automation && (
+                  <p role="note" className="text-ink-soft">
+                    {plan.next.plan_name} has no automations, broadcasts or newsletters, and none can be added.
+                  </p>
+                )}
+              </div>
+            )}
           </>
         ) : (
           <p>No plan</p>
