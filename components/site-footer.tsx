@@ -7,7 +7,10 @@ import { LogoMark } from "@/components/logo";
 const YEAR = 2026;
 const repo = "https://github.com/socialreins/socialreins";
 
-const footerLink = "inline-flex min-h-8 items-center font-medium text-ink underline-offset-4 hover:text-signal-deep hover:underline";
+const footerText = "inline-flex items-center font-medium text-ink underline-offset-4 hover:text-signal-deep hover:underline";
+const footerLink = `${footerText} min-h-8`;
+// A button is a control a thumb aims at, so it keeps the full 44 px.
+const footerButton = `${footerText} min-h-11`;
 
 type Item = { href: string; name: string; external?: boolean };
 
@@ -79,7 +82,7 @@ export function SiteFooter({ className = "", badges = false }: { className?: str
             </Link>
           </li>
           <li>
-            <CookieSettings className={footerLink} />
+            <CookieSettings className={footerButton} />
           </li>
         </FooterColumn>
       </div>

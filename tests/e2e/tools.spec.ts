@@ -71,7 +71,8 @@ test("the thread splitter cuts a long text into parts that each fit, and a short
   const sentence = "This sentence is here to make the text longer than a single post allows. ";
   await type(sentence.repeat(12).trim());
   await split.click();
-  const parts = page.getByRole("listitem");
+  // The parts only: the footer is a list too.
+  const parts = page.getByRole("region", { name: /^\d+ parts$/ }).getByRole("listitem");
   await expect(parts.first()).toBeVisible();
   const count = await parts.count();
   expect(count).toBeGreaterThan(1);
