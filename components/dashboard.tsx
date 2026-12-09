@@ -212,7 +212,6 @@ export function Dashboard() {
         role: user.current_team.role,
         teammates: typeof teammates === "number" && teammates >= 0 ? teammates : undefined,
         aiSetup: admin && aiSetup && !isFailure(aiSetup) ? aiSetup.setup : undefined,
-        providers: accounts.map((a) => a.provider),
       }
     : null;
 

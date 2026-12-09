@@ -2682,7 +2682,7 @@ function Detail({
               {r.label}
             </li>
           ) : r.type === "them" ? (
-            <li key={r.key} data-row="them" className={`grid justify-items-start gap-1 ${indent(depthOf.get(r.item.id))}`}>
+            <li key={r.key} data-row="them" className={`group/msg grid justify-items-start gap-1 ${indent(depthOf.get(r.item.id))}`}>
               {!dm && (
                 <p className="flex min-w-0 items-center gap-2 justify-self-stretch text-sm">
                   <AuthorAvatar author={r.item.author} size="size-7" />
@@ -2705,8 +2705,13 @@ function Detail({
               {(r.text || !r.item.attachments?.length) && <p className="max-w-[90%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl rounded-tl-md bg-canvas px-4 py-3">{r.text || missingContent(r.item) || itemSummary(r.item)}</p>}
               <Attachments items={r.item.attachments} />
               <Reactions items={r.item.reactions} />
-              {dm && r.item.platform === "bluesky" && <MessageTools itemId={r.item.id} canManage={canManage} />}
-              {dm && <MessageReaction item={r.item} onChange={(i) => setConvo((c) => c && { ...c, items: c.items.map((x) => (x.id === i.id ? i : x)) })} />}
+              {/* Quiet until the pointer is on the message or the keyboard is in it; a touch screen has no hover, so it keeps them. */}
+              {dm && (r.item.can_react || r.item.platform === "bluesky") && (
+                <div className="grid justify-items-start gap-1 focus-within:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/msg:opacity-100">
+                  {r.item.platform === "bluesky" && <MessageTools itemId={r.item.id} canManage={canManage} />}
+                  <MessageReaction item={r.item} onChange={(i) => setConvo((c) => c && { ...c, items: c.items.map((x) => (x.id === i.id ? i : x)) })} />
+                </div>
+              )}
               <p className="flex flex-wrap items-center gap-x-3 text-xs text-ink-soft">
                 <time dateTime={r.at}>{when(r.at)}</time>
                 {r.item.remote_url && (

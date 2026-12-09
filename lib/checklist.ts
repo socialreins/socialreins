@@ -1,5 +1,4 @@
 import type { Role } from "@/lib/auth";
-import { networks } from "@/lib/networks";
 import { manages } from "@/lib/teams";
 
 // A new team's first steps, ticked by what Home already counts. `inboxes` leaves out the
@@ -14,7 +13,6 @@ export type ChecklistCounts = {
   // Left out (the step is not shown) while unknown, so a failed read never invents a step.
   teammates?: number; // members besides you, and open invitations
   aiSetup?: boolean; // the team saved its AI reply setup
-  providers?: string[]; // the networks of the connected accounts
 };
 
 export type ChecklistStep = {
@@ -55,14 +53,3 @@ export const checklistDone = (steps: ChecklistStep[]) => steps.length > 0 && ste
 
 // Dismissed for this person in this team, so another member still sees their own.
 export const checklistDismissKey = (teamId: string, userId: string) => `home-checklist-dismissed:${teamId}:${userId}`;
-
-// The public page of each connected network (what it takes, with the limits), once, in the order they were connected.
-export function networkPages(providers: string[] | undefined): { slug: string; name: string }[] {
-  const seen = new Set<string>();
-  return (providers ?? []).flatMap((p) => {
-    const n = networks.find((x) => x.slug === p);
-    if (!n || seen.has(p)) return [];
-    seen.add(p);
-    return [{ slug: n.slug, name: n.name }];
-  });
-}
