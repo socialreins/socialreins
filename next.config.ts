@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
   // self-hosted build), nothing changes.
   deploymentId: process.env.RAILWAY_GIT_COMMIT_SHA || undefined,
   partialPrefetching: true,
+  // The browser's error reports say which build they came from; it has no other way to read the commit.
+  env: { NEXT_PUBLIC_COMMIT: process.env.RAILWAY_GIT_COMMIT_SHA ?? "" },
   // The app moved off /app, then under /t/<team code>/ (lib/team-path.ts). The redirects live in proxy.ts, since
   // next.config.ts redirects answer before the headers below are added.
   headers: async () => [

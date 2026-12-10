@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect } from "react";
+import { reportError } from "@/lib/report-error";
 
 // Replaces the root layout when it throws, so it brings its own document and styles (the page's
 // stylesheet is not loaded here).
 export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
     console.error(error);
+    reportError(error);
   }, [error]);
   return (
     <html lang="en" style={{ colorScheme: "light dark" }}>

@@ -191,6 +191,12 @@ export default function Privacy() {
         <li>Resend sends our emails: sign-in links, invitations, notices, and the newsletters your team sends.</li>
         <li>Stripe takes payments for plans and credits.</li>
         <li>Google Analytics counts visits to our public pages, only if you accept (see Cookies).</li>
+        <li>
+          Sentry (EU region) receives an error report when something breaks: the error message, where in the code it
+          happened, and which version of SocialReins was running. We take off request details, cookies and your account
+          details before it is sent, and we do not send your posts, comments or messages. An error message can still,
+          rarely, quote a value such as an email address.
+        </li>
         <li>Anthropic writes and judges AI replies and suggestions with SocialReins AI; with a team&apos;s own key, the service the team chose does (see AI replies and AI steps).</li>
         <li>
           The networks you connect. When you publish, or when SocialReins reads your inbox, it talks to the network&apos;s own

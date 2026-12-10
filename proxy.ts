@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { brainUrl } from "@/lib/brain-url";
+import { ingestOrigin } from "@/lib/error-tracking";
 import { gaId } from "@/lib/ga";
 import { permissionsPolicy } from "@/lib/security";
 import { isShortCode, isVisit, resolveShortLink, shortLinkPage } from "@/lib/short-link-redirect";
@@ -23,7 +24,7 @@ const permissions = permissionsPolicy();
 // The CSP is set here, not in next.config headers (fixed at build), because connect-src names brain's origin from BRAIN_URL at run time and script-src needs a fresh nonce per request.
 // 'strict-dynamic' lets the app add Google Analytics and Turnstile after consent without a nonce on those tags; Next.js puts the nonce on its own scripts from the request's CSP header.
 // One image policy for every page: a public page's pictures come from brain (/v1/public/image), never from the author's host.
-const csp = (api: string, ga: boolean, nonce: string) =>
+const csp = (api: string, ga: boolean, nonce: string, sentry: string | null = ingestOrigin(process.env.NEXT_PUBLIC_SENTRY_DSN)) =>
   [
     "default-src 'self'",
     // Cloudflare Turnstile loads its script and runs its check in a frame (components/turnstile.tsx).
@@ -34,7 +35,7 @@ const csp = (api: string, ga: boolean, nonce: string) =>
     // Brain serves what a post's author linked (a public page's picture, GET /v1/public/image), so the reader only ever loads it from us.
     `img-src 'self' data: ${api} https://twelve.tools https://startupfa.me https://img.turbo0.com https://shiporsleep.com https://launchstag.com https://nicklaunches.com https://auraplusplus.com https://api.useneedle.net https://submitforbacklinks.com https://found.joinvalley.co https://peerpush.com https://launchigniter.com https://cdn.bsky.app/img/ https://*.fbcdn.net https://*.cdninstagram.com https://yt3.ggpht.com https://yt3.googleusercontent.com https://i.ytimg.com https://pbs.twimg.com https://i.pinimg.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com${ga ? ` ${gaHits}` : ""}`,
     "font-src 'self'",
-    `connect-src 'self' ${api}${ga ? ` ${gaHits}` : ""}${dev ? " ws:" : ""}`,
+    `connect-src 'self' ${api}${ga ? ` ${gaHits}` : ""}${sentry ? ` ${sentry}` : ""}${dev ? " ws:" : ""}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
