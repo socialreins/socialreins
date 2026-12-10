@@ -964,6 +964,37 @@ test("a cover image is offered for exactly one video, checked and sent with the 
   expect(sent).toMatchObject({ platform: "youtube", media: ["https://example.com/clip.mp4"], cover: "https://example.com/cover.jpg" });
 });
 
+test("an Instagram trial reel is offered for one video, off until ticked, and sent with the post", async ({ page }) => {
+  await brain(page, { accounts: [account("c9", "instagram", "Alice on Instagram")] });
+  let sent: Record<string, unknown> | undefined;
+  await page.route("**/v1/posts", (route) => {
+    sent = route.request().postDataJSON();
+    return route.fulfill({ status: 201, json: post("p1", sent) });
+  });
+  await page.goto("/posts/new");
+  const trial = page.getByRole("checkbox", { name: "Trial reel" });
+  await page.getByLabel("Post", { exact: true }).fill("A reel");
+  await page.getByRole("button", { name: "Add image" }).click();
+  // An image has no trial reel, a video does, and it starts off.
+  await page.getByLabel("Image 1 link").fill("https://example.com/pic.png");
+  await expect(trial).toHaveCount(0);
+  await page.getByLabel("Image 1 link").fill("https://example.com/clip.mp4");
+  await expect(trial).not.toBeChecked();
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page).toHaveURL("/t/acme22/posts/p1");
+  expect(sent?.instagram).toBeUndefined();
+
+  await page.goto("/posts/new");
+  await page.getByLabel("Post", { exact: true }).fill("A reel");
+  await page.getByRole("button", { name: "Add image" }).click();
+  await page.getByLabel("Image 1 link").fill("https://example.com/clip.mp4");
+  await trial.check();
+  await page.getByRole("radio", { name: /Keep as a trial/ }).check();
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page).toHaveURL("/t/acme22/posts/p1");
+  expect(sent).toMatchObject({ platform: "instagram", instagram: { trial_reel: "MANUAL" } });
+});
+
 test("a group sends the cover only to the platforms that take one and says so for the rest", async ({ page }) => {
   await brain(page, { accounts: [facebookAcc, tiktokAcc] });
   await tiktokCreator(page, creatorInfo);

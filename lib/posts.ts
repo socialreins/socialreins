@@ -129,8 +129,6 @@ export function mergeCreators(list: TikTokCreator[]): TikTokCreator {
 export type YouTubePrivacy = "private" | "unlisted" | "public";
 export const youtubePrivacyName: Record<YouTubePrivacy, string> = { private: "Private", unlisted: "Unlisted", public: "Public" };
 // An Instagram trial reel's way to followers (brain's `instagram.trial_reel`, Meta's graduation_strategy).
-// Off: Meta refuses trial reels on our Facebook Login connections (code 10), and brain answers 422 trial_reel_unavailable.
-export const trialReelsOn = false;
 export type TrialReel = "SS_PERFORMANCE" | "MANUAL";
 export const trialReelName: Record<TrialReel, string> = {
   SS_PERFORMANCE: "Share to followers automatically if it performs well",
