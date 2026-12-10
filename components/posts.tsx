@@ -40,6 +40,8 @@ import { PlatformIcon, platformName, platformOf } from "@/components/platform-ic
 import { manages } from "@/lib/teams";
 import { isFailure, problemText, Status, useAction } from "@/components/team-ui";
 import { useCurrentSet, useSession } from "@/components/app-shell";
+import { useShortcutGroups } from "@/components/shortcuts";
+import { listGroup, typing as inABox } from "@/lib/shortcuts";
 import { EmptyState, Icon, LoadFailed, Skeleton, SkeletonRows } from "@/components/ui";
 import { Tip } from "@/components/tip";
 import { postTotals, statWords } from "@/lib/analytics";
@@ -609,7 +611,7 @@ function PostRow({ posts, onMove, review }: { posts: Post[]; onMove?: (posts: Po
   const stats = totals && statWords(totals, ["likes", "comments"]);
   return (
     <li className="relative flex flex-wrap items-start gap-x-3 gap-y-0.5 px-3 py-2.5 hover:bg-ink/[0.03] sm:items-center sm:px-4">
-      <Link href={`/posts/${postRef(p)}`} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-sm after:absolute after:inset-0 sm:flex-nowrap">
+      <Link data-nav href={`/posts/${postRef(p)}`} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-sm after:absolute after:inset-0 sm:flex-nowrap">
         <span className="w-[4.5rem] shrink-0 text-ink-soft">
           <Stamp post={p} block />
         </span>
@@ -902,6 +904,32 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
     setMonth(({ y, m }) => ({ y: m + by < 0 ? y - 1 : m + by > 11 ? y + 1 : y, m: (m + by + 12) % 12 }));
   };
   const title = new Date(month.y, month.m, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  // The arrow keys change the month and T comes back to this one, on the list and the calendar alike.
+  useShortcutGroups(`posts-${view}`, [
+    { title: view === "list" ? "Posts" : "Calendar", rows: [{ keys: "Left or Right arrow", what: "Previous or next month" }, { keys: "T", what: "Back to this month" }] },
+    ...(view === "list" ? [listGroup()] : []),
+  ]);
+  const keyStep = useRef(step);
+  const keyNow = useRef(now);
+  useEffect(() => {
+    keyStep.current = step;
+    keyNow.current = now;
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || inABox(e.target) || document.querySelector("dialog[open]") || (e.target as Element | null)?.closest?.('[role="tablist"], [role="radiogroup"], [role="slider"]')) return;
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        keyStep.current(e.key === "ArrowLeft" ? -1 : 1);
+      } else if (e.key === "t") {
+        e.preventDefault();
+        setPosts(null);
+        setMonth({ y: keyNow.current.getFullYear(), m: keyNow.current.getMonth() });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   // 1 January 2024 was a Monday, so these are Monday to Sunday in the browser's language.
   const weekdays = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(undefined, { weekday: "short" }));
   const allCalendarPosts = Array.isArray(posts) ? posts.filter((p) => p.status !== "draft") : [];
@@ -1227,7 +1255,7 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
               const p = v[0]!;
               return (
               <li key={p.id} className="tone relative grid content-start gap-2 rounded-2xl bg-paper p-4 hover:bg-ink/[0.02]" data-status="draft">
-                <Link href={`/posts/${postRef(p)}`} className="font-bold text-ink after:absolute after:inset-0 after:rounded-2xl">
+                <Link data-nav href={`/posts/${postRef(p)}`} className="font-bold text-ink after:absolute after:inset-0 after:rounded-2xl">
                   {v.map((v) => (
                     <PlatformMark key={v.id} platform={v.platform} className="size-4" />
                   ))}{" "}

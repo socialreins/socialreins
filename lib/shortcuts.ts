@@ -43,7 +43,7 @@ export function typing(target: EventTarget | null): boolean {
 type KeyLike = { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; target: EventTarget | null };
 // What a key means given whether G was pressed just before: "g" arms the next key, a letter after it picks a page,
 // "n" and "?" act alone. Anything with Ctrl, Cmd or Alt is left to the browser and the page.
-export type KeyAct = { type: "arm" } | { type: "go"; href: string } | { type: "help" } | null;
+export type KeyAct = { type: "arm" } | { type: "go"; href: string } | { type: "help" } | { type: "step"; by: 1 | -1 } | null;
 export function actOnKey(e: KeyLike, armed: boolean): KeyAct {
   if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return null;
   if (armed) {
@@ -53,5 +53,22 @@ export function actOnKey(e: KeyLike, armed: boolean): KeyAct {
   if (e.key === "g") return { type: "arm" };
   if (e.key === "n") return { type: "go", href: "/posts/new" };
   if (e.key === "?") return { type: "help" };
+  if (e.key === "j" || e.key === "k") return { type: "step", by: e.key === "j" ? 1 : -1 };
   return null;
+}
+
+// What a page with a list of rows adds to the help: J and K walk the rows marked data-nav, Enter opens the one in focus. ("/" is the palette's.)
+export const listGroup = (): ShortcutGroup => ({
+  title: "In the list",
+  rows: [
+    { keys: "J or K", what: "Next or previous row" },
+    { keys: "Enter", what: "Open the row" },
+  ],
+});
+
+// The row to move to from the one in focus: the next or previous of `rows`, the first on J and the last on K when none is.
+export function nextRow<T>(rows: T[], from: number, by: 1 | -1): T | undefined {
+  if (!rows.length) return undefined;
+  if (from < 0) return by === 1 ? rows[0] : rows[rows.length - 1];
+  return rows[Math.min(rows.length - 1, Math.max(0, from + by))];
 }

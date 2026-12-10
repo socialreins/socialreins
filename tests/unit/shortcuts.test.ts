@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actOnKey, GO_TO, globalGroups } from "@/lib/shortcuts";
+import { actOnKey, GO_TO, globalGroups, listGroup, nextRow } from "@/lib/shortcuts";
 
 const key = (k: string, more: Partial<{ metaKey: boolean; ctrlKey: boolean; altKey: boolean }> = {}, target: EventTarget | null = null) => ({ key: k, metaKey: false, ctrlKey: false, altKey: false, target, ...more });
 
@@ -27,5 +27,27 @@ describe("the keys of every page", () => {
     for (const g of GO_TO) expect(rows).toContain(`G then ${g.key.toUpperCase()}`);
     expect(rows).toContain("N");
     expect(rows).toContain("?");
+  });
+
+  it("J and K step through rows; / is the palette's, not a list key", () => {
+    expect(actOnKey(key("j"), false)).toEqual({ type: "step", by: 1 });
+    expect(actOnKey(key("k"), false)).toEqual({ type: "step", by: -1 });
+    expect(actOnKey(key("/"), false)).toBeNull();
+    expect(actOnKey(key("j"), true)).toBeNull();
+    expect(actOnKey(key("j", { ctrlKey: true }), false)).toBeNull();
+  });
+
+  it("moves from the row in focus, stopping at the ends, and starts at the first on J and the last on K", () => {
+    const r = ["a", "b", "c"];
+    expect(nextRow(r, -1, 1)).toBe("a");
+    expect(nextRow(r, -1, -1)).toBe("c");
+    expect(nextRow(r, 0, 1)).toBe("b");
+    expect(nextRow(r, 2, 1)).toBe("c");
+    expect(nextRow(r, 0, -1)).toBe("a");
+    expect(nextRow([], 0, 1)).toBeUndefined();
+  });
+
+  it("lists the row keys", () => {
+    expect(listGroup().rows.map((x) => x.keys)).toEqual(["J or K", "Enter"]);
   });
 });

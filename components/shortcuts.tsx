@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ShortcutsDialog } from "@/components/shortcuts-dialog";
 import { useTeamRouter } from "@/components/team-link";
-import { actOnKey, globalGroups, type ShortcutGroup } from "@/lib/shortcuts";
+import { actOnKey, globalGroups, listGroup, nextRow, type ShortcutGroup } from "@/lib/shortcuts";
 
 type Shortcuts = { show: () => void; set: (key: string, groups: ShortcutGroup[] | null) => void };
 const none: Shortcuts = { show: () => {}, set: () => {} };
@@ -40,7 +40,10 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || document.querySelector("dialog[open]")) return;
-      const act = actOnKey(e, armed);
+      let act = actOnKey(e, armed);
+      // J and K are the page's own where it has no rows marked data-nav (the Inbox walks its own).
+      const rows = act?.type === "step" ? visible("[data-nav]") : [];
+      if (act?.type === "step" && !rows.length) act = null;
       if (!act) {
         // Any other key ends a G that was not followed by a page letter, but Shift and the like do not.
         if (armed && !["Shift", "Control", "Alt", "Meta"].includes(e.key)) disarm();
@@ -56,7 +59,12 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
       }
       disarm();
       if (act.type === "help") setOpen(true);
-      else go.current(act.href);
+      else if (act.type === "step") {
+        const at = rows.findIndex((r) => r === document.activeElement || r.contains(document.activeElement));
+        const to = nextRow(rows, at, act.by);
+        to?.focus();
+        to?.scrollIntoView({ block: "nearest" });
+      } else go.current(act.href);
     };
     window.addEventListener("keydown", onKey, true);
     return () => {
@@ -71,6 +79,14 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
       {open && <ShortcutsDialog groups={groups} onClose={() => setOpen(false)} />}
     </ShortcutsContext.Provider>
   );
+}
+
+// The elements a page marks for the keys, the ones on screen, in the order they are drawn.
+const visible = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].filter((el) => el.getClientRects().length > 0 && !el.closest("[inert]"));
+
+// A page with rows marked data-nav (the link that opens each one): J and K walk them, Enter opens.
+export function useListKeys() {
+  useShortcutGroups("list", [listGroup()]);
 }
 
 export const useShortcuts = () => useContext(ShortcutsContext);
