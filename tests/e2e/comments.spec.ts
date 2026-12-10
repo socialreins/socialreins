@@ -1656,6 +1656,40 @@ test("a Facebook comment has Like right on it: one press likes it as the account
   await expect(detail.getByRole("button", { name: "Like", exact: true })).toHaveCount(0);
 });
 
+test("Like shows at once, before Meta has answered, and goes back with the reason when Meta refuses", async ({ page }) => {
+  const b = await brain(page);
+  let answer: (() => void) | null = null;
+  let refuse = false;
+  await page.route(/\/v1\/inbox-items\/c3\/moderate$/, async (route) => {
+    const { action } = route.request().postDataJSON();
+    // Meta answers only when the test says so, so what shows before that is the page's own doing.
+    await new Promise<void>((resolve) => (answer = resolve));
+    if (refuse) return route.fulfill({ status: 422, json: { error: "meta_reconnect_required", message: "Meta refused the Page's token." } });
+    const found = b.rows.find((i) => i.id === "c3")! as Row & { moderation: { liked: boolean; can: string[] } };
+    found.moderation = { ...found.moderation, liked: action === "like", can: ["hide", "delete", action === "like" ? "unlike" : "like"] };
+    return route.fulfill({ json: found });
+  });
+  await page.goto("/comments?item=c3&replies=all");
+  const detail = page.getByRole("region", { name: "Item" });
+  await detail.getByRole("button", { name: "Like", exact: true }).click();
+  const liked = detail.getByRole("button", { name: "Liked", exact: true });
+  await expect(liked).toHaveAttribute("aria-pressed", "true");
+  await expect(liked).toBeEnabled();
+  await expect.poll(() => answer !== null).toBe(true);
+  (answer as (() => void) | null)?.();
+  await expect(liked).toHaveAttribute("aria-pressed", "true");
+
+  // The second press is refused: it comes back to Liked, and the reason shows beside it.
+  refuse = true;
+  answer = null;
+  await liked.click();
+  await expect(detail.getByRole("button", { name: "Like", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(() => answer !== null).toBe(true);
+  (answer as (() => void) | null)?.();
+  await expect(detail.getByRole("button", { name: "Liked", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(detail.getByRole("alert")).toBeVisible();
+});
+
 test("Mark done works with a reply box open and a draft in it, by button, by Esc then E, and keeps the draft", { tag: "@cross-browser" }, async ({ page }) => {
   const b = await brain(page);
   await page.goto("/comments?item=c1");
