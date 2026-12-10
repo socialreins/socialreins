@@ -125,8 +125,8 @@ test("add to queue sends queue: true without scheduled_at and shows the chosen t
       },
     });
   });
+  await page.addInitScript(() => localStorage.setItem("current-set:t1", "s1"));
   await page.goto("/posts/new");
-  await page.getByLabel("Set", { exact: true }).selectOption("s1");
   await expect.poll(() => state.gets.some((u) => u.endsWith("/v1/social-sets/s1/queue"))).toBe(true);
   await page.getByLabel("Post", { exact: true }).fill("Queued");
   await expect(page.getByText(/^Next slot: Nov 19, 2026/)).toBeVisible();

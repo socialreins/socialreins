@@ -866,3 +866,29 @@ test("back from reconnecting Pinterest with a default board kept, no question op
   await expect(page.getByText("Connected your Pinterest account.")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("an owner switches an account off or on for new posts with one tick, and a member only sees it is off", async ({ page }) => {
+  await signedIn(page, "owner");
+  const puts: Record<string, unknown>[] = [];
+  await page.route("**/v1/connections/c1/default", (route) => {
+    puts.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ...alice, post_by_default: puts.length % 2 === 0 } });
+  });
+  await page.goto("/connections");
+  const tick = page.getByRole("checkbox", { name: "Ticked for new posts on Alice" });
+  await expect(tick).toBeChecked();
+  await tick.click();
+  await expect(page.getByText("Alice is not ticked for new posts.")).toBeVisible();
+  await expect(tick).not.toBeChecked();
+  expect(puts).toEqual([{ post_by_default: false }]);
+  await tick.click();
+  await expect(page.getByText("Alice is ticked for new posts.")).toBeVisible();
+  expect(puts[1]).toEqual({ post_by_default: true });
+});
+
+test("a member sees an account that is off by default, and cannot change it", async ({ page }) => {
+  await signedIn(page, "member", [{ ...alice, post_by_default: false }]);
+  await page.goto("/connections");
+  await expect(page.getByText("Not ticked for new posts")).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /Ticked for new posts/ })).toHaveCount(0);
+});

@@ -186,6 +186,7 @@ test("the post editor puts a new post in a list", async ({ page }) => {
     return route.fulfill({ status: 201, json: post("p9", { status: "draft", scheduled_at: null, lists: [{ id: "l1", name: "Series", position: 1 }] }) });
   });
   await page.goto("/posts/new");
+  await page.getByText("Advanced", { exact: true }).click();
   const select = page.getByLabel("List", { exact: true });
   // Only lists the Default set's posts can join.
   await expect(select.getByRole("option")).toHaveText(["No list", "Series"]);
@@ -194,7 +195,7 @@ test("the post editor puts a new post in a list", async ({ page }) => {
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByRole("status")).toHaveText("Draft saved.");
   expect(sent.list_id).toBe("l1");
-  await expect(page.getByText("Now Part 1 · Series.")).toBeVisible();
+  await expect(page.getByText("Now Part 1 · Series.")).toBeAttached();
   await expect(select).toHaveValue("");
 });
 

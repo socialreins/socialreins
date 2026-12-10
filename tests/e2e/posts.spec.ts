@@ -132,7 +132,8 @@ test("calendar shows the month's posts, with filter and month steps; posts lists
   await page.reload();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("button", { name: "Clients" })).toBeVisible();
   await page.goto("/posts/new");
-  await expect(page.getByLabel("Set", { exact: true })).toHaveValue("s1");
+  // The set is the top bar's, so the composer has no picker of its own.
+  await expect(page.getByLabel("Set", { exact: true })).toHaveCount(0);
 });
 
 test("on a phone the month is a list of days, not a wide grid", async ({ page }) => {
@@ -328,8 +329,8 @@ test("schedule sends the local time as UTC and moves to the post's address", asy
     sent = route.request().postDataJSON();
     return route.fulfill({ status: 201, json: post("p1", { ...sent, status: "scheduled" }) });
   });
+  await page.addInitScript(() => localStorage.setItem("current-set:t1", "s1"));
   await page.goto("/posts/new");
-  await page.getByLabel("Set", { exact: true }).selectOption("s1");
   await page.getByLabel("Post", { exact: true }).fill("Launch day");
   await page.getByRole("button", { name: "Add image" }).click();
   await page.getByLabel("Image 1 link").fill("https://example.com/a.png");
@@ -357,8 +358,8 @@ test("the composer picks times in the set's queue time zone, DST included", asyn
     return route.fulfill({ status: 201, json: post("p1", { ...sent.at(-1), status: "scheduled" }) });
   });
   await page.route("**/v1/posts/p1", (route) => route.fulfill({ json: post("p1", { ...sent.at(-1), social_set_id: "s1", status: "scheduled" }) }));
+  await page.addInitScript(() => localStorage.setItem("current-set:t1", "s1"));
   await page.goto("/posts/new");
-  await page.getByLabel("Set", { exact: true }).selectOption("s1");
   await page.getByLabel("Post", { exact: true }).fill("Summer");
   await expect(page.getByText("In this set's time zone, America/New_York.")).toBeVisible();
   // 09:30 in New York is 13:30 UTC in July and 14:30 in December, whatever the browser's zone.
@@ -383,8 +384,8 @@ test("no time is typed before the set's zone is known, and a skipped time moves 
     return route.fulfill({ status: 201, json: post("p1", { ...sent.at(-1), status: "scheduled" }) });
   });
   await page.route("**/v1/posts/p1", (route) => route.fulfill({ json: post("p1", { ...sent.at(-1), social_set_id: "s1", status: "scheduled" }) }));
+  await page.addInitScript(() => localStorage.setItem("current-set:t1", "s1"));
   await page.goto("/posts/new");
-  await page.getByLabel("Set", { exact: true }).selectOption("s1");
   await page.getByLabel("Post", { exact: true }).fill("Spring");
   await expect(page.getByLabel("Publish at")).toBeDisabled();
   await expect(page.getByText("Loading time zone...")).toBeVisible();
@@ -542,11 +543,13 @@ test("take down shows brain's message when it can't finish, then succeeds", asyn
   });
   await page.goto("/posts/p3");
   await expect(page.getByLabel("Post", { exact: true })).toHaveCount(0);
+  await page.getByLabel("Actions", { exact: true }).click();
   await page.getByRole("button", { name: "Take down" }).click();
   await expect(page.getByRole("button", { name: "Yes, take it down" })).toBeFocused();
   await page.getByRole("button", { name: "Yes, take it down" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Alice's app password was revoked. Delete the post on Bluesky by hand." })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Take down" })).toBeFocused();
+  await expect(page.getByLabel("Actions", { exact: true })).toBeFocused();
+  await page.getByLabel("Actions", { exact: true }).click();
   await page.getByRole("button", { name: "Take down" }).click();
   await page.getByRole("button", { name: "Yes, take it down" }).click();
   await expect(page.getByText("Taken down from Bluesky.")).toBeFocused();
@@ -663,7 +666,7 @@ test("a post for several platforms is one group, published on each", async ({ pa
   await page.getByLabel("Image 1 link").fill("https://example.com/a.jpg");
   await page.getByRole("button", { name: "Add to thread" }).click();
   await page.getByRole("textbox", { name: "Post 2" }).fill("Two");
-  await expect(page.getByText("Instagram can't post threads, so it gets only the first post.")).toBeVisible();
+  await expect(page.getByText("Instagram can't post threads, so it gets only the first post.")).toBeAttached();
   await page.getByRole("button", { name: "Publish now" }).click();
 
   await expect(page).toHaveURL("/t/acme22/posts/g-b");
@@ -833,7 +836,7 @@ test("short links: off by default and nothing is sent; ticked, the post saves it
   await page.getByLabel("Post", { exact: true }).fill("Read https://example.com/a now");
   const on = page.getByRole("checkbox", { name: "Shorten links and count clicks" });
   await expect(on).not.toBeChecked();
-  await expect(page.getByText("Off for the team. Each web link goes out as a socialreins.com/l/ link when the post publishes, and its clicks are counted.")).toBeVisible();
+  await expect(page.getByText("Off for the team. Each web link goes out as a socialreins.com/l/ link when the post publishes, and its clicks are counted.")).toBeAttached();
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page).toHaveURL("/t/acme22/posts/p1");
   // Left alone, the field is not in the request at all: brain takes the team's setting.
@@ -865,7 +868,7 @@ test("short links on for the team: a new post starts ticked, a group sends an un
   await page.goto("/posts/new");
   const on = page.getByRole("checkbox", { name: "Shorten links and count clicks" });
   await expect(on).toBeChecked();
-  await expect(page.getByText("On for the team. Untick it to send this post's links as they are.")).toBeVisible();
+  await expect(page.getByText("On for the team. Untick it to send this post's links as they are.")).toBeAttached();
   await page.getByLabel("Post", { exact: true }).fill("Read https://example.com/a");
   await on.uncheck();
   await page.getByRole("button", { name: "Save draft" }).click();
@@ -892,7 +895,7 @@ test("a platform without first comments hides the box and a group sends empty ov
   await to.getByRole("checkbox", { name: /LinkedIn/ }).check();
   await page.getByLabel("Post", { exact: true }).fill("Hello");
   await page.getByLabel("First comment", { exact: true }).fill("Sources");
-  await expect(page.getByText("Bluesky can't post one, so it gets none.")).toBeVisible();
+  await expect(page.getByText("Bluesky can't post one, so it gets none.")).toBeAttached();
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page).toHaveURL("/t/acme22/posts/g-b");
   expect(sent).toMatchObject({ platforms: ["bluesky", "linkedin"], first_comment: "Sources", overrides: { bluesky: { first_comment: "" } } });
@@ -950,7 +953,7 @@ test("a cover image is offered for exactly one video, checked and sent with the 
   await expect(cover).toHaveCount(0);
   await page.getByLabel("Image 1 link").fill("https://example.com/clip.mp4");
   await expect(cover).toBeVisible();
-  await page.getByText("Where the cover goes").click();
+  await page.getByLabel("About the cover image").click();
   await expect(page.getByText("YouTube takes a JPEG or PNG")).toBeVisible();
   await expect(page.getByText("YouTube needs a verified channel")).toBeVisible();
 
@@ -1008,7 +1011,7 @@ test("a group sends the cover only to the platforms that take one and says so fo
   await page.getByRole("button", { name: "Add image" }).click();
   await page.getByLabel("Image 1 link").fill("https://example.com/clip.mp4");
   await page.getByLabel("Cover image link").fill("https://example.com/cover.png");
-  await page.getByText("Where the cover goes").click();
+  await page.getByLabel("About the cover image").click();
   await expect(page.getByText("TikTok can't take one (TikTok can only pick a frame of the video), so it gets none.")).toBeVisible();
   // TikTok's settings live on its tab.
   await page.getByRole("tab", { name: "TikTok" }).click();
@@ -1252,8 +1255,9 @@ test("X counts its own way, takes four images and a thread", async ({ page }) =>
   await body.fill("日".repeat(140));
   await expect(page.getByText("X 280/280")).toBeVisible();
   // With one network the media rules sit in the same disclosure as with tabs.
-  await page.getByText("What each network takes").click();
+  await page.getByLabel("About images").click();
   await expect(page.getByText(/X takes up to 4 JPEG, PNG or WebP images, or one GIF or MP4 or MOV video\./)).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // Four images at most.
   await body.fill("Hello X");
@@ -1295,9 +1299,10 @@ test("YouTube needs one video and takes its title from the first line", async ({
   await expect(warning("YouTube needs one MP4 or MOV video: add its link.")).toBeVisible();
   await expect(page.getByText("until Google has audited the YouTube API project behind this server, YouTube keeps new uploads private")).toBeVisible();
   // With one network the media rules sit in the same disclosure as with tabs.
-  await page.getByText("What each network takes").click();
+  await page.getByLabel("About images").click();
   await expect(page.getByText("YouTube takes exactly one MP4 or MOV video.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add to thread" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   // The first line is counted as the title in characters, the rest as the description in bytes.
   await body.fill(`${"a".repeat(101)}\nAbout it`);
@@ -1544,6 +1549,7 @@ async function groupPage(page: Page, statuses: Record<string, string>, refuse: R
 
 test("take down all asks once, names the platforms and takes the group down in one call", async ({ page }) => {
   const calls = await groupPage(page, { "g-b": "published", "g-t": "published", "g-i": "published" });
+  await page.getByLabel("Actions", { exact: true }).click();
   await page.getByRole("button", { name: "Take down all" }).click();
   await expect(page.getByText("Take these 3 posts down from Bluesky, Threads, and Instagram?")).toBeVisible();
   await expect(page.getByRole("button", { name: "Yes, take them all down" })).toBeFocused();
@@ -1563,6 +1569,7 @@ test("take down all names the platforms still up after a failure and retries onl
     { "g-b": "published", "g-t": "published", "g-i": "published" },
     { "g-t": "Threads token expired. Reconnect, then try again." },
   );
+  await page.getByLabel("Actions", { exact: true }).click();
   await page.getByRole("button", { name: "Take down all" }).click();
   await page.getByRole("button", { name: "Yes, take them all down" }).click();
   const report = page.getByRole("alert").filter({ hasText: "Still to take down: Threads." });
@@ -1579,6 +1586,7 @@ test("take down all names the platforms still up after a failure and retries onl
 
 test("take down all leaves posts that are not published alone, and is hidden when none is", async ({ page }) => {
   const calls = await groupPage(page, { "g-b": "published", "g-t": "draft", "g-i": "failed" });
+  await page.getByLabel("Actions", { exact: true }).click();
   await page.getByRole("button", { name: "Take down all" }).click();
   await expect(page.getByText("Take this post down from Bluesky?").first()).toBeVisible();
   await page.getByRole("button", { name: "Yes, take it down" }).first().click();
@@ -1598,6 +1606,7 @@ test("take down all leaves TikTok out and says where to delete it", async ({ pag
   const calls = await groupPage(page, { "g-b": "published", "g-t": "published", "g-k": "published" });
   const hint = "TikTok does not let other apps delete a post. Delete it in the TikTok app.";
   await expect(page.getByText(hint)).toBeVisible();
+  await page.getByLabel("Actions", { exact: true }).click();
   await page.getByRole("button", { name: "Take down all" }).click();
   await expect(page.getByText("Take these 2 posts down from Bluesky and Threads?")).toBeVisible();
   await page.getByRole("button", { name: "Yes, take them all down" }).click();

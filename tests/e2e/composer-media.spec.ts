@@ -57,22 +57,52 @@ test("every account is ticked; an unticked one is left out of the post and a dra
   });
   await page.goto("/posts/new");
   await page.getByLabel("Post", { exact: true }).fill("Hi");
-  const alice = page.getByRole("checkbox", { name: "@alice.test on Bluesky" });
+  // A network with several accounts opens its list; one with a single account is a plain tick.
+  await page.locator("summary", { hasText: "Bluesky" }).click();
+  const alice = page.getByRole("checkbox", { name: "@alice.test" });
   await expect(alice).toBeChecked();
-  await expect(page.getByRole("checkbox", { name: "@bob.test on Bluesky" })).toBeChecked();
-  // One account of its platform: nothing to pick.
-  await expect(page.getByRole("checkbox", { name: "@carol on Threads" })).toHaveCount(0);
-  await alice.uncheck();
-  await page.getByRole("checkbox", { name: "@bob.test on Bluesky" }).uncheck();
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Pick at least one Bluesky account" })).toBeVisible();
-  expect(sent).toEqual([]);
-  await page.getByRole("checkbox", { name: "@bob.test on Bluesky" }).check();
+  await expect(page.getByRole("checkbox", { name: "@bob.test" })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Threads" })).toBeChecked();
+  await alice.click();
+  await expect(page.locator("summary", { hasText: "Bluesky" })).toHaveAttribute("aria-label", "Bluesky, 1 of 2 accounts ticked");
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByText("Saved 2 drafts, one per platform.")).toBeVisible();
   // Threads, all ticked, sends no pick: brain gives it every account, one added later too.
   expect(sent[0]!.account_ids).toEqual(["c2"]);
   expect(sent[0]!.platforms).toEqual(["bluesky", "threads"]);
+});
+
+test("Unselect all leaves a network out, Select all brings every account back, and the preview names a ticked account", async ({ page }) => {
+  await brain(page);
+  await page.goto("/posts/new");
+  await page.getByLabel("Post", { exact: true }).fill("Hi");
+  await page.locator("summary", { hasText: "Bluesky" }).click();
+  await page.getByRole("button", { name: "Unselect all" }).first().click();
+  await expect(page.locator("summary", { hasText: "Bluesky" })).toHaveAttribute("aria-label", "Bluesky, 0 of 2 accounts ticked");
+  // Only Threads is left, so the preview is its account's.
+  await expect(page.getByText("@carol", { exact: false }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Select all" }).first().click();
+  await expect(page.locator("summary", { hasText: "Bluesky" })).toHaveAttribute("aria-label", "Bluesky, 2 of 2 accounts ticked");
+});
+
+test("an account switched off by default starts unticked", async ({ page }) => {
+  await page.route("**/auth/me", (route) => route.fulfill({ json: me }));
+  await page.route(/\/v1\/social-sets$/, (route) => route.fulfill({ json: sets }));
+  await page.route("**/v1/connections", (route) => route.fulfill({ json: accounts.map((a) => (a.id === "c2" ? { ...a, post_by_default: false } : a)) }));
+  let sent: Record<string, unknown> | undefined;
+  await page.route("**/v1/post-groups", (route) => {
+    sent = route.request().postDataJSON();
+    return route.fulfill({ status: 201, json: { group_id: "g1", posts: [post("p1", { group_id: "g1" })], skipped: [], expected_targets: 2 } });
+  });
+  await page.goto("/posts/new");
+  await page.getByLabel("Post", { exact: true }).fill("Hi");
+  await page.locator("summary", { hasText: "Bluesky" }).click();
+  await expect(page.getByRole("checkbox", { name: "@alice.test" })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "@bob.test" })).not.toBeChecked();
+  await expect(page.getByText("Off by default", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect.poll(() => sent).toBeDefined();
+  expect(sent!.account_ids).toEqual(["c1"]);
 });
 
 test("a saved post's choice loads, and ticking every account sends null, clearing it", async ({ page }) => {

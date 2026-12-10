@@ -1,5 +1,6 @@
 "use client";
 
+import { Tip } from "@/components/tip";
 import { useEffect, useId, useState } from "react";
 import { isFailure } from "@/components/team-ui";
 import { platformName } from "@/components/platform-icons";
@@ -43,11 +44,15 @@ export function UtmPanel({ form, onChange, team, texts, listId }: { form: UtmFor
   const rows = form.on && shown?.key === key ? shown.rows : [];
   return (
     <div className="grid gap-2">
-      <label className="flex cursor-pointer items-center gap-2 text-sm font-bold">
-        <input type="checkbox" checked={form.on} onChange={(e) => onChange({ ...form, on: e.target.checked })} />
-        Tag links with UTM parameters
-      </label>
-      <p className="hint pl-6">{team.on ? "On for the team. Untick it to leave this post's links as written." : "Off for the team. Each network's links get its name as utm_source when the post publishes."}</p>
+      <div className="flex items-center gap-1">
+        <label className="flex cursor-pointer items-center gap-2 text-sm font-bold">
+          <input type="checkbox" checked={form.on} onChange={(e) => onChange({ ...form, on: e.target.checked })} />
+          Tag links with UTM parameters
+        </label>
+        <Tip label="UTM parameters">
+          <p>{team.on ? "On for the team. Untick it to leave this post's links as written." : "Off for the team. Each network's links get its name as utm_source when the post publishes."}</p>
+        </Tip>
+      </div>
       {form.on && (
         <div className="grid gap-1 pl-6">
           <label htmlFor={`${id}-campaign`} className="text-sm font-bold">

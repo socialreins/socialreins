@@ -13,6 +13,8 @@ export type Connection = {
   avatar_url: string | null;
   token_expires_at: string | null;
   set_ids: string[];
+  // The composer ticks the account for a new post. Absent from an older brain, which means on.
+  post_by_default?: boolean;
   // Bluesky: the app password may read and send DMs. brain re-checks it on every poll.
   dm_access: boolean;
   // The platform refused the account's token (a publish, a renewal or the inbox found out), so it must be connected again. Absent otherwise.
@@ -232,6 +234,7 @@ export const xPlanSource = (c: Connection): "you" | "x" | "unknown" => (c.plan ?
 // After connecting X, an account not on a paid plan is asked which plan it is on, in case X's answer was missing or wrong.
 export const xPlanAsk = (c: Connection) => c.provider === "x" && !c.long_posts;
 // `null` goes back to what X reported.
+export const setPostDefault = (id: string, on: boolean) => api<Connection>(`/v1/connections/${encodeURIComponent(id)}/default`, "PUT", { post_by_default: on });
 export const setXPlan = (id: string, plan: XPlan | null) => api<Connection>(`/v1/connections/${encodeURIComponent(id)}/plan`, "PUT", { plan });
 // Whether a post for `setId` may take X's long limit: the set has X accounts and every one of them takes long posts.
 export const xLongPosts = (accounts: Connection[], setId: string) => {
