@@ -29,10 +29,10 @@ describe("the keys of every page", () => {
     expect(rows).toContain("?");
   });
 
-  it("J and K step through rows and / finds the search", () => {
+  it("J and K step through rows; / is the palette's, not a list key", () => {
     expect(actOnKey(key("j"), false)).toEqual({ type: "step", by: 1 });
     expect(actOnKey(key("k"), false)).toEqual({ type: "step", by: -1 });
-    expect(actOnKey(key("/"), false)).toEqual({ type: "search" });
+    expect(actOnKey(key("/"), false)).toBeNull();
     expect(actOnKey(key("j"), true)).toBeNull();
     expect(actOnKey(key("j", { ctrlKey: true }), false)).toBeNull();
   });
@@ -47,8 +47,7 @@ describe("the keys of every page", () => {
     expect(nextRow([], 0, 1)).toBeUndefined();
   });
 
-  it("lists the search key only where a page has a search box", () => {
-    expect(listGroup().rows.map((x) => x.keys)).toEqual(["J or K", "Enter", "/"]);
-    expect(listGroup(false).rows.map((x) => x.keys)).toEqual(["J or K", "Enter"]);
+  it("lists the row keys", () => {
+    expect(listGroup().rows.map((x) => x.keys)).toEqual(["J or K", "Enter"]);
   });
 });

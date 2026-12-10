@@ -38,7 +38,7 @@ const until = (page: Page, key: string, done: () => Promise<void>) =>
 
 const rows = (page: Page) => page.locator("#main [data-nav]:visible");
 
-test("on the Posts list J and K walk the rows, Enter opens one, / finds the search and the arrows change the month", async ({ page }) => {
+test("on the Posts list J and K walk the rows, Enter opens one, a search box keeps its letters and the arrows change the month", async ({ page }) => {
   await brain(page, [post("p1", "09:00"), post("p2", "10:00"), post("p3", "11:00")]);
   await page.goto("/t/acme22/posts");
   await expect(page.getByRole("heading", { name: /November 2026/ })).toBeVisible();
@@ -56,12 +56,13 @@ test("on the Posts list J and K walk the rows, Enter opens one, / finds the sear
 
   await page.goBack();
   await expect(rows(page)).toHaveCount(3);
-  await page.keyboard.press("/");
-  await expect(page.getByRole("searchbox")).toBeFocused();
-  // In the box the keys are letters.
+  // In a box the keys are letters.
+  const box = page.getByRole("searchbox");
+  await box.click();
   await page.keyboard.type("jk");
-  await expect(page.getByRole("searchbox")).toHaveValue("jk");
-  await page.keyboard.press("Escape");
+  await expect(box).toHaveValue("jk");
+  await expect(box).toBeFocused();
+  await box.fill("");
   await page.locator("#main").click({ position: { x: 4, y: 4 } });
 
   await page.keyboard.press("ArrowRight");

@@ -296,7 +296,7 @@ export function Newsletters() {
 }
 
 function List() {
-  useListKeys(false);
+  useListKeys();
   const audience = useAudience();
   const [list, setList] = useState<Newsletters | Failure | null>(null);
   const [tries, setTries] = useState(0);

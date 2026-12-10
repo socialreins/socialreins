@@ -149,7 +149,7 @@ export function Confirm({ id, title, about, yes, no, busy, danger, onYes, onNo }
 
 // The list: one card per broadcast, newest first.
 export function Broadcasts() {
-  useListKeys(false);
+  useListKeys();
   const canManage = useCanManage();
   const [list, setList] = useState<Broadcasts | Failure | null>(null);
   const [tries, setTries] = useState(0);

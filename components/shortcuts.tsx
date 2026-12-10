@@ -41,11 +41,9 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || document.querySelector("dialog[open]")) return;
       let act = actOnKey(e, armed);
-      // J and K are the page's own where it has no rows marked data-nav (the Inbox walks its own); "/" needs a search box.
+      // J and K are the page's own where it has no rows marked data-nav (the Inbox walks its own).
       const rows = act?.type === "step" ? visible("[data-nav]") : [];
       if (act?.type === "step" && !rows.length) act = null;
-      const box = act?.type === "search" ? visible('input[type="search"], [role="search"] input')[0] : undefined;
-      if (act?.type === "search" && !box) act = null;
       if (!act) {
         // Any other key ends a G that was not followed by a page letter, but Shift and the like do not.
         if (armed && !["Shift", "Control", "Alt", "Meta"].includes(e.key)) disarm();
@@ -61,7 +59,6 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
       }
       disarm();
       if (act.type === "help") setOpen(true);
-      else if (act.type === "search") (box as HTMLElement).focus();
       else if (act.type === "step") {
         const at = rows.findIndex((r) => r === document.activeElement || r.contains(document.activeElement));
         const to = nextRow(rows, at, act.by);
@@ -87,9 +84,9 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
 // The elements a page marks for the keys, the ones on screen, in the order they are drawn.
 const visible = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].filter((el) => el.getClientRects().length > 0 && !el.closest("[inert]"));
 
-// A page with rows marked data-nav (the link that opens each one): J and K walk them, Enter opens, "/" finds the search box.
-export function useListKeys(search = true) {
-  useShortcutGroups("list", [listGroup(search)]);
+// A page with rows marked data-nav (the link that opens each one): J and K walk them, Enter opens.
+export function useListKeys() {
+  useShortcutGroups("list", [listGroup()]);
 }
 
 export const useShortcuts = () => useContext(ShortcutsContext);

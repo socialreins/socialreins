@@ -471,7 +471,7 @@ export function CommentRules({ canManage }: { canManage: boolean }) {
 }
 
 export function Automations() {
-  useListKeys(false);
+  useListKeys();
   const { user } = useSession();
   const canManage = manages(user.current_team.role);
   const [list, setList] = useState<Automation[] | Failure | null>(null);
