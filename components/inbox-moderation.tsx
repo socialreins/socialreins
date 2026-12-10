@@ -51,13 +51,26 @@ export function LikeButton({ item, onChange }: { item: Item; onChange: (i: Item)
   const [problem, setProblem] = useState<ReactNode>(null);
   const action = m?.can.includes("unlike") ? "unlike" : m?.can.includes("like") ? "like" : null;
   if (!m || !action || m.deleted) return null;
+  // The heart changes the moment it is pressed; Meta's answer follows. A refusal puts it back and says why.
   async function run(what: "like" | "unlike") {
+    if (busy || !m) return;
     setBusy(true);
     setProblem(null);
+    const liking = what === "like";
+    onChange({
+      ...item,
+      moderation: { ...m, liked: liking, can: [...m.can.filter((a) => a !== "like" && a !== "unlike"), liking ? "unlike" : "like"] },
+    });
     const r = await moderateItem(item.id, what);
     setBusy(false);
-    if (isFailure(r)) return setProblem(problemText(r));
-    if ("code" in r) return setProblem(advice[r.code] ?? r.message);
+    if (isFailure(r)) {
+      onChange(item);
+      return setProblem(problemText(r));
+    }
+    if ("code" in r) {
+      onChange(item);
+      return setProblem(advice[r.code] ?? r.message);
+    }
     onChange(r);
   }
   return (
@@ -65,8 +78,8 @@ export function LikeButton({ item, onChange }: { item: Item; onChange: (i: Item)
       <button
         type="button"
         aria-pressed={action === "unlike"}
-        disabled={busy}
-        className="flex items-center gap-1 font-bold hover:text-ink aria-pressed:text-signal-deep disabled:opacity-60"
+        aria-busy={busy}
+        className="flex items-center gap-1 font-bold hover:text-ink aria-pressed:text-signal-deep"
         onClick={() => run(action)}
       >
         <Icon name="heart" className={`size-3.5 ${action === "unlike" ? "fill-current" : ""}`} />
@@ -83,13 +96,23 @@ export function MessageReaction({ item, onChange }: { item: Item; onChange: (i: 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<ReactNode>(null);
   if (!item.can_react) return null;
+  // The emoji shows as chosen at once; Meta's answer follows. A refusal puts the old one back and says why.
   async function pick(emoji: string) {
+    if (busy) return;
     setBusy(true);
     setProblem(null);
-    const r = await reactToItem(item.id, item.my_reaction === emoji ? null : emoji);
+    const next = item.my_reaction === emoji ? null : emoji;
+    onChange({ ...item, my_reaction: next });
+    const r = await reactToItem(item.id, next);
     setBusy(false);
-    if (isFailure(r)) return setProblem(problemText(r));
-    if ("code" in r) return setProblem(advice[r.code] ?? r.message);
+    if (isFailure(r)) {
+      onChange(item);
+      return setProblem(problemText(r));
+    }
+    if ("code" in r) {
+      onChange(item);
+      return setProblem(advice[r.code] ?? r.message);
+    }
     onChange(r);
   }
   return (
@@ -100,8 +123,8 @@ export function MessageReaction({ item, onChange }: { item: Item; onChange: (i: 
           type="button"
           aria-label={item.my_reaction === emoji ? `Remove your ${emoji} reaction` : `React ${emoji}`}
           aria-pressed={item.my_reaction === emoji}
-          disabled={busy}
-          className="rounded-full px-1.5 py-0.5 hover:bg-ink/10 aria-pressed:bg-signal/20 disabled:opacity-60"
+          aria-busy={busy}
+          className="rounded-full px-1.5 py-0.5 hover:bg-ink/10 aria-pressed:bg-signal/20"
           onClick={() => pick(emoji)}
         >
           {emoji}
