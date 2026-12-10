@@ -5,6 +5,7 @@ import { createPortal, flushSync } from "react-dom";
 import { TeamLink as Link } from "@/components/team-link";
 import { isFailure, problemText } from "@/components/team-ui";
 import { EmptyState, Icon, LoadFailed, Skeleton } from "@/components/ui";
+import { Tip } from "@/components/tip";
 import { pageMedia } from "@/lib/posts";
 import { isStorageFull, storageFullText, UPLOAD_ACCEPT, uploadFile, uploadRefusal } from "@/lib/uploads";
 import {
@@ -246,12 +247,12 @@ function MediaPanel() {
   return (
     <>
       <section aria-labelledby="library-add" className="card grid gap-3 p-4 sm:p-5">
-        <h2 id="library-add" className="text-base font-semibold">
+        <h2 id="library-add" className="flex items-center gap-1 text-base font-semibold">
           Add media
+          <Tip label="adding media">
+            <p>Upload a file, or add a link: public https, Google Drive or Dropbox. An upload counts toward the team&apos;s upload storage.</p>
+          </Tip>
         </h2>
-        <p className="hint">
-          Upload a file, or add a link: public https, Google Drive or Dropbox. An upload counts toward the team&apos;s upload storage.
-        </p>
         <div className="flex flex-wrap items-center gap-2">
           <input
             ref={fileRef}

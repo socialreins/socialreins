@@ -30,6 +30,7 @@ import { snippet, StatusBadge } from "@/components/posts";
 import { isFailure, linkButton, problemText, Status, useAction } from "@/components/team-ui";
 import { useCurrentSet } from "@/components/app-shell";
 import { EmptyState, Icon, LoadFailed, Skeleton, SkeletonRows } from "@/components/ui";
+import { Tip } from "@/components/tip";
 
 const heading = "font-display text-xl font-extrabold tracking-tight";
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -144,10 +145,14 @@ export function Lists() {
       <h2 id="lists-heading" className="sr-only">
         Your lists
       </h2>
-      <p className="text-ink-soft">A list puts posts in order, such as a series. Each post shows as Part 1, Part 2 and so on. On YouTube a list also becomes a playlist of the channel, made when its first video publishes.</p>
       <form onSubmit={onCreate} className="card flex flex-wrap items-end gap-3 p-5">
         <label className="grid min-w-0 flex-1 basis-56 gap-1.5">
-          <span className="label">New list name</span>
+          <span className="label flex items-center gap-1">
+            New list name
+            <Tip label="lists">
+              <p>A list puts posts in order, such as a series. Each post shows as Part 1, Part 2 and so on. On YouTube a list also becomes a playlist of the channel, made when its first video publishes.</p>
+            </Tip>
+          </span>
           <input
             ref={nameRef}
             className="field"
