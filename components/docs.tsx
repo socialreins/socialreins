@@ -116,7 +116,7 @@ function Start({ mode }: { mode: Mode }) {
       </p>
       <Code>docker compose logs brain | grep auth/magic</Code>
       <p>
-        Open that link, press the sign-in button, accept the terms and you land in the app with your own team. To send real email, set <C>RESEND_API_KEY</C> or <C>SMTP_URL</C>, plus <C>MAIL_FROM</C>, remove <C>MAIL_LOG=true</C>, then run <C>docker compose up -d</C> again.
+        Open that link, press the sign-in button and you land in the app with your own team (<C>.env</C> sets <C>TERMS_REQUIRED=false</C>, because the Terms and Privacy Policy the hosted service asks people to accept are not yours; set it to <C>true</C> to ask). To send real email, set <C>RESEND_API_KEY</C> or <C>SMTP_URL</C>, plus <C>MAIL_FROM</C>, remove <C>MAIL_LOG=true</C>, then run <C>docker compose up -d</C> again.
       </p>
       <h2>Put it on a domain</h2>
       <p>
