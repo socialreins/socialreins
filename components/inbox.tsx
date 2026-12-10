@@ -97,6 +97,7 @@ import { SavedViews, useViews } from "@/components/saved-views";
 import { InboxEditor, inboxMessages } from "@/components/inbox-editor";
 import { BlueskyLike, DeleteReply, DmTools, ItemActionsMenu, MessageTools, useItemActions } from "@/components/inbox-actions";
 import { LikeButton, MessageReaction, ModerationBar } from "@/components/inbox-moderation";
+import { ReplyContext, ReplyLine } from "@/components/reply-context";
 import { ItemAutomations, automationLine, useItemAutomations } from "@/components/item-automations";
 import { SnippetMenu } from "@/components/library";
 import { platformName, platformOf, PlatformIcon } from "@/components/platform-icons";
@@ -1252,7 +1253,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     </label>
   );
 
-  const renderRow = (i: Item, depth: 0 | 1 = 0) => {
+  // `edge` is a row's place in its thread card when grouped by post: a top comment and its replies are one card.
+  const renderRow = (i: Item, depth: 0 | 1 = 0, edge?: { first: boolean; last: boolean }) => {
     const selected = i.id === itemId || threadKey(i) === openKey;
     // A conversation row: its latest DM, with the count and whether anything in it is still open.
     const c = i.conversation;
@@ -1263,7 +1265,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
         key={i.id}
         id={`row-${i.id}`}
         data-row-id={threadKey(i)}
-        className={`group/row relative flex items-start ${depth ? "ml-6 border-l-2 border-ink/10" : ""} ${selected ? "bg-signal/[0.07] shadow-[inset_3px_0_0_var(--color-signal)]" : "hover:bg-ink/[0.03]"}`}
+        className={`group/row relative flex items-start ${edge ? `border-x border-ink/10 bg-paper ${edge.first ? "mt-2 rounded-t-2xl border-t first:mt-0" : "border-t"} ${edge.last ? "rounded-b-2xl border-b" : ""}` : ""} ${depth ? "ml-6 border-l-2 border-ink/10" : ""} ${selected ? "bg-signal/[0.07] shadow-[inset_3px_0_0_var(--color-signal)]" : "hover:bg-ink/[0.03]"}`}
       >
         <input
           type="checkbox"
@@ -1307,6 +1309,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                 <span className="line-clamp-1 min-w-0">{lastReply}</span>
               </span>
             )}
+            {/* A reply whose comment is not drawn above it says which comment it answers, and what was done to that one. */}
+            {comments && !c && i.reply_to && !(byPost && depth === 1) && <ReplyLine parent={i.reply_to} />}
             {comments && !byPost && postLine(i) && <span className="truncate text-xs text-ink-soft">On: {postLine(i)}</span>}
             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 empty:hidden">
               {/* Each page's own kind goes without saying: comments on Comments, DMs in the Inbox. */}
@@ -1317,6 +1321,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                   {accountById.get(i.social_account_id) ? `: ${accountName(accountById.get(i.social_account_id)!)}` : ""}
                 </span>
               )}
+              {comments && i.moderation?.liked && <span className="badge">Liked</span>}
               {c && <span className="text-xs text-ink-soft">{messageCount(c.count)}</span>}
               {/* With one custom inbox every row would carry the same chip. */}
               {current?.is_all &&
@@ -1436,8 +1441,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
         </article>
         {/* The comments under it, as one thread: a rail, replies indented further, newest first like the groups. */}
         {!shut && (
-          <ul aria-label="Comments" className="ml-2.5 divide-y divide-ink/10 border-l-2 border-ink/10 pl-1.5">
-            {g.rows.map((r) => renderRow(r.item, r.depth))}
+          <ul aria-label="Comments" className="ml-2.5 border-l-2 border-ink/10 pl-1.5">
+            {g.rows.map((r, n) => renderRow(r.item, r.depth, { first: r.depth === 0, last: g.rows[n + 1] ? g.rows[n + 1]!.depth === 0 : true }))}
           </ul>
         )}
       </section>
@@ -2632,6 +2637,7 @@ function Detail({
           </li>
         )}
         {item.platform === "youtube" && <YouTubeContext item={item} />}
+        {item.platform !== "youtube" && !hasThread(item) && item.reply_to && <ReplyContext parent={item.reply_to} />}
         {aboveId && above === null && (
           // The status sits inside the row: a row that is itself a status is no list item, which a list may not hold.
           <li className="h-16 rounded-2xl bg-ink/5 motion-safe:animate-pulse">

@@ -125,9 +125,9 @@ test("a YouTube comment shows its video and, for a reply, the comment it answers
   await page.route(/\/v1\/inbox-items\/(i1|i2)$/, (route) => route.fulfill({ json: items.find((i) => route.request().url().endsWith(i.id)) }));
   await page.goto("/comments?item=i1");
   await expect(page.getByRole("region", { name: "Item" }).getByRole("link", { name: /Ten tips for the road/ })).toHaveAttribute("href", "https://www.youtube.com/watch?v=vid_12345A");
-  await expect(page.getByText("In reply to")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Item" }).getByText("In reply to")).toHaveCount(0);
   await page.goto("/comments?item=i2");
-  await expect(page.getByText("In reply to Ann")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Item" }).getByText("In reply to Ann")).toBeVisible();
   await expect(page.getByText("Great video").first()).toBeVisible();
 });
 

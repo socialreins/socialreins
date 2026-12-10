@@ -127,9 +127,11 @@ export type Item = {
   moderation?: Moderation | null;
   // Facebook and Instagram DMs: how long Meta takes a reply. Missing for anything else or from an older brain.
   reply_window?: ReplyWindow | null;
-  // YouTube comments: the video it is on (as last read), and for a reply the comment it answers. Missing for anything else.
+  // YouTube comments: the video it is on (as last read). Missing for anything else.
   video?: { id: string; title: string; thumbnail_url: string | null; url: string } | null;
-  reply_to?: { author_name: string | null; text: string } | null;
+  // On any network, a reply carries the comment of the account it answers, with what was done to that one from here.
+  // `id`, `replied_at` and `liked` are missing from an older brain.
+  reply_to?: { id?: string; author_name: string | null; text: string; replied_at?: string | null; liked?: boolean } | null;
   // Comments and mentions: the post they sit under (ours when `id` is set, else as the network gave it when first read). Missing when unknown.
   post?: PostSummary | null;
 };
