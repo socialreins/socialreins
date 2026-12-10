@@ -41,6 +41,7 @@ import { manages } from "@/lib/teams";
 import { isFailure, problemText, Status, useAction } from "@/components/team-ui";
 import { useCurrentSet, useSession } from "@/components/app-shell";
 import { EmptyState, Icon, LoadFailed, Skeleton, SkeletonRows } from "@/components/ui";
+import { Tip } from "@/components/tip";
 import { postTotals, statWords } from "@/lib/analytics";
 import { LabelChips, LabelDots, useLabels } from "@/components/labels";
 import { labelsOf, unionLabels } from "@/lib/labels";
@@ -560,19 +561,29 @@ function ZoneNote({ setId, sets, posts }: { setId: string; sets: SocialSet[] | F
   const pretty = (z: string) => z.replaceAll("_", " ");
   if (byZone.size > 1)
     return (
-      <p className="hint" data-zone-note>
-        Your sets use different time zones, so each post shows the day and time of its own set&apos;s zone: {[...byZone].map(([z, n]) => `${pretty(z)} (${n.join(", ")})`).join(", ")}. A time in a zone other than your browser&apos;s ({pretty(browserZone())}) carries its zone.
+      <p className="flex items-center gap-1 text-sm text-ink-soft" data-zone-note>
+        Times in each set&apos;s own zone
+        <Tip label="time zones">
+          <p>
+            Your sets use different time zones, so each post shows the day and time of its own set&apos;s zone: {[...byZone].map(([z, n]) => `${pretty(z)} (${n.join(", ")})`).join(", ")}. A time in a zone other than your browser&apos;s ({pretty(browserZone())}) carries its zone.
+          </p>
+        </Tip>
       </p>
     );
   const zone = [...byZone.keys()][0] ?? browserZone();
   return (
-    <p className="hint" data-zone-note>
-      Days and times are in {pretty(zone)}
-      {one ? `, the time zone of ${name(setId)}` : zone === browserZone() ? ", your browser's zone" : ""}. Change a set&apos;s zone on the{" "}
-      <Link href="/calendar/slots" className="underline">
-        Time slots
-      </Link>{" "}
-      tab.
+    <p className="flex items-center gap-1 text-sm text-ink-soft" data-zone-note>
+      Times in {pretty(zone)}
+      <Tip label="time zones">
+        <p>
+          Days and times are in {pretty(zone)}
+          {one ? `, the time zone of ${name(setId)}` : zone === browserZone() ? ", your browser's zone" : ""}. Change a set&apos;s zone on the{" "}
+          <Link href="/calendar/slots" className="underline">
+            Time slots
+          </Link>{" "}
+          tab.
+        </p>
+      </Tip>
     </p>
   );
 }
@@ -1000,6 +1011,7 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
                 onChange={(e) => searchTyped(e.target.value.trim())}
               />
             </div>
+            {(!loaded || byStatus.length > 0 || filters.status !== "all") && (
             <Chips
               label="Status"
               value={filters.status}
@@ -1009,6 +1021,7 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
                 ...statusChips.map((s) => ({ id: s, name: statusName[s], count: loaded ? byStatus.filter((r) => r[0]!.status === s).length : undefined })),
               ]}
             />
+            )}
             {networks.length > 1 || filters.network !== "all" ? (
               <Chips
                 label="Network"
