@@ -99,7 +99,7 @@ test("an account switched off by default starts unticked", async ({ page }) => {
   await page.locator("summary", { hasText: "Bluesky" }).click();
   await expect(page.getByRole("checkbox", { name: "@alice.test" })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: "@bob.test" })).not.toBeChecked();
-  await expect(page.getByText("Off by default")).toBeVisible();
+  await expect(page.getByText("Off by default", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect.poll(() => sent).toBeDefined();
   expect(sent!.account_ids).toEqual(["c1"]);

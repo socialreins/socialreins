@@ -126,9 +126,10 @@ test("a Mastodon post counts a link as 23, takes 500 characters and four images,
   await page.getByLabel("Image 1 link").fill("https://example.com/pic.png");
   await expect(page.getByText("Add alt text to each image below:", { exact: false })).toContainText("Mastodon");
   await expect(page.getByLabel("Cover image link")).toHaveCount(0);
-  await page.getByText("What each network takes").click();
+  await page.getByLabel("About images").click();
   await expect(page.getByText("Mastodon takes up to 4 JPEG, PNG, WebP or GIF images, or one MP4 or MOV video or GIF on its own.")).toBeVisible();
   await expect(page.getByText(/a video up to 99 MB on Mastodon/)).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page).toHaveURL("/t/acme22/posts/p1");
   expect(sent).toMatchObject({ platform: "mastodon", body: "hello", media: ["https://example.com/pic.png"] });

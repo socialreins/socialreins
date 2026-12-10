@@ -86,6 +86,7 @@ import { WritingHelp } from "@/components/writing-help";
 import { isStorageFull, storageFullText, UPLOAD_ACCEPT, uploadFile, uploadRefusal } from "@/lib/uploads";
 import { accountName } from "@/components/connections";
 import { PostTo } from "@/components/post-to";
+import { Tip } from "@/components/tip";
 import { platformName } from "@/components/platform-icons";
 import { AccountNote, ApprovalBadge, ChangesDialog, PlatformMark, postMessages, snippet, StatusBadge } from "@/components/posts";
 import { Notice, noticeClass } from "@/components/notices";
@@ -162,7 +163,8 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
   const [accountsLoaded, setAccountsLoaded] = useState(false);
   const [setId, setSetId] = useState("");
   // Read once: the set picked in the top bar when the editor opened.
-  const startSet = useRef(useCurrentSet()[0]);
+  const [currentSet] = useCurrentSet();
+  const startSet = useRef(currentSet);
   // A post started from a testimonial (Post it) opens with its quote; startPost left it on the way here.
   const [body, setBody] = useState(() => (testimonial ? (takePostText() ?? "") : ""));
   const [media, setMedia] = useState<string[]>([]);
@@ -207,6 +209,16 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
   const [chosen, setChosen] = useState<Platform[] | null>(null);
   // The accounts picked per platform; a platform not in it goes to every one of its accounts in the set.
   const [picked, setPicked] = useState<Partial<Record<Platform, string[]>>>({});
+  // The set is the one picked in the top bar: a new post follows it when it changes.
+  const [seenSet, setSeenSet] = useState(currentSet);
+  if (seenSet !== currentSet) {
+    setSeenSet(currentSet);
+    if (!id && Array.isArray(sets) && sets.some((s) => s.id === currentSet)) {
+      setSetId(currentSet);
+      setChosen(null);
+      setPicked({});
+    }
+  }
   // Files still uploading in any media box; nothing saves until they are in or cancelled.
   const [uploading, setUploading] = useState(0);
   const onUploading = (delta: number) => setUploading((n) => n + delta);
@@ -1257,9 +1269,16 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
     <>
       <div className="grid gap-1.5">
         <div className="flex items-center justify-between gap-2">
-          <label htmlFor="post-body" className="label">
-            Post
-          </label>
+          <span className="flex items-center gap-1">
+            <label htmlFor="post-body" className="label">
+              Post
+            </label>
+            <Tip label="the keyboard shortcuts" id="post-keys">
+              <p>
+                <kbd className="font-sans font-bold">Ctrl</kbd> or <kbd className="font-sans font-bold">Cmd</kbd> + <kbd className="font-sans font-bold">Enter</kbd> schedules, + <kbd className="font-sans font-bold">S</kbd> saves the draft.
+              </p>
+            </Tip>
+          </span>
           <SnippetMenu target="post-body" label="Post" value={body} onChange={setBody} />
         </div>
         <textarea
@@ -1281,9 +1300,6 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
           onUseFor={selected.length > 1 ? (p, t) => setCustom((c) => ({ ...c, [p]: t })) : null}
           onAppend={(t) => setBody((b) => (b.trim() ? `${b.trimEnd()}\n\n${t}` : t))}
         />
-        <p id="post-keys" className="hint text-xs max-sm:hidden">
-          <kbd className="font-sans font-bold">Ctrl</kbd> or <kbd className="font-sans font-bold">Cmd</kbd> + <kbd className="font-sans font-bold">Enter</kbd> schedules, + <kbd className="font-sans font-bold">S</kbd> saves the draft.
-        </p>
         {!tabbed && selected[0] === "youtube" && <YouTubeNote />}
         {!tabbed && tgApart && <TelegramNote />}
         {customized.length > 0 && (
@@ -1308,24 +1324,31 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
             <span>Cover image link</span>
             <input type="url" inputMode="url" placeholder="https://" className="field font-normal" value={cover} onChange={(e) => setCover(e.target.value)} aria-describedby="post-cover-note" />
           </label>
-          <p id="post-cover-note" className="hint">
-            Optional: an image for the video.
-          </p>
-          <details className="hint">
-            <summary className="cursor-pointer select-none font-bold">Where the cover goes</summary>
+          <Tip label="the cover image" id="post-cover-note">
+            <p>Optional: an image for the video.</p>
+            <p>
             {covered.map((p) => `${platformName(p)} takes ${coverTypes[p]}`).join("; ")}.
             {covered.some((p) => p !== "instagram") && " Facebook and YouTube set it after the video is live (YouTube needs a verified channel); if that fails, the post stays up and says why."}
             {noCover.length > 0 && ` ${names(noCover)} can't take one${noCover.includes("tiktok") ? " (TikTok can only pick a frame of the video)" : ""}, so ${noCover.length > 1 ? "they get" : "it gets"} none.`}
             {noVideo.length > 0 && ` ${names(noVideo)} ${noVideo.length > 1 ? "have" : "has"} no single video here, so ${noVideo.length > 1 ? "they get" : "it gets"} none.`}
-          </details>
+            </p>
+          </Tip>
         </fieldset>
       )}
       {commentable.length > 0 && (
         <div className="grid gap-1.5">
           <div className="flex items-center justify-between gap-2">
-            <label htmlFor="post-comment" className="label">
-              First comment
-            </label>
+            <span className="flex items-center gap-1">
+              <label htmlFor="post-comment" className="label">
+                First comment
+              </label>
+              <Tip label="the first comment" id="post-comment-note">
+                <p>
+                  Posted once, right after the post goes live.
+                  {noComment.length > 0 && ` ${names(noComment)} can't post one, so ${noComment.length > 1 ? "they get" : "it gets"} none.`}
+                </p>
+              </Tip>
+            </span>
             <SnippetMenu target="post-comment" label="First comment" value={comment} onChange={setComment} />
           </div>
           <textarea
@@ -1339,28 +1362,32 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
             aria-describedby="post-comment-note post-comment-count"
           />
           <CommentCounts id="post-comment-count" text={comment} platforms={commentMain} />
-          <p id="post-comment-note" className="hint">
-            Posted once, right after the post goes live.
-            {noComment.length > 0 && ` ${names(noComment)} can't post one, so ${noComment.length > 1 ? "they get" : "it gets"} none.`}
-          </p>
         </div>
       )}
       {Array.isArray(teamLabels) && teamLabels.length > 0 && (
         <fieldset className="grid gap-2">
-          <legend className="label">Labels</legend>
+          <legend className="label">
+            Labels
+            <Tip label="labels" className="ml-1">
+              <p>For finding the post again. A label never changes how it publishes.</p>
+            </Tip>
+          </legend>
           <LabelPicker labels={teamLabels} picked={labelIds} onChange={(ids) => (setLabelIds(ids), setLabelsTouched(true))} />
-          <p className="hint">For finding the post again. A label never changes how it publishes.</p>
         </fieldset>
       )}
       <UtmPanel form={utm} onChange={setUtm} team={teamUtm(user.current_team)} texts={selected.map((p) => ({ platform: p, text: customFor(p) ?? body }))} listId={listChoices.some((l) => l.id === listId) ? listId : undefined} />
       <ShortLinksToggle on={shortLinks} onChange={setShortLinks} team={!!user.current_team.short_links} />
       {threadable.length > 0 && (
         <fieldset className="grid gap-2">
-          <legend className="label">Thread</legend>
-          <p className="hint">
-            Follow-up posts go out as replies.
-            {noThread.length > 0 && ` ${names(noThread)} can't post threads, so ${noThread.length > 1 ? "they get" : "it gets"} only the first post.`}
-          </p>
+          <legend className="label">
+            Thread
+            <Tip label="threads" className="ml-1">
+              <p>
+                Follow-up posts go out as replies.
+                {noThread.length > 0 && ` ${names(noThread)} can't post threads, so ${noThread.length > 1 ? "they get" : "it gets"} only the first post.`}
+              </p>
+            </Tip>
+          </legend>
           {thread.length > 0 && (
             <ol className="grid gap-3">
               {thread.map((p, i) => {
@@ -1606,54 +1633,15 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
         {/* Save draft is the first submit button, so Enter in a field saves rather than publishes. */}
         <form onSubmit={onSubmit} onKeyDown={onKeys} className="grid grid-cols-[minmax(0,1fr)] gap-4">
           <div className="card grid gap-4 p-4 sm:p-5">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="grid content-start gap-1.5">
-                <label htmlFor="post-set" className="label">
-                  Set
-                </label>
-                <select
-                  id="post-set"
-                  className="field"
-                  value={setId}
-                  onChange={(e) => {
-                    setSetId(e.target.value);
-                    setChosen(null);
-                    setPicked({});
-                  }}
-                  required
-                  aria-describedby="post-set-note"
-                >
-                  {Array.isArray(sets) &&
-                    sets.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                </select>
-                <p id="post-set-note" className="hint">
-                  {post && together.length < 2 ? `Goes to the ${platformName(post.platform)} accounts ticked below.` : "One post per platform, to the accounts ticked below."}
-                </p>
-              </div>
-              <div className="grid content-start gap-1.5">
-                <label htmlFor="post-list" className="label">
-                  List
-                </label>
-                <select id="post-list" className="field" value={listChoices.some((l) => l.id === listId) ? listId : ""} onChange={(e) => setListId(e.target.value)} aria-describedby="post-list-note">
-                  <option value="">No list</option>
-                  {listChoices.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name}
-                    </option>
-                  ))}
-                </select>
-                <p id="post-list-note" className="hint">
-                  {inLists.length > 0 ? `Now ${inLists.map(partLabel).join(", ")}. ` : ""}Adds the post as the last part of the list.
-                </p>
-              </div>
-            </div>
             {!post && (
               <fieldset className="grid gap-2">
-                <legend className="label mb-1.5">Post to</legend>
+                <legend className="label mb-1.5">
+                  Post to
+                  <Tip label="Post to" className="ml-1">
+                    <p>One post per network, to the accounts ticked. The set is the one picked in the top bar.</p>
+                    <p>A network with several accounts opens a list of them. Mark an account as off by default on Connections and it starts unticked.</p>
+                  </Tip>
+                </legend>
                 {available.length === 0 && !accountsLoaded ? (
                   <p className="hint">Loading accounts...</p>
                 ) : available.length === 0 ? (
@@ -1701,6 +1689,29 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
                     </ul>
                   ))}
               </fieldset>
+            )}
+            {(listChoices.length > 0 || inLists.length > 0) && (
+              <details className="group text-sm">
+                <summary className="cursor-pointer select-none font-bold text-ink-soft hover:text-ink">Advanced</summary>
+                <div className="mt-2 grid max-w-sm content-start gap-1.5">
+                  <span className="flex items-center gap-1">
+                    <label htmlFor="post-list" className="label">
+                      List
+                    </label>
+                    <Tip label="the list" id="post-list-note">
+                      <p>{inLists.length > 0 ? `Now ${inLists.map(partLabel).join(", ")}. ` : ""}Adds the post as the last part of the list.</p>
+                    </Tip>
+                  </span>
+                  <select id="post-list" className="field" value={listChoices.some((l) => l.id === listId) ? listId : ""} onChange={(e) => setListId(e.target.value)} aria-describedby="post-list-note">
+                    <option value="">No list</option>
+                    {listChoices.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </details>
             )}
             <ReconnectNotice
               accounts={needingReconnect(selected.flatMap(inSet).filter((a) => accountIdsFor(a.provider as Platform)?.includes(a.id) ?? true))}
@@ -2109,6 +2120,19 @@ function ImageLinks({
     >
       <legend className={post ? "text-sm font-bold" : "label"}>
         {own ? `${platformName(own)} media` : <>Images<span className="sr-only">{of}</span></>}
+        {!post && !own && (
+          <Tip label="images" className="ml-1">
+            <p>Add alt text to each image below: {altPlatforms.map(platformName).join(", ")} get it with the post. A pin on Pinterest has one alt text, the first image&apos;s, cut to 500 characters.</p>
+            {platforms && platforms.length > 0 && (
+              <ul className="grid list-disc gap-0.5 pl-5">
+                {platforms.map((p) => (
+                  <li key={p}>{mediaRules[p] ?? `${platformName(p)} takes ${mediaTypes[p].text}.`}</li>
+                ))}
+                <li>{sizeHint(platforms)}</li>
+              </ul>
+            )}
+          </Tip>
+        )}
       </legend>
       {own && (
         <div className="flex items-start justify-between gap-2">
@@ -2122,23 +2146,7 @@ function ImageLinks({
         </div>
       )}
       {!post && !own && (
-        <div className="grid gap-1">
-          <p className="hint">
-            Up to {max}. Drop files here, upload them, or add a link.
-          </p>
-          <p className="hint">Add alt text to each image below: {altPlatforms.map(platformName).join(", ")} get it with the post. A pin on Pinterest has one alt text, the first image&apos;s, cut to 500 characters.</p>
-          {platforms && platforms.length > 0 && (
-            <details className="hint">
-              <summary className="cursor-pointer select-none font-bold">What each network takes</summary>
-              <ul className="mt-1 grid list-disc gap-0.5 pl-5">
-                {platforms.map((p) => (
-                  <li key={p}>{mediaRules[p] ?? `${platformName(p)} takes ${mediaTypes[p].text}.`}</li>
-                ))}
-                <li>{sizeHint(platforms)}</li>
-              </ul>
-            </details>
-          )}
-        </div>
+        <p className="hint">Up to {max}. Drop files here, upload them, or add a link.</p>
       )}
       {media.length > 0 && (
         <ul className="grid gap-2">

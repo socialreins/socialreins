@@ -1,5 +1,6 @@
 "use client";
 
+import { Tip } from "@/components/tip";
 import { useEffect, useState } from "react";
 import { isFailure } from "@/components/team-ui";
 import { getShortLinks, SHORT_LINK_PREFIX, shortLinkText, type PostShortLink } from "@/lib/short-links";
@@ -9,13 +10,15 @@ import { getShortLinks, SHORT_LINK_PREFIX, shortLinkText, type PostShortLink } f
 export function ShortLinksToggle({ on, onChange, team }: { on: boolean; onChange: (on: boolean) => void; team: boolean }) {
   return (
     <div className="grid gap-2">
-      <label className="flex cursor-pointer items-center gap-2 text-sm font-bold">
-        <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
-        Shorten links and count clicks
-      </label>
-      <p className="hint pl-6">
-        {team ? "On for the team. Untick it to send this post's links as they are." : `Off for the team. Each web link goes out as a ${SHORT_LINK_PREFIX} link when the post publishes, and its clicks are counted.`}
-      </p>
+      <div className="flex items-center gap-1">
+        <label className="flex cursor-pointer items-center gap-2 text-sm font-bold">
+          <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
+          Shorten links and count clicks
+        </label>
+        <Tip label="short links">
+          <p>{team ? "On for the team. Untick it to send this post's links as they are." : `Off for the team. Each web link goes out as a ${SHORT_LINK_PREFIX} link when the post publishes, and its clicks are counted.`}</p>
+        </Tip>
+      </div>
     </div>
   );
 }
