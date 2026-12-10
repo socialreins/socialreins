@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { Failure } from "@/lib/auth";
 import {
@@ -128,6 +128,10 @@ const incoming: Record<Trigger, { did: string; text: string | null }> = {
 };
 
 const leaveQuestion = "Leave without saving? Your changes to this automation will be lost.";
+// When a yes was last given to the Back button. The page can set its guard up again while that Back is still being
+// carried out (Next 16.5 re-runs the effect as the route changes), and the person would be asked a second time.
+let leftAt = 0;
+const justLeft = () => Date.now() - leftAt < 1500;
 const cardTitle = "px-1 font-display text-lg font-extrabold tracking-tight";
 
 // The builder over brain's trigger, conditions and actions: When, Only if, Do this, and a preview.
@@ -188,6 +192,14 @@ export function AutomationForm({
   const now = JSON.stringify([d, scope]);
   const [opened] = useState(now);
   const dirty = now !== opened;
+  // The draft as it was when the save went through: the page is on its way elsewhere and nothing is left to lose, so no
+  // guard asks, even if Next shows this page again from its cache on Back. Anything typed after that is to lose again.
+  const savedRef = useRef<string | null>(null);
+  const nowRef = useRef(now);
+  useEffect(() => {
+    nowRef.current = now;
+  });
+  const savedNow = () => savedRef.current === nowRef.current;
   // A save that would stop waiting runs, waiting for a yes.
   const [stopping, setStopping] = useState(false);
   // A switch between One reply and A flow that would drop something, waiting for a yes.
@@ -251,16 +263,17 @@ export function AutomationForm({
     let retry = 0;
     const here = window.location.href;
     const unload = (e: BeforeUnloadEvent) => {
-      if (!leaving) e.preventDefault();
+      if (!leaving && !savedNow()) e.preventDefault();
     };
     // Next's own history state passes through its pushState untouched, so the router sees the same page.
-    const hold = () => window.history.state?.unsaved || window.history.pushState({ ...window.history.state, unsaved: true }, "", window.location.href);
+    const hold = () => justLeft() || window.history.state?.unsaved || window.history.pushState({ ...window.history.state, unsaved: true }, "", window.location.href);
     const back = () => {
       // A jump of several entries has already left this page: asking there would hold the wrong one.
-      if (window.history.state?.unsaved || window.location.href !== here) return;
+      if (savedNow() || justLeft() || window.history.state?.unsaved || window.location.href !== here) return;
       if (!window.confirm(leaveQuestion)) return hold();
       // The yes is given: neither this listener nor `unload` asks a second time.
       leaving = true;
+      leftAt = Date.now();
       window.removeEventListener("popstate", back);
       window.history.back();
       // With no page before this one (a new tab) Back goes nowhere: the form is still here, so guard it again.
@@ -274,7 +287,7 @@ export function AutomationForm({
     hold();
     const click = (e: MouseEvent) => {
       const link = e.target instanceof Element ? e.target.closest("a[href]") : null;
-      if (!link || link.getAttribute("target") === "_blank" || link.getAttribute("href")!.startsWith("#") || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      if (savedNow() || !link || link.getAttribute("target") === "_blank" || link.getAttribute("href")!.startsWith("#") || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
       if (window.confirm(leaveQuestion)) return;
       e.preventDefault();
       e.stopPropagation();
@@ -412,6 +425,7 @@ export function AutomationForm({
     }
     setStopping(false);
     await run("save", () => (a ? updateAutomation(a.id, input) : createAutomation(input)), (saved) => {
+      savedRef.current = nowRef.current;
       onSaved(saved);
       return a ? "Automation saved." : undefined;
     });
