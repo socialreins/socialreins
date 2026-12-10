@@ -67,7 +67,7 @@ and `linux/arm64`.
    docker compose logs brain | grep auth/magic
    ```
 
-   Open that link, press the sign-in button, accept the terms and you land in the app with your own team. To send real mail, set
+   Open that link and press the sign-in button, and you land in the app with your own team. (`.env` also sets `TERMS_REQUIRED=false`: the Terms and Privacy Policy the hosted service asks people to accept are not yours, so a private install skips that screen. Set it to `true` to ask.) To send real mail, set
    `RESEND_API_KEY` or `SMTP_URL`, plus `MAIL_FROM`, remove `MAIL_LOG=true` (or set it to
    `false`), then `docker compose up -d`. With no mail and no `MAIL_LOG=true`, brain refuses to
    start rather than put sign-in links in its log by surprise.
