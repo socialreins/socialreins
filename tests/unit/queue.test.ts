@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiUrl } from "@/lib/waitlist";
-import { addSlots, browserZone, getQueue, saveQueue, DAYS, EVERY_DAY, removeSlot, sameSlots, slotTime, slotTimes, sortSlots, startZone, timeZones, WEEKDAYS, zoneOf, zoneTag } from "@/lib/queue";
+import { addSlots, browserZone, getQueue, saveQueue, DAYS, EVERY_DAY, removeSlot, sameSlots, slotTime, slotTimes, sortSlots, startZone, timeZones, twoADay, WEEKDAYS, zoneOf, zoneTag } from "@/lib/queue";
 
 describe("queue slots", () => {
   it("sorts by time, then Monday first with Sunday last", () => {
@@ -30,16 +30,30 @@ describe("queue slots", () => {
     const one = [{ weekday: 1, time: "09:00" }];
     const added = addSlots(one, "09:00", [0, 1, 2]);
     expect(added).toEqual([
-      { weekday: 1, time: "09:00" },
-      { weekday: 2, time: "09:00" },
-      { weekday: 0, time: "09:00" },
+      { weekday: 1, time: "09:00", kind: "primary" },
+      { weekday: 2, time: "09:00", kind: "primary" },
+      { weekday: 0, time: "09:00", kind: "primary" },
     ]);
     expect(removeSlot(added, { weekday: 2, time: "09:00" })).toEqual([
-      { weekday: 1, time: "09:00" },
-      { weekday: 0, time: "09:00" },
+      { weekday: 1, time: "09:00", kind: "primary" },
+      { weekday: 0, time: "09:00", kind: "primary" },
     ]);
     expect(sameSlots(added, [...added].reverse())).toBe(true);
     expect(sameSlots(added, one)).toBe(false);
+  });
+
+  it("gives a slot a kind, lets a time change its kind, and starts two a day", () => {
+    const later = addSlots(addSlots([], "09:00", [1, 2]), "09:00", [2], "secondary");
+    expect(later).toEqual([
+      { weekday: 1, time: "09:00", kind: "primary" },
+      { weekday: 2, time: "09:00", kind: "secondary" },
+    ]);
+    // A slot with no kind is primary, so a queue saved before kinds equals the same one with them.
+    expect(sameSlots([{ weekday: 1, time: "09:00" }], [{ weekday: 1, time: "09:00", kind: "primary" }])).toBe(true);
+    expect(sameSlots([{ weekday: 1, time: "09:00" }], [{ weekday: 1, time: "09:00", kind: "secondary" }])).toBe(false);
+    const two = twoADay();
+    expect(two).toHaveLength(14);
+    expect(two.filter((x) => x.kind === "secondary").every((x) => x.time === "17:00")).toBe(true);
   });
 });
 

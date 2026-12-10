@@ -307,6 +307,8 @@ export type PostInput = {
   scheduled_at?: string | null;
   // New posts only: brain schedules the post at the set's earliest free queue slot.
   queue?: true;
+  // With `queue`: the kind of slot to take (primary or secondary); left out takes the earliest of either.
+  queue_slot?: "primary" | "secondary";
   // A list to put the post in; one it is already in would move it to the end.
   list_id?: string;
   // The labels of the post. Absent on an edit keeps them; [] takes them off.

@@ -19,7 +19,7 @@ const alice = {
   set_ids: ["d", "s1"],
   created_at: "2026-10-20T10:00:00Z",
 };
-type Queue = { time_zone: string; slots: { weekday: number; time: string }[]; next: string[] };
+type Queue = { time_zone: string; slots: { weekday: number; time: string; kind?: string }[]; next: string[]; next_primary?: string[]; next_secondary?: string[] };
 const fresh: Queue = { time_zone: "UTC", slots: [], next: [] };
 
 // queue: what GET answers for the set; `put` answers the PUT (a status and body) and records it.
@@ -155,4 +155,68 @@ test("brain's queue_empty is explained", async ({ page }) => {
   await page.getByLabel("Post", { exact: true }).fill("Queued");
   await page.getByRole("button", { name: "Add to queue" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "This set's queue has no times yet." })).toBeVisible();
+});
+
+test("a queue starts with two a day if asked, and a time can be primary or secondary, in two colours", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/queue");
+  await page.getByRole("button", { name: "Two a day" }).click();
+  const grid = page.getByRole("table", { name: "Queue times by day" });
+  await expect(grid.getByRole("rowheader")).toHaveText(["09:00", "17:00"]);
+  await expect(grid.getByRole("button", { name: /^Remove .* at 09:00$/ })).toHaveCount(7);
+  await expect(grid.getByRole("button", { name: /^Remove .* at 17:00 \(secondary\)$/ })).toHaveCount(7);
+  // A third time, secondary on weekdays.
+  await page.getByLabel("Time", { exact: true }).fill("12:00");
+  await page.getByLabel("Type").selectOption("secondary");
+  await page.getByRole("button", { name: "Weekdays" }).click();
+  await page.getByRole("button", { name: "Add time" }).click();
+  await expect(grid.getByRole("button", { name: /^Remove .* at 12:00 \(secondary\)$/ })).toHaveCount(5);
+  // The two kinds are told apart by colour.
+  await expect(grid.getByRole("button", { name: "Remove Monday at 09:00" })).toHaveAttribute("data-status", "scheduled");
+  await expect(grid.getByRole("button", { name: "Remove Monday at 17:00 (secondary)" })).toHaveAttribute("data-status", "queued");
+  await page.getByRole("button", { name: "Save queue" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Queue saved." })).toBeFocused();
+  const sent = state.sent[0]!.slots as { weekday: number; time: string; kind?: string }[];
+  expect(sent).toHaveLength(19);
+  // A primary slot goes without a kind, which brain takes as primary.
+  expect(sent.filter((s) => s.time === "09:00").every((s) => s.kind === undefined)).toBe(true);
+  expect(sent.filter((s) => s.kind === "secondary")).toHaveLength(12);
+});
+
+test("with primary and secondary slots, Add to queue is one button with a menu to pick which slot it takes", async ({ page }) => {
+  await brain(page, {
+    time_zone: "Europe/Berlin",
+    slots: [
+      { weekday: 4, time: "09:00", kind: "primary" },
+      { weekday: 4, time: "17:00", kind: "secondary" },
+    ],
+    next: ["2026-11-19T08:00:00Z", "2026-11-19T16:00:00Z"],
+    next_primary: ["2026-11-19T08:00:00Z"],
+    next_secondary: ["2026-11-19T16:00:00Z"],
+  });
+  let sent: Record<string, unknown> | undefined;
+  await page.route("**/v1/posts", (route) => {
+    sent = route.request().postDataJSON();
+    return route.fulfill({
+      status: 201,
+      json: {
+        id: "p1", social_set_id: "d", platform: "bluesky", body: "Queued", media: [], thread: [], status: "scheduled",
+        scheduled_at: "2026-11-19T16:00:00Z", published_at: null, error: null, created_by: "u-me", created_at: "2026-11-18T10:00:00Z",
+        updated_at: "2026-11-18T10:00:00Z", targets: [], lists: [], group_id: null,
+      },
+    });
+  });
+  await page.goto("/posts/new");
+  await page.getByLabel("Post", { exact: true }).fill("Queued");
+  // Primary is the default.
+  await expect(page.getByRole("button", { name: "Next primary slot" })).toBeVisible();
+  await expect(page.getByText(/^Next primary slot: Nov 19, 2026, 9:00/)).toBeVisible();
+  await page.getByLabel("Choose which slot to take").click();
+  await page.getByRole("button", { name: "Schedule to next secondary" }).click();
+  await expect(page.getByRole("button", { name: "Next secondary slot" })).toBeVisible();
+  await expect(page.getByText(/^Next secondary slot: Nov 19, 2026, 5:00/)).toBeVisible();
+  await page.getByRole("button", { name: "Next secondary slot" }).click();
+  await expect(page).toHaveURL("/t/acme22/posts/p1");
+  expect(sent).toMatchObject({ queue: true, queue_slot: "secondary" });
+  expect(sent).not.toHaveProperty("scheduled_at");
 });

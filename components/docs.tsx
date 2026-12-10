@@ -295,9 +295,10 @@ function Use({ mode }: { mode: Mode }) {
       <ol>
         <li>Open Calendar and its Time slots tab. It shows the queue of the set picked in the top bar.</li>
         <li>Pick the time zone.</li>
-        <li>Under Add time, choose a time and tick its days. Weekdays and Every day tick them for you.</li>
+        <li>Under Add time, choose a time and tick its days. Weekdays and Every day tick them for you. Two a day starts an empty queue with a primary time at 09:00 and a secondary one at 17:00.</li>
+        <li>Pick a Type for each time, Primary or Secondary. The grid shows them in two colours.</li>
         <li>Choose Save queue. Next free slots then lists the times the coming posts will take.</li>
-        <li>On a new post, choose Add to queue in place of a time. The button shows the next slot, and the post takes it.</li>
+        <li>On a new post, choose Add to queue in place of a time. The button shows the next slot, and the post takes it. With both kinds, the button takes the next primary slot and its menu switches it to the next secondary one.</li>
       </ol>
 
       <h2 id="csv">Upload posts from a CSV file</h2>
