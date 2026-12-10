@@ -10,6 +10,8 @@ COPY package.json package-lock.json ./
 RUN npm ci
 # Railway passes its commit as a build argument; next.config.ts uses it as the deployment id.
 ARG RAILWAY_GIT_COMMIT_SHA
+# The browser's error tracking key (a DSN is public by design); empty builds ship no Sentry code. Set it as a Railway variable.
+ARG NEXT_PUBLIC_SENTRY_DSN
 COPY . .
 RUN npm run build
 

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { reportError } from "@/lib/report-error";
 
 /**
  * What a page shows when it throws (an unexpected answer from brain, a chunk a deploy removed):
@@ -9,10 +10,11 @@ import { useEffect, useRef } from "react";
  * `app/(app)/error.tsx`, the latter inside the app shell, so the sidebar and team switcher stay.
  */
 export function ErrorView({ error, retry, home }: { error: unknown; retry: () => void; home: string }) {
-  // Nothing sends it anywhere yet (no error tracker); the console and Next's digest are what there is.
+  // The console, Next's digest, and Sentry when it is switched on (lib/error-tracking.ts).
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     console.error(error);
+    reportError(error);
     heading.current?.focus();
   }, [error]);
   return (
