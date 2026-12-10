@@ -487,7 +487,7 @@ function MediaCard({ item, onRenamed, onDeleted }: { item: MediaItem; onRenamed:
 function SnippetsPanel() {
   return (
     <div className="grid gap-5">
-      <p className="max-w-prose text-ink-soft">Text you reuse. In the composer, Insert snippet puts one at the cursor of the post text, a network&apos;s own text or the first comment. In the inbox, Insert saved reply puts one into the reply.</p>
+      <p className="max-w-prose text-ink-soft">Text you reuse. In the composer, Insert snippet puts one at the cursor of the post text, a network&apos;s own text or the first comment. In the inbox, Saved reply puts one into the reply.</p>
       <SnippetSection kind="caption" />
       <SnippetSection kind="hashtags" />
       <SnippetSection kind="reply" />
@@ -932,7 +932,7 @@ export function SnippetMenu({ target, label, value, onChange, replies = false, o
         aria-controls={open ? menuId : undefined}
         onClick={() => (open ? close() : show())}
       >
-        Insert {replies ? "saved reply" : "snippet"}<span className="sr-only"> into {label}</span>
+        {replies ? "Saved reply" : "Insert snippet"}<span className="sr-only"> into {label}</span>
         <Icon name="down" className="size-3.5" />
       </button>
       {open && (

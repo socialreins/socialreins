@@ -1467,7 +1467,7 @@ test("the reply box sends from its own toolbar, the count beside Send", { tag: "
   await page.goto("/comments?item=c2");
   const detail = page.getByRole("region", { name: "Item" });
   const box = detail.getByLabel("Reply publicly");
-  await expect(detail.getByRole("button", { name: "Insert saved reply into the reply" })).toBeVisible();
+  await expect(detail.getByRole("button", { name: "Saved reply into the reply" })).toBeVisible();
   await box.fill("A new pair is on its way.");
   await expect(detail.getByText("25 of 300 characters")).toBeVisible();
   await detail.getByRole("button", { name: "Reply", exact: true }).click();

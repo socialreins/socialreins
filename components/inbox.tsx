@@ -2907,14 +2907,22 @@ function Detail({
           </p>
         )}
         <ReplyImages pictures={attached} platform={item.platform} dm={dm} />
-        {/* The reply box's one toolbar: Generate replies, a saved reply, the count and Send. */}
+        {/* The reply box's one toolbar: Generate, the count, Saved reply (just before the button it feeds) and Reply. */}
         <div className="flex flex-wrap items-center gap-2">
           {suggests.on && suggests.list.length === 0 && (
             <button type="button" className="btn btn-secondary btn-sm" disabled={suggests.busy} onClick={() => suggests.ask()}>
               <Icon name="sparkle" className="size-4" />
-              {suggests.busy ? "Writing..." : "Generate replies"}
+              {suggests.busy ? "Writing..." : <>Generate<span className="sr-only"> replies</span></>}
             </button>
           )}
+          <p id="reply-count" title={limitNote(item.platform, dm)} className={`hint ml-auto cursor-help ${count > max ? "font-bold text-signal-deep" : ""}`}>
+            <span aria-hidden="true">
+              {count.toLocaleString("en-US")} / {max.toLocaleString("en-US")}
+            </span>
+            <span className="sr-only">
+              {count} of {max} characters. {limitNote(item.platform, dm)}
+            </span>
+          </p>
           <SnippetMenu
             target="reply-text"
             label="the reply"
@@ -2927,14 +2935,6 @@ function Detail({
               document.getElementById("saved-reply-name")?.focus();
             }}
           />
-          <p id="reply-count" title={limitNote(item.platform, dm)} className={`hint ml-auto cursor-help ${count > max ? "font-bold text-signal-deep" : ""}`}>
-            <span aria-hidden="true">
-              {count.toLocaleString("en-US")} / {max.toLocaleString("en-US")}
-            </span>
-            <span className="sr-only">
-              {count} of {max} characters. {limitNote(item.platform, dm)}
-            </span>
-          </p>
           <button type="submit" className="btn btn-primary" disabled={sending || !text.trim() || count > max || note?.blocked || !!block} aria-describedby={block ? "reply-block" : undefined}>
             <Icon name="send" className="size-4" />
             {/* A comment's reply says "Reply"; the full name stays for screen readers, which also read the box's own label. */}
@@ -2983,7 +2983,7 @@ function Detail({
         )}
         {kept === "saved" ? (
           <p role="status" className="waitlist-done">
-            Saved. Find it under Insert saved reply and in the Library.
+            Saved. Find it under Saved reply and in the Library.
           </p>
         ) : (
           kept && (
