@@ -88,13 +88,28 @@ test("AI starts off, and turning on SocialReins AI with suggestions shows the al
   await expect(page.getByRole("checkbox", { name: /Skip comments/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Saved the AI settings.");
-  expect(state.puts).toEqual([{ source: "ours", tone: "Playful and short", features: { comment_replies: { mode: "suggest", skip_handled: true } }, learn: true, voice: "" }]);
+  expect(state.puts).toEqual([{ source: "ours", tone: "Playful and short", features: { comment_replies: { mode: "suggest", skip_handled: true, emojis: true } }, learn: true, voice: "" }]);
   await expect(page.getByText("Credits: 12 of 200 used, 188 left in the last 24 hours.")).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole("radio", { name: /SocialReins AI/ })).toBeChecked();
   await expect(page.getByRole("radio", { name: /Suggestions only/ })).toBeChecked();
   await expect(page.getByLabel("Tone")).toHaveValue("Playful and short");
+});
+
+test("AI replies use emojis by default once replies are on, and a team can switch that off", async ({ page }) => {
+  const state = await brain(page, "owner");
+  await page.goto("/ai");
+  await page.getByRole("radio", { name: /SocialReins AI/ }).check();
+  const emojis = page.getByRole("checkbox", { name: /Use emojis where they fit/ });
+  // Nothing to say about emojis while comment replies are off.
+  await expect(emojis).toHaveCount(0);
+  await page.getByRole("radio", { name: /Suggestions only/ }).check();
+  await expect(emojis).toBeChecked();
+  await emojis.uncheck();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Saved the AI settings.");
+  expect(state.puts.at(-1)).toMatchObject({ features: { comment_replies: { mode: "suggest", emojis: false } } });
 });
 
 test("learning is on by default, the voice is drafted from the team's replies and saved, and off keeps nothing", async ({ page }) => {
