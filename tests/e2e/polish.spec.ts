@@ -138,7 +138,7 @@ test("Sets: placeholders while loading, Retry after a failure, then the sets", a
   const b = await brain(page, (u) => /\/v1\/social-sets$/.test(u.pathname) && !u.searchParams.has("deleted"));
   await page.goto("/sets");
   await loadsFailsRetries(page, b, "Loading sets...", "Sets couldn't be loaded.");
-  await expect(main(page).getByText("All sets").first()).toBeVisible();
+  await expect(main(page).getByText("All sets", { exact: true }).first()).toBeVisible();
 });
 
 test("Team: placeholders while the members load, Retry after a failure, then the members", async ({ page }) => {
