@@ -73,20 +73,21 @@ test("a fresh team sees the checklist at the top, with the steps that cannot app
   await page.goto("/home");
   const card = page.getByRole("region", { name: "Get started" });
   await expect(card.getByRole("heading", { name: "Get started", level: 2 })).toBeVisible();
-  await expect(step(page)).toHaveCount(6);
+  await expect(step(page)).toHaveCount(5);
   await expect(step(page).nth(0)).toContainText("Connect your first account");
-  await expect(step(page).nth(1)).toContainText("Create an inbox");
-  await expect(step(page).nth(2)).toContainText("Schedule your first post");
-  await expect(step(page).nth(3)).toContainText("Reply to your first comment or message");
-  await expect(step(page).nth(4).getByRole("link", { name: "Invite a teammate" })).toHaveAttribute("href", "/t/acme22/team/members");
-  await expect(step(page).nth(5).getByRole("link", { name: "Set up AI replies" })).toHaveAttribute("href", "/t/acme22/ai");
+  await expect(step(page).nth(1)).toContainText("Schedule your first post");
+  await expect(step(page).nth(2)).toContainText("Reply to your first comment or message");
+  await expect(step(page).nth(3).getByRole("link", { name: "Invite a teammate" })).toHaveAttribute("href", "/t/acme22/team/members");
+  // Not every team has teammates, so inviting one is offered, not asked.
+  await expect(step(page).nth(3)).toContainText("Optional");
+  await expect(step(page).nth(4).getByRole("link", { name: "Set up AI replies" })).toHaveAttribute("href", "/t/acme22/ai");
   // With no account, nothing else can happen: the steps stay, disabled, with the reason in words.
   await expect(step(page).nth(0).getByRole("link", { name: "Connect your first account" })).toHaveAttribute("href", "/t/acme22/connections");
-  await expect(step(page).nth(1).getByText("Connect an account that has an inbox first.")).toBeVisible();
-  await expect(step(page).nth(2).getByText("Connect an account first.")).toBeVisible();
-  await expect(step(page).nth(3)).toContainText("so a comment or message can arrive.");
-  await expect(step(page).nth(2).getByRole("link")).toHaveCount(0);
-  await expect(card).toContainText("0 of 6 done");
+  await expect(step(page).nth(1).getByText("Connect an account first.")).toBeVisible();
+  await expect(step(page).nth(2)).toContainText("so a comment or message can arrive.");
+  await expect(step(page).nth(1).getByRole("link")).toHaveCount(0);
+  await expect(card).not.toContainText("Create an inbox");
+  await expect(card).toContainText("0 of 4 done");
 });
 
 test("scheduling a post ticks its step, and the rest stay as they were", async ({ page }) => {
@@ -103,9 +104,9 @@ test("scheduling a post ticks its step, and the rest stay as they were", async (
   await page.route("**/v1/posts/p1", (r) => r.fulfill({ json: post("p1", { status: "scheduled", scheduled_at: "2026-11-20T08:30:00Z", body: "Launch day" }) }));
   await page.goto("/home");
   await expect(step(page).nth(0).getByText("Done", { exact: true })).toBeVisible();
-  await expect(step(page).nth(2).getByText("Done", { exact: true })).toHaveCount(0);
+  await expect(step(page).nth(1).getByText("Done", { exact: true })).toHaveCount(0);
 
-  await step(page).nth(2).getByRole("link", { name: "Schedule your first post" }).click();
+  await step(page).nth(1).getByRole("link", { name: "Schedule your first post" }).click();
   await expect(page).toHaveURL("/t/acme22/posts/new");
   await page.getByLabel("Post", { exact: true }).fill("Launch day");
   await page.getByLabel("Publish at").fill("2026-11-20T09:30");
@@ -114,11 +115,10 @@ test("scheduling a post ticks its step, and the rest stay as they were", async (
   expect(made).toBe(true);
 
   await page.goto("/home");
-  await expect(step(page).nth(2).getByText("Done", { exact: true })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Get started" })).toContainText("2 of 6 done");
-  // The inbox and reply steps are for a person who has done the inbox work, not this one.
-  await expect(step(page).nth(1).getByText("Done", { exact: true })).toHaveCount(0);
-  await expect(step(page).nth(3).getByText("Done", { exact: true })).toHaveCount(0);
+  await expect(step(page).nth(1).getByText("Done", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Get started" })).toContainText("2 of 4 done");
+  // The reply step is for a person who has done the inbox work, not this one.
+  await expect(step(page).nth(2).getByText("Done", { exact: true })).toHaveCount(0);
 });
 
 test("a dismissal is remembered for that person after a reload", async ({ page }) => {
@@ -200,14 +200,14 @@ test("inviting someone or saving the AI setup ticks its step; an open invitation
   await page.goto("/home");
   await expect(step(page).filter({ hasText: "Invite a teammate" }).getByText("Done", { exact: true })).toBeVisible();
   await expect(step(page).filter({ hasText: "Set up AI replies" }).getByText("Done", { exact: true })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Get started" })).toContainText("3 of 6 done");
+  await expect(page.getByRole("region", { name: "Get started" })).toContainText("2 of 4 done");
 });
 
 test("a step whose data cannot be read is left out, not guessed", async ({ page }) => {
   await brain(page, { accounts: [alice], aiSetup: 500 });
   await page.goto("/home");
   const card = page.getByRole("region", { name: "Get started" });
-  await expect(card).toContainText("1 of 5 done");
+  await expect(card).toContainText("1 of 3 done");
   await expect(card).not.toContainText("Set up AI replies");
   await expect(card).toContainText("Invite a teammate");
 });

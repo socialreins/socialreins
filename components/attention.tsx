@@ -7,6 +7,8 @@ import {
   attentionName,
   commentsWaiting,
   commentsWaitingHref,
+  messagesWaiting,
+  messagesWaitingHref,
   NOTHING_WAITING,
   readAttention,
   tasksDue,
@@ -70,10 +72,12 @@ export function AttentionLines({ menu = false, className = "", linkClassName = i
   if (!attention) return null;
   if (attention.total === 0) return <p className={`px-2 py-1.5 text-xs text-ink-soft ${className}`}>{NOTHING_WAITING}</p>;
   const lines = [
-    { href: commentsWaitingHref, text: commentsWaiting(attention.comments), icon: "comment" as const },
-    { href: tasksDueHref, text: tasksDue(attention.tasks), icon: "check" as const },
+    { href: commentsWaitingHref, text: commentsWaiting(attention.comments), icon: "comment" as const, n: attention.comments },
+    { href: messagesWaitingHref, text: messagesWaiting(attention.messages), icon: "inbox" as const, n: attention.messages },
+    { href: tasksDueHref, text: tasksDue(attention.tasks), icon: "check" as const, n: attention.tasks },
   ];
-  const links = lines.map(({ href, text, icon }) => (
+  // Only what has something waiting: a line saying "0 messages waiting" is noise.
+  const links = lines.filter((l) => l.n > 0).map(({ href, text, icon }) => (
     <Link key={href} href={href} role={menu ? "menuitem" : undefined} tabIndex={menu ? -1 : undefined} className={linkClassName} onClick={onPick}>
       <Icon name={icon} className="size-4 shrink-0 text-[var(--faint)]" />
       <span className="min-w-0 flex-1">{text}</span>

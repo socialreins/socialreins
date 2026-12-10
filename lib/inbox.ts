@@ -216,6 +216,17 @@ export const kindName: Record<Item["kind"], string> = { comment: "Comment", ment
 const enc = encodeURIComponent;
 
 export const listInboxes = () => api<Inbox[]>("/v1/inboxes");
+
+// Reads the team's Facebook and Instagram accounts now instead of at the next hourly read, so what was done on the
+// network itself (a reply sent there) shows up. Brain answers when the read is over, up to 40 seconds.
+export type Refreshed = { accounts: number; added: number };
+export const refreshInbox = () => api<Refreshed>("/v1/inbox/refresh", "POST", undefined, 50_000);
+// What the button says when it is over.
+export function refreshedWords(r: Refreshed): string {
+  if (r.accounts === 0) return "Already up to date.";
+  if (r.added === 0) return "Checked Facebook and Instagram. Nothing new.";
+  return `Checked Facebook and Instagram. ${r.added} new ${r.added === 1 ? "item" : "items"}.`;
+}
 export type InboxInput = { name: string; account_ids: string[]; filters: Filters };
 export const createInbox = (input: InboxInput) => api<Inbox>("/v1/inboxes", "POST", input);
 export const updateInbox = (id: string, input: InboxInput) => api<Inbox>(`/v1/inboxes/${enc(id)}`, "PUT", input);

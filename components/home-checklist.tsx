@@ -2,7 +2,7 @@
 
 import { store, useSession, useStored } from "@/components/app-shell";
 import { TeamLink as Link } from "@/components/team-link";
-import { checklistDismissKey, checklistDone, checklistSteps, type ChecklistCounts } from "@/lib/checklist";
+import { checklistDismissKey, checklistDone, checklistSteps, requiredSteps, type ChecklistCounts } from "@/lib/checklist";
 import { Icon } from "@/components/ui";
 
 // The first-run steps, at the top of Home until every step is done or the person dismisses them.
@@ -16,7 +16,8 @@ export function HomeChecklist({ counts }: { counts: ChecklistCounts }) {
   const dismissed = useStored(key) === "1";
   const steps = checklistSteps(counts);
   if (dismissed || checklistDone(steps)) return null;
-  const done = steps.filter((s) => s.done).length;
+  const needed = requiredSteps(steps);
+  const done = needed.filter((s) => s.done).length;
 
   return (
     <section aria-labelledby="checklist-heading" className="card enter overflow-hidden">
@@ -26,7 +27,7 @@ export function HomeChecklist({ counts }: { counts: ChecklistCounts }) {
             Get started
           </h2>
           <span className="text-xs text-ink-soft tabular-nums">
-            {done} of {steps.length} done
+            {done} of {needed.length} done
           </span>
         </div>
         <button type="button" className="text-sm font-semibold text-ink-soft hover:text-ink hover:underline" onClick={() => store(key, "1")}>
@@ -58,7 +59,11 @@ export function HomeChecklist({ counts }: { counts: ChecklistCounts }) {
               )}
               {!step.done && step.disabled && <span className="text-sm text-ink-soft">{step.reason}</span>}
             </span>
-            {step.done && <span className="ml-auto text-sm text-ink-soft">Done</span>}
+            {step.done ? (
+              <span className="ml-auto text-sm text-ink-soft">Done</span>
+            ) : (
+              step.optional && <span className="ml-auto text-sm text-ink-soft">Optional</span>
+            )}
           </li>
         ))}
       </ol>

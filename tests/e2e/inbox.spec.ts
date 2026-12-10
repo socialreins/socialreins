@@ -335,6 +335,19 @@ test("All inboxes lists DMs only, a custom inbox lists what it holds and filters
   await expect(page.getByRole("navigation", { name: "Inboxes" }).getByRole("link", { name: "Questions" })).toHaveAttribute("aria-current", "page");
 });
 
+test("Refresh reads Facebook and Instagram now and says what it found", async ({ page }) => {
+  await brain(page, "owner");
+  let asked = 0;
+  await page.route("**/v1/inbox/refresh", (route) => {
+    asked++;
+    return route.fulfill({ json: { accounts: 2, added: 3 } });
+  });
+  await page.goto("/inbox");
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Checked Facebook and Instagram. 3 new items." })).toBeVisible();
+  expect(asked).toBe(1);
+});
+
 test("an old link to a comment or a mention in All inboxes moves to Comments, and a custom inbox link stays", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner");
   await page.goto("/inbox?item=p1");
