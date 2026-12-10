@@ -80,7 +80,8 @@ import {
 } from "@/lib/posts";
 import { fitsList, listLists, partLabel, type PostList } from "@/lib/lists";
 import { listSets, type SocialSet } from "@/lib/sets";
-import { getQueue, startZone, type Queue } from "@/lib/queue";
+import { getQueue, hasKind, kindName, kindTone, nextOf, SLOT_KINDS, startZone, type Queue, type SlotKind } from "@/lib/queue";
+import { ActionMenu, menuItem } from "@/components/menu";
 import { BestTimeSuggestions } from "@/components/best-times";
 import { WritingHelp } from "@/components/writing-help";
 import { isStorageFull, storageFullText, UPLOAD_ACCEPT, uploadFile, uploadRefusal } from "@/lib/uploads";
@@ -191,6 +192,8 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
   const [creatorTry, setCreatorTry] = useState(0);
   // The picked set's queue, for Add to queue on a new post (keyed by the set it was read for).
   const [queueRead, setQueueRead] = useState<{ key: string; value: Queue | Failure } | null>(null);
+  // Which kind of queue slot a new post takes when the queue has both.
+  const [slotPick, setSlotPick] = useState<SlotKind>("primary");
   // The YouTube video's visibility: private unless chosen.
   const [ytPrivacy, setYtPrivacy] = useState<YouTubePrivacy>("private");
   // An Instagram trial reel's way to followers; null is a normal post (the default).
@@ -474,7 +477,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
     const shared = {
       social_set_id: setId,
       // brain picks the time for a queued post and refuses one sent with scheduled_at.
-      ...(mode === "queue" ? { queue: true as const } : { scheduled_at: mode === "schedule" ? at : null }),
+      ...(mode === "queue" ? { queue: true as const, ...(split ? { queue_slot: slotKind } : {}) } : { scheduled_at: mode === "schedule" ? at : null }),
       list_id: listChoices.some((l) => l.id === listId) ? listId : undefined,
       utm: utmOut(utm.on, utm.campaign, teamUtm(user.current_team), utmKept),
       short_links: shortLinksOut(shortLinks, shortLinksStart),
@@ -746,7 +749,11 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
   const queue = queueKey ? setQueue : null;
   // A queue that couldn't be read leaves the button on: brain answers queue_empty if need be.
   const queueEmpty = queue?.slots.length === 0;
-  const queueNext = queue?.next[0];
+  // A queue with both primary and secondary slots lets the person pick which kind this post takes; the first is the default.
+  const kindsHere = queue ? SLOT_KINDS.filter((k) => hasKind(queue, k)) : [];
+  const split = kindsHere.length > 1;
+  const slotKind: SlotKind = kindsHere.includes(slotPick) ? slotPick : (kindsHere[0] ?? "primary");
+  const queueNext = queue ? (split ? nextOf(queue, slotKind)[0] : queue.next[0]) : undefined;
   const authorName = post && !isFailure(post) && post.created_by ? authors[post.created_by] : undefined;
   const setName = Array.isArray(sets) ? sets.find((s) => s.id === (post as Post | null)?.social_set_id)?.name : undefined;
   const byId = new Map(accounts.map((a) => [a.id, a]));
@@ -1839,10 +1846,27 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
               </button>
               {queueKey && (
                 <>
-                  <button type="submit" name="mode" value="queue" className="btn btn-secondary" disabled={busy !== null || queueEmpty || uploading > 0} aria-describedby={uploading > 0 ? "post-queue-note post-upload-note" : "post-queue-note"}>
-                    <Icon name="lists" className="size-4" />
-                    {busy === "queue" ? "Adding..." : "Add to queue"}
-                  </button>
+                  {split ? (
+                    <span className="inline-flex">
+                      <button type="submit" name="mode" value="queue" className="btn btn-secondary rounded-r-none" disabled={busy !== null || queueEmpty || uploading > 0} aria-describedby={uploading > 0 ? "post-queue-note post-upload-note" : "post-queue-note"}>
+                        <span aria-hidden="true" className="dot" data-status={kindTone(slotKind)} />
+                        {busy === "queue" ? "Adding..." : `Next ${slotKind} slot`}
+                      </button>
+                      <ActionMenu label="Choose which slot to take" className="btn btn-secondary h-full rounded-l-none border-l-0 px-2" side="left" trigger={<svg viewBox="0 0 12 12" aria-hidden="true" className="size-3"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>}>
+                        {SLOT_KINDS.map((k) => (
+                          <button key={k} type="button" className={menuItem} aria-pressed={slotKind === k} onClick={() => setSlotPick(k)}>
+                            <span aria-hidden="true" className="dot" data-status={kindTone(k)} />
+                            Schedule to next {k}
+                          </button>
+                        ))}
+                      </ActionMenu>
+                    </span>
+                  ) : (
+                    <button type="submit" name="mode" value="queue" className="btn btn-secondary" disabled={busy !== null || queueEmpty || uploading > 0} aria-describedby={uploading > 0 ? "post-queue-note post-upload-note" : "post-queue-note"}>
+                      <Icon name="lists" className="size-4" />
+                      {busy === "queue" ? "Adding..." : "Add to queue"}
+                    </button>
+                  )}
                   <p id="post-queue-note" className="hint text-xs">
                     {queueEmpty ? (
                       <>
@@ -1852,7 +1876,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
                         </Link>
                       </>
                     ) : (
-                      queueNext && `Next slot: ${when(queueNext, zone)}`
+                      queueNext ? `Next ${split ? `${slotKind} ` : ""}slot: ${when(queueNext, zone)}` : split ? `No ${slotKind} slot is free.` : null
                     )}
                   </p>
                 </>
