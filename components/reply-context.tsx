@@ -41,3 +41,20 @@ export function ReplyContext({ parent }: { parent: Parent }) {
     </li>
   );
 }
+
+// In the list, grouped by post: the comment some replies answer when it is not a row of its own (done, so not in Open),
+// drawn as the top of their thread card. It is what the reply carries, so it is not a link.
+export function ReplyParent({ parent }: { parent: Parent }) {
+  return (
+    <li
+      data-testid="thread-parent"
+      className="mt-2 grid gap-0.5 rounded-t-2xl border-x border-t border-ink/10 bg-ink/[0.03] px-4 py-2.5 text-sm first:mt-0"
+    >
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <strong className="min-w-0 truncate">{parent.author_name ?? "A comment"}</strong>
+        <ParentStatus parent={parent} />
+      </span>
+      <span className="line-clamp-2 text-ink-soft">{parent.text}</span>
+    </li>
+  );
+}

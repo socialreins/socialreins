@@ -1710,12 +1710,18 @@ test("a reply whose comment is not in the list names that comment, and says it w
   );
   await page.goto("/comments");
   const orphan = page.locator("#row-c7");
-  const line = orphan.getByTestId("reply-line");
-  await expect(line).toContainText("In reply to Dana:");
-  await expect(line).toContainText("Does it come in blue?");
-  await expect(line.getByText("Replied", { exact: true })).toBeVisible();
-  await expect(line.getByText("Liked", { exact: true })).toBeVisible();
+  // Grouped by post, the comment it answers is drawn right above it, as the top of the thread, with the two words.
+  const parent = page.getByTestId("thread-parent");
+  await expect(parent).toHaveCount(1);
+  await expect(parent).toContainText("Dana");
+  await expect(parent).toContainText("Does it come in blue?");
+  await expect(parent.getByText("Replied", { exact: true })).toBeVisible();
+  await expect(parent.getByText("Liked", { exact: true })).toBeVisible();
+  await expect(orphan.getByTestId("reply-line")).toHaveCount(0);
   await expect(page.locator("#row-c5").getByTestId("reply-line")).toHaveCount(0);
+  const [p, r] = [(await parent.boundingBox())!, (await orphan.boundingBox())!];
+  expect(r.y).toBeGreaterThanOrEqual(p.y + p.height - 1);
+  expect(r.x).toBeGreaterThan(p.x);
   // The reader opens it on the comment it answers, with the same two words, and the reply itself is the open one.
   await orphan.getByRole("link").click();
   const reader = page.getByRole("region", { name: "Item" });

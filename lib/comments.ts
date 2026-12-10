@@ -195,8 +195,10 @@ export type PostGroup = {
   elsewhere: boolean;
   platform: string;
   accountId: string;
-  // In the order they are drawn; depth 1 is a reply under the comment above it.
-  rows: { item: Item; depth: 0 | 1 }[];
+  // In the order they are drawn; depth 1 is a reply under the comment above it. `parent` is set on the first of the
+  // replies whose comment is not in the list (done, or on another page): that comment is drawn above them from what the
+  // reply carries, so a reply never stands without the comment it answers.
+  rows: { item: Item; depth: 0 | 1; parent?: NonNullable<Item["reply_to"]> }[];
   // How many the post holds under the filters, and how many of those are unanswered. Both come
   // from brain's count over the whole post when it sent one; otherwise they count the loaded rows.
   total: number;
@@ -224,6 +226,35 @@ export function firstToAnswer(g: PostGroup): Item {
   return open[0] ?? g.rows[0]!.item;
 }
 
+// Replies whose comment is not among the rows are gathered under that comment, oldest first, so the thread reads
+// comment, then replies. The comment itself is not a row: the first reply carries it as `parent`.
+function withParents(rows: PostGroup["rows"], ids: ReadonlySet<string>): PostGroup["rows"] {
+  const blocks: PostGroup["rows"][] = [];
+  for (const r of rows) {
+    if (r.depth === 0) blocks.push([r]);
+    else blocks[blocks.length - 1]?.push(r);
+  }
+  const missing = (b: PostGroup["rows"]) => {
+    const p = b[0]!.item.reply_to;
+    return p?.id && !ids.has(p.id) ? p : null;
+  };
+  const out: PostGroup["rows"] = [];
+  const done = new Set<number>();
+  blocks.forEach((b, n) => {
+    if (done.has(n)) return;
+    const parent = missing(b);
+    if (!parent) {
+      out.push(...b);
+      return;
+    }
+    const same = blocks.flatMap((o, m) => (missing(o)?.id === parent.id ? [m] : []));
+    same.forEach((m) => done.add(m));
+    const ordered = same.map((m) => blocks[m]!).sort((a, c) => a[0]!.item.received_at.localeCompare(c[0]!.item.received_at));
+    ordered.forEach((o, k) => o.forEach((r, j) => out.push({ item: r.item, depth: 1, ...(k === 0 && j === 0 ? { parent } : {}) })));
+  });
+  return out;
+}
+
 // `items` newest first, as the list comes. Groups go by their newest unanswered item, then the ones with nothing to answer
 // by their newest item. Inside a group the top comments stay newest first and each one's replies follow it, oldest first.
 export function groupByPost(items: Item[], counts?: Record<string, { comments: number; unanswered: number }>): PostGroup[] {
@@ -241,12 +272,12 @@ export function groupByPost(items: Item[], counts?: Record<string, { comments: n
     // A reply nests under the comment it answers when that comment is in the group too.
     const remote = new Set(list.map((i) => i.remote_id));
     const isReply = (i: Item) => Boolean(i.parent_remote_id && i.parent_remote_id !== i.remote_id && remote.has(i.parent_remote_id));
-    const rows: PostGroup["rows"] = [];
+    const placedRows: PostGroup["rows"] = [];
     const placed = new Set<string>();
     const place = (i: Item, depth: 0 | 1) => {
       if (placed.has(i.id)) return;
       placed.add(i.id);
-      rows.push({ item: i, depth });
+      placedRows.push({ item: i, depth });
       const replies = list.filter((r) => r.parent_remote_id === i.remote_id && r.id !== i.id).reverse();
       for (const r of replies) place(r, 1);
     };
@@ -254,6 +285,7 @@ export function groupByPost(items: Item[], counts?: Record<string, { comments: n
     // A loop of replies (never expected) still shows every row.
     for (const i of list) place(i, 0);
     const open = list.filter(unanswered);
+    const rows = withParents(placedRows, new Set(list.map((i) => i.id)));
     sortAt.set(key, open.length ? [1, open[0]!.received_at] : [0, first.received_at]);
     // Brain's count covers the post, not this page; it is used whenever it came.
     const counted = key.startsWith("post:") ? counts?.[key.slice(5)] : undefined;

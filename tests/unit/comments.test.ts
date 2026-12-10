@@ -231,6 +231,21 @@ describe("group by post", () => {
     expect(g[2]!.elsewhere).toBe(true);
   });
 
+  it("draws the comment a reply answers above it when that comment is not in the list, gathering its replies oldest first", () => {
+    const gone = { id: "gone", author_name: "Dana", text: "Does it come in blue?", replied_at: at(20), liked: true };
+    const list = [
+      it_("late", 1, { post_id: "p1", post: ours, parent_remote_id: "r-gone", reply_to: gone }),
+      it_("top", 2, { post_id: "p1", post: ours, parent_remote_id: "root-1" }),
+      it_("early", 3, { post_id: "p1", post: ours, parent_remote_id: "r-gone", reply_to: gone }),
+    ];
+    const [g] = groupByPost(list);
+    expect(g!.rows.map((r) => [r.item.id, r.depth, r.parent?.id])).toEqual([
+      ["early", 1, "gone"],
+      ["late", 1, undefined],
+      ["top", 0, undefined],
+    ]);
+  });
+
   it("shows the post's own counts when brain sent them, not the rows this page holds", () => {
     const list = [it_("a", 1, { post_id: "p1", post: ours }), it_("b", 2, { post_id: "p1", post: ours })];
     const [withCounts] = groupByPost(list, { p1: { comments: 40, unanswered: 3 } });

@@ -98,7 +98,7 @@ import { SavedViews, useViews } from "@/components/saved-views";
 import { InboxEditor, inboxMessages } from "@/components/inbox-editor";
 import { BlueskyLike, DeleteReply, DmTools, ItemActionsMenu, MessageTools, useItemActions } from "@/components/inbox-actions";
 import { LikeButton, MessageReaction, ModerationBar } from "@/components/inbox-moderation";
-import { ReplyContext, ReplyLine } from "@/components/reply-context";
+import { ReplyContext, ReplyLine, ReplyParent } from "@/components/reply-context";
 import { ItemAutomations, automationLine, useItemAutomations } from "@/components/item-automations";
 import { SnippetMenu } from "@/components/library";
 import { platformName, platformOf, PlatformIcon } from "@/components/platform-icons";
@@ -1324,7 +1324,12 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                   {accountById.get(i.social_account_id) ? `: ${accountName(accountById.get(i.social_account_id)!)}` : ""}
                 </span>
               )}
-              {comments && i.moderation?.liked && <span className="badge">Liked</span>}
+              {comments && i.moderation?.liked && (
+                <span className="badge inline-flex items-center gap-1" title="You liked this comment">
+                  <Icon name="heart" className="size-3 fill-current" />
+                  Liked
+                </span>
+              )}
               {c && <span className="text-xs text-ink-soft">{messageCount(c.count)}</span>}
               {/* With one custom inbox every row would carry the same chip. */}
               {current?.is_all &&
@@ -1445,7 +1450,11 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
         {/* The comments under it, as one thread: a rail, replies indented further, newest first like the groups. */}
         {!shut && (
           <ul aria-label="Comments" className="ml-2.5 border-l-2 border-ink/10 pl-1.5">
-            {g.rows.map((r, n) => renderRow(r.item, r.depth, { first: r.depth === 0, last: g.rows[n + 1] ? g.rows[n + 1]!.depth === 0 : true }))}
+            {g.rows.flatMap((r, n) => {
+              const next = g.rows[n + 1];
+              const row = renderRow(r.item, r.depth, { first: r.depth === 0, last: next ? next.depth === 0 || Boolean(next.parent) : true });
+              return r.parent ? [<ReplyParent key={`parent-${r.item.id}`} parent={r.parent} />, row] : [row];
+            })}
           </ul>
         )}
       </section>
