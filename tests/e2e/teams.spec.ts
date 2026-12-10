@@ -401,6 +401,34 @@ test("the likes answer comments switch saves through the team update and reads t
   expect(saved[1]).toEqual({ likes_answer: false });
 });
 
+test("the sidebar counts switch is on until an owner turns it off, and a member does not see it", async ({ page }) => {
+  await signedIn(page, "owner");
+  const saved: unknown[] = [];
+  await page.route("**/v1/team", (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    const body = route.request().postDataJSON();
+    saved.push(body);
+    return route.fulfill({ json: { ...acme("owner"), nav_counts: body.nav_counts } });
+  });
+  await page.goto("/team");
+  const counts = page.getByRole("checkbox", { name: "Show how many comments are waiting on Comments" });
+  await expect(counts).toBeChecked();
+  await counts.click();
+  await expect(page.getByText("The sidebar shows no counts.")).toBeVisible();
+  await expect(counts).not.toBeChecked();
+  expect(saved).toEqual([{ nav_counts: false }]);
+  await counts.click();
+  await expect(page.getByText("The sidebar shows how many comments are waiting.")).toBeVisible();
+  expect(saved[1]).toEqual({ nav_counts: true });
+
+  const member = await page.context().newPage();
+  await member.route("**/auth/me", (route) => route.fulfill({ json: me("member") }));
+  await member.route("**/v1/team/members", (route) => route.fulfill({ json: members("member") }));
+  await member.goto("/team");
+  await expect(member.getByRole("heading", { name: "Name and address" })).toBeVisible();
+  await expect(member.getByRole("checkbox", { name: /how many comments are waiting/ })).toHaveCount(0);
+});
+
 test("short links are off until the team turns them on, beside link tags", async ({ page }) => {
   await signedIn(page, "owner");
   const saved: unknown[] = [];

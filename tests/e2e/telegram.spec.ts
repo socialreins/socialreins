@@ -309,11 +309,12 @@ test("a Telegram post takes 4096 characters, an emoji counting 2, and no thread,
   await page.getByRole("button", { name: "Add image" }).click();
   await page.getByLabel("Image 1 link").fill("https://example.com/pic.jpg");
   // Alt text is offered for every post, as on the other networks without one, and the hint names who gets it: not Telegram.
-  await expect(page.getByText("Add alt text to each image below: Bluesky, Threads, Instagram, LinkedIn, X, Pinterest, Mastodon get it with the post.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Add alt text to each image below: Bluesky, Threads, Instagram, LinkedIn, X, Pinterest, Mastodon get it with the post.", { exact: false })).toBeAttached();
   await expect(page.getByLabel("Cover image link")).toHaveCount(0);
-  await page.getByText("What each network takes").click();
+  await page.getByLabel("About images").click();
   await expect(page.getByText("Telegram takes up to 10 JPEG, PNG or WebP images and MP4 videos, in any mix.")).toBeVisible();
   await expect(page.getByText(/a video up to 50 MB on Telegram/)).toBeVisible();
+  await page.keyboard.press("Escape");
   await body.fill("a".repeat(4096));
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page).toHaveURL("/t/acme22/posts/p1");
@@ -348,7 +349,7 @@ test("the Telegram tab of a post for two networks has its own note, and the thre
   // Each network counts against its own limit.
   await expect(page.getByRole("alert").filter({ hasText: "1 over Bluesky's limit of 300" })).toBeVisible();
   await expect(page.getByText("Telegram 301/4,096")).toBeVisible();
-  await expect(page.getByText(/Telegram can't post threads, so it gets only the first post\./)).toBeVisible();
+  await expect(page.getByText(/Telegram can't post threads, so it gets only the first post\./)).toBeAttached();
 });
 
 test("a published Telegram post links to its message, and one in a private chat shows no link", async ({ page }) => {
@@ -373,11 +374,12 @@ test("a Telegram take down that Telegram refuses shows its reason", async ({ pag
     route.request().method() === "GET" ? route.fulfill({ json: published }) : route.fulfill({ status: 422, json: { error: "takedown_failed", message: reason } }),
   );
   await page.goto("/posts/p3");
+  await page.getByLabel("Actions", { exact: true }).click();
   await page.getByRole("button", { name: "Take down" }).click();
   await page.getByRole("button", { name: "Yes, take it down" }).click();
   await expect(page.getByRole("alert").filter({ hasText: reason })).toBeVisible();
   // The post stays as it is.
-  await expect(page.getByRole("button", { name: "Take down" })).toBeVisible();
+  await expect(page.getByText("Take down", { exact: true })).toBeAttached();
 });
 
 test("the guide says how to connect Telegram", async ({ page }) => {

@@ -312,7 +312,7 @@ const open = async (page: Page, title: string) => {
 const more = (page: Page) => open(page, "More filters");
 const texts = async (page: Page) => (await list(page).allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
 
-test("the sidebar has Comments between Automations and Inbox", { tag: "@cross-browser" }, async ({ page }) => {
+test("the sidebar lists Inbox, Automations, then Comments", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page);
   await page.goto("/posts");
   await openGroup(page, "Engage");
@@ -320,8 +320,8 @@ test("the sidebar has Comments between Automations and Inbox", { tag: "@cross-br
   await openGroup(page, "More");
   const links = page.getByRole("navigation", { name: "App" }).getByRole("link");
   const names = await links.allInnerTexts();
+  expect(names.indexOf("Automations")).toBe(names.indexOf("Inbox") + 1);
   expect(names.indexOf("Comments")).toBe(names.indexOf("Automations") + 1);
-  expect(names.indexOf("Inbox")).toBe(names.indexOf("Comments") + 1);
 });
 
 test("lists the comments and mentions of every network, newest first, with the network, the account and the post", { tag: "@cross-browser" }, async ({ page }) => {
@@ -1467,7 +1467,7 @@ test("the reply box sends from its own toolbar, the count beside Send", { tag: "
   await page.goto("/comments?item=c2");
   const detail = page.getByRole("region", { name: "Item" });
   const box = detail.getByLabel("Reply publicly");
-  await expect(detail.getByRole("button", { name: "Insert saved reply into the reply" })).toBeVisible();
+  await expect(detail.getByRole("button", { name: "Saved reply into the reply" })).toBeVisible();
   await box.fill("A new pair is on its way.");
   await expect(detail.getByText("25 of 300 characters")).toBeVisible();
   await detail.getByRole("button", { name: "Reply", exact: true }).click();

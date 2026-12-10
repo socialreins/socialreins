@@ -56,6 +56,40 @@ test("the header counts unanswered comments and tasks due, and each line opens i
   await expect(page).toHaveURL(/\/t\/acme22\/comments\?answer=unanswered$/);
 });
 
+const sidebar = (page: Page) => page.getByRole("navigation", { name: "App" });
+// The Engage group starts closed away from its pages; these tests open it the way a person would, and it is remembered.
+const openEngage = (page: Page) => page.addInitScript(() => localStorage.setItem("sidebar-group:Engage", "open"));
+
+test("the sidebar lists Inbox, Automations, Comments, and the waiting comments count shows on Comments only", async ({ page }) => {
+  await openEngage(page);
+  await signedIn(page);
+  await page.goto("/posts");
+  const engage = sidebar(page).getByRole("list").filter({ has: page.getByRole("link", { name: "Comments" }) });
+  await expect(engage.getByRole("link")).toHaveText(["Inbox", "Automations", "Comments2"]);
+  const link = sidebar(page).getByRole("link", { name: "Comments", exact: true });
+  await expect(link).toContainText("2");
+  // The name stays "Comments"; what is waiting is its description.
+  await expect(link).toHaveAccessibleDescription("2 comments waiting");
+  await expect(sidebar(page).getByRole("link", { name: "Inbox", exact: true })).not.toContainText(/\d/);
+});
+
+test("no count shows beside Comments when none wait, when the read fails, or when the team switched counts off", async ({ page }) => {
+  await openEngage(page);
+  await signedIn(page, { comments: none.comments });
+  await page.goto("/posts");
+  await expect(badge(page)).toHaveCount(0);
+  await expect(sidebar(page).getByRole("link", { name: "Comments", exact: true })).not.toContainText(/\d/);
+
+  const off = await page.context().newPage();
+  await openEngage(off);
+  const calls = await signedIn(off);
+  await off.route("**/auth/me", (route) => route.fulfill({ json: { ...me, current_team: { ...me.current_team, nav_counts: false } } }));
+  await off.goto("/posts");
+  await expect.poll(() => calls.comments).toBeGreaterThan(0);
+  await expect(badge(off)).toBeVisible();
+  await expect(sidebar(off).getByRole("link", { name: "Comments", exact: true })).not.toContainText(/\d/);
+});
+
 test("the menu is a real menu: the arrow keys move, Escape closes it and gives the focus back", async ({ page }) => {
   await signedIn(page);
   await page.goto("/posts");

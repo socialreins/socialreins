@@ -12,7 +12,7 @@ export type AiKey = { provider: Provider; base_url: string | null; model: string
 export type AiSettings = {
   source: Source;
   tone: string | null;
-  features: { comment_replies: { mode: ReplyMode; skip_handled: boolean } };
+  features: { comment_replies: { mode: ReplyMode; skip_handled: boolean; emojis?: boolean } };
   // Our key is set on this server, so SocialReins AI can be picked.
   ours_available: boolean;
   // Billing is on: our key is paid from the plan's allowance, then credits.

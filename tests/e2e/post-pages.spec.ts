@@ -63,7 +63,8 @@ test("a post gets a public page with details, and the editor only points to Team
   });
   await page.reload();
   const panel = page.getByRole("region", { name: "Public page" });
-  await panel.getByRole("checkbox", { name: "Anyone with the link can see this post and its details" }).check();
+  await panel.getByRole("heading", { name: "Public page" }).click();
+  await panel.getByRole("checkbox", { name: "Anyone with the link can see this post" }).check();
   await panel.getByRole("textbox", { name: "Details" }).fill("Slides: https://example.com/slides");
   await panel.getByRole("button", { name: "Save public page" }).click();
   await expect(panel.getByText("Public page saved.")).toBeVisible();

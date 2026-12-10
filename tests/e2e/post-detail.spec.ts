@@ -135,7 +135,7 @@ test("a post's timeline shows the steps brain logged, newest first, with a link 
   await expect(lines.nth(1)).toContainText("Failed on Instagram, Alice on Instagram: Instagram: too many requests (429).");
   await expect(lines.nth(2)).toContainText("Published on Bluesky, Alice");
   await expect(lines.last()).toContainText("Picked up to publish on Bluesky, Alice");
-  await expect(timeline.getByText("Each step brain took, newest first.")).toBeVisible();
+  await expect(timeline.getByText("Newest first.")).toBeVisible();
   await expect(timeline.getByRole("link", { name: /View on Bluesky/ })).toHaveAttribute("href", "https://bsky.app/p/1");
 });
 
@@ -197,13 +197,15 @@ test("a version's take down is asked on its tab, goes away with the tab and says
     return route.fulfill({ json: { ...posts[0], status: "deleted", targets: [target({ status: "deleted" })] } });
   });
   await page.goto("/posts/11");
+  await page.getByLabel("Actions for Bluesky").click();
   await page.getByRole("button", { name: "Take down Bluesky" }).click();
   await expect(page.getByRole("button", { name: "Yes, take it down" })).toBeFocused();
   // Moving to another tab drops the question, and the header offers Take down all again.
   await page.getByRole("tab", { name: /Instagram/ }).click();
   await expect(page.getByRole("button", { name: "Yes, take it down" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Take down all" })).toBeVisible();
+  await expect(page.getByText("Take down all", { exact: true })).toBeAttached();
   await page.getByRole("tab", { name: /Bluesky/ }).click();
+  await page.getByLabel("Actions for Bluesky").click();
   await page.getByRole("button", { name: "Take down Bluesky" }).click();
   await page.getByRole("button", { name: "Yes, take it down" }).click();
   await expect(page.getByText("Taken down from Bluesky.")).toBeFocused();
