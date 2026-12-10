@@ -16,7 +16,7 @@ test("the pricing page shows the two cloud plans with yearly prices first, and s
   const automation = page.getByRole("region", { name: "Scheduler and Automation" });
   await expect(automation).toContainText("$490 a year");
   await expect(automation).toContainText("Or $49 a month.");
-  await expect(automation).toContainText("25 connected accounts.");
+  await expect(automation).toContainText("30 connected accounts.");
   await expect(automation).toContainText("Unlimited team members.");
   const agency = page.getByRole("region", { name: "Agency", exact: true });
   await expect(agency).toContainText("$990 a year");
