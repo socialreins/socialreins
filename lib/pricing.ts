@@ -15,7 +15,7 @@ export const cloudPlans: CloudPlan[] = [
     name: "Scheduler and Automation",
     monthly: 49,
     yearly: 490,
-    features: ["25 connected accounts", "Unlimited team members", "10 inboxes", "Automations, broadcasts and newsletters", "2,500 contacts"],
+    features: ["30 connected accounts", "Unlimited team members", "10 inboxes", "Automations, broadcasts and newsletters", "2,500 contacts"],
   },
   {
     id: "agency",
@@ -67,7 +67,7 @@ export const plans: Plan[] = [
     price: planPrice(automation, "year"),
     note: `Or ${planPrice(automation, "month")}. A team's first plan starts with a 7-day free trial.`,
     points: [
-      "25 connected accounts.",
+      "30 connected accounts.",
       "Unlimited team members.",
       "Everything in Scheduler.",
       "10 inboxes.",
