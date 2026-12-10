@@ -12,6 +12,7 @@ import { platformName } from "@/components/platform-icons";
 import { PlatformMark, postMessages, snippet } from "@/components/posts";
 import { isFailure, problemText } from "@/components/team-ui";
 import { EmptyState, LoadFailed, Skeleton, SkeletonRows } from "@/components/ui";
+import { Tip } from "@/components/tip";
 import { LabelChips, useLabels } from "@/components/labels";
 
 const statName: Record<Stat | "posts" | "clicks", string> = { posts: "Posts", likes: "Likes", comments: "Comments", shares: "Shares", views: "Views", clicks: "Clicks" };
@@ -59,19 +60,29 @@ export function PostAnalytics() {
       <p className="hidden text-sm print:block" data-print-range>
         The last {range} days, {rangeDates(range).from} to {rangeDates(range).to}.
       </p>
-      <ul aria-label="Range" data-print="hide" className="flex flex-wrap gap-1.5">
-        {RANGES.map((r) => (
-          <li key={r}>
-            <Link
-              href={href(r, label)}
-              aria-current={r === range ? "true" : undefined}
-              className={`inline-flex rounded-full border px-3 py-1 text-sm font-bold ${r === range ? "border-ink bg-ink text-paper" : "border-ink/15 text-ink-soft hover:border-ink hover:text-ink"}`}
-            >
-              {r} days
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <div className="flex flex-wrap items-center gap-2">
+        <ul aria-label="Range" data-print="hide" className="flex flex-wrap gap-1.5">
+          {RANGES.map((r) => (
+            <li key={r}>
+              <Link
+                href={href(r, label)}
+                aria-current={r === range ? "true" : undefined}
+                className={`inline-flex rounded-full border px-3 py-1 text-sm font-bold ${r === range ? "border-ink bg-ink text-paper" : "border-ink/15 text-ink-soft hover:border-ink hover:text-ink"}`}
+              >
+                {r} days
+              </Link>
+            </li>
+          ))}
+        </ul>
+        {/* Where the numbers come from and how fresh they are: one icon, not a paragraph above every chart. */}
+        <span data-print="hide">
+          <Tip label="these stats">
+            <p data-stats-note>
+              Stats come from {names(supported)}.{missing.length > 0 && " The other networks you post to are not available yet."} {REFRESH_NOTE}
+            </p>
+          </Tip>
+        </span>
+      </div>
       {(labelList.length > 0 || label) && (
         <ul aria-label="Label" data-print="hide" className="flex flex-wrap gap-1.5">
           {[{ id: "", name: "All labels" }, ...labelList].map((l) => (
@@ -87,7 +98,7 @@ export function PostAnalytics() {
           ))}
         </ul>
       )}
-      <p className="text-sm text-ink-soft" data-stats-note>
+      <p className="hidden text-sm text-ink-soft print:block">
         Stats come from {names(supported)}.{missing.length > 0 && " The other networks you post to are not available yet."} {REFRESH_NOTE}
       </p>
       {data === null ? (
@@ -129,14 +140,13 @@ export function PostAnalytics() {
         <>
           <Report data={data} range={range} />
           <p data-print="hide" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => download(data, range)}>
+            <button type="button" className="btn btn-secondary btn-sm" title="The days, networks and top posts above, for a spreadsheet" onClick={() => download(data, range)}>
               Download CSV
             </button>
             {/* The browser's own print box saves a PDF; the page prints without the menu and these buttons. */}
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.print()}>
               Print or save as PDF
             </button>
-            The days, networks and top posts above, for a spreadsheet or to hand on.
           </p>
         </>
       )}
