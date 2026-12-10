@@ -343,7 +343,7 @@ test("a saved reply goes in at the cursor, the typed text is saved as one, and t
   await expect(menu.getByRole("menuitem")).toHaveCount(3);
 
   await page.goto("/library");
-  await page.getByRole("tab", { name: "Snippets" }).click();
+  await page.getByRole("navigation", { name: "Library" }).getByRole("link", { name: "Snippets" }).click();
   const replies = page.getByRole("region", { name: "Saved replies" });
   await expect(replies.getByRole("heading", { name: "Opening hours" })).toBeVisible();
   await expect(replies.getByRole("heading", { name: "Price list" })).toBeVisible();

@@ -104,7 +104,7 @@ test("the sidebar links to the library", async ({ page }) => {
   await nav.getByRole("link", { name: "Library", exact: true }).click();
   await expect(page).toHaveURL("/t/acme22/library");
   await expect(page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("heading", { name: "Library", level: 1 })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Media" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("navigation", { name: "Library" }).getByRole("link", { name: "Media" })).toHaveAttribute("aria-current", "page");
 });
 
 test("media is added, found, renamed and deleted; a duplicate says so", async ({ page }) => {
@@ -169,8 +169,10 @@ test("Load more appends the next page", async ({ page }) => {
 test("snippets are created, edited and deleted; a taken name says so", async ({ page }) => {
   const state = await brain(page, { snippets: [snip("s1", "caption", "Sign off", "Thanks for reading!")] });
   await page.goto("/library");
-  await page.getByRole("tab", { name: "Media" }).press("ArrowRight");
-  await expect(page.getByRole("tab", { name: "Snippets" })).toBeFocused();
+  // Media and Snippets are two pages in one row of tabs, not a second row inside the page.
+  await expect(page.getByRole("tablist")).toHaveCount(0);
+  await page.getByRole("navigation", { name: "Library" }).getByRole("link", { name: "Snippets" }).click();
+  await expect(page).toHaveURL("/t/acme22/library/snippets");
   const captions = page.getByRole("region", { name: "Captions" });
   const tags = page.getByRole("region", { name: "Hashtag groups" });
   await expect(captions.getByRole("heading", { name: "Sign off" })).toBeVisible();
