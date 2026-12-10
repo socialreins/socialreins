@@ -139,7 +139,7 @@ test("the waitlist verify page explains a bad link, a missing token and other fa
   await expect(page.getByRole("status").filter({ hasText: /couldn't be confirmed. Try again/ })).toBeVisible();
 });
 
-test("the header GitHub link is the mark and the star total, with no menu, left of Sign in", async ({ page }) => {
+test("the header GitHub link is the mark and the star total, with no menu, in the top right corner", async ({ page }) => {
   await page.route("**/auth/me", (route) => route.fulfill({ status: 401, json: { error: "unauthorized" } }));
   await page.goto("/");
   const header = page.getByRole("banner");
@@ -151,14 +151,20 @@ test("the header GitHub link is the mark and the star total, with no menu, left 
   // The mark and the number show; the name is only for screen readers. No menu: one link, no summary.
   await expect(github.getByText("GitHub", { exact: true })).toHaveClass(/sr-only/);
   await expect(header.locator("summary", { hasText: "GitHub" })).toHaveCount(0);
-  // Right edge, left to right: GitHub, Sign in, Get started.
+  // Right edge, left to right: Sign in, Get started, GitHub in the corner.
   const x = async (name: string | RegExp) => (await header.getByRole("link", { name }).first().boundingBox())!.x;
-  expect(await x(/^GitHub/)).toBeLessThan(await x("Sign in"));
   expect(await x("Sign in")).toBeLessThan(await x("Get started"));
+  expect(await x("Get started")).toBeLessThan(await x(/^GitHub/));
+  // The menus sit beside the mark on the left, not in the middle of the bar.
+  const features = (await header.locator("summary", { hasText: "Features" }).first().boundingBox())!;
+  const pricing = (await header.getByRole("link", { name: "Pricing" }).boundingBox())!;
+  const bar = (await header.boundingBox())!;
+  expect(features.x).toBeLessThan(bar.x + bar.width * 0.3);
+  expect(pricing.x).toBeLessThan(bar.x + bar.width * 0.5);
   await expect(page.getByRole("main").getByRole("link", { name: /Star on GitHub/ })).toHaveAttribute("target", "_blank");
 });
 
-test("the header has the menus in the middle, Sign in and Get started on the right", async ({ page }) => {
+test("the header has the menus beside the mark, Sign in and Get started on the right", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.route("**/auth/me", (route) => route.fulfill({ status: 401, json: { error: "unauthorized" } }));
   await page.goto("/");
@@ -166,11 +172,13 @@ test("the header has the menus in the middle, Sign in and Get started on the rig
   const nav = page.getByRole("navigation", { name: "Site" });
   await expect(header.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
   await expect(header.getByRole("link", { name: "Get started" })).toHaveAttribute("href", "/signup");
-  // The menus sit in the middle of the page; the account is right of them and the mark left of them.
+  // The menus sit right after the mark, on the left half; the account is right of them.
   const box = (await nav.boundingBox())!;
-  expect(Math.abs(box.x + box.width / 2 - 1280 / 2)).toBeLessThan(24);
+  const mark = (await header.getByRole("link", { name: "SocialReins" }).boundingBox())!;
+  expect(box.x).toBeGreaterThan(mark.x + mark.width);
+  expect(box.x - (mark.x + mark.width)).toBeLessThan(80);
+  expect(box.x + box.width).toBeLessThan(1280 * 0.6);
   expect((await header.getByRole("link", { name: "Sign in" }).boundingBox())!.x).toBeGreaterThan(box.x + box.width);
-  expect((await header.getByRole("link", { name: "SocialReins" }).boundingBox())!.x + 100).toBeLessThan(box.x);
   // Docs and Contact are no longer on the bar: they are in More.
   await expect(nav.getByRole("link", { name: /^Docs/ })).toBeHidden();
 });
@@ -280,4 +288,15 @@ test("the landing page shows Mastodon and Telegram with the other networks, as n
   // Every network of the picture is inside it: the viewBox is tall enough for the last row, so no tile is cut off.
   const box = await page.getByRole("img", { name: /Telegram$/ }).getAttribute("viewBox");
   expect(Number(box!.split(" ")[3])).toBeGreaterThanOrEqual(34 + 10 * 58 + 22);
+});
+
+test("at a small laptop width the header still fits on one row with the star in the corner", async ({ page }) => {
+  await page.route("**/auth/me", (route) => route.fulfill({ status: 401, json: { error: "unauthorized" } }));
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto("/");
+  const header = page.getByRole("banner");
+  await expect(header.getByRole("link", { name: /^GitHub/ })).toBeVisible();
+  const h = (await header.boundingBox())!;
+  expect(h.height).toBeLessThan(110);
+  expect(await page.evaluate(() => document.scrollingElement!.scrollWidth - document.scrollingElement!.clientWidth)).toBe(0);
 });
