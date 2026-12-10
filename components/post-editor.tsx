@@ -85,6 +85,7 @@ import { BestTimeSuggestions } from "@/components/best-times";
 import { WritingHelp } from "@/components/writing-help";
 import { isStorageFull, storageFullText, UPLOAD_ACCEPT, uploadFile, uploadRefusal } from "@/lib/uploads";
 import { accountName } from "@/components/connections";
+import { PostTo } from "@/components/post-to";
 import { platformName } from "@/components/platform-icons";
 import { AccountNote, ApprovalBadge, ChangesDialog, PlatformMark, postMessages, snippet, StatusBadge } from "@/components/posts";
 import { Notice, noticeClass } from "@/components/notices";
@@ -757,7 +758,15 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
   const open = whole && post ? [post, ...group.filter((g) => g.id !== post.id && canEdit(g))] : [];
   const together = open.length > 1 && canEdit(open[0]!) ? open : [];
   const available: Platform[] = together.length > 1 ? together.map((g) => g.platform) : post ? [post.platform] : publishing.filter((p) => inSet(p).length > 0);
-  const selected = post ? available : (chosen ?? available).filter((p) => available.includes(p));
+  // A new post goes to the accounts ticked: the ones marked as default unless the person ticked others, or every account of the
+  // platforms of the post a copy starts from.
+  const tickedIds = (p: Platform) => {
+    const all = inSet(p).map((a) => a.id);
+    if (chosen && !chosen.includes(p) && !picked[p]) return [];
+    const base = chosen?.includes(p) ? all : inSet(p).filter((a) => a.post_by_default !== false).map((a) => a.id);
+    return picked[p]?.filter((id) => all.includes(id)) ?? base;
+  };
+  const selected = post ? available : available.filter((p) => tickedIds(p).length > 0);
   // TikTok has a person confirm every post, so a post with a TikTok version can't repeat.
   const hasTikTok = selected.includes("tiktok") || group.some((g) => g.platform === "tiktok");
   const threadable = selected.filter((p) => limits[p].thread);
@@ -778,7 +787,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
     // Until the accounts are read, the pick stands as loaded, so an early save keeps it.
     if (!accountsLoaded) return picked[p] ?? null;
     const all = inSet(p).map((a) => a.id);
-    const on = picked[p]?.filter((id) => all.includes(id));
+    const on = post ? picked[p]?.filter((id) => all.includes(id)) : tickedIds(p);
     return on && on.length < all.length ? on : null;
   };
   const toggleAccount = (p: Platform, id: string) => {
@@ -910,7 +919,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
     <Preview
       posts={shown ? [{ body: entry(shown).body, media: entry(shown).media, media_alt: entry(shown).media_alt }, ...entry(shown).thread] : [{ body, media: images, media_alt: altList(images, alts) }]}
       platform={shown ?? "bluesky"}
-      account={shown ? inSet(shown)[0] : undefined}
+      account={shown ? (inSet(shown).find((a) => (accountIdsFor(shown) ?? [a.id]).includes(a.id)) ?? inSet(shown)[0]) : undefined}
     />
   );
 
@@ -1656,38 +1665,20 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
                     .
                   </p>
                 ) : (
-                  <ul className="flex flex-wrap gap-1.5">
-                    {available.map((p) => {
-                      const accs = inSet(p).map(accountName);
-                      return (
-                        <li key={p}>
-                          <label
-                            title={accs.join(", ")}
-                            className="flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm ring-1 ring-[var(--line)] hover:ring-[var(--edge)] has-checked:bg-ink/[0.04] has-checked:ring-[var(--color-ink)]/40"
-                          >
-                            <input
-                              type="checkbox"
-                              className="size-3.5 accent-[var(--color-signal-deep)]"
-                              checked={selected.includes(p)}
-                              onChange={() => setChosen(publishing.filter((x) => (x === p ? !selected.includes(p) : selected.includes(x))))}
-                              aria-describedby={`post-to-${p}`}
-                            />
-                            <PlatformMark platform={p} className="size-4" named />
-                            <span aria-hidden="true" className="rounded bg-ink/[0.07] px-1 text-xs tabular-nums text-ink-soft">
-                              {accs.length}
-                            </span>
-                          </label>
-                          <span id={`post-to-${p}`} className="sr-only">
-                            {accs.length} {accs.length === 1 ? "account" : "accounts"}: {accs.join(", ")}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                  <PostTo
+                    platforms={available}
+                    accountsOf={inSet}
+                    ticked={tickedIds}
+                    onChange={(changes) => {
+                      // From here the ticks are the person's: write every network's, so none falls back to the defaults.
+                      setChosen(null);
+                      setPicked(Object.fromEntries(available.map((q) => [q, changes[q] ?? tickedIds(q)])));
+                    }}
+                  />
                 )}
               </fieldset>
             )}
-            {editable && selected.some((p) => inSet(p).length > 1) && (
+            {post && editable && selected.some((p) => inSet(p).length > 1) && (
               <fieldset className="grid gap-2">
                 <legend className="label mb-1.5">Accounts</legend>
                 <p className="hint">Untick an account to leave it out of this post.</p>
