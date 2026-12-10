@@ -178,7 +178,9 @@ test("Calendar: the grid stands while the month loads, and a busy day's list ope
 
 test("Posts: the filter chips stay on one line on a phone and scroll sideways", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  const b = await brain(page, () => false);
+  // The chips filter what the month holds, so the month holds a post: an empty month shows none.
+  const b = await brain(page, path(/\/v1\/posts$/), [post("p0", "09:00")]);
+  b.mend();
   b.open();
   await page.goto("/posts");
   const chips = page.getByRole("list", { name: "Status" });
