@@ -4,6 +4,7 @@ import { GitHubStars } from "@/components/github-link";
 import { LogoMark } from "@/components/logo";
 import { MoreMenu } from "@/components/more-menu";
 import { SessionActions } from "@/components/session-link";
+import { SocialsMenu } from "@/components/socials-menu";
 
 const button = "inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-ink px-3.5 py-1.5 text-sm font-bold text-paper hover:bg-signal-deep sm:px-4 sm:text-base";
 const navLink = "whitespace-nowrap font-bold underline-offset-4 hover:text-signal-deep hover:underline";
@@ -11,7 +12,7 @@ const navLink = "whitespace-nowrap font-bold underline-offset-4 hover:text-signa
 // Every public page sits in this one column, so the menu bar and the left edge never move between pages.
 export const sitePage = "mx-auto grid w-full max-w-6xl gap-8 px-5 pt-6 pb-12 sm:px-8";
 
-// The one menu bar for every public page: the mark on the left, the menus in the middle (the networks are under Features), the account on the right.
+// The one menu bar for every public page: the mark on the left, the menus in the middle (Features, Social media, Pricing, More), the account on the right.
 // The side columns share the width, so the menus sit in the middle of the page. `relative` because an open menu panel spans it on a phone.
 export function SiteHeader({ className = "" }: { className?: string }) {
   return (
@@ -23,11 +24,15 @@ export function SiteHeader({ className = "" }: { className?: string }) {
       </Link>
       <nav aria-label="Site" className="flex items-center justify-center gap-5 max-[359px]:gap-2 max-[359px]:text-sm sm:gap-6">
         <FeaturesMenu className={navLink} />
+        {/* No room below a laptop: the Features menu lists the networks there instead. */}
+        <div className="max-lg:hidden">
+          <SocialsMenu className={navLink} />
+        </div>
         {/* No room below a tablet: the Features menu lists Pricing there too. */}
         <Link href="/pricing" className={`${navLink} max-md:hidden`}>
           Pricing
         </Link>
-        {/* No room below 400px, with Pricing: the footer links to Docs and Contact. */}
+        {/* No room below 400px: the footer links to Docs and Contact. */}
         <div className="max-[399px]:hidden">
           <MoreMenu className={navLink} />
         </div>
