@@ -13,6 +13,7 @@ const sections = {
   ],
   library: [
     { href: "/library", label: "Media" },
+    { href: "/library/snippets", label: "Snippets" },
     { href: "/library/feeds", label: "Feeds" },
   ],
 } satisfies Record<string, PageTab[]>;

@@ -58,41 +58,11 @@ export function MediaThumb({ url }: { url: string }) {
   );
 }
 
-export function LibraryPage() {
-  const [tab, setTab] = useState<"media" | "snippets">("media");
-  const tabs = [
-    { id: "media", label: "Media" },
-    { id: "snippets", label: "Snippets" },
-  ] as const;
-  function onKey(e: KeyboardEvent<HTMLDivElement>) {
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
-    e.preventDefault();
-    const next = e.key === "Home" ? "media" : e.key === "End" ? "snippets" : tab === "media" ? "snippets" : "media";
-    flushSync(() => setTab(next));
-    document.getElementById(`library-tab-${next}`)?.focus();
-  }
+// One of the Library's two panels; the row of tabs above it (Media, Snippets, Feeds) is the page's own links.
+export function LibraryPage({ tab }: { tab: "media" | "snippets" }) {
   return (
     <div className="grid gap-5">
-      <div role="tablist" aria-label="Library" onKeyDown={onKey} className="flex gap-1 border-b border-[var(--line)]">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            id={`library-tab-${t.id}`}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            aria-controls={`library-panel-${t.id}`}
-            tabIndex={tab === t.id ? 0 : -1}
-            onClick={() => setTab(t.id)}
-            className="rounded-t-md px-3 py-2 text-sm font-bold text-ink-soft hover:bg-ink/[0.04] hover:text-ink aria-selected:text-ink aria-selected:shadow-[inset_0_-2px_0_var(--color-signal-deep)]"
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      <div id={`library-panel-${tab}`} role="tabpanel" aria-labelledby={`library-tab-${tab}`} className="grid min-w-0 gap-5">
-        {tab === "media" ? <MediaPanel /> : <SnippetsPanel />}
-      </div>
+      {tab === "media" ? <MediaPanel /> : <SnippetsPanel />}
     </div>
   );
 }

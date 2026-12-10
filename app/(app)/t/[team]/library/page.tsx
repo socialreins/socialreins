@@ -10,7 +10,7 @@ export default function Page() {
     <div className="max-w-5xl">
       <PageHeader title="Library" />
       <PageTabs section="library" />
-      <LibraryPage />
+      <LibraryPage tab="media" />
     </div>
   );
 }

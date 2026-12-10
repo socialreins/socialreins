@@ -95,7 +95,11 @@ export function GuideArticle({ slug, children }: { slug: string; children: React
           </Link>
         </nav>
         <header className="grid gap-3">
-          <h1 className="font-display text-4xl font-extrabold tracking-tight">{g.title}</h1>
+          {/* A long title fits on one line in the fallback face and wraps in the web font, which moved the page by a
+              line (CLS 0.226 on the approvals guide). Two lines are kept for it from the width where it can wrap. */}
+          <h1 className={`font-display text-4xl font-extrabold tracking-tight${g.title.length > 38 ? " sm:min-h-[2.23em]" : ""}`}>
+            {g.title}
+          </h1>
           <p className="text-lg text-ink-soft">{g.intro}</p>
           <p className="text-sm text-ink-soft">
             By {author}. Last updated{" "}
