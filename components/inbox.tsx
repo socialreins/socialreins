@@ -49,6 +49,8 @@ import {
   kindName,
   listeningSummary,
   listInboxes,
+  refreshedWords,
+  refreshInbox,
   listItems,
   maxFor,
   mergeConversation,
@@ -108,6 +110,7 @@ import { TagEditor } from "@/components/tag-editor";
 import { AddAsTestimonial } from "@/components/testimonials";
 import { ReplySuggestions, useReplySuggestions, type Suggested } from "@/components/reply-suggestions";
 import { CreateTask } from "@/components/tasks";
+import { refreshAttention } from "@/lib/attention-signal";
 import { isFailure, linkButton, planLimit, problemText, Status, useAction, useSearchInUrl } from "@/components/team-ui";
 import { Icon } from "@/components/ui";
 import { ReplyImageButton, ReplyImages, useReplyPictures } from "@/components/reply-images";
@@ -440,6 +443,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const [editing, setEditing] = useState<InboxT | "new" | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
+  // The Refresh button: reading the network now, and what it found, said for a few seconds.
+  const [refreshing, setRefreshing] = useState<"busy" | string | null>(null);
   const [undos, setUndos] = useState<Undo[]>([]);
   // The last reply that went out after the next comment had opened: said for a few seconds, then gone.
   const [delivered, setDelivered] = useState<{ name: string; n: number } | null>(null);
@@ -705,6 +710,18 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     if (current && wantsCount) fetchCount(current.id);
     if (comments && commentsKey) fetchChipCounts();
   };
+  async function refreshNow() {
+    if (refreshing === "busy") return;
+    setRefreshing("busy");
+    const r = await refreshInbox();
+    if (isFailure(r)) setRefreshing(r === "rate_limited" ? "Too many refreshes. Try again in a minute." : "Could not check the networks. Try again.");
+    else setRefreshing(refreshedWords(r));
+    // Whatever it found is read in: the same filters again, and every count with them.
+    setReloads((n) => n + 1);
+    refreshCounts();
+    refreshAttention();
+    setTimeout(() => setRefreshing((s) => (s === "busy" ? s : null)), 6000);
+  }
   const go = (item: { id: string; number?: number } | null, how: "push" | "replace" = "replace", reader = true) => {
     // The reader takes the focus on opening, unless the caller puts it on the row.
     if (item && reader) setOpened(item.id);
@@ -1668,8 +1685,14 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                 </Link>
               ))}
             </nav>
+            <button type="button" className="icon-btn" aria-label="Refresh" title="Read Facebook and Instagram now" aria-busy={refreshing === "busy"} disabled={refreshing === "busy"} onClick={refreshNow}>
+              <Icon name="repeat" className={refreshing === "busy" ? "animate-spin" : ""} />
+            </button>
             {comments && cf.show !== "activity" && !nothingYet && groupToggle}
           </div>
+          <p role="status" className="hint">
+            {refreshing === "busy" ? "Reading Facebook and Instagram…" : refreshing}
+          </p>
           {!comments && (kind !== "all" || assigned || tag || account || network) && (
             <ul aria-label="Active filters" className="flex flex-wrap items-center gap-1.5">
               {account && (

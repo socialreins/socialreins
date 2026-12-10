@@ -110,12 +110,14 @@ export function CommandPalette({ pages, admin }: { pages: NavItem[]; admin: bool
         type="button"
         aria-haspopup="dialog"
         title="Search"
-        className="flex h-8 items-center gap-2 rounded-md px-2 text-ink-soft hover:bg-ink/[0.045] hover:text-ink max-md:size-11 max-md:justify-center"
+        className="flex h-8 items-center gap-2 rounded-md px-2 text-ink-soft hover:bg-ink/[0.045] hover:text-ink max-md:size-11 max-md:justify-center md:w-48 md:justify-between md:border md:border-[var(--line)] md:bg-paper md:px-2.5 lg:w-64"
         onClick={open}
       >
-        <Icon name="search" className="size-4" />
-        {/* Named by its own text ("Search" and the key), so the name read out holds what is on screen. */}
-        <span className="sr-only">Search</span>
+        <span className="flex items-center gap-2">
+          <Icon name="search" className="size-4" />
+          {/* The text is the field's name, so the name read out holds what is on screen; a phone has the icon only. */}
+          <span className="max-md:sr-only md:text-sm">Search</span>
+        </span>
         <kbd className="hidden rounded border border-[var(--line)] px-1 font-sans text-[0.6875rem] font-medium text-[var(--faint)] md:inline">
           {mac ? "⌘K" : "Ctrl K"}
         </kbd>

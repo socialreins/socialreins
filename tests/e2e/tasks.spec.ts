@@ -340,7 +340,7 @@ test("completing a task updates the header's count at once, not at its next minu
   await page.route(/\/v1\/comments\/counts/, (route) => route.fulfill({ json: { all: 0, unanswered: 0, assigned_to_me: 0, hidden: 0, by_network: {} } }));
   await page.goto("/tasks");
   const badge = page.getByRole("banner").getByRole("button", { name: /^Needs attention/ });
-  await expect(badge).toHaveAccessibleName("Needs attention, 1: 0 comments waiting, 1 task due");
+  await expect(badge).toHaveAccessibleName("Needs attention, 1: 0 comments waiting, 0 messages waiting, 1 task due");
   await page.getByRole("checkbox", { name: "Complete Late invoice" }).click();
   await expect(page.getByText("Marked done.")).toBeVisible();
   await expect(badge).toHaveCount(0);

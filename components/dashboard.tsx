@@ -206,7 +206,6 @@ export function Dashboard() {
     ? {
         accounts: accounts.length,
         inboxAccounts: inboxCapable(accounts).length,
-        inboxes: inbox.inboxes,
         posts: list.some((p) => p.status === "scheduled" || p.status === "queued" || p.status === "published") || recent.length > 0 ? 1 : 0,
         replies: inbox.replies,
         role: user.current_team.role,

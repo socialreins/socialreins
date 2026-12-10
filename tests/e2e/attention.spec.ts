@@ -9,7 +9,7 @@ const none = { comments: { all: 0, unanswered: 0, assigned_to_me: 0, hidden: 0, 
 
 // A signed-in shell with the Posts page's own calls, and the two counts the header reads. `calls` counts
 // those two, so a test can wait for the answer before saying what the header should show.
-async function signedIn(page: Page, opts: { comments?: object; tasks?: object; commentsFail?: boolean } = {}) {
+async function signedIn(page: Page, opts: { comments?: object; tasks?: object; commentsFail?: boolean; dms?: number } = {}) {
   const calls = { comments: 0, tasks: 0 };
   await page.route("**/auth/me", (route) => route.fulfill({ json: me }));
   await page.route("**/auth/passkeys", (route) => route.fulfill({ json: [] }));
@@ -23,6 +23,7 @@ async function signedIn(page: Page, opts: { comments?: object; tasks?: object; c
     calls.comments++;
     return opts.commentsFail ? route.fulfill({ status: 500, json: { error: "error" } }) : route.fulfill({ json: opts.comments ?? comments });
   });
+  await page.route(/\/v1\/inboxes(\?.*)?$/, (route) => route.fulfill({ json: [{ id: "all", number: 1, name: "All inboxes", is_all: true, account_ids: [], filters: {}, open_count: opts.dms ?? 0, open_dm_count: opts.dms ?? 0 }] }));
   await page.route(/\/v1\/tasks\/counts/, (route) => {
     calls.tasks++;
     return route.fulfill({ json: opts.tasks ?? tasks });
@@ -42,7 +43,7 @@ test.beforeEach(async ({ page }) => {
 test("the header counts unanswered comments and tasks due, and each line opens its own list", async ({ page }) => {
   await signedIn(page);
   await page.goto("/posts");
-  const count = banner(page).getByRole("button", { name: "Needs attention, 4: 2 comments waiting, 2 tasks due" });
+  const count = banner(page).getByRole("button", { name: "Needs attention, 4: 2 comments waiting, 0 messages waiting, 2 tasks due" });
   await expect(count).toBeVisible();
   await expect(count).toContainText("4");
 
@@ -54,6 +55,15 @@ test("the header counts unanswered comments and tasks due, and each line opens i
 
   await menu(page).getByRole("menuitem", { name: "2 comments waiting" }).click();
   await expect(page).toHaveURL(/\/t\/acme22\/comments\?answer=unanswered$/);
+});
+
+test("open messages count in the header, and their line opens the Inbox", async ({ page }) => {
+  await signedIn(page, { dms: 3 });
+  await page.goto("/posts");
+  const count = banner(page).getByRole("button", { name: "Needs attention, 7: 2 comments waiting, 3 messages waiting, 2 tasks due" });
+  await expect(count).toBeVisible();
+  await count.click();
+  await expect(menu(page).getByRole("menuitem", { name: "3 messages waiting" })).toHaveAttribute("href", "/t/acme22/inbox");
 });
 
 const sidebar = (page: Page) => page.getByRole("navigation", { name: "App" });
