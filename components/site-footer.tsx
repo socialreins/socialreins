@@ -52,6 +52,11 @@ export function SiteFooter({ className = "", badges = false }: { className?: str
             SocialReins
           </span>
           <p className="max-w-[18rem]">Every social account, one set of reins.</p>
+          {badges && (
+            <div className="min-w-0 pt-2">
+              <FeaturedBadges />
+            </div>
+          )}
         </div>
         {columns.map((c) => (
           <FooterColumn key={c.title} title={c.title}>
@@ -86,11 +91,6 @@ export function SiteFooter({ className = "", badges = false }: { className?: str
           </li>
         </FooterColumn>
       </div>
-      {badges && (
-        <div className="min-w-0">
-          <FeaturedBadges />
-        </div>
-      )}
       <p className="border-t border-ink/10 pt-5 text-sm">
         &copy; {YEAR} Binary Labs LLC. SocialReins is run by Binary Labs LLC and built with Bytech.
       </p>

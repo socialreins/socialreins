@@ -1449,10 +1449,15 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     );
   };
 
+  // Nothing to read and nothing narrowing the list: no reader to pick from, no shortcuts to learn, nothing to group.
+  const nothingYet =
+    page !== null && !isFailure(page) && items.length === 0 && !asked &&
+    (comments ? !narrows(cf) && !search.trim() : !(q || account || network || kind !== "all" || assigned || tag));
+
   return (
     // From lg up the inbox fills the window under the top bar (3rem) and main's padding (2rem twice); each pane scrolls on its own.
     // Comments: the filter bar across the top, then the list and the reader side by side.
-    <div className={`grid grid-cols-[minmax(0,1fr)] gap-6 lg:h-[calc(100dvh-7rem)] lg:gap-4 xl:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] ${reconnecting.length > 0 ? "lg:grid-rows-[auto_auto_minmax(0,1fr)]" : "lg:grid-rows-[auto_minmax(0,1fr)]"}`}>
+    <div className={`grid grid-cols-[minmax(0,1fr)] gap-6 lg:h-[calc(100dvh-7rem)] lg:gap-4 xl:gap-6 ${nothingYet ? "lg:grid-cols-[minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]"} ${reconnecting.length > 0 ? "lg:grid-rows-[auto_auto_minmax(0,1fr)]" : "lg:grid-rows-[auto_minmax(0,1fr)]"}`}>
       {/* A notice about the accounts, not a row of the list: it leads the page, above the filters, at full width. */}
       {reconnecting.length > 0 && (
         <div className={`${asked ? "hidden" : "block"} lg:col-span-2 lg:block`}>
@@ -1651,8 +1656,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                 </Link>
               ))}
             </nav>
-            {comments && cf.show !== "activity" && groupToggle}
-            <button
+            {comments && cf.show !== "activity" && !nothingYet && groupToggle}
+            {!nothingYet && <button
               type="button"
               className="btn btn-quiet btn-sm shrink-0"
               aria-label="Keyboard shortcuts"
@@ -1665,7 +1670,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               }}
             >
               <Icon name="keyboard" className="size-4" />
-            </button>
+            </button>}
           </div>
           {!comments && (kind !== "all" || assigned || tag || account || network) && (
             <ul aria-label="Active filters" className="flex flex-wrap items-center gap-1.5">
@@ -1911,7 +1916,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
         </div>
       </section>
 
-      <section aria-label="Item" className={`${show("detail")} lg:block lg:overflow-y-auto lg:overscroll-contain lg:p-px`}>
+      {!nothingYet && <section aria-label="Item" className={`${show("detail")} lg:block lg:overflow-y-auto lg:overscroll-contain lg:p-px`}>
         <Link href={href({ item: null })} scroll={false} className="mb-3 flex items-center gap-1 text-sm font-bold text-ink-soft hover:text-ink lg:hidden">
           <Icon name="left" className="size-4" />
           Back to {comments ? "Comments" : current ? inboxName(current) : "the inbox"}
@@ -1963,7 +1968,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             onRegisterReply={(run) => (replyBox.current = run)}
           />
         )}
-      </section>
+      </section>}
 
       {undos.map((u) => (
         <UndoNotice key={u.id} u={u} who={authorName(u.item.author)} why={u.problem ? problemText(u.problem, inboxMessages) : null} setUndos={setUndos} onUndo={() => undoDone(u)} />
