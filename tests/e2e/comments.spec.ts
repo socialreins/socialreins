@@ -1694,6 +1694,37 @@ test("an empty search names the words and Clear brings every comment back", { ta
   await expect(box).toHaveValue("");
 });
 
+test("a reply whose comment is not in the list names that comment, and says it was answered and liked; one under its comment does not", async ({ page }) => {
+  const b = await brain(page);
+  // c5 answers c1, which is listed: it nests under it. c7 answers a comment that is done and not listed.
+  b.rows.push(item("c5", "bsky1", "bluesky", "comment", "Agreed!", 4, { post_id: "post-1", post: ourPost, parent_remote_id: "r-c1" }));
+  b.rows.push(
+    item("c7", "fb1", "facebook", "comment", "Still waiting on the size", 3, {
+      post_id: "post-1",
+      post: ourPost,
+      parent_remote_id: "r-gone",
+      reply_to: { id: "gone", author_name: "Dana", text: "Does it come in blue?", replied_at: ago(20), liked: true },
+    }),
+  );
+  await page.goto("/comments");
+  const orphan = page.locator("#row-c7");
+  const line = orphan.getByTestId("reply-line");
+  await expect(line).toContainText("In reply to Dana:");
+  await expect(line).toContainText("Does it come in blue?");
+  await expect(line.getByText("Replied", { exact: true })).toBeVisible();
+  await expect(line.getByText("Liked", { exact: true })).toBeVisible();
+  await expect(page.locator("#row-c5").getByTestId("reply-line")).toHaveCount(0);
+  // The reader opens it on the comment it answers, with the same two words, and the reply itself is the open one.
+  await orphan.getByRole("link").click();
+  const reader = page.getByRole("region", { name: "Item" });
+  const context = reader.locator('li[data-row="context"]');
+  await expect(context).toContainText("In reply to Dana");
+  await expect(context).toContainText("Does it come in blue?");
+  await expect(context.getByText("Replied", { exact: true })).toBeVisible();
+  await expect(context.getByText("Liked", { exact: true })).toBeVisible();
+  await expect(reader.getByText("Still waiting on the size")).toBeVisible();
+});
+
 test("with no comments at all there is no reader, no shortcut hints and no Group by post; a search brings the tools back", async ({ page }) => {
   const b = await brain(page);
   b.rows.length = 0;

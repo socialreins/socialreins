@@ -1,5 +1,6 @@
 "use client";
 
+import { ReplyContext } from "@/components/reply-context";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { isFailure, problemText } from "@/components/team-ui";
 import { connectUrl, safeAvatar } from "@/lib/connections";
@@ -180,12 +181,7 @@ export function YouTubeContext({ item }: { item: Pick<Item, "video" | "reply_to"
           </p>
         </li>
       )}
-      {parent && (
-        <li data-row="context" className="grid gap-1 rounded-2xl border border-ink/10 bg-ink/[0.03] px-4 py-3 text-sm">
-          <span className="text-xs text-ink-soft">In reply to {parent.author_name ?? "a comment"}</span>
-          <p className="whitespace-pre-wrap break-words">{parent.text}</p>
-        </li>
-      )}
+      {parent && <ReplyContext parent={parent} />}
     </>
   );
 }
