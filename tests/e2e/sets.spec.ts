@@ -105,7 +105,7 @@ test("a set with many accounts stays folded and the page fits a phone", async ({
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
   expect(await fits()).toBe(true);
   // The fold is a native disclosure, so the keyboard opens it.
-  await page.locator("summary").press("Enter");
+  await page.locator("summary:not([aria-label])").press("Enter");
   await expect(all.getByRole("listitem")).toHaveCount(14);
   // By network, in the order the networks are listed everywhere else.
   await expect(all.getByRole("listitem").first()).toContainText("Facebook");
