@@ -10,17 +10,24 @@ import {
   EVERY_DAY,
   getQueue,
   hasSlot,
+  kindName,
+  kindTone,
   MAX_SLOTS,
   removeSlot,
   sameSlots,
   saveQueue,
+  SLOT_KINDS,
+  slotKind,
   slotTime,
   slotTimes,
   startZone,
+  nextOf,
   timeZones,
+  twoADay,
   WEEKDAYS,
   type Queue,
   type Slot,
+  type SlotKind,
 } from "@/lib/queue";
 import { isFailure, problemText, Status, useAction } from "@/components/team-ui";
 import { EmptyState, Icon, LoadFailed, Skeleton } from "@/components/ui";
@@ -77,6 +84,7 @@ function QueueEditor({ setId }: { setId: string }) {
   const [slots, setSlots] = useState<Slot[]>([]);
   const [time, setTime] = useState("09:00");
   const [days, setDays] = useState<number[]>(WEEKDAYS);
+  const [kind, setKind] = useState<SlotKind>("primary");
   const [local, setLocal] = useState<string | null>(null);
   const { busy, problem, done, run } = useAction();
 
@@ -111,7 +119,7 @@ function QueueEditor({ setId }: { setId: string }) {
     e.preventDefault();
     if (!/^\d\d:\d\d$/.test(time)) return setLocal("Pick a time to add.");
     if (days.length === 0) return setLocal("Pick at least one day.");
-    const next = addSlots(slots, time, days);
+    const next = addSlots(slots, time, days, kind);
     if (next.length > MAX_SLOTS) return setLocal(queueMessages.too_many_slots as string);
     setLocal(null);
     setSlots(next);
@@ -144,6 +152,13 @@ function QueueEditor({ setId }: { setId: string }) {
             Weekly times
           </h2>
           <p className="hint">Posts go out at these times each week, in the time zone below.</p>
+          <p className="flex flex-wrap gap-2 pt-1 text-sm">
+            {SLOT_KINDS.map((k) => (
+              <span key={k} className="badge tone" data-status={kindTone(k)}>
+                {kindName(k)}
+              </span>
+            ))}
+          </p>
         </div>
         <div className="grid gap-1.5 sm:max-w-sm">
           <label htmlFor="queue-zone" className="label">
@@ -162,12 +177,17 @@ function QueueEditor({ setId }: { setId: string }) {
             className="rounded-md bg-ink/[0.03] p-4"
             title="No times yet."
             action={
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => document.getElementById("queue-time")?.focus()}>
-                Pick a time
-              </button>
+              <span className="flex flex-wrap justify-center gap-2">
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => setSlots(twoADay())}>
+                  Two a day
+                </button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => document.getElementById("queue-time")?.focus()}>
+                  Pick a time
+                </button>
+              </span>
             }
           >
-            Add one below, then save.
+            Start with two a day, a primary one at 09:00 and a secondary one at 17:00, or add your own below, then save.
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">
@@ -195,18 +215,23 @@ function QueueEditor({ setId }: { setId: string }) {
                     </th>
                     {DAYS.map((d) => (
                       <td key={d.weekday} className="py-1.5 text-center">
-                        {hasSlot(slots, d.weekday, t) && (
-                          <button
-                            type="button"
-                            className="group inline-flex h-7 items-center justify-center gap-1 rounded-md bg-signal/12 px-1.5 text-xs font-bold text-signal-deep tabular-nums hover:bg-danger/12 hover:text-danger sm:px-2"
-                            aria-label={`Remove ${d.name} at ${t}`}
-                            title={`Remove ${d.name} at ${t}`}
-                            onClick={() => setSlots((s) => removeSlot(s, { weekday: d.weekday, time: t }))}
-                          >
-                            <span className="hidden md:inline">{t}</span>
-                            <Icon name="close" className="size-3.5" />
-                          </button>
-                        )}
+                        {hasSlot(slots, d.weekday, t) &&
+                          (() => {
+                          const k = slotKind(slots.find((x) => x.weekday === d.weekday && x.time === t)!);
+                          return (
+                            <button
+                              type="button"
+                              className="tone inline-flex h-7 items-center justify-center gap-1 rounded-md px-1.5 text-xs font-bold tabular-nums"
+                              data-status={kindTone(k)}
+                              aria-label={`Remove ${d.name} at ${t}${k === "secondary" ? " (secondary)" : ""}`}
+                              title={`${kindName(k)}: remove ${d.name} at ${t}`}
+                              onClick={() => setSlots((list) => removeSlot(list, { weekday: d.weekday, time: t }))}
+                            >
+                              <span className="hidden md:inline">{t}</span>
+                              <Icon name="close" className="size-3.5" />
+                            </button>
+                          );
+                        })()}
                       </td>
                     ))}
                   </tr>
@@ -222,6 +247,18 @@ function QueueEditor({ setId }: { setId: string }) {
                 Time
               </label>
               <input id="queue-time" type="time" required className="field w-auto" value={time} onChange={(e) => setTime(e.target.value)} />
+            </div>
+            <div className="grid gap-1.5">
+              <label htmlFor="queue-kind" className="label">
+                Type
+              </label>
+              <select id="queue-kind" className="field w-auto" value={kind} onChange={(e) => setKind(e.target.value as SlotKind)}>
+                {SLOT_KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {kindName(k)}
+                  </option>
+                ))}
+              </select>
             </div>
             <div className="flex gap-1">
               {preset("Weekdays", WEEKDAYS)}
@@ -271,14 +308,32 @@ function QueueEditor({ setId }: { setId: string }) {
         {saved.next.length === 0 ? (
           <p className="text-sm text-ink-soft">No free slots: the saved queue has no times.</p>
         ) : (
-          <ol className="gap-x-6 text-sm tabular-nums sm:columns-2">
-            {saved.next.map((iso) => (
-              <li key={iso} className="flex items-center gap-2 py-0.5">
-                <Icon name="clock" className="size-4 text-ink-soft" />
-                <time dateTime={iso}>{slotTime(iso, saved.time_zone)}</time>
-              </li>
-            ))}
-          </ol>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {SLOT_KINDS.map((k) => {
+              const list = nextOf(saved, k);
+              return (
+                <div key={k} className="grid content-start gap-1.5">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold">
+                    <span className="badge tone" data-status={kindTone(k)}>
+                      {kindName(k)}
+                    </span>
+                  </h3>
+                  {list.length === 0 ? (
+                    <p className="text-sm text-ink-soft">None: no {k} times in the saved queue.</p>
+                  ) : (
+                    <ol className="text-sm tabular-nums">
+                      {list.map((iso) => (
+                        <li key={iso} className="flex items-center gap-2 py-0.5">
+                          <Icon name="clock" className="size-4 text-ink-soft" />
+                          <time dateTime={iso}>{slotTime(iso, saved.time_zone)}</time>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         )}
       </section>
     </>

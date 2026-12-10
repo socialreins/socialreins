@@ -8,9 +8,9 @@ export type Role = "owner" | "admin" | "member";
 // `code` is the team's permanent address: /t/<code>/... (lib/team-path.ts). `slug` is the address the team
 // picked for itself, shown instead of the code when set; brain takes either in X-Team and ?team=.
 // `public_pages`: posts of the team may have a public page (`/p/<code>`); `newsletter`: those pages offer a sign-up;
-// `require_approval`: a member's post waits for an owner or admin to approve it; `likes_answer`: a
+// `require_approval`: a member's post waits for an owner or admin to approve it; `nav_counts`: the sidebar shows the number of waiting comments (on unless false); `likes_answer`: a
 // like by someone else on a reply we sent answers that comment (off by default).
-export type Team = { id: string; name: string; code: string; slug?: string | null; role: Role; public_pages?: boolean; newsletter?: boolean; newsletter_sender?: { name: string; address: string; logo?: string | null } | null; require_approval?: boolean; automations_paused?: boolean; likes_answer?: boolean; utm?: { on?: boolean | null; source?: string | null; medium?: string | null; campaign?: string | null } | null ; short_links?: boolean };
+export type Team = { id: string; name: string; code: string; slug?: string | null; role: Role; public_pages?: boolean; newsletter?: boolean; newsletter_sender?: { name: string; address: string; logo?: string | null } | null; require_approval?: boolean; automations_paused?: boolean; likes_answer?: boolean; nav_counts?: boolean; utm?: { on?: boolean | null; source?: string | null; medium?: string | null; campaign?: string | null } | null ; short_links?: boolean };
 // The version of the Terms of Service and Privacy Policy a person agreed to (`version`), and the one
 // brain asks for now (`current`). A new `current` asks everyone again; brain's `users.terms_version`
 // is the record.

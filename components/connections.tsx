@@ -39,6 +39,7 @@ import {
   type MetaChoice,
   type MetaChoices,
   type Provider,
+  setPostDefault,
   setXPlan,
   xPlanAsk,
   xPlanSource,
@@ -225,7 +226,7 @@ function ConnectionsPage({ canManage, team }: { canManage: boolean; team: string
   // A new X account is asked whether its inbox may be read, with what that costs, before anything else opens (`then`: the settings to open after).
   const [xAsk, setXAsk] = useState<{ id: string; then: string | null } | null>(null);
   const [currentSet] = useCurrentSet();
-  const { problem, done, run } = useAction();
+  const { busy, problem, done, run } = useAction();
   const headingRef = useRef<HTMLHeadingElement>(null);
   // How an OAuth connect went, from brain's redirect back here. The shell renders this page in the browser only.
   const [returned] = useState(() => connectResult(window.location.search));
@@ -289,6 +290,11 @@ function ConnectionsPage({ canManage, team }: { canManage: boolean; team: string
 
   // What a closed dialog did, shown (and focused) on the page behind it.
   const announce = (text: string) => run("notice", async () => "ok" as const, () => text);
+  const onDefault = (c: Connection, on: boolean) =>
+    run("default", () => setPostDefault(c.id, on), (updated) => {
+      setList((l) => (Array.isArray(l) ? l.map((x) => (x.id === updated.id ? updated : x)) : l));
+      return on ? `${accountName(updated)} is ticked for new posts.` : `${accountName(updated)} is not ticked for new posts.`;
+    });
   const opened = Array.isArray(list) ? list.find((c) => c.id === settingsId) : undefined;
   // One network at a time, as tabs. The first one, or the one just connected, until a tab is picked.
   // Only the accounts of the set picked in the top bar. The default set holds every account, so it shows
@@ -429,6 +435,20 @@ function ConnectionsPage({ canManage, team }: { canManage: boolean; team: string
                         <span className="badge tone justify-self-start" data-status="scheduled">
                           Reconnect to enable replies
                         </span>
+                      )}
+                      {canManage ? (
+                        <label className="flex items-center gap-2 text-sm">
+                          <input
+                            type="checkbox"
+                            checked={c.post_by_default !== false}
+                            disabled={busy !== null}
+                            onChange={(e) => onDefault(c, e.target.checked)}
+                          />
+                          Ticked for new posts
+                          <span className="sr-only"> on {name}</span>
+                        </label>
+                      ) : (
+                        c.post_by_default === false && <span className="badge tone justify-self-start">Not ticked for new posts</span>
                       )}
                       {Array.isArray(sets) && own(c.set_ids, sets).length > 0 && (
                         <ul aria-label={`Sets for ${name}`} className="flex flex-wrap gap-1">

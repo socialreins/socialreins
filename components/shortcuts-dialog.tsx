@@ -2,12 +2,12 @@
 
 import { useEffect, useRef } from "react";
 import { Icon } from "@/components/ui";
-import { shortcutGroups } from "@/lib/inbox";
+import type { ShortcutGroup } from "@/lib/shortcuts";
 
-// The keys of the Inbox and the Comments page, in a native modal dialog: ? or the Keyboard button opens it,
+// The keys of the page and of the whole app, in a native modal dialog: ? or the Keyboard button in the top bar opens it,
 // Escape closes it, and closing puts the focus back where it was. A shortcut never runs while typing, so
 // nothing here listens for keys of its own.
-export function ShortcutsDialog({ comments, onClose }: { comments: boolean; onClose: () => void }) {
+export function ShortcutsDialog({ groups, onClose }: { groups: ShortcutGroup[]; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -24,7 +24,7 @@ export function ShortcutsDialog({ comments, onClose }: { comments: boolean; onCl
       ref={ref}
       aria-labelledby="shortcuts-title"
       onClose={onClose}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(26rem,calc(100vw-2rem))] overscroll-contain overflow-y-auto rounded-2xl bg-paper p-0 text-ink shadow-2xl backdrop:bg-ink/40"
+      className="app-root m-auto max-h-[calc(100dvh-2rem)] w-[min(26rem,calc(100vw-2rem))] overscroll-contain overflow-y-auto rounded-2xl bg-paper p-0 text-ink shadow-2xl backdrop:bg-ink/40"
     >
       <div className="grid gap-4 p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
@@ -35,9 +35,9 @@ export function ShortcutsDialog({ comments, onClose }: { comments: boolean; onCl
             <Icon name="close" />
           </button>
         </div>
-        {shortcutGroups(comments).map((group) => (
-          <section key={group.title} aria-labelledby={`shortcuts-${group.title.toLowerCase()}`} className="grid gap-2">
-            <h3 id={`shortcuts-${group.title.toLowerCase()}`} className="text-xs font-bold tracking-wide text-ink-soft uppercase">
+        {groups.map((group) => (
+          <section key={group.title} aria-labelledby={`shortcuts-${group.title.toLowerCase().replace(/\W+/g, "-")}`} className="grid gap-2">
+            <h3 id={`shortcuts-${group.title.toLowerCase().replace(/\W+/g, "-")}`} className="text-xs font-bold tracking-wide text-ink-soft uppercase">
               {group.title}
             </h3>
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5 text-sm">

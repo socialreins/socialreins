@@ -6,6 +6,7 @@ import { useSession } from "@/components/app-shell";
 import { postMessages } from "@/components/posts";
 import { TeamLink as Link } from "@/components/team-link";
 import { isFailure, Status, useAction } from "@/components/team-ui";
+import { Tip } from "@/components/tip";
 import { Icon } from "@/components/ui";
 
 const messages = {
@@ -48,10 +49,19 @@ export function PostPagePanel({ id }: { id: string }) {
   if (!page) return null;
   const url = page.code ? `${window.location.origin}/p/${page.code}` : "";
   return (
-    <section aria-labelledby="page-heading" className="card grid gap-4 p-5">
-      <h2 id="page-heading" className="font-display text-lg font-extrabold tracking-tight">
-        Public page
-      </h2>
+    <section aria-labelledby="page-heading" className="card p-5">
+    <details className="group grid gap-4" open={page.enabled}>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+        <h2 id="page-heading" className="font-display text-lg font-extrabold tracking-tight">
+          Public page
+        </h2>
+        <span className="flex items-center gap-2 text-sm text-ink-soft">
+          {page.enabled ? "On" : "Off"}
+          <svg viewBox="0 0 12 12" aria-hidden="true" className="size-3 transition-transform group-open:rotate-180">
+            <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+      </summary>
       <form
         className="grid gap-4"
         onSubmit={(e) => {
@@ -64,12 +74,17 @@ export function PostPagePanel({ id }: { id: string }) {
       >
         <label className="flex cursor-pointer items-center gap-2">
           <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-          Anyone with the link can see this post and its details
+          Anyone with the link can see this post
         </label>
         <div className="grid gap-1.5">
-          <label htmlFor="page-details" className="label">
-            Details
-          </label>
+          <span className="flex items-center gap-1">
+            <label htmlFor="page-details" className="label">
+              Details
+            </label>
+            <Tip label="the details" id="page-details-note">
+              <p>Resources, links, anything that did not fit in the post. Links become clickable.</p>
+            </Tip>
+          </span>
           <textarea
             id="page-details"
             className="field min-h-32"
@@ -79,8 +94,8 @@ export function PostPagePanel({ id }: { id: string }) {
             aria-describedby="page-details-note"
             aria-invalid={problem === "details_too_long" || undefined}
           />
-          <p id="page-details-note" className="hint">
-            Resources, links, anything that did not fit in the post. Links become clickable. {[...details].length.toLocaleString("en")} of {DETAILS_MAX.toLocaleString("en")} characters.
+          <p className="hint tabular-nums">
+            {[...details].length.toLocaleString("en")} of {DETAILS_MAX.toLocaleString("en")} characters
           </p>
         </div>
         <button type="submit" className="btn btn-primary btn-sm justify-self-start" disabled={busy !== null}>
@@ -97,6 +112,7 @@ export function PostPagePanel({ id }: { id: string }) {
           </a>
         </p>
       )}
+    </details>
     </section>
   );
 }

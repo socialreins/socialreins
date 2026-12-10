@@ -13,6 +13,7 @@ import { SetReplySetup } from "@/components/reply-setup";
 import { platformName, platforms } from "@/components/platform-icons";
 import { isFailure, problemText, Status, useAction } from "@/components/team-ui";
 import { Icon, LoadFailed, SkeletonRows } from "@/components/ui";
+import { Tip } from "@/components/tip";
 
 const date = (d: string | Date) => new Date(d).toLocaleDateString(undefined, { dateStyle: "medium" });
 const count = (n: number) => `${n} ${n === 1 ? "account" : "accounts"}`;
@@ -152,15 +153,25 @@ function SetsPage({ canManage }: { canManage: boolean }) {
         <h2 id="sets-heading" ref={headingRef} tabIndex={-1} className="sr-only text-lg font-semibold focus:not-sr-only">
           Sets
         </h2>
-        <p className="max-w-prose text-ink-soft">
-          Sets group connected accounts.
-          {first && ` Every account is always in ${first.name}.`}
-        </p>
+        {!canManage && (
+          <p className="max-w-prose text-ink-soft">
+            Sets group connected accounts.
+            {first && ` Every account is always in ${first.name}.`}
+          </p>
+        )}
         {canManage ? (
           <form onSubmit={onCreate} className="grid gap-1.5">
-            <label htmlFor="new-set-name" className="label">
-              New set name
-            </label>
+            <span className="flex items-center gap-1">
+              <label htmlFor="new-set-name" className="label">
+                New set name
+              </label>
+              <Tip label="sets">
+                <p>
+                  Sets group connected accounts.
+                  {first && ` Every account is always in ${first.name}.`}
+                </p>
+              </Tip>
+            </span>
             <div className="flex gap-2">
               <input
                 id="new-set-name"

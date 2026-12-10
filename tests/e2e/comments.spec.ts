@@ -312,7 +312,7 @@ const open = async (page: Page, title: string) => {
 const more = (page: Page) => open(page, "More filters");
 const texts = async (page: Page) => (await list(page).allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
 
-test("the sidebar has Comments between Automations and Inbox", { tag: "@cross-browser" }, async ({ page }) => {
+test("the sidebar lists Inbox, Automations, then Comments", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page);
   await page.goto("/posts");
   await openGroup(page, "Engage");
@@ -320,8 +320,8 @@ test("the sidebar has Comments between Automations and Inbox", { tag: "@cross-br
   await openGroup(page, "More");
   const links = page.getByRole("navigation", { name: "App" }).getByRole("link");
   const names = await links.allInnerTexts();
+  expect(names.indexOf("Automations")).toBe(names.indexOf("Inbox") + 1);
   expect(names.indexOf("Comments")).toBe(names.indexOf("Automations") + 1);
-  expect(names.indexOf("Inbox")).toBe(names.indexOf("Comments") + 1);
 });
 
 test("lists the comments and mentions of every network, newest first, with the network, the account and the post", { tag: "@cross-browser" }, async ({ page }) => {
@@ -999,7 +999,9 @@ test("the shortcut help lists the view keys, and not the inbox stepping keys", {
   await expect(dialog).toContainText("Apply the saved view with that number");
   await expect(dialog).toContainText("Clear every filter");
   await expect(dialog).not.toContainText("Next inbox");
-  // Escape closes it; the filter bar's Keyboard button opens it again and gets the focus back.
+  // The keys that work on every page follow the page's own.
+  await expect(dialog.getByRole("heading", { name: "Go to" })).toBeVisible();
+  // Escape closes it; the top bar's Keyboard button opens it again and gets the focus back.
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   const keyboard = page.getByRole("button", { name: "Keyboard shortcuts" });
@@ -1467,7 +1469,7 @@ test("the reply box sends from its own toolbar, the count beside Send", { tag: "
   await page.goto("/comments?item=c2");
   const detail = page.getByRole("region", { name: "Item" });
   const box = detail.getByLabel("Reply publicly");
-  await expect(detail.getByRole("button", { name: "Insert saved reply into the reply" })).toBeVisible();
+  await expect(detail.getByRole("button", { name: "Saved reply into the reply" })).toBeVisible();
   await box.fill("A new pair is on its way.");
   await expect(detail.getByText("25 of 300 characters")).toBeVisible();
   await detail.getByRole("button", { name: "Reply", exact: true }).click();
@@ -1692,6 +1694,63 @@ test("an empty search names the words and Clear brings every comment back", { ta
   await page.getByRole("region", { name: /^Comments/ }).getByRole("button", { name: "Clear filters", exact: true }).click();
   await expect(list(page)).toHaveCount(5);
   await expect(box).toHaveValue("");
+});
+
+test("a reply whose comment is not in the list names that comment, and says it was answered and liked; one under its comment does not", async ({ page }) => {
+  const b = await brain(page);
+  // c5 answers c1, which is listed: it nests under it. c7 answers a comment that is done and not listed.
+  b.rows.push(item("c5", "bsky1", "bluesky", "comment", "Agreed!", 4, { post_id: "post-1", post: ourPost, parent_remote_id: "r-c1" }));
+  b.rows.push(
+    item("c7", "fb1", "facebook", "comment", "Still waiting on the size", 3, {
+      post_id: "post-1",
+      post: ourPost,
+      parent_remote_id: "r-gone",
+      reply_to: { id: "gone", author_name: "Dana", text: "Does it come in blue?", replied_at: ago(20), liked: true },
+    }),
+  );
+  await page.goto("/comments");
+  const orphan = page.locator("#row-c7");
+  // Grouped by post, the comment it answers is drawn right above it, as the top of the thread, with the two words.
+  const parent = page.getByTestId("thread-parent");
+  await expect(parent).toHaveCount(1);
+  await expect(parent).toContainText("Dana");
+  await expect(parent).toContainText("Does it come in blue?");
+  await expect(parent.getByText("Replied", { exact: true })).toBeVisible();
+  await expect(parent.getByText("Liked", { exact: true })).toBeVisible();
+  await expect(orphan.getByTestId("reply-line")).toHaveCount(0);
+  await expect(page.locator("#row-c5").getByTestId("reply-line")).toHaveCount(0);
+  const [p, r] = [(await parent.boundingBox())!, (await orphan.boundingBox())!];
+  expect(r.y).toBeGreaterThanOrEqual(p.y + p.height - 1);
+  expect(r.x).toBeGreaterThan(p.x);
+  // The reader opens it on the comment it answers, with the same two words, and the reply itself is the open one.
+  await orphan.getByRole("link").click();
+  const reader = page.getByRole("region", { name: "Item" });
+  const context = reader.locator('li[data-row="context"]');
+  await expect(context).toContainText("In reply to Dana");
+  await expect(context).toContainText("Does it come in blue?");
+  await expect(context.getByText("Replied", { exact: true })).toBeVisible();
+  await expect(context.getByText("Liked", { exact: true })).toBeVisible();
+  await expect(reader.getByText("Still waiting on the size")).toBeVisible();
+});
+
+test("with no comments at all there is no reader, no shortcut hints and no Group by post; a search brings the tools back", async ({ page }) => {
+  const b = await brain(page);
+  b.rows.length = 0;
+  await page.goto("/comments");
+  await expect(page.getByText("No comments yet.")).toBeVisible();
+  await expect(page.getByText("Pick an item to read it and reply.")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Item" })).toHaveCount(0);
+  // The page itself carries no keyboard button; the top bar has the app-wide one.
+  await expect(page.getByRole("main").getByRole("button", { name: "Keyboard shortcuts" })).toHaveCount(0);
+  await expect(page.getByLabel("Group by post")).toHaveCount(0);
+  // The shortcut key still opens the help.
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  // Searching is narrowing, not emptiness: the usual view is back.
+  await page.getByRole("searchbox", { name: "Search comments" }).fill("zzz");
+  await expect(page.getByText('No comments match "zzz".')).toBeVisible();
+  await expect(page.getByText("Pick an item to read it and reply.")).toBeVisible();
 });
 
 test("an item marked done in another tab turns into Done with Reopen, never a second Mark done", { tag: "@cross-browser" }, async ({ page }) => {

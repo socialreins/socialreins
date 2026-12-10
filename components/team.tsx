@@ -20,6 +20,7 @@ import {
   setAutomationsPaused,
   setRequireApproval,
   setLikesAnswer,
+  setNavCounts,
   setPublicPages,
   listSubscribers,
   removeSubscriber,
@@ -76,7 +77,32 @@ export function TeamGeneral() {
         You are {roleArticle(team.role)} {roleName[team.role].toLowerCase()} of <strong className="text-ink">{team.name}</strong>.
       </TabIntro>
       <Rename team={team} onRenamed={setTeam} />
+      {manages(team.role) && <SidebarCounts team={team} onChanged={setTeam} />}
     </>
+  );
+}
+
+// The number of waiting comments on the sidebar's Comments entry: on for every team, and every member sees what this says.
+function SidebarCounts({ team, onChanged }: { team: Team; onChanged: (t: Team) => void }) {
+  const { busy, problem, done, run } = useAction();
+  const on = team.nav_counts !== false;
+  return (
+    <Card id="sidebar-counts-heading" title="Sidebar" help="What the sidebar shows for everyone in the team.">
+      <label className="flex cursor-pointer items-center gap-2 font-medium">
+        <input
+          type="checkbox"
+          checked={on}
+          disabled={busy !== null}
+          onChange={() => run("counts", () => setNavCounts(!on), (t) => {
+            onChanged(t);
+            return t.nav_counts === false ? "The sidebar shows no counts." : "The sidebar shows how many comments are waiting.";
+          })}
+        />
+        Show how many comments are waiting on Comments
+      </label>
+      <p className="hint pl-6">The number of comments with no answer yet, beside Comments in the sidebar. Nothing shows when none are waiting.</p>
+      <Status problem={problem} done={done} />
+    </Card>
   );
 }
 

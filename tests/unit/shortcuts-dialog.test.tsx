@@ -3,6 +3,8 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { ShortcutsDialog } from "@/components/shortcuts-dialog";
+import { shortcutGroups } from "@/lib/inbox";
+import { globalGroups } from "@/lib/shortcuts";
 
 // jsdom has no <dialog> methods. Here showModal and close do what a browser does for this test: open and
 // close the element, and tell the page through the close event. Escape itself is the browser's, covered by
@@ -26,7 +28,7 @@ function Harness({ comments = false }: { comments?: boolean }) {
       <button type="button" onClick={() => setOpen(true)}>
         Keyboard shortcuts
       </button>
-      {open && <ShortcutsDialog comments={comments} onClose={() => setOpen(false)} />}
+      {open && <ShortcutsDialog groups={[...shortcutGroups(comments), ...globalGroups()]} onClose={() => setOpen(false)} />}
     </>
   );
 }
@@ -41,6 +43,9 @@ it("opens from its button, lists the keys in groups, and closing puts the focus 
   expect(screen.getByRole("heading", { name: "Moving" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Acting" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Filters" })).toBeTruthy();
+  // The keys of the whole app follow the page's.
+  expect(screen.getByRole("heading", { name: "Go to" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Everywhere" })).toBeTruthy();
   for (const text of ["Next item", "Mark done and open the next one", "Send the reply", "Next inbox", "Clear every filter"]) expect(screen.getByText(text), text).toBeTruthy();
 
   // A native close (Escape in a browser, or Close here) fires close; the dialog goes and the focus returns.

@@ -321,7 +321,7 @@ test("a saved reply goes in at the cursor, the typed text is saved as one, and t
   await page.goto("/inbox/i2?item=p1");
   const box = reader(page).getByLabel("Reply publicly", { exact: true });
   await box.fill("Hi Bob!");
-  await reader(page).getByRole("button", { name: "Insert saved reply into the reply" }).click();
+  await reader(page).getByRole("button", { name: "Saved reply into the reply" }).click();
   const menu = page.getByRole("menu", { name: "Saved replies for the reply" });
   await menu.getByRole("menuitem", { name: /Opening hours/ }).click();
   await expect(box).toHaveValue("Hi Bob!\nWe are open 9 to 5.");
@@ -329,16 +329,16 @@ test("a saved reply goes in at the cursor, the typed text is saved as one, and t
 
   await box.fill("Thanks, the price list is on its way.");
   // Saving what is typed is one item of the saved replies menu, not a button of its own.
-  await reader(page).getByRole("button", { name: "Insert saved reply into the reply" }).click();
+  await reader(page).getByRole("button", { name: "Saved reply into the reply" }).click();
   await menu.getByRole("menuitem", { name: "Save this text as a saved reply" }).click();
   await expect(reader(page).getByLabel("Saved reply name")).toBeFocused();
   await page.keyboard.type("Price list");
   // Enter saves the saved reply and sends nothing.
   await page.keyboard.press("Enter");
-  await expect(reader(page).getByText("Saved. Find it under Insert saved reply and in the Library.")).toBeVisible();
+  await expect(reader(page).getByText("Saved. Find it under Saved reply and in the Library.")).toBeVisible();
   expect(state.posts).toEqual([{ kind: "reply", name: "Price list", body: "Thanks, the price list is on its way." }]);
   await expect(box).toHaveValue("Thanks, the price list is on its way.");
-  await reader(page).getByRole("button", { name: "Insert saved reply into the reply" }).click();
+  await reader(page).getByRole("button", { name: "Saved reply into the reply" }).click();
   // The two saved replies, and the item that saves what is typed.
   await expect(menu.getByRole("menuitem")).toHaveCount(3);
 

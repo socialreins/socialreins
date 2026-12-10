@@ -60,6 +60,7 @@ import {
   replyLength,
   replyToItem,
   settleGone,
+  shortcutGroups,
   type PickedSuggestion,
   discardDraft,
   runAction,
@@ -97,10 +98,11 @@ import { SavedViews, useViews } from "@/components/saved-views";
 import { InboxEditor, inboxMessages } from "@/components/inbox-editor";
 import { BlueskyLike, DeleteReply, DmTools, ItemActionsMenu, MessageTools, useItemActions } from "@/components/inbox-actions";
 import { LikeButton, MessageReaction, ModerationBar } from "@/components/inbox-moderation";
+import { ReplyContext, ReplyLine, ReplyParent } from "@/components/reply-context";
 import { ItemAutomations, automationLine, useItemAutomations } from "@/components/item-automations";
 import { SnippetMenu } from "@/components/library";
 import { platformName, platformOf, PlatformIcon } from "@/components/platform-icons";
-import { ShortcutsDialog } from "@/components/shortcuts-dialog";
+import { useShortcutGroups, useShortcuts } from "@/components/shortcuts";
 import { closeDialog, Dialog } from "@/components/dialog";
 import { TagEditor } from "@/components/tag-editor";
 import { AddAsTestimonial } from "@/components/testimonials";
@@ -472,7 +474,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   // The reader's Assign to me and reply box, which live behind a tab or the Actions menu: a key reaches them.
   const assignMe = useRef<(() => void) | null>(null);
   const replyBox = useRef<(() => void) | null>(null);
-  const [help, setHelp] = useState(false);
+  // The keyboard help is the app's own (top bar, ?): this page adds its keys to it.
+  const shortcuts = useShortcuts();
+  useShortcutGroups("inbox", shortcutGroups(comments));
   // The item a key press just went to, until the address has it: J pressed twice fast moves two rows.
   const heading = useRef<string | null>(null);
 
@@ -1148,7 +1152,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       else if (s === "nextInbox" || s === "previousInbox") {
         const next = comments ? null : stepInbox(list, current?.id, s === "nextInbox" ? 1 : -1);
         if (next) router.push(inboxCommentsHref(next) ?? `/inbox/${address(next)}`);
-      } else if (s === "help") setHelp(true);
+      } else if (s === "help") shortcuts.show();
       else if (s === "clear") views.clear();
       else {
         const v = views.byKey(s.slice(4));
@@ -1252,7 +1256,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     </label>
   );
 
-  const renderRow = (i: Item, depth: 0 | 1 = 0) => {
+  // `edge` is a row's place in its thread card when grouped by post: a top comment and its replies are one card.
+  const renderRow = (i: Item, depth: 0 | 1 = 0, edge?: { first: boolean; last: boolean }) => {
     const selected = i.id === itemId || threadKey(i) === openKey;
     // A conversation row: its latest DM, with the count and whether anything in it is still open.
     const c = i.conversation;
@@ -1263,7 +1268,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
         key={i.id}
         id={`row-${i.id}`}
         data-row-id={threadKey(i)}
-        className={`group/row relative flex items-start ${depth ? "ml-6 border-l-2 border-ink/10" : ""} ${selected ? "bg-signal/[0.07] shadow-[inset_3px_0_0_var(--color-signal)]" : "hover:bg-ink/[0.03]"}`}
+        className={`group/row relative flex items-start ${edge ? `border-x border-ink/10 bg-paper ${edge.first ? "mt-2 rounded-t-2xl border-t first:mt-0" : "border-t"} ${edge.last ? "rounded-b-2xl border-b" : ""}` : ""} ${depth ? "ml-6 border-l-2 border-ink/10" : ""} ${selected ? "bg-signal/[0.07] shadow-[inset_3px_0_0_var(--color-signal)]" : "hover:bg-ink/[0.03]"}`}
       >
         <input
           type="checkbox"
@@ -1307,6 +1312,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                 <span className="line-clamp-1 min-w-0">{lastReply}</span>
               </span>
             )}
+            {/* A reply whose comment is not drawn above it says which comment it answers, and what was done to that one. */}
+            {comments && !c && i.reply_to && !(byPost && depth === 1) && <ReplyLine parent={i.reply_to} />}
             {comments && !byPost && postLine(i) && <span className="truncate text-xs text-ink-soft">On: {postLine(i)}</span>}
             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 empty:hidden">
               {/* Each page's own kind goes without saying: comments on Comments, DMs in the Inbox. */}
@@ -1315,6 +1322,12 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                 <span className="badge max-w-48 truncate">
                   {platformName(i.platform)}
                   {accountById.get(i.social_account_id) ? `: ${accountName(accountById.get(i.social_account_id)!)}` : ""}
+                </span>
+              )}
+              {comments && i.moderation?.liked && (
+                <span className="badge inline-flex items-center gap-1" title="You liked this comment">
+                  <Icon name="heart" className="size-3 fill-current" />
+                  Liked
                 </span>
               )}
               {c && <span className="text-xs text-ink-soft">{messageCount(c.count)}</span>}
@@ -1436,18 +1449,27 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
         </article>
         {/* The comments under it, as one thread: a rail, replies indented further, newest first like the groups. */}
         {!shut && (
-          <ul aria-label="Comments" className="ml-2.5 divide-y divide-ink/10 border-l-2 border-ink/10 pl-1.5">
-            {g.rows.map((r) => renderRow(r.item, r.depth))}
+          <ul aria-label="Comments" className="ml-2.5 border-l-2 border-ink/10 pl-1.5">
+            {g.rows.flatMap((r, n) => {
+              const next = g.rows[n + 1];
+              const row = renderRow(r.item, r.depth, { first: r.depth === 0, last: next ? next.depth === 0 || Boolean(next.parent) : true });
+              return r.parent ? [<ReplyParent key={`parent-${r.item.id}`} parent={r.parent} />, row] : [row];
+            })}
           </ul>
         )}
       </section>
     );
   };
 
+  // Nothing to read and nothing narrowing the list: no reader to pick from, no shortcuts to learn, nothing to group.
+  const nothingYet =
+    page !== null && !isFailure(page) && items.length === 0 && !asked &&
+    (comments ? !narrows(cf) && !search.trim() : !(q || account || network || kind !== "all" || assigned || tag));
+
   return (
     // From lg up the inbox fills the window under the top bar (3rem) and main's padding (2rem twice); each pane scrolls on its own.
     // Comments: the filter bar across the top, then the list and the reader side by side.
-    <div className={`grid grid-cols-[minmax(0,1fr)] gap-6 lg:h-[calc(100dvh-7rem)] lg:gap-4 xl:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] ${reconnecting.length > 0 ? "lg:grid-rows-[auto_auto_minmax(0,1fr)]" : "lg:grid-rows-[auto_minmax(0,1fr)]"}`}>
+    <div className={`grid grid-cols-[minmax(0,1fr)] gap-6 lg:h-[calc(100dvh-7rem)] lg:gap-4 xl:gap-6 ${nothingYet ? "lg:grid-cols-[minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]"} ${reconnecting.length > 0 ? "lg:grid-rows-[auto_auto_minmax(0,1fr)]" : "lg:grid-rows-[auto_minmax(0,1fr)]"}`}>
       {/* A notice about the accounts, not a row of the list: it leads the page, above the filters, at full width. */}
       {reconnecting.length > 0 && (
         <div className={`${asked ? "hidden" : "block"} lg:col-span-2 lg:block`}>
@@ -1646,21 +1668,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                 </Link>
               ))}
             </nav>
-            {comments && cf.show !== "activity" && groupToggle}
-            <button
-              type="button"
-              className="btn btn-quiet btn-sm shrink-0"
-              aria-label="Keyboard shortcuts"
-              aria-haspopup="dialog"
-              title="Keyboard shortcuts (?)"
-              onClick={(e) => {
-                // Focus stays here, so closing the dialog puts it back on this button.
-                e.currentTarget.focus();
-                setHelp(true);
-              }}
-            >
-              <Icon name="keyboard" className="size-4" />
-            </button>
+            {comments && cf.show !== "activity" && !nothingYet && groupToggle}
           </div>
           {!comments && (kind !== "all" || assigned || tag || account || network) && (
             <ul aria-label="Active filters" className="flex flex-wrap items-center gap-1.5">
@@ -1906,7 +1914,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
         </div>
       </section>
 
-      <section aria-label="Item" className={`${show("detail")} lg:block lg:overflow-y-auto lg:overscroll-contain lg:p-px`}>
+      {!nothingYet && <section aria-label="Item" className={`${show("detail")} lg:block lg:overflow-y-auto lg:overscroll-contain lg:p-px`}>
         <Link href={href({ item: null })} scroll={false} className="mb-3 flex items-center gap-1 text-sm font-bold text-ink-soft hover:text-ink lg:hidden">
           <Icon name="left" className="size-4" />
           Back to {comments ? "Comments" : current ? inboxName(current) : "the inbox"}
@@ -1917,7 +1925,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             <p>
               <Key>J</Key> and <Key>K</Key> move between items, <Key>E</Key> marks one done, <Key>R</Key> replies.
             </p>
-            <button type="button" className="btn btn-quiet btn-sm" onClick={() => setHelp(true)}>
+            <button type="button" className="btn btn-quiet btn-sm" onClick={shortcuts.show}>
               All shortcuts <Key>?</Key>
             </button>
           </div>
@@ -1958,12 +1966,11 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             onRegisterReply={(run) => (replyBox.current = run)}
           />
         )}
-      </section>
+      </section>}
 
       {undos.map((u) => (
         <UndoNotice key={u.id} u={u} who={authorName(u.item.author)} why={u.problem ? problemText(u.problem, inboxMessages) : null} setUndos={setUndos} onUndo={() => undoDone(u)} />
       ))}
-      {help && <ShortcutsDialog comments={comments} onClose={() => setHelp(false)} />}
       {bulkAsk && (
         <Dialog
           title={askCopy[bulkAsk.action].title}
@@ -2632,6 +2639,7 @@ function Detail({
           </li>
         )}
         {item.platform === "youtube" && <YouTubeContext item={item} />}
+        {item.platform !== "youtube" && !hasThread(item) && item.reply_to && <ReplyContext parent={item.reply_to} />}
         {aboveId && above === null && (
           // The status sits inside the row: a row that is itself a status is no list item, which a list may not hold.
           <li className="h-16 rounded-2xl bg-ink/5 motion-safe:animate-pulse">
@@ -2907,14 +2915,22 @@ function Detail({
           </p>
         )}
         <ReplyImages pictures={attached} platform={item.platform} dm={dm} />
-        {/* The reply box's one toolbar: Generate replies, a saved reply, the count and Send. */}
+        {/* The reply box's one toolbar: Generate, the count, Saved reply (just before the button it feeds) and Reply. */}
         <div className="flex flex-wrap items-center gap-2">
           {suggests.on && suggests.list.length === 0 && (
             <button type="button" className="btn btn-secondary btn-sm" disabled={suggests.busy} onClick={() => suggests.ask()}>
               <Icon name="sparkle" className="size-4" />
-              {suggests.busy ? "Writing..." : "Generate replies"}
+              {suggests.busy ? "Writing..." : <>Generate<span className="sr-only"> replies</span></>}
             </button>
           )}
+          <p id="reply-count" title={limitNote(item.platform, dm)} className={`hint ml-auto cursor-help ${count > max ? "font-bold text-signal-deep" : ""}`}>
+            <span aria-hidden="true">
+              {count.toLocaleString("en-US")} / {max.toLocaleString("en-US")}
+            </span>
+            <span className="sr-only">
+              {count} of {max} characters. {limitNote(item.platform, dm)}
+            </span>
+          </p>
           <SnippetMenu
             target="reply-text"
             label="the reply"
@@ -2927,14 +2943,6 @@ function Detail({
               document.getElementById("saved-reply-name")?.focus();
             }}
           />
-          <p id="reply-count" title={limitNote(item.platform, dm)} className={`hint ml-auto cursor-help ${count > max ? "font-bold text-signal-deep" : ""}`}>
-            <span aria-hidden="true">
-              {count.toLocaleString("en-US")} / {max.toLocaleString("en-US")}
-            </span>
-            <span className="sr-only">
-              {count} of {max} characters. {limitNote(item.platform, dm)}
-            </span>
-          </p>
           <button type="submit" className="btn btn-primary" disabled={sending || !text.trim() || count > max || note?.blocked || !!block} aria-describedby={block ? "reply-block" : undefined}>
             <Icon name="send" className="size-4" />
             {/* A comment's reply says "Reply"; the full name stays for screen readers, which also read the box's own label. */}
@@ -2983,7 +2991,7 @@ function Detail({
         )}
         {kept === "saved" ? (
           <p role="status" className="waitlist-done">
-            Saved. Find it under Insert saved reply and in the Library.
+            Saved. Find it under Saved reply and in the Library.
           </p>
         ) : (
           kept && (

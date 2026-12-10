@@ -8,6 +8,7 @@ import { ActionMenu, menuItem } from "@/components/menu";
 import { problemText } from "@/components/team-ui";
 import { EmptyState, Icon, LoadFailed, PageHeader, SkeletonRows } from "@/components/ui";
 import type { Failure } from "@/lib/auth";
+import { Tip } from "@/components/tip";
 import type { Member } from "@/lib/teams";
 import { listMembers } from "@/lib/teams";
 import {
@@ -360,14 +361,13 @@ export function TasksPage() {
   return (
     <div className="grid max-w-3xl gap-5">
       <PageHeader title="Tasks">
+        <Tip label="tasks" className="mr-1">
+          <p>What the team owes each other: a title, who has it, and when it is due. Everyone in the team sees and edits the list.</p>
+        </Tip>
         <button type="button" className="btn btn-primary btn-sm" onClick={() => setEditing("new")}>
           New task
         </button>
       </PageHeader>
-      <p className="text-sm text-ink-soft">
-        What the team owes each other: a title, who has it, and when it is due. Everyone in the team sees and edits the
-        list.
-      </p>
 
       <div role="group" aria-label="Task views" className="flex flex-wrap gap-1">
         {TASK_VIEWS.map((v) => {

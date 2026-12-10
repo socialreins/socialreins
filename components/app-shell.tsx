@@ -14,7 +14,9 @@ import { PasskeyPrompt } from "@/components/passkey-prompt";
 import { InstallApp } from "@/components/install-item";
 import { NoticeHost } from "@/components/notices";
 import { TopBar } from "@/components/top-bar";
-import { AttentionProvider } from "@/components/attention";
+import { ShortcutsProvider } from "@/components/shortcuts";
+import { AttentionProvider, useAttention } from "@/components/attention";
+import { commentsWaiting } from "@/lib/attention";
 import { Icon, type IconName } from "@/components/ui";
 
 type Session = { user: User; setUser: (u: User) => void; setTeam: (t: Team) => void; refresh: () => Promise<void> };
@@ -39,7 +41,8 @@ export function useTeamBilling(): TeamBilling | null {
 
 // set: the set picked in the top bar changes what this page shows, so the top bar offers the switcher there.
 // manage: only owners and admins see the link.
-export type NavItem = { href: string; label: string; icon: IconName; set?: true; manage?: true };
+// count: the number of comments waiting shows on the entry, unless the team switched counts off.
+export type NavItem = { href: string; label: string; icon: IconName; set?: true; manage?: true; count?: "comments" };
 type NavGroup = { label: string; items: NavItem[] };
 const nav: NavGroup[] = [
   { label: "", items: [{ href: "/home", label: "Home", icon: "home", set: true }] },
@@ -57,9 +60,9 @@ const nav: NavGroup[] = [
   {
     label: "Engage",
     items: [
-      { href: "/automations", label: "Automations", icon: "automations" },
-      { href: "/comments", label: "Comments", icon: "comment", set: true },
       { href: "/inbox", label: "Inbox", icon: "inbox", set: true },
+      { href: "/automations", label: "Automations", icon: "automations" },
+      { href: "/comments", label: "Comments", icon: "comment", set: true, count: "comments" },
     ],
   },
   {
@@ -285,6 +288,7 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
       <BillingContext.Provider value={billing}>
       <AttentionProvider team={user && !admin ? user.current_team.id : null}>
       <TeamCode.Provider value={user ? teamSegment(user.current_team) : MY_TEAM}>
+      <ShortcutsProvider>
       <Suspense fallback={null}>
         <TeamInAddress onCode={setUrlTeam} />
       </Suspense>
@@ -365,6 +369,7 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
         </div>
         <NoticeHost />
       </div>
+      </ShortcutsProvider>
       </TeamCode.Provider>
       </AttentionProvider>
       </BillingContext.Provider>
@@ -414,6 +419,10 @@ function NavSection({ path, group, collapsed, first }: { path: string; group: Na
   // page in it stays open while they are there. A group without a label (Home) has no heading and is always open.
   const open = holdsPage || chosen === "open" || !group.label;
   const id = `nav-${(group.label || group.items[0].label).toLowerCase().replaceAll(" ", "-")}`;
+  // The comments waiting, from the shell's one read, unless the team switched the counts off. Nothing shows while it is on its way or failed.
+  const attention = useAttention();
+  // The prerendered menu has no session yet, so this reads it without insisting on one.
+  const countsOn = useContext(SessionContext)?.user.current_team.nav_counts !== false;
 
   return (
     <div className={collapsed && !first ? "md:border-t md:border-[var(--line)] md:pt-2" : ""}>
@@ -436,19 +445,36 @@ function NavSection({ path, group, collapsed, first }: { path: string; group: Na
       <ul id={id} className={`mt-1 gap-0.5 ${open ? "grid" : "hidden"} ${collapsed ? "md:mt-0 md:grid" : ""}`}>
         {group.items.map((item) => {
           const active = current(path, item);
+          const waiting = item.count === "comments" && countsOn && attention ? attention.comments : 0;
           return (
             <li key={item.href}>
               <Link
                 href={item.href}
                 aria-current={active ? "page" : undefined}
+                aria-describedby={waiting > 0 ? `${id}-${item.count}` : undefined}
                 data-tip={collapsed ? item.label : undefined}
                 className={`app-nav-link flex h-8 items-center gap-2.5 rounded-md px-2.5 font-medium ${collapsed ? "md:justify-center" : ""} ${
                   active ? "" : "text-[var(--nav)] hover:bg-ink/[0.05] hover:text-ink"
                 }`}
               >
-                <Icon name={item.icon} className={`size-[1.125rem] ${active ? "" : "text-[var(--faint)]"}`} />
+                <span className="relative grid">
+                  <Icon name={item.icon} className={`size-[1.125rem] ${active ? "" : "text-[var(--faint)]"}`} />
+                  {/* The rail has no room for a number: a dot on the icon says there is something. */}
+                  {waiting > 0 && collapsed && <span aria-hidden="true" className="absolute -right-1 -top-1 hidden size-2 rounded-full bg-signal md:block" />}
+                </span>
                 <span className={collapsed ? "md:sr-only" : ""}>{item.label}</span>
+                {waiting > 0 && (
+                  <span aria-hidden="true" className={`ml-auto min-w-5 rounded-full bg-ink/10 px-1.5 text-center text-xs font-semibold tabular-nums ${collapsed ? "md:hidden" : ""}`}>
+                    {waiting > 99 ? "99+" : waiting}
+                  </span>
+                )}
               </Link>
+              {/* The link's description, outside it so the name stays "Comments". */}
+              {waiting > 0 && (
+                <span id={`${id}-${item.count}`} className="sr-only">
+                  {commentsWaiting(waiting)}
+                </span>
+              )}
             </li>
           );
         })}

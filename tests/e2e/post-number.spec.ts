@@ -44,7 +44,7 @@ test("an old address with the UUID moves to the post's number", async ({ page })
   await page.goto(`/t/acme22/posts/${UUID}`);
   await expect(page.getByText("Numbered post").first()).toBeVisible();
   await expect(page).toHaveURL("/t/acme22/posts/48213");
-  await expect(page.getByRole("link", { name: "Duplicate" })).toHaveAttribute("href", "/t/acme22/posts/new?from=48213");
+  await expect(page.locator("a", { hasText: "Duplicate" })).toHaveAttribute("href", "/t/acme22/posts/new?from=48213");
 });
 
 test("the old address without a team, with the UUID, ends at the team address with the number", async ({ page }) => {

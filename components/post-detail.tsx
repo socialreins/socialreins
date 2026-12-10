@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionMenu, menuItem } from "@/components/menu";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { TeamLink as Link } from "@/components/team-link";
@@ -22,7 +23,13 @@ const names = (list: string[]) => new Intl.ListFormat("en", { type: "conjunction
 // A moment in the set's zone, with the zone's short name ("Nov 25, 2026, 7:11 PM GMT+6").
 export const at = (iso: string, zone: string) => new Date(iso).toLocaleString("en", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone, timeZoneName: "short" });
 // Returns focus to the button that opened a confirmation, once it is back.
-const focusAsk = (key: string) => document.querySelector<HTMLButtonElement>(`[data-ask="${key}"]`)?.focus();
+// Back to the button that asked; one inside a closed Actions menu hands focus to the menu's own button.
+const focusAsk = (key: string) => {
+  const ask = document.querySelector<HTMLButtonElement>(`[data-ask="${key}"]`);
+  const menu = ask?.closest("details");
+  if (menu && !menu.open) menu.querySelector("summary")?.focus();
+  else ask?.focus();
+};
 const heading = "font-display text-lg font-extrabold tracking-tight";
 
 export type DetailProps = {
@@ -127,7 +134,7 @@ export function PostDetail({ statusRef, ...d }: DetailProps) {
       : (overall === "published" || overall === "partial") && publishedAt
         ? `${overall === "partial" ? "Partly published" : "Published"} on ${at(publishedAt, zone)}.`
         : `${overallName[overall]}.`;
-  const planned = post.scheduled_at && overall !== "queued" ? `Planned for ${at(post.scheduled_at, zone)}.` : "";
+  const planned = post.scheduled_at && overall !== "queued" && overall !== "published" && overall !== "partial" ? `Planned for ${at(post.scheduled_at, zone)}.` : "";
 
   async function takeDown(p: Post) {
     const ok = await d.onTakeDown(p);
@@ -253,29 +260,26 @@ export function PostDetail({ statusRef, ...d }: DetailProps) {
                 ))}
               </ul>
             </div>
-            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Actions">
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Post actions">
               {retryable.length > 1 && !waiting && (
                 <button type="button" className="btn btn-primary btn-sm" disabled={d.busy !== null} onClick={() => d.onRetry(post)}>
                   <Icon name="repeat" className="size-4" />
                   {d.busy === "retry" ? "Retrying..." : `Retry ${retryable.length} failed`}
                 </button>
               )}
-              <Link href={`/posts/new?from=${postRef(post)}`} className="btn btn-secondary btn-sm">
-                <Icon name="copy" className="size-4" />
-                Duplicate
-              </Link>
-              {live.length > 0 && confirm === null && (
-                <button
-                  data-ask="all"
-                  type="button"
-                  className="btn btn-quiet btn-danger btn-sm"
-                  disabled={d.busy !== null}
-                  onClick={() => setConfirm("all")}
-                >
-                  <Icon name="trash" className="size-4" />
-                  {tabbed ? "Take down all" : "Take down"}
-                </button>
-              )}
+              {/* Tucked away so neither is clicked by mistake; Take down still asks before it does anything. */}
+              <ActionMenu label="Actions" className="btn btn-secondary btn-sm" trigger={<><Icon name="more" className="size-4" />Actions</>}>
+                <Link href={`/posts/new?from=${postRef(post)}`} className={menuItem}>
+                  <Icon name="copy" className="size-4" />
+                  Duplicate
+                </Link>
+                {live.length > 0 && confirm === null && (
+                  <button data-ask="all" type="button" className={`${menuItem} text-[#d63a2f]`} disabled={d.busy !== null} onClick={() => setConfirm("all")}>
+                    <Icon name="trash" className="size-4" />
+                    {tabbed ? "Take down all" : "Take down"}
+                  </button>
+                )}
+              </ActionMenu>
             </div>
           </div>
           {failed.length > 0 && overall !== "queued" && (
@@ -357,13 +361,19 @@ export function PostDetail({ statusRef, ...d }: DetailProps) {
       </div>
 
       <aside className="grid min-w-0 gap-5" aria-label="History and sharing">
-        <section aria-labelledby={`${panelId}-tl`} className="card grid gap-3 p-4 sm:p-5">
-          <h2 id={`${panelId}-tl`} className={heading}>
-            Timeline
-          </h2>
-          <ol className="grid gap-0">
+        <section aria-labelledby={`${panelId}-tl`} className="card p-4 sm:p-5">
+        <details className="group grid gap-3" open={overall !== "published"}>
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+            <h2 id={`${panelId}-tl`} className={heading}>
+              Timeline
+            </h2>
+            <svg viewBox="0 0 12 12" aria-hidden="true" className="size-3 text-ink-soft transition-transform group-open:rotate-180">
+              <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </summary>
+          <ol className="mt-3 grid gap-0">
             {lines.map((e, i) => {
-              const future = new Date(e.at).getTime() > now;
+              const future = overall !== "published" && overall !== "partial" && new Date(e.at).getTime() > now;
               return (
                 <li key={i} className="relative grid grid-cols-[1rem_minmax(0,1fr)] gap-3 pb-4 last:pb-0">
                   <span aria-hidden="true" className={`relative z-10 mt-1.5 size-2.5 rounded-full ${e.tone === "ok" ? "bg-[#2f9e5b]" : e.tone === "bad" ? "bg-[#d63a2f]" : "bg-ink/30"} ${future ? "ring-2 ring-ink/20 ring-offset-2 ring-offset-paper !bg-transparent" : ""}`} />
@@ -385,11 +395,8 @@ export function PostDetail({ statusRef, ...d }: DetailProps) {
               );
             })}
           </ol>
-          <p className="hint text-xs">
-            {loggedSteps
-              ? "Each step brain took, newest first."
-              : "SocialReins has no step log for this post, so these are the times it keeps."}
-          </p>
+          <p className="hint text-xs">{loggedSteps ? "Newest first." : "No step log for this post: these are the times kept."}</p>
+        </details>
         </section>
         <PostPagePanel id={post.id} />
       </aside>
@@ -431,10 +438,12 @@ function Version({ v, d, byId, onAskDown, confirming, confirmCard }: { v: Post; 
           <div className="flex flex-wrap items-center gap-2">
             {v.status === "published" && hasStats(v.platform) && <RefreshStats post={v} onPost={d.onPost} />}
             {canDown && !confirming && (
-              <button type="button" data-ask={v.id} className="btn btn-quiet btn-danger btn-sm" disabled={d.busy !== null} onClick={onAskDown}>
-                <Icon name="trash" className="size-4" />
-                Take down {platformName(v.platform)}
-              </button>
+              <ActionMenu label={`Actions for ${platformName(v.platform)}`} className="btn btn-secondary btn-sm" trigger={<><Icon name="more" className="size-4" />Actions</>}>
+                <button type="button" data-ask={v.id} className={`${menuItem} text-[#d63a2f]`} disabled={d.busy !== null} onClick={onAskDown}>
+                  <Icon name="trash" className="size-4" />
+                  Take down {platformName(v.platform)}
+                </button>
+              </ActionMenu>
             )}
           </div>
         </div>
@@ -463,15 +472,18 @@ function Version({ v, d, byId, onAskDown, confirming, confirmCard }: { v: Post; 
 
       <PostShortLinks postId={v.id} clicks={v.clicks} headingClass={heading} />
 
-      <section aria-labelledby={`v-${v.id}-content`} className="grid gap-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 id={`v-${v.id}-content`} className={heading}>
+      <details aria-labelledby={`v-${v.id}-content`} className="group grid gap-3" open>
+        <summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-2 [&::-webkit-details-marker]:hidden">
+          <h3 id={`v-${v.id}-content`} className={`${heading} flex items-center gap-2`}>
             What {platformName(v.platform)} got
+            <svg viewBox="0 0 12 12" aria-hidden="true" className="size-3 text-ink-soft transition-transform group-open:rotate-180">
+              <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </h3>
           <p className="text-sm tabular-nums text-ink-soft">
             {yt ? "Title" : "Text"}: {n.toLocaleString("en")} of {max.toLocaleString("en")} characters
           </p>
-        </div>
+        </summary>
         {v.body.trim() && <Preview inline posts={[{ body: v.body, media: [], media_alt: [] }]} platform={v.platform} account={account} />}
         {v.media.length > 0 && <Gallery title="Media" media={v.media} alt={v.media_alt ?? []} />}
         {v.thread.length > 0 && <Thread v={v} />}
@@ -482,7 +494,7 @@ function Version({ v, d, byId, onAskDown, confirming, confirmCard }: { v: Post; 
           </div>
         )}
         <Settings v={v} />
-      </section>
+      </details>
     </>
   );
 }
@@ -493,6 +505,8 @@ function TargetRow({ t, v, d, account, retryHere }: { t: Target; v: Post; d: Omi
   const can = canRetry(t, v);
   const advice = fail ? failureAdvice(t, can, d.zone) : null;
   const tone = t.status === "pending" || t.status === "publishing" ? "queued" : t.status;
+  // One account that published: the version's own badge says so already.
+  const hideBadge = v.targets.length === 1 && t.status === "published" && v.status === "published";
   return (
     <li className="grid gap-2 p-3 text-sm sm:p-4">
       <div className="flex items-center gap-3">
@@ -501,7 +515,7 @@ function TargetRow({ t, v, d, account, retryHere }: { t: Target; v: Post; d: Omi
           <strong className="break-words">{who}</strong>
           {account?.handle && account.display_name && <span className="ml-1.5 break-words text-ink-soft">{atHandle(account.handle)}</span>}
         </span>
-        <span className="badge tone shrink-0" data-status={tone}>
+        <span className={`badge tone shrink-0 ${hideBadge ? "sr-only" : ""}`} data-status={tone}>
           {t.status === "pending" ? (t.retry_at ? "Retry waiting" : "Waiting") : t.status === "publishing" ? "Publishing" : t.status === "deleted" ? "Taken down" : t.status === "failed" ? "Failed" : "Published"}
         </span>
       </div>
