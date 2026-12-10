@@ -40,6 +40,7 @@ import {
 import { proxiedImage } from "@/lib/posts";
 import { listSubscribers, manages } from "@/lib/teams";
 import { useSession } from "@/components/app-shell";
+import { useListKeys } from "@/components/shortcuts";
 import { Confirm, Progress, StatusBadge } from "@/components/broadcasts";
 import { TeamLink as Link, useTeamRouter as useRouter } from "@/components/team-link";
 import { isFailure, linkButton, problemText } from "@/components/team-ui";
@@ -295,6 +296,7 @@ export function Newsletters() {
 }
 
 function List() {
+  useListKeys(false);
   const audience = useAudience();
   const [list, setList] = useState<Newsletters | Failure | null>(null);
   const [tries, setTries] = useState(0);
@@ -353,7 +355,7 @@ function List() {
           <ul aria-label="Newsletters" className="grid gap-3">
             {list.newsletters.map((n) => (
               <li key={n.id}>
-                <Link href={`/newsletters/${address(n)}`} className="card grid gap-3 p-4 hover:shadow-[0_0_0_1px_var(--edge)]">
+                <Link data-nav href={`/newsletters/${address(n)}`} className="card grid gap-3 p-4 hover:shadow-[0_0_0_1px_var(--edge)]">
                   <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                     <strong className="min-w-0 truncate">{n.subject}</strong>
                     <StatusBadge status={n.status} />

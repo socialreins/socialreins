@@ -8,6 +8,7 @@ import { itemSummary, relativeTime } from "@/lib/inbox";
 import { address, moveParam } from "@/lib/ref";
 import { manages } from "@/lib/teams";
 import { useSession } from "@/components/app-shell";
+import { useListKeys } from "@/components/shortcuts";
 import { ContactImport } from "@/components/contact-import";
 import { AuthorAvatar, KindBadge } from "@/components/inbox";
 import { platformOf, platformName, PlatformIcon, platforms } from "@/components/platform-icons";
@@ -40,6 +41,7 @@ type Loaded = { items: Contact[]; next: string | null };
 
 // The people who wrote to the team's accounts: search, tag and network filters in the address, and a panel for one contact.
 export function Contacts() {
+  useListKeys();
   const router = useRouter();
   const params = useSearchParams();
   const q = (params.get("q") ?? "").trim().slice(0, 100);
@@ -196,6 +198,7 @@ export function Contacts() {
               {page.items.map((c) => (
                 <li key={c.id}>
                   <Link
+                    data-nav
                     href={href({ contact: address(c) })}
                     scroll={false}
                     aria-current={open(c) ? "true" : undefined}

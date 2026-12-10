@@ -44,6 +44,7 @@ import { address, addressOf, moveToNumber } from "@/lib/ref";
 import { listSets, type SocialSet } from "@/lib/sets";
 import { manages } from "@/lib/teams";
 import { useSession } from "@/components/app-shell";
+import { useListKeys } from "@/components/shortcuts";
 import { FlowTimeline } from "@/components/automation-flow";
 import { AutomationForm, automationMessages, triggerIcon } from "@/components/automation-form";
 import { ActionMenu, menuItem } from "@/components/menu";
@@ -320,7 +321,7 @@ function AutomationCard({ automation: a, canManage: manager, accounts, sets, onC
         </span>
         <div className="grid min-w-0 flex-1 gap-1.5">
           <span className="flex min-w-0 items-center gap-2">
-            <Link href={`/automations/${address(a)}`} className="truncate font-bold hover:underline">
+            <Link data-nav href={`/automations/${address(a)}`} className="truncate font-bold hover:underline">
               {a.name}
             </Link>
             {failed > 0 && (
@@ -470,6 +471,7 @@ export function CommentRules({ canManage }: { canManage: boolean }) {
 }
 
 export function Automations() {
+  useListKeys(false);
   const { user } = useSession();
   const canManage = manages(user.current_team.role);
   const [list, setList] = useState<Automation[] | Failure | null>(null);
