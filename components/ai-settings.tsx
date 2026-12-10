@@ -100,6 +100,8 @@ function SettingsForm({ s, onSaved }: { s: AiSettings; onSaved: (s: AiSettings) 
   const [tone, setTone] = useState(s.tone ?? "");
   const [mode, setMode] = useState<ReplyMode>(s.features.comment_replies.mode);
   const [skip, setSkip] = useState(s.features.comment_replies.skip_handled);
+  // On unless the team switched it off (an older brain does not send it).
+  const [emojis, setEmojis] = useState(s.features.comment_replies.emojis !== false);
   const [learn, setLearn] = useState(s.learn);
   const [voice, setVoice] = useState(s.voice ?? "");
   const action = useAction();
@@ -107,7 +109,7 @@ function SettingsForm({ s, onSaved }: { s: AiSettings; onSaved: (s: AiSettings) 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const m = source === "off" ? "off" : mode;
-    action.run("save", () => saveAi({ source, tone, features: { comment_replies: { mode: m, skip_handled: skip } }, learn, voice }), (r) => {
+    action.run("save", () => saveAi({ source, tone, features: { comment_replies: { mode: m, skip_handled: skip, emojis } }, learn, voice }), (r) => {
       onSaved(r);
       setMode(r.features.comment_replies.mode);
       return "Saved the AI settings.";
@@ -177,6 +179,15 @@ function SettingsForm({ s, onSaved }: { s: AiSettings; onSaved: (s: AiSettings) 
               </label>
             ))}
           </fieldset>
+          {mode !== "off" && (
+            <label className="ml-7 flex items-start gap-2.5">
+              <input type="checkbox" className="mt-1" checked={emojis} disabled={busy} onChange={(e) => setEmojis(e.target.checked)} />
+              <span className="grid gap-0.5">
+                <span className="font-bold">Use emojis where they fit</span>
+                <span className="hint">Up to two, such as a smile after thanks, so replies read lively. None for a serious or upset comment.</span>
+              </span>
+            </label>
+          )}
           {mode === "auto" && (
             <label className="ml-7 flex items-start gap-2.5">
               <input type="checkbox" className="mt-1" checked={skip} disabled={busy} onChange={(e) => setSkip(e.target.checked)} />
