@@ -1,0 +1,71 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const user = { id: "u1", email: "me@example.com", name: "Mira", username: null, current_team: { id: "t1", name: "Acme", code: "acme22", role: "owner" } };
+async function brain(page: Page) {
+  await page.route("**/auth/me", (route) => route.fulfill({ json: user }));
+  await page.route("**/auth/passkeys", (route) => route.fulfill({ json: [{ id: "k1", name: "Laptop", created_at: "2026-10-01T10:00:00Z" }] }));
+  await page.route("**/v1/teams", (route) => route.fulfill({ json: [user.current_team] }));
+  await page.route(/\/v1\/(?!teams)[^?]*(\?.*)?$/, (route) => route.fulfill({ json: [] }));
+}
+const help = (page: Page) => page.getByRole("dialog", { name: "Keyboard shortcuts" });
+const button = (page: Page) => page.getByRole("banner").getByRole("button", { name: "Keyboard shortcuts" });
+
+// A key does nothing before the app has mounted and started to listen, so it is pressed again until it has an effect.
+const until = (page: Page, keys: string[], done: () => Promise<void>) =>
+  expect(async () => {
+    for (const k of keys) await page.keyboard.press(k);
+    await done();
+  }).toPass();
+
+test("the keyboard button and the ? key open one help on every page, with the keys that work everywhere", async ({ page }) => {
+  await brain(page);
+  await page.goto("/t/acme22/home");
+  await expect(button(page)).toBeVisible();
+  await button(page).click();
+  await expect(help(page).getByRole("heading", { name: "Go to" })).toBeVisible();
+  await expect(help(page).getByRole("heading", { name: "Everywhere" })).toBeVisible();
+  await expect(help(page).getByText("G then P")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(help(page)).toHaveCount(0);
+  await expect(button(page)).toBeFocused();
+  await until(page, ["?"], () => expect(help(page)).toBeVisible({ timeout: 1000 }));
+  await page.keyboard.press("Escape");
+  await expect(help(page)).toHaveCount(0);
+});
+
+test("G then a letter goes to a page and N writes a new post, never while typing", async ({ page }) => {
+  await brain(page);
+  await page.goto("/t/acme22/home");
+  await expect(button(page)).toBeVisible();
+  await until(page, ["g", "c"], () => expect(page).toHaveURL(/\/calendar$/, { timeout: 1000 }));
+  await until(page, ["g", "h"], () => expect(page).toHaveURL(/\/home$/, { timeout: 1000 }));
+  await until(page, ["n"], () => expect(page).toHaveURL(/\/posts\/new$/, { timeout: 1000 }));
+  // A G that is not followed by a page letter in time, or by anything else, does nothing.
+  await page.goto("/t/acme22/home");
+  await expect(button(page)).toBeVisible();
+  await page.keyboard.press("g");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("p");
+  await expect(page).toHaveURL(/\/home$/);
+  // In a box the letters are letters.
+  await page.evaluate(() => {
+    const box = document.createElement("input");
+    box.id = "scratch";
+    document.body.append(box);
+    box.focus();
+  });
+  await page.keyboard.type("gp?n");
+  await expect(page.locator("#scratch")).toHaveValue("gp?n");
+  await expect(page).toHaveURL(/\/home$/);
+  await expect(help(page)).toHaveCount(0);
+});
+
+test("the composer adds its own keys to the help", async ({ page }) => {
+  await brain(page);
+  await page.goto("/t/acme22/posts/new");
+  await expect(button(page)).toBeVisible();
+  await button(page).click();
+  await expect(help(page).getByRole("heading", { name: "Writing a post" })).toBeVisible();
+  await expect(help(page).getByText("Save the draft")).toBeVisible();
+  await expect(help(page).getByRole("heading", { name: "Go to" })).toBeVisible();
+});

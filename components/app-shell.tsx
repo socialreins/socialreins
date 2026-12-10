@@ -14,6 +14,7 @@ import { PasskeyPrompt } from "@/components/passkey-prompt";
 import { InstallApp } from "@/components/install-item";
 import { NoticeHost } from "@/components/notices";
 import { TopBar } from "@/components/top-bar";
+import { ShortcutsProvider } from "@/components/shortcuts";
 import { AttentionProvider, useAttention } from "@/components/attention";
 import { commentsWaiting } from "@/lib/attention";
 import { Icon, type IconName } from "@/components/ui";
@@ -287,6 +288,7 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
       <BillingContext.Provider value={billing}>
       <AttentionProvider team={user && !admin ? user.current_team.id : null}>
       <TeamCode.Provider value={user ? teamSegment(user.current_team) : MY_TEAM}>
+      <ShortcutsProvider>
       <Suspense fallback={null}>
         <TeamInAddress onCode={setUrlTeam} />
       </Suspense>
@@ -367,6 +369,7 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
         </div>
         <NoticeHost />
       </div>
+      </ShortcutsProvider>
       </TeamCode.Provider>
       </AttentionProvider>
       </BillingContext.Provider>

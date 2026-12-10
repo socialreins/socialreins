@@ -999,7 +999,9 @@ test("the shortcut help lists the view keys, and not the inbox stepping keys", {
   await expect(dialog).toContainText("Apply the saved view with that number");
   await expect(dialog).toContainText("Clear every filter");
   await expect(dialog).not.toContainText("Next inbox");
-  // Escape closes it; the filter bar's Keyboard button opens it again and gets the focus back.
+  // The keys that work on every page follow the page's own.
+  await expect(dialog.getByRole("heading", { name: "Go to" })).toBeVisible();
+  // Escape closes it; the top bar's Keyboard button opens it again and gets the focus back.
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   const keyboard = page.getByRole("button", { name: "Keyboard shortcuts" });
@@ -1732,7 +1734,8 @@ test("with no comments at all there is no reader, no shortcut hints and no Group
   await expect(page.getByText("No comments yet.")).toBeVisible();
   await expect(page.getByText("Pick an item to read it and reply.")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Item" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Keyboard shortcuts" })).toHaveCount(0);
+  // The page itself carries no keyboard button; the top bar has the app-wide one.
+  await expect(page.getByRole("main").getByRole("button", { name: "Keyboard shortcuts" })).toHaveCount(0);
   await expect(page.getByLabel("Group by post")).toHaveCount(0);
   // The shortcut key still opens the help.
   await page.keyboard.press("?");
