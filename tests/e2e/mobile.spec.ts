@@ -525,22 +525,22 @@ test("dialogs fit a phone and their buttons are in reach", async ({ page }) => {
   await fits("dialog", "Delete Acme");
   await page.keyboard.press("Escape");
 
-  // The keyboard help on both pages: the button is a thumb target, the dialog fits, and its rows are readable.
+  // The keyboard help on both pages, for a keyboard on a phone or a tablet: the dialog fits and its rows are readable.
+  // The top bar's button is for a desktop; a phone has no room for it.
   for (const [url, title] of [["/inbox/i2", "Inbox"], ["/comments", "Comments"]] as const) {
     await page.goto(url);
-    const keyboard = page.getByRole("button", { name: "Keyboard shortcuts" });
-    await expect(keyboard, `${title}: the Keyboard button shows`).toBeVisible();
-    const size = (await keyboard.boundingBox())!;
-    expect(size.width, `${title}: the Keyboard button is thumb sized`).toBeGreaterThanOrEqual(44);
-    expect(size.height, `${title}: the Keyboard button is thumb sized`).toBeGreaterThanOrEqual(44);
-    await keyboard.click();
-    await fits("dialog", "Keyboard shortcuts");
+    await expect(page.getByRole("button", { name: "Keyboard shortcuts" }), `${title}: no keyboard button on a phone`).toBeHidden();
     const help = page.getByRole("dialog", { name: "Keyboard shortcuts" });
-    for (const group of ["Moving", "Acting", "Filters"]) await expect(help.getByRole("heading", { name: group }), `${title}: ${group}`).toBeVisible();
-    for (const row of await help.locator("dd").all()) await expect(row, `${title}: a shortcut row is cut off`).toBeInViewport();
+    await expect(async () => {
+      await page.keyboard.press("?");
+      await expect(help).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await fits("dialog", "Keyboard shortcuts");
+    for (const group of ["Moving", "Acting", "Filters", "Go to", "Everywhere"]) await expect(help.getByRole("heading", { name: group }), `${title}: ${group}`).toBeVisible();
+    // Longer than the screen, it scrolls in its own box, and nothing is cut off sideways.
+    expect(await help.evaluate((el) => el.scrollWidth <= el.clientWidth), `${title}: a shortcut row is cut off`).toBe(true);
     await page.keyboard.press("Escape");
     await expect(help).toHaveCount(0);
-    await expect(keyboard, `${title}: the focus comes back to the button`).toBeFocused();
   }
 });
 

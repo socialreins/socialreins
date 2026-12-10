@@ -999,7 +999,9 @@ test("the shortcut help lists the view keys, and not the inbox stepping keys", {
   await expect(dialog).toContainText("Apply the saved view with that number");
   await expect(dialog).toContainText("Clear every filter");
   await expect(dialog).not.toContainText("Next inbox");
-  // Escape closes it; the filter bar's Keyboard button opens it again and gets the focus back.
+  // The keys that work on every page follow the page's own.
+  await expect(dialog.getByRole("heading", { name: "Go to" })).toBeVisible();
+  // Escape closes it; the top bar's Keyboard button opens it again and gets the focus back.
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   const keyboard = page.getByRole("button", { name: "Keyboard shortcuts" });

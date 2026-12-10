@@ -60,6 +60,7 @@ import {
   replyLength,
   replyToItem,
   settleGone,
+  shortcutGroups,
   type PickedSuggestion,
   discardDraft,
   runAction,
@@ -100,7 +101,7 @@ import { LikeButton, MessageReaction, ModerationBar } from "@/components/inbox-m
 import { ItemAutomations, automationLine, useItemAutomations } from "@/components/item-automations";
 import { SnippetMenu } from "@/components/library";
 import { platformName, platformOf, PlatformIcon } from "@/components/platform-icons";
-import { ShortcutsDialog } from "@/components/shortcuts-dialog";
+import { useShortcutGroups, useShortcuts } from "@/components/shortcuts";
 import { closeDialog, Dialog } from "@/components/dialog";
 import { TagEditor } from "@/components/tag-editor";
 import { AddAsTestimonial } from "@/components/testimonials";
@@ -472,7 +473,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   // The reader's Assign to me and reply box, which live behind a tab or the Actions menu: a key reaches them.
   const assignMe = useRef<(() => void) | null>(null);
   const replyBox = useRef<(() => void) | null>(null);
-  const [help, setHelp] = useState(false);
+  // The keyboard help is the app's own (top bar, ?): this page adds its keys to it.
+  const shortcuts = useShortcuts();
+  useShortcutGroups("inbox", shortcutGroups(comments));
   // The item a key press just went to, until the address has it: J pressed twice fast moves two rows.
   const heading = useRef<string | null>(null);
 
@@ -1148,7 +1151,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       else if (s === "nextInbox" || s === "previousInbox") {
         const next = comments ? null : stepInbox(list, current?.id, s === "nextInbox" ? 1 : -1);
         if (next) router.push(inboxCommentsHref(next) ?? `/inbox/${address(next)}`);
-      } else if (s === "help") setHelp(true);
+      } else if (s === "help") shortcuts.show();
       else if (s === "clear") views.clear();
       else {
         const v = views.byKey(s.slice(4));
@@ -1647,20 +1650,6 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               ))}
             </nav>
             {comments && cf.show !== "activity" && groupToggle}
-            <button
-              type="button"
-              className="btn btn-quiet btn-sm shrink-0"
-              aria-label="Keyboard shortcuts"
-              aria-haspopup="dialog"
-              title="Keyboard shortcuts (?)"
-              onClick={(e) => {
-                // Focus stays here, so closing the dialog puts it back on this button.
-                e.currentTarget.focus();
-                setHelp(true);
-              }}
-            >
-              <Icon name="keyboard" className="size-4" />
-            </button>
           </div>
           {!comments && (kind !== "all" || assigned || tag || account || network) && (
             <ul aria-label="Active filters" className="flex flex-wrap items-center gap-1.5">
@@ -1917,7 +1906,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             <p>
               <Key>J</Key> and <Key>K</Key> move between items, <Key>E</Key> marks one done, <Key>R</Key> replies.
             </p>
-            <button type="button" className="btn btn-quiet btn-sm" onClick={() => setHelp(true)}>
+            <button type="button" className="btn btn-quiet btn-sm" onClick={shortcuts.show}>
               All shortcuts <Key>?</Key>
             </button>
           </div>
@@ -1963,7 +1952,6 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       {undos.map((u) => (
         <UndoNotice key={u.id} u={u} who={authorName(u.item.author)} why={u.problem ? problemText(u.problem, inboxMessages) : null} setUndos={setUndos} onUndo={() => undoDone(u)} />
       ))}
-      {help && <ShortcutsDialog comments={comments} onClose={() => setHelp(false)} />}
       {bulkAsk && (
         <Dialog
           title={askCopy[bulkAsk.action].title}

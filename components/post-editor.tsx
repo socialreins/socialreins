@@ -87,6 +87,7 @@ import { isStorageFull, storageFullText, UPLOAD_ACCEPT, uploadFile, uploadRefusa
 import { accountName } from "@/components/connections";
 import { PostTo } from "@/components/post-to";
 import { Tip } from "@/components/tip";
+import { useShortcutGroups } from "@/components/shortcuts";
 import { platformName } from "@/components/platform-icons";
 import { AccountNote, ApprovalBadge, ChangesDialog, PlatformMark, postMessages, snippet, StatusBadge } from "@/components/posts";
 import { Notice, noticeClass } from "@/components/notices";
@@ -154,6 +155,15 @@ function platformProblem(platform: Platform, failure: Failure, xLong = false): R
 // `id` opens a saved post; `from` starts a new one as a copy of that post (Duplicate);
 // `testimonial` starts a new one from a quote kept on Testimonials (Post it).
 export function PostEditor({ id, from, testimonial }: { id?: string; from?: string; testimonial?: string }) {
+  useShortcutGroups("composer", [
+    {
+      title: "Writing a post",
+      rows: [
+        { keys: "Ctrl or Cmd + Enter", what: "Schedule it, or move to Publish at" },
+        { keys: "Ctrl or Cmd + S", what: "Save the draft" },
+      ],
+    },
+  ]);
   const { user } = useSession();
   const router = useRouter();
   const to = useTeamPath();
