@@ -1696,6 +1696,26 @@ test("an empty search names the words and Clear brings every comment back", { ta
   await expect(box).toHaveValue("");
 });
 
+test("with no comments at all there is no reader, no shortcut hints and no Group by post; a search brings the tools back", async ({ page }) => {
+  const b = await brain(page);
+  b.rows.length = 0;
+  await page.goto("/comments");
+  await expect(page.getByText("No comments yet.")).toBeVisible();
+  await expect(page.getByText("Pick an item to read it and reply.")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Item" })).toHaveCount(0);
+  // The page itself carries no keyboard button; the top bar has the app-wide one.
+  await expect(page.getByRole("main").getByRole("button", { name: "Keyboard shortcuts" })).toHaveCount(0);
+  await expect(page.getByLabel("Group by post")).toHaveCount(0);
+  // The shortcut key still opens the help.
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  // Searching is narrowing, not emptiness: the usual view is back.
+  await page.getByRole("searchbox", { name: "Search comments" }).fill("zzz");
+  await expect(page.getByText('No comments match "zzz".')).toBeVisible();
+  await expect(page.getByText("Pick an item to read it and reply.")).toBeVisible();
+});
+
 test("an item marked done in another tab turns into Done with Reopen, never a second Mark done", { tag: "@cross-browser" }, async ({ page }) => {
   await page.clock.install();
   const b = await brain(page);
