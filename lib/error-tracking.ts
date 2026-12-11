@@ -46,7 +46,8 @@ export function scrubEvent(event: ErrorEvent): ErrorEvent {
 }
 
 // What is not worth a report: a tab that kept an old build across a deploy (the error page offers a reload), a browser
-// that went offline, and the browser's own harmless loop notice.
+// that went offline, the browser's own harmless loop notice, and a scanner posting a broken form to a page (Next answers
+// it with a 500 from the body parser, nothing of ours failed).
 export const ignoredErrors = [
   /ChunkLoadError/,
   /Loading chunk [\w-]+ failed/,
@@ -57,6 +58,7 @@ export const ignoredErrors = [
   /Load failed/,
   /ResizeObserver loop/,
   /Non-Error promise rejection captured/,
+  /Failed to parse body as FormData/,
 ];
 
 /** The options both sides share. `release` is the commit Railway built; `dsn` is already checked by dsnOf. */
