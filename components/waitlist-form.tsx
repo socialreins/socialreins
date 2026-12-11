@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
+import { Icon } from "@/components/ui";
 import {
   addWaitlistName,
   joinWaitlist,
@@ -43,6 +44,8 @@ export function WaitlistForm() {
   const messageRef = useRef<HTMLParagraphElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const [count, setCount] = useState<number | null>(null);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const aboutRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     waitlistCount().then(setCount);
@@ -51,6 +54,21 @@ export function WaitlistForm() {
   useEffect(() => {
     if (step === "done") messageRef.current?.focus();
   }, [step]);
+
+  // The note under the info icon closes on a click anywhere else and on Escape.
+  useEffect(() => {
+    if (!aboutOpen) return;
+    const away = (e: MouseEvent) => {
+      if (!aboutRef.current?.contains(e.target as Node)) setAboutOpen(false);
+    };
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setAboutOpen(false);
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("mousedown", away);
+      document.removeEventListener("keydown", key);
+    };
+  }, [aboutOpen]);
 
   async function onEmail(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -147,22 +165,38 @@ export function WaitlistForm() {
           </button>
         </form>
       )}
-      {/* The row keeps its height while the count loads, and stays empty if brain can't say, so nothing jumps. */}
-      <p className="waitlist-count">
-        {count !== null && (
-          <>
-            <span className="waitlist-dots" aria-hidden="true">
-              {count === 0 ? <span className="dot-open" /> : dots.slice(0, Math.min(count, 3)).map((c) => <span key={c} className={c} />)}
-            </span>
-            {waitlistCountText(count)}
-          </>
+      {/* The row keeps its height while the count loads, and stays empty if brain can't say, so nothing jumps. The info icon holds
+          what used to sit under the form: how the invite works and that Cloud is paid. The text is always there for a screen reader
+          (the field is described by it); the icon only shows it to everyone else. */}
+      <div className="waitlist-countwrap" ref={aboutRef}>
+        <div className="waitlist-count">
+          {step === "email" && (
+            <button
+              type="button"
+              className="waitlist-info"
+              aria-label="About the waitlist"
+              aria-expanded={aboutOpen}
+              aria-controls="waitlist-note"
+              onClick={() => setAboutOpen((o) => !o)}
+            >
+              <Icon name="info" className="size-5" />
+            </button>
+          )}
+          {count !== null && (
+            <>
+              <span className="waitlist-dots" aria-hidden="true">
+                {count === 0 ? <span className="dot-open" /> : dots.slice(0, Math.min(count, 3)).map((c) => <span key={c} className={c} />)}
+              </span>
+              <p>{waitlistCountText(count)}</p>
+            </>
+          )}
+        </div>
+        {step === "email" && (
+          <span id="waitlist-note" role="note" className={aboutOpen ? "waitlist-pop open" : "waitlist-pop"}>
+            SocialReins Cloud is open by invitation. We email you your invite. It is a paid subscription.
+          </span>
         )}
-      </p>
-      {step === "email" && (
-        <p id="waitlist-note" className="waitlist-note">
-          SocialReins Cloud is open by invitation. We email you your invite. It is a paid subscription.
-        </p>
-      )}
+      </div>
       <p
         id="waitlist-message"
         ref={messageRef}

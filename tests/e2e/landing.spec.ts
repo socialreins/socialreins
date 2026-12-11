@@ -66,6 +66,30 @@ test("landing page renders and the waitlist form joins", async ({ page }) => {
   await expect(page.getByText("1 person on the waitlist")).toBeVisible();
 });
 
+test("the waitlist note is behind an info icon before the count, and opens and closes", async ({ page }) => {
+  await page.route("**/v1/waitlist/count", (route) => route.fulfill({ json: { count: 0 } }));
+  await page.goto("/");
+  const info = page.getByRole("button", { name: "About the waitlist" });
+  const note = page.getByRole("note").filter({ hasText: "open by invitation" });
+  // Closed: no line under the form, but the field is still described by the note for a screen reader.
+  await expect(page.getByText("Be the first on the waitlist")).toBeVisible();
+  await expect(info).toHaveAttribute("aria-expanded", "false");
+  const noteBox = await note.boundingBox();
+  expect(noteBox!.width).toBeLessThanOrEqual(2);
+  const x = async (l: import("@playwright/test").Locator) => (await l.boundingBox())!.x;
+  expect(await x(info)).toBeLessThan(await x(page.getByText("Be the first on the waitlist")));
+  await expect(page.getByLabel("Email for the hosted version waitlist")).toHaveAccessibleDescription(/open by invitation/);
+  await info.click();
+  await expect(info).toHaveAttribute("aria-expanded", "true");
+  await expect(note).toBeVisible();
+  await expect(note).toContainText("It is a paid subscription.");
+  await page.keyboard.press("Escape");
+  await expect(info).toHaveAttribute("aria-expanded", "false");
+  await info.click();
+  await page.mouse.click(5, 5);
+  await expect(info).toHaveAttribute("aria-expanded", "false");
+});
+
 test("the waitlist name step can be skipped", async ({ page }) => {
   await page.route("**/auth/me", (route) => route.fulfill({ status: 401, json: { error: "unauthorized" } }));
   await page.route("**/v1/waitlist/count", (route) => route.fulfill({ json: { count: 3 } }));
