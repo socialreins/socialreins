@@ -66,7 +66,7 @@ test("landing page renders and the waitlist form joins", async ({ page }) => {
   await expect(page.getByText("1 person on the waitlist")).toBeVisible();
 });
 
-test("the waitlist note is behind an info icon before the count, and opens and closes", async ({ page }) => {
+test("the waitlist note is behind an info icon after the count, and opens on hover or click and closes", async ({ page }) => {
   await page.route("**/v1/waitlist/count", (route) => route.fulfill({ json: { count: 0 } }));
   await page.goto("/");
   const info = page.getByRole("button", { name: "About the waitlist" });
@@ -77,8 +77,13 @@ test("the waitlist note is behind an info icon before the count, and opens and c
   const noteBox = await note.boundingBox();
   expect(noteBox!.width).toBeLessThanOrEqual(2);
   const x = async (l: import("@playwright/test").Locator) => (await l.boundingBox())!.x;
-  expect(await x(info)).toBeLessThan(await x(page.getByText("Be the first on the waitlist")));
+  expect(await x(info)).toBeGreaterThan(await x(page.getByText("Be the first on the waitlist")));
   await expect(page.getByLabel("Email for the hosted version waitlist")).toHaveAccessibleDescription(/open by invitation/);
+  // Hovering shows it without a click.
+  await info.hover();
+  await expect(note).toBeVisible();
+  await page.mouse.move(5, 5);
+  await expect.poll(async () => (await note.boundingBox())!.width).toBeLessThanOrEqual(2);
   await info.click();
   await expect(info).toHaveAttribute("aria-expanded", "true");
   await expect(note).toBeVisible();

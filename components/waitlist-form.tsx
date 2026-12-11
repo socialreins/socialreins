@@ -170,6 +170,14 @@ export function WaitlistForm() {
           (the field is described by it); the icon only shows it to everyone else. */}
       <div className="waitlist-countwrap" ref={aboutRef}>
         <div className="waitlist-count">
+          {count !== null && (
+            <>
+              <span className="waitlist-dots" aria-hidden="true">
+                {count === 0 ? <span className="dot-open" /> : dots.slice(0, Math.min(count, 3)).map((c) => <span key={c} className={c} />)}
+              </span>
+              <p>{waitlistCountText(count)}</p>
+            </>
+          )}
           {step === "email" && (
             <button
               type="button"
@@ -181,14 +189,6 @@ export function WaitlistForm() {
             >
               <Icon name="info" className="size-5" />
             </button>
-          )}
-          {count !== null && (
-            <>
-              <span className="waitlist-dots" aria-hidden="true">
-                {count === 0 ? <span className="dot-open" /> : dots.slice(0, Math.min(count, 3)).map((c) => <span key={c} className={c} />)}
-              </span>
-              <p>{waitlistCountText(count)}</p>
-            </>
           )}
         </div>
         {step === "email" && (
