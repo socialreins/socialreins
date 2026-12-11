@@ -20,7 +20,7 @@ const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-bric
 const body = Geist({ subsets: ["latin"], variable: "--font-geist", preload: false });
 
 // Bump this once whenever app/favicon.ico, app/icon.svg or app/apple-icon.png changes.
-const ICONS_VERSION = "2026-12";
+const ICONS_VERSION = "2026-12-11";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://socialreins.com"),
