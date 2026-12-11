@@ -98,6 +98,10 @@ function Start({ mode }: { mode: Mode }) {
       <p>
         SocialReins runs as three containers: Postgres, brain (the API) and web. You need a machine with Docker and Docker Compose. The images are built for <C>linux/amd64</C> and <C>linux/arm64</C>.
       </p>
+      <h2>On Railway instead</h2>
+      <p>
+        No server of your own? <a href="https://railway.com/new/template/socialreins" className={link} rel="noopener">Deploy SocialReins on Railway</a> starts Postgres, brain and web from the release images and asks for one value, your email. Sign-in needs brain and web on one registrable domain, and Railway&apos;s default addresses are separate sites, so after the first deploy add a custom domain to each service (for example <C>app.example.com</C> on web and <C>api.example.com</C> on brain), set <C>BRAIN_URL</C> and <C>WEB_URL</C> on brain to them and redeploy. The template&apos;s page lists the same steps. The rest of this guide covers Docker Compose.
+      </p>
       <h2>1. Get the files</h2>
       <Code>{`git clone --recurse-submodules ${repo}\ncd socialreins && cp .env.example .env`}</Code>
       <h2>2. Edit .env</h2>
