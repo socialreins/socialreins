@@ -31,7 +31,7 @@ test("landing page renders and the waitlist form joins", async ({ page }) => {
   );
   // Directory badges: the footer carousel links each listing once for assistive tech, and the CSP lets the images load.
   const badges = page.getByRole("region", { name: "Featured on directory sites" });
-  await expect(badges.getByRole("link")).toHaveCount(12);
+  await expect(badges.getByRole("link")).toHaveCount(13);
   // They sit under the mark and tagline, in the left column, not across the whole footer.
   const product = await page.getByRole("list", { name: "Product" }).boundingBox();
   const strip = await badges.boundingBox();
@@ -46,6 +46,13 @@ test("landing page renders and the waitlist form joins", async ({ page }) => {
     "href",
     "https://launchigniter.com/product/socialreins?ref=badge-socialreins",
   );
+  // Huzzler's link is never followed (SEO link policy): rel carries nofollow, noopener and noreferrer.
+  const huzzler = badges.getByRole("link", { name: "Huzzler Embed Badge" });
+  await expect(huzzler).toHaveAttribute(
+    "href",
+    "https://huzzler.so/products/DXcOyDRZd4/socialreins-com?utm_source=huzzler_product_website&utm_medium=badge&utm_campaign=free_listing",
+  );
+  await expect(huzzler).toHaveAttribute("rel", "nofollow noopener noreferrer");
   await page.getByLabel("Email for the hosted version waitlist").fill("someone@example.com");
   await page.getByRole("button", { name: "Join the waitlist" }).click();
   // Step two asks for a name, optional, and the email is already saved.
