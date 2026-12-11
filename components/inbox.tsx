@@ -2742,10 +2742,10 @@ function Detail({
               <Attachments items={r.item.attachments} />
               <Reactions items={r.item.reactions} />
               {/* Quiet until the pointer is on the message or the keyboard is in it; a touch screen has no hover, so it keeps them. */}
-              {dm && (r.item.can_react || r.item.platform === "bluesky") && (
+              {(dm || (r.item.platform === "telegram" && r.item.id === item.id)) && (r.item.can_react || r.item.platform === "bluesky") && (
                 <div className="grid justify-items-start gap-1 focus-within:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/msg:opacity-100">
                   {r.item.platform === "bluesky" && <MessageTools itemId={r.item.id} canManage={canManage} />}
-                  <MessageReaction item={r.item} onChange={(i) => setConvo((c) => c && { ...c, items: c.items.map((x) => (x.id === i.id ? i : x)) })} />
+                  <MessageReaction item={r.item} onChange={(i) => (dm ? setConvo((c) => c && { ...c, items: c.items.map((x) => (x.id === i.id ? i : x)) }) : onChange(i))} />
                 </div>
               )}
               <p className="flex flex-wrap items-center gap-x-3 text-xs text-ink-soft">

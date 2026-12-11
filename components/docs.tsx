@@ -270,10 +270,14 @@ function Use({ mode }: { mode: Mode }) {
         <li>Open Accounts, choose Add account and pick Telegram. Paste the token and the channel&apos;s @username, its t.me link or its numeric id. A private channel or group has only a numeric id.</li>
       </ol>
       <p>
-        A Telegram post takes 4,096 characters, where an emoji counts as 2, and up to 10 photos or videos: JPEG, PNG or WebP images and MP4 videos, a video of at most 50 MB. With photos or videos, a text over 1,024 characters goes out as its own message, a reply under them. Telegram takes no thread, first comment, cover image or alt text, and it has no inbox, automations or analytics here.
+        A Telegram post takes 4,096 characters, where an emoji counts as 2, and up to 10 photos or videos: JPEG, PNG or WebP images and MP4 videos, a video of at most 50 MB. With photos or videos, a text over 1,024 characters goes out as its own message, a reply under them. Telegram takes no thread, first comment, cover image or alt text, and it has no automations or analytics here.
       </p>
       <p>
         A post to a private chat has no public link. Telegram lets a bot delete a message only for 48 hours, so a take down after that is refused with Telegram&apos;s reason. To change the bot&apos;s token, open the account&apos;s settings on Accounts and choose Reconnect.
+      </p>
+      <p>
+        The inbox is off for a new chat. In the account&apos;s settings, turn on Read this chat&apos;s inbox: Telegram then sends what people write to the bot, and the comments in the channel&apos;s discussion group, to SocialReins as they happen. It reads no
+        history, so only what arrives after the switch appears. This needs SocialReins to be reachable from the internet at an https address, so a private self-hosted install keeps publishing but says it needs a public address.
       </p>
 
       <h2 id="mastodon">Connect a Mastodon account</h2>
@@ -635,6 +639,10 @@ function Inbox({ mode }: { mode: Mode }) {
         <li>Threads: no DMs. Threads has none, so only its comments and mentions arrive, on Comments.</li>
         <li>X: DMs, once the account&apos;s X inbox is on and it was connected with the DM permission.</li>
         <li>YouTube: no DMs. YouTube has none.</li>
+        <li>
+          Telegram: a private message to the bot is a DM here, and a comment in the channel&apos;s discussion group (or a reply to the bot, or a message naming it, in a group) arrives on Comments. Replies go out as the bot, as plain text of up to 4,096
+          characters, and you can react with an emoji where Telegram allows it, which needs the bot to be an administrator of the group. The inbox is off until you turn it on in the account&apos;s settings.
+        </li>
         <li>LinkedIn: no messages. LinkedIn has no messaging API for apps.</li>
         <li>TikTok and Pinterest: no messages we can read.</li>
       </ul>

@@ -21,7 +21,7 @@ export type Filters = { kinds: Kind[]; keywords: string[]; unanswered: boolean }
 export type Inbox = { id: string; number: number; name: string; is_all: boolean; account_ids: string[]; filters: Filters; open_count?: number; open_dm_count?: number; open_comment_count?: number; created_at: string; updated_at: string };
 
 // Platforms whose accounts have an inbox.
-export const INBOX_PLATFORMS = ["bluesky", "facebook", "instagram", "threads", "x", "youtube"];
+export const INBOX_PLATFORMS = ["bluesky", "facebook", "instagram", "threads", "x", "youtube", "telegram"];
 export const inboxCapable = <A extends { provider: string }>(accounts: A[]) => accounts.filter((a) => INBOX_PLATFORMS.includes(a.provider));
 export const inboxName = (i: Inbox) => (i.is_all ? "All inboxes" : i.name);
 // What an inbox listens to, in one plain line, so a DM inbox and a comments inbox are told apart:
@@ -188,6 +188,7 @@ const META_MAX: Record<string, { public: number; dm: number }> = {
   threads: { public: 500, dm: 0 },
   x: { public: 280, dm: 10000 },
   youtube: { public: 10000, dm: 0 },
+  telegram: { public: 4096, dm: 4096 },
 };
 // What a reply counts against `maxFor`: Threads counts an emoji as its UTF-8 bytes, every other network a character.
 export const replyLength = (provider: string | undefined, text: string) => (provider === "threads" ? threadsLength(text) : graphemes(text));
@@ -206,6 +207,7 @@ export function limitNote(provider: string | undefined, dm: boolean): string {
   const extra: Record<string, string> = {
     x: " A link counts as 23 characters.",
     threads: " An emoji counts as its bytes, usually 4.",
+    telegram: " Plain text only.",
     bluesky: dm ? "" : " A reply can carry up to 4 pictures.",
   };
   return `${name} takes ${kind} of up to ${n(max)} characters.${extra[provider ?? ""] ?? ""}`;
@@ -641,6 +643,9 @@ export const REPORT_REASONS: [string, string][] = [
 export type ActionInput = { action: ActionName; reply_id?: string; reason_type?: string; reason?: string; account?: boolean; emoji?: string };
 // The reactions offered on a message: Bluesky takes one emoji.
 export const REACTIONS = ["👍", "❤️", "😂", "😮", "😢"];
+// Telegram lets a bot react with its own fixed list only, and 😂 and 😮 are not on it.
+export const TELEGRAM_REACTIONS = ["👍", "❤", "🔥", "🤣", "😢"];
+export const reactionsFor = (platform: string) => (platform === "telegram" ? TELEGRAM_REACTIONS : REACTIONS);
 // Facebook and Instagram DMs: react to a person's message with an emoji (a new one replaces the old), or null to take it back.
 // The item as it now stands, or what went wrong; a 422 with a code and words from brain is a SendError.
 export async function reactToItem(id: string, emoji: string | null): Promise<Item | Failure | SendError> {

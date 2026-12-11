@@ -442,6 +442,9 @@ describe("reply limits", () => {
     expect(maxFor("comment", "bluesky")).toBe(300);
     expect(maxFor("dm", "bluesky")).toBe(1000);
     expect(maxFor("comment", "facebook")).toBe(8000);
+    expect(maxFor("comment", "telegram")).toBe(4096);
+    expect(maxFor("dm", "telegram")).toBe(4096);
+    expect(limitNote("telegram", false)).toBe("Telegram takes replies of up to 4,096 characters. Plain text only.");
     expect(maxFor("dm", "facebook")).toBe(2000);
     expect(maxFor("comment", "instagram")).toBe(2200);
     expect(maxFor("dm", "instagram")).toBe(1000);
