@@ -29,6 +29,15 @@ const advice: Record<string, ReactNode> = {
       .
     </>
   ),
+  telegram_reconnect_required: (
+    <>
+      Telegram no longer accepts the bot&apos;s token, or the bot was removed from the chat.{" "}
+      <Link href="/connections" className="underline decoration-2 underline-offset-4">
+        Connect the chat again under Accounts
+      </Link>
+      .
+    </>
+  ),
   not_supported: "The platform does not allow that here.",
   invalid_emoji: "Meta takes one emoji as a reaction.",
   youtube_reconnect_required: (

@@ -8,6 +8,7 @@ import {
   oauthProviders,
   offered,
   providerState,
+  setTelegramInbox,
   telegramChat,
   telegramChatCodes,
   telegramMessages,
@@ -174,5 +175,26 @@ describe("where Telegram is listed", () => {
       { provider: "youtube", set_ids: ["d"] },
     ];
     expect(feedPlatforms("d", accounts, ["youtube", "telegram"])).toEqual(["telegram"]);
+  });
+});
+
+describe("the Telegram inbox switch", () => {
+  it("puts enabled to /v1/connections/{id}/telegram-inbox, with the long timeout", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const fetch = reply(200, { enabled: true });
+    vi.stubGlobal("fetch", fetch);
+    expect(await setTelegramInbox("tg 1", true)).toEqual({ enabled: true });
+    const [url, init] = call(fetch);
+    expect(url).toBe(`${apiUrl}/v1/connections/tg%201/telegram-inbox`);
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(init.body as string)).toEqual({ enabled: true });
+    expect(timeout).toHaveBeenCalledWith(30_000);
+  });
+
+  it("knows the public address refusal and says it in words", async () => {
+    expect(codes).toContain("inbox_needs_public_address");
+    expect(await failure(Response.json({ error: "inbox_needs_public_address" }, { status: 422 }))).toBe("inbox_needs_public_address");
+    expect(telegramMessages.inbox_needs_public_address).toContain("Needs a public address");
+    expect(telegramMessages.inbox_needs_public_address).toContain("Publishing still works.");
   });
 });

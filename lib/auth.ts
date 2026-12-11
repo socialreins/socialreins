@@ -138,6 +138,8 @@ export const codes = [
   "bot_cannot_post",
   "telegram_unreachable",
   "telegram_failed",
+  // PUT /connections/{id}/telegram-inbox on a brain that is not reachable at a public https address.
+  "inbox_needs_public_address",
   "invalid_query",
   "invalid_mode",
   "invalid_domains",

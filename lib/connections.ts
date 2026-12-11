@@ -35,6 +35,8 @@ export type Connection = {
   default_board_id?: string;
   default_board_name?: string;
   // Mastodon: the account's server (`mastodon.social`) and what that server allows a status, read at connect and daily. Absent elsewhere.
+  // Telegram: whether the chat's inbox is on (`setTelegramInbox`). Absent for other networks and from a brain without the Telegram inbox.
+  telegram_inbox?: boolean;
   mastodon_limits?: { max_characters: number; max_media_attachments: number; image_size_limit: number; video_size_limit: number };
 };
 export type Provider = { provider: string; configured: boolean };
@@ -51,6 +53,10 @@ export const connectBluesky = (handle: string, appPassword: string) =>
 // was replaced. brain asks Telegram three things in a row, so this waits like the Bluesky connect.
 export const connectTelegram = (botToken: string, chat: string) =>
   api<Connection>("/v1/connections/telegram", "POST", { bot_token: botToken, chat }, CONNECT_TIMEOUT_MS);
+// Switches a Telegram chat's inbox on or off: brain points Telegram's webhook at itself (or removes it). 422 inbox_needs_public_address
+// when brain is not reachable from the internet. brain asks Telegram twice, so this waits like the connect.
+export const setTelegramInbox = (id: string, enabled: boolean) =>
+  api<{ enabled: boolean }>(`/v1/connections/${encodeURIComponent(id)}/telegram-inbox`, "PUT", { enabled }, CONNECT_TIMEOUT_MS);
 // What brain answers a Telegram connect with, in words. The two lists say which field a code is about, so only that one is marked.
 export const telegramTokenCodes: Failure[] = ["invalid_token"];
 export const telegramChatCodes: Failure[] = ["invalid_chat", "chat_not_found", "chat_not_supported", "bot_cannot_post"];
@@ -61,6 +67,8 @@ export const telegramMessages: Partial<Record<Failure, string>> = {
   chat_not_supported: "That is a private chat with a person. Connect a channel or a group.",
   bot_cannot_post:
     "The bot can't post there yet. In a channel, make it an administrator that can post messages. In a group, make it an administrator, or let members send messages, photos and videos.",
+  inbox_needs_public_address:
+    "Needs a public address: this install is not reachable from the internet, so Telegram cannot send messages in. Publishing still works.",
   telegram_unreachable: "Telegram couldn't be reached. Try again in a moment.",
   telegram_failed: "Telegram didn't let SocialReins connect the chat. Try again in a moment.",
   timeout: "Telegram is taking a long time to answer. The chat may still connect, so close this and check your accounts before trying again.",

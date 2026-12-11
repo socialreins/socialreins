@@ -52,6 +52,7 @@ import { getPinterestBoards, setDefaultBoard, type PinterestBoard } from "@/lib/
 import { isFailure, planLimit, problemText, Status, useAction } from "@/components/team-ui";
 import { EmptyState, Icon, LoadFailed, SkeletonRows } from "@/components/ui";
 import { XInboxAsk, XInboxSettings } from "@/components/x-inbox";
+import { TelegramInboxSettings } from "@/components/telegram-inbox";
 import { YouTubeInboxSettings } from "@/components/youtube-inbox";
 
 const heading = "font-display text-xl font-extrabold tracking-tight";
@@ -501,6 +502,7 @@ function ConnectionsPage({ canManage, team }: { canManage: boolean; team: string
             setList((l) => (Array.isArray(l) ? l.map((x) => (x.id === updated.id ? updated : x)) : l));
             if (what === "plan") return announce(`X plan saved for ${accountName(updated)}.`);
             if (what === "board") return announce(`Default board saved for ${accountName(updated)}.`);
+            if (what === "inbox") return announce(`Inbox ${updated.telegram_inbox ? "on" : "off"} for ${accountName(updated)}.`);
             // Its sets were chosen by hand now, so it follows the picked set like any other account.
             setFresh((f) => f.filter((id) => id !== updated.id));
             announce(`Sets saved for ${accountName(updated)}.`);
@@ -588,7 +590,7 @@ function AccountSettings({
   // Telegram: open its connect form for this chat in place of these settings.
   onReconnect: (c: Connection) => void;
   onStale: () => void;
-  onSaved: (c: Connection, what?: "plan" | "board") => void;
+  onSaved: (c: Connection, what?: "plan" | "board" | "inbox") => void;
   onGone: (c: Connection, already: boolean) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -714,6 +716,7 @@ function AccountSettings({
       )}
       {c.provider === "x" && <XInboxSettings id={c.id} canManage={canManage} />}
       {c.provider === "youtube" && <YouTubeInboxSettings id={c.id} canManage={canManage} />}
+      {c.provider === "telegram" && c.telegram_inbox !== undefined && <TelegramInboxSettings connection={c} canManage={canManage} onSaved={(updated) => onSaved(updated, "inbox")} />}
       {c.provider === "pinterest" && (
         <form onSubmit={onSaveBoard} className="grid gap-3">
           <fieldset className="grid gap-1.5" disabled={!canManage}>
