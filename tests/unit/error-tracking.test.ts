@@ -54,6 +54,7 @@ describe("error tracking", () => {
     const ignored = (m: string) => ignoredErrors.some((r) => r.test(m));
     expect(ignored("ChunkLoadError: Loading chunk 123 failed.")).toBe(true);
     expect(ignored("TypeError: Failed to fetch")).toBe(true);
+    expect(ignored("TypeError: Failed to parse body as FormData.")).toBe(true);
     expect(ignored("TypeError: Cannot read properties of undefined (reading 'id')")).toBe(false);
   });
 });

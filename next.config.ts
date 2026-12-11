@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { brainRewrites } from "./lib/brain-proxy";
 import { permissionsPolicy } from "./lib/security";
 
 const nextConfig: NextConfig = {
@@ -36,6 +37,8 @@ const nextConfig: NextConfig = {
   rewrites: async () => [
     { source: "/docs.md", destination: "/docs/md/index" },
     { source: "/docs/:path(.+)\\.md", destination: "/docs/md/:path" },
+    // Brain's paths on this address, for an install that sets BRAIN_PROXY_URL (lib/brain-proxy.ts); without it the route answers 404.
+    ...brainRewrites(),
   ],
   turbopack: {
     rules: {

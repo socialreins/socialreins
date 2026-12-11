@@ -138,6 +138,9 @@ function Start({ mode }: { mode: Mode }) {
       <p>
         Then set <C>WEB_URL=https://app.example.com</C> and <C>BRAIN_URL=https://api.example.com</C>. Both hostnames must be on the same domain (<C>example.com</C> here), or the browser will not keep you signed in. Set <C>TRUST_PROXY=true</C> when brain is reachable only through the proxy.
       </p>
+      <p>
+        <strong>One address instead.</strong> If you cannot give both services names on one domain, give web the only public address and tell it where brain is: set <C>BRAIN_PROXY_URL=http://brain:8080</C> on web (brain&apos;s private address), and set <C>BRAIN_URL</C> and <C>WEB_URL</C> on brain, and <C>BRAIN_URL</C> on web, to web&apos;s public address. Web then passes brain&apos;s paths (<C>/v1</C>, <C>/auth</C>, <C>/mcp</C>, <C>/connect</C>, <C>/webhooks</C>, <C>/media</C> and a few more) on to brain, so sign-in works with one hostname. Register your network apps&apos; redirect and webhook addresses with that same address.
+      </p>
       <h2>Turn on the networks you want</h2>
       <p>
         Bluesky works straight away. Every other network needs your own developer app with that network, and stays off until its values are in <C>.env</C>. Register the redirect address with <C>BRAIN_URL</C> in front:

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { brainProxyTarget, PROXY_PREFIX } from "@/lib/brain-proxy";
 import { brainUrl } from "@/lib/brain-url";
 import { ingestOrigin } from "@/lib/error-tracking";
 import { gaId } from "@/lib/ga";
@@ -57,6 +58,11 @@ export async function proxy(req: NextRequest) {
   // A fresh, unguessable value for each request; base64 keeps it a single CSP token.
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const policy = () => csp(new URL(brainUrl()).origin, gaId() !== null, nonce);
+
+  // POST /oauth/authorize is brain's (the consent form); GET is web's page. Only with the one-address setup (lib/brain-proxy.ts).
+  if (path === "/oauth/authorize" && req.method === "POST" && brainProxyTarget()) {
+    return NextResponse.rewrite(new URL(`${PROXY_PREFIX}${path}${req.nextUrl.search}`, req.url));
+  }
 
   // /t/<address that a team gave up>/...: a permanent redirect to the team's address now, keeping the path and the query.
   const team = splitTeamPath(path)[0];
@@ -149,4 +155,9 @@ export async function proxy(req: NextRequest) {
   return res;
 }
 
-export const config = { matcher: "/((?!_next/static|_next/image).*)" };
+// Brain's paths (lib/brain-proxy.ts) are left out, so an upload on its way to brain never passes through here (the limit on a
+// body held for this function is 10 MB). A test keeps this list equal to BRAIN_PREFIXES and BRAIN_EXACT.
+export const config = {
+  matcher:
+    "/((?!_next/static|_next/image|v1(?:/|$)|auth(?:/|$)|mcp(?:/|$)|connect(?:/|$)|webhooks(?:/|$)|media(?:/|$)|pictures(?:/|$)|review-login(?:/|$)|oauth/clients(?:/|$)|openapi\\.json$|oauth/register$|oauth/token$|connections/[^/]+/redirect$|\\.well-known/oauth-authorization-server$|\\.well-known/oauth-protected-resource$).*)",
+};
