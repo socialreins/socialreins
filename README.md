@@ -39,7 +39,7 @@ and `linux/arm64`.
 
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/socialreins)
 
-Starts Postgres, brain and web from the release images and asks for your email. After the first deploy add a custom domain to each of web and brain (sign-in needs them on one registrable domain, and Railway's default addresses are separate sites), set `BRAIN_URL` and `WEB_URL` on brain to them and redeploy. The template's page lists the steps.
+Starts Postgres, brain and web from the release images and asks for your email. Web is the only public address and passes brain's paths on over Railway's private network, so sign-in works on Railway's default address; a custom domain is optional.
 
 ### Let an AI agent do it
 
