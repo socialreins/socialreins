@@ -80,6 +80,10 @@ export function Lists() {
   useEffect(() => {
     listLists().then(setLists);
   }, [tries]);
+  // The set picked in the top bar filters the page: its own lists and the team-wide ones. Without a pick, every list.
+  // A list made on this visit stays in view even when it went to another set.
+  const [made, setMade] = useState<string[]>([]);
+  const shown = Array.isArray(lists) && current ? lists.filter((l) => fitsList(l, current) || made.includes(l.id)) : lists;
 
   function show(kind: "rename" | "delete", l: PostList) {
     flushSync(() => {
@@ -100,6 +104,7 @@ export function Lists() {
     e.preventDefault();
     run("create", () => createList(name, setId || null), (l) => {
       setLists((ls) => (Array.isArray(ls) ? [...ls, l] : [l]));
+      setMade((m) => [...m, l.id]);
       setName("");
       return `Created ${l.name}.`;
     });
@@ -150,7 +155,7 @@ export function Lists() {
           <span className="label flex items-center gap-1">
             New list name
             <Tip label="lists">
-              <p>A list puts posts in order, such as a series. Each post shows as Part 1, Part 2 and so on. On YouTube a list also becomes a playlist of the channel, made when its first video publishes.</p>
+              <p>A list puts posts in order, such as a series. Each post shows as Part 1, Part 2 and so on. On YouTube a list also becomes a playlist of the channel, made once a post of the list is scheduled there.</p>
             </Tip>
           </span>
           <input
@@ -206,20 +211,20 @@ export function Lists() {
         >
           Lists couldn&apos;t be loaded. {problemText(lists, listMessages)}
         </LoadFailed>
-      ) : lists.length === 0 ? (
+      ) : (shown as PostList[]).length === 0 ? (
         <EmptyState
-          title="No lists yet."
+          title={lists.length === 0 ? "No lists yet." : "No lists in this set."}
           action={
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => nameRef.current?.focus()}>
               Name a list
             </button>
           }
         >
-          Create one above, then add posts to it.
+          {lists.length === 0 ? "Create one above, then add posts to it." : "Lists of other sets are hidden. Pick another set in the top bar, or create one above."}
         </EmptyState>
       ) : (
         <ul className="enter grid gap-3">
-          {lists.map((l) => (
+          {(shown as PostList[]).map((l) => (
             <li key={l.id} className="card flex flex-wrap items-start gap-4 p-5">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ink/5 text-ink-soft">
                 <Icon name="lists" />
@@ -287,7 +292,7 @@ const playlistState = (pl: Playlist) =>
   pl.status === "unsupported"
     ? `Playlists are not available on ${platformName(pl.platform)}.`
     : pl.status === "pending"
-      ? "Not made yet. It is made when the first post of this list publishes here."
+      ? "Not made yet. It is made once a post of this list is scheduled here."
       : pl.status === "failed"
         ? `Failed: ${pl.error ?? "no reason given."}`
         : `${pl.videos} ${pl.videos === 1 ? "video" : "videos"} in the playlist.`;

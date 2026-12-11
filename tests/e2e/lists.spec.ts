@@ -53,6 +53,26 @@ test("app links to lists", async ({ page }) => {
   await expect(page).toHaveURL("/t/acme22/lists");
 });
 
+test("the set picked in the top bar filters the lists: its own and the team-wide ones", async ({ page }) => {
+  await brain(page);
+  await page.addInitScript(() => localStorage.setItem("current-set:t1", "s1"));
+  await page.route(/\/v1\/lists$/, (route) =>
+    route.fulfill({
+      json: [
+        list({ id: "a", number: 1, name: "Clients series", social_set_id: "s1" }),
+        list({ id: "b", number: 2, name: "Default series", social_set_id: "d" }),
+        list({ id: "c", number: 3, name: "Whole team series", social_set_id: null }),
+      ],
+    }),
+  );
+  await page.goto("/lists");
+  const lists = page.getByRole("link", { name: /series$/ });
+  await expect(lists).toHaveCount(2);
+  await expect(page.getByRole("link", { name: "Clients series" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Whole team series" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Default series" })).toHaveCount(0);
+});
+
 test("creates, renames and deletes a list", async ({ page }) => {
   await brain(page);
   let sent: unknown = null;
@@ -254,7 +274,7 @@ test("a list shows its playlist on each account, retries a failed one and saves 
   await expect(rows.nth(0)).toContainText("Playlists are not available on Bluesky.");
   await expect(rows.nth(1)).toContainText("2 videos in the playlist.");
   await expect(rows.nth(1).getByRole("link", { name: "Open the playlist of Acme y1" })).toHaveAttribute("href", "https://www.youtube.com/playlist?list=PL1");
-  await expect(rows.nth(2)).toContainText("It is made when the first post of this list publishes here.");
+  await expect(rows.nth(2)).toContainText("It is made once a post of this list is scheduled here.");
   await expect(rows.nth(3)).toContainText("Failed: YouTube's daily quota for this app is used up.");
 
   await page.getByLabel("Playlist description").fill("All parts");
