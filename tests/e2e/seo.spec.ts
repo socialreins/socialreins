@@ -71,6 +71,19 @@ test("llms.txt lists the product, its pages and the docs", async ({ request }) =
   for (const path of ["/pricing", "/features/automations", "/docs/self-hosted", "/docs/cloud/use", "/compare/buffer"]) expect(body).toContain(`https://socialreins.com${path}`);
 });
 
+test("llms-full.txt holds every docs page as Markdown", async ({ request }) => {
+  const response = await request.get("/llms-full.txt");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toContain("text/plain");
+  const body = await response.text();
+  expect(body).toContain("# SocialReins docs");
+  for (const path of ["/docs.md", "/docs/self-hosted.md", "/docs/cloud/inbox.md"]) expect(body).toContain(`<!-- https://socialreins.com${path} -->`);
+  expect(body).toContain("# Install SocialReins on your own server");
+  expect(body).not.toContain("Not included right now");
+  expect(body).not.toContain("SocialReins is run by Binary Labs LLC");
+  expect(await (await request.get("/llms.txt")).text()).toContain("/llms-full.txt");
+});
+
 for (const path of publicPages) {
   test(`${path} is indexable with a canonical URL and a share image`, async ({ request }) => {
     const html = await (await request.get(path)).text();

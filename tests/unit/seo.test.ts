@@ -197,5 +197,6 @@ describe("llms.txt", () => {
       expect(text, page.path).toContain(page.path === "/" ? "https://socialreins.com/" : `https://socialreins.com${page.path}`);
     }
     expect(text).toContain("## Docs");
+    expect(text).toContain("https://socialreins.com/llms-full.txt");
   });
 });

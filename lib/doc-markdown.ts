@@ -68,3 +68,9 @@ export function htmlToMarkdown(html: string, path: string): string | null {
   const url = `${SITE_URL}${path}`;
   return `> Markdown version of ${url}, made for AI agents. All pages: ${SITE_URL}/llms.txt\n\n${body}\n`;
 }
+
+/** A docs page read from this server's own port (never from a host a request names) and turned into Markdown; null when it cannot be read. */
+export async function readDocMarkdown(page: string): Promise<string | null> {
+  const res = await fetch(`http://127.0.0.1:${process.env.PORT ?? "3000"}${page}`, { headers: { Accept: "text/html" }, cache: "no-store", signal: AbortSignal.timeout(20_000) }).catch(() => null);
+  return res?.ok ? htmlToMarkdown(await res.text(), page) : null;
+}
