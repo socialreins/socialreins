@@ -198,6 +198,7 @@ export type Post = {
     number: number;
     name: string;
     position: number;
+    part?: number;
     playlists?: { social_account_id: string; platform: string; status: "added" | "pending" | "failed"; url: string | null; error: string | null }[];
   }[];
   // Ties the posts of one POST /v1/post-groups call; null for a single post.

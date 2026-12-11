@@ -270,12 +270,13 @@ test("a list shows its playlist on each account, retries a failed one and saves 
   );
   await page.goto("/lists/l1");
   const rows = page.getByRole("list", { name: "Playlist on each account" }).getByRole("listitem");
-  await expect(rows).toHaveCount(4);
-  await expect(rows.nth(0)).toContainText("Playlists are not available on Bluesky.");
-  await expect(rows.nth(1)).toContainText("2 videos in the playlist.");
-  await expect(rows.nth(1).getByRole("link", { name: "Open the playlist of Acme y1" })).toHaveAttribute("href", "https://www.youtube.com/playlist?list=PL1");
-  await expect(rows.nth(2)).toContainText("It is made once a post of this list is scheduled here.");
-  await expect(rows.nth(3)).toContainText("Failed: YouTube's daily quota for this app is used up.");
+  // Only YouTube accounts get a row; the other networks are named once.
+  await expect(rows).toHaveCount(3);
+  await expect(page.getByText("No native list on Bluesky:")).toBeVisible();
+  await expect(rows.nth(0)).toContainText("2 videos in the playlist.");
+  await expect(rows.nth(0).getByRole("link", { name: "Open the playlist of Acme y1" })).toHaveAttribute("href", "https://www.youtube.com/playlist?list=PL1");
+  await expect(rows.nth(1)).toContainText("It is made within a minute of a post of this list being scheduled here.");
+  await expect(rows.nth(2)).toContainText("Failed: YouTube's daily quota for this app is used up.");
 
   await page.getByLabel("Playlist description").fill("All parts");
   await page.getByLabel("Playlist privacy").selectOption("unlisted");
@@ -287,6 +288,32 @@ test("a list shows its playlist on each account, retries a failed one and saves 
   await expect(page.getByText("The playlist is up to date.")).toBeVisible();
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("1 video in the playlist.");
+});
+
+test("a list of posts for several networks counts its parts per network and says where each stands", async ({ page }) => {
+  await brain(page);
+  await page.route(/\/v1\/posts(\?.*)?$/, (route) => route.fulfill({ json: [] }));
+  const on = (id: string, platform: string, day: number, extra: Record<string, unknown> = {}) =>
+    post(id, { platform, body: `${platform} part for day ${day}`, scheduled_at: `2026-12-${26 + day}T11:45:00Z`, ...extra });
+  const items = [
+    on("f1", "facebook", 0),
+    on("y1", "youtube", 0),
+    on("f2", "facebook", 1, { status: "published", targets: [{ id: "t", status: "published", remote_id: "9", remote_url: "https://facebook.com/p/9", social_account_id: "a", error: null, published_at: null, parts: [] }] }),
+    on("y2", "youtube", 1, { status: "failed", error: "Video too long." }),
+  ].map((p, n) => ({ post_id: p.id, position: n + 1, part: Math.floor(n / 2) + 1, post: p }));
+  await page.route(/\/v1\/lists\/l1$/, (route) => route.fulfill({ json: { ...list({ description: "", privacy: "public" }), items, playlists: [] } }));
+  await page.goto("/lists/l1");
+  await expect(page.getByText(/^2 parts on Facebook and YouTube\. 4 posts, /)).toBeVisible();
+  const rows = page.getByRole("list", { name: "Posts in Series" }).getByRole("listitem");
+  await expect(rows).toHaveCount(4);
+  // Two posts per network: Part 1 and Part 2 on each, not Part 1 to 4.
+  await expect(rows.nth(0)).toContainText("Part 1");
+  await expect(rows.nth(1)).toContainText("Part 1");
+  await expect(rows.nth(2)).toContainText("Part 2");
+  await expect(rows.nth(3)).toContainText("Part 2");
+  await expect(rows.nth(3)).toContainText("Failed: Video too long.");
+  await expect(rows.nth(2).getByRole("link", { name: /View on Facebook/ })).toHaveAttribute("href", "https://facebook.com/p/9");
+  await expect(page.getByRole("button", { name: "Move Part 2 on YouTube up" })).toBeVisible();
 });
 
 test("a list from a brain without playlists shows no playlist section", async ({ page }) => {
