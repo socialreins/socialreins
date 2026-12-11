@@ -53,7 +53,16 @@ body { margin: 0; font-family: var(--font-body); font-size: 1.0625rem; line-heig
 .waitlist .waitlist-skip { justify-self: start; background: transparent; border-color: transparent; color: var(--color-ink); text-decoration: underline; padding: 0.4rem 0.2rem; }
 .waitlist .waitlist-skip:hover { background: transparent; border-color: transparent; color: var(--color-signal-deep); }
 .waitlist-note { margin: 0; color: var(--color-ink-soft); font-size: 0.95rem; }
+.waitlist-countwrap { position: relative; }
 .waitlist-count { margin: 0.25rem 0 0; min-height: 1.75rem; display: flex; align-items: center; gap: 0.6rem; font-size: 0.95rem; font-weight: 700; }
+.waitlist-count p { margin: 0; }
+.waitlist button.waitlist-info, .waitlist button.waitlist-info:hover, button.waitlist-info { display: inline-flex; align-items: center; justify-content: center; padding: 0.15rem; border: 0; border-radius: 9999px; background: transparent; color: var(--color-ink-soft); cursor: pointer; }
+.waitlist button.waitlist-info:hover, button.waitlist-info:hover { color: var(--color-ink); }
+.waitlist-info:focus-visible { outline: 3px solid var(--color-signal-deep); outline-offset: 2px; }
+.waitlist-pop { position: absolute; z-index: 10; left: 0; top: calc(100% + 0.35rem); max-width: min(22rem, 100%); padding: 0.6rem 0.8rem; border: 2px solid var(--color-ink); border-radius: 0.9rem; background: var(--color-paper); box-shadow: 3px 3px 0 var(--color-signal); color: var(--color-ink); font-size: 0.9rem; font-weight: 500; }
+/* Closed, it is still read by a screen reader (the same hiding as sr-only, which an unlayered rule would beat). */
+.waitlist-countwrap:is(:has(.waitlist-info:hover), :has(.waitlist-info:focus-visible)) .waitlist-pop:not(.open) { width: auto; height: auto; max-width: min(22rem, 100%); padding: 0.6rem 0.8rem; margin: 0; overflow: visible; clip-path: none; white-space: normal; border: 2px solid var(--color-ink); box-shadow: 3px 3px 0 var(--color-signal); }
+.waitlist-pop:not(.open) { width: 1px; height: 1px; max-width: none; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; box-shadow: none; }
 .waitlist-dots { display: flex; }
 .waitlist-dots > span {
   width: 1.75rem; height: 1.75rem; border-radius: 999px; border: 2px solid var(--color-canvas);
