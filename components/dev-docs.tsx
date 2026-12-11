@@ -1,11 +1,13 @@
 import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { connection } from "next/server";
+import { DocActions } from "@/components/doc-actions";
 import { C, Code, link } from "@/components/docs";
 import { JsonLd } from "@/components/json-ld";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { brainUrl } from "@/lib/brain-url";
+import { agentPrompt } from "@/lib/doc-prompts";
 import { breadcrumbSchema } from "@/lib/seo";
 
 // The two developer pages: the REST API and the MCP server. Both are written for SocialReins Cloud at
@@ -47,12 +49,15 @@ function Shell({ path, name, title, intro, children }: { path: string; name: str
         </aside>
         <article className="grid min-w-0 max-w-3xl content-start gap-6">
           <div className="grid gap-2">
-            <p className="text-sm font-bold tracking-wide text-ink-soft uppercase">
-              <Link href="/docs" className="hover:text-signal-deep">
-                Docs
-              </Link>{" "}
-              / For developers
-            </p>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm font-bold tracking-wide text-ink-soft uppercase">
+                <Link href="/docs" className="hover:text-signal-deep">
+                  Docs
+                </Link>{" "}
+                / For developers
+              </p>
+              <DocActions path={path} prompt={agentPrompt(path)} />
+            </div>
             <h1 className="font-display text-4xl font-extrabold tracking-tight">{title}</h1>
             <p className="text-ink-soft">{intro}</p>
           </div>
