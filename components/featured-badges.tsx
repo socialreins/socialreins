@@ -1,5 +1,5 @@
 // Directory badges the listings ask for, hotlinked so each site can verify them. Keep the img src and href as the directory gave them.
-type Badge = { href: string; src: string; alt: string; w: number; h: number; token?: string; title?: string };
+type Badge = { href: string; src: string; alt: string; w: number; h: number; token?: string; title?: string; rel?: string };
 const badges: Badge[] = [
   { href: "https://twelve.tools", src: "https://twelve.tools/badge0-white.svg", alt: "Featured on Twelve Tools", w: 148, h: 40 },
   {
@@ -51,6 +51,15 @@ const badges: Badge[] = [
     w: 212,
     h: 55,
   },
+  {
+    href: "https://huzzler.so/products/DXcOyDRZd4/socialreins-com?utm_source=huzzler_product_website&utm_medium=badge&utm_campaign=free_listing",
+    src: "https://huzzler.so/assets/images/embeddable-badges/featured-light.png",
+    alt: "Huzzler Embed Badge",
+    w: 159,
+    h: 55,
+    // The SEO link policy (2026-12-09): this link is never followed.
+    rel: "nofollow noopener noreferrer",
+  },
 ];
 
 // The second group is a copy for a seamless loop: hidden from assistive tech and the tab order. See .featured-slider in globals.css.
@@ -62,7 +71,7 @@ function Group({ copy }: { copy?: boolean }) {
           key={b.href}
           href={b.href}
           target="_blank"
-          rel="noopener"
+          rel={b.rel ?? "noopener"}
           title={b.title}
           data-s4b-token={b.token}
           data-s4b-theme={b.token ? "dark" : undefined}
