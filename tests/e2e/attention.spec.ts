@@ -70,7 +70,7 @@ const sidebar = (page: Page) => page.getByRole("navigation", { name: "App" });
 // The Engage group starts closed away from its pages; these tests open it the way a person would, and it is remembered.
 const openEngage = (page: Page) => page.addInitScript(() => localStorage.setItem("sidebar-group:Engage", "open"));
 
-test("the sidebar lists Inbox, Automations, Comments, and the waiting comments count shows on Comments only", async ({ page }) => {
+test("the sidebar lists Inbox, Automations, Comments, and the waiting comments count shows on Comments", async ({ page }) => {
   await openEngage(page);
   await signedIn(page);
   await page.goto("/posts");
@@ -81,6 +81,16 @@ test("the sidebar lists Inbox, Automations, Comments, and the waiting comments c
   // The name stays "Comments"; what is waiting is its description.
   await expect(link).toHaveAccessibleDescription("2 comments waiting");
   await expect(sidebar(page).getByRole("link", { name: "Inbox", exact: true })).not.toContainText(/\d/);
+});
+
+test("open messages show their count beside Inbox, as waiting comments do beside Comments", async ({ page }) => {
+  await openEngage(page);
+  await signedIn(page, { dms: 3 });
+  await page.goto("/posts");
+  const inbox = sidebar(page).getByRole("link", { name: "Inbox", exact: true });
+  await expect(inbox).toContainText("3");
+  await expect(inbox).toHaveAccessibleDescription("3 messages waiting");
+  await expect(sidebar(page).getByRole("link", { name: "Comments", exact: true })).toContainText("2");
 });
 
 test("no count shows beside Comments when none wait, when the read fails, or when the team switched counts off", async ({ page }) => {

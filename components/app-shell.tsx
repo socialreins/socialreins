@@ -16,7 +16,7 @@ import { NoticeHost } from "@/components/notices";
 import { TopBar } from "@/components/top-bar";
 import { ShortcutsProvider } from "@/components/shortcuts";
 import { AttentionProvider, useAttention } from "@/components/attention";
-import { commentsWaiting } from "@/lib/attention";
+import { commentsWaiting, messagesWaiting } from "@/lib/attention";
 import { Icon, type IconName } from "@/components/ui";
 
 type Session = { user: User; setUser: (u: User) => void; setTeam: (t: Team) => void; refresh: () => Promise<void> };
@@ -42,7 +42,7 @@ export function useTeamBilling(): TeamBilling | null {
 // set: the set picked in the top bar changes what this page shows, so the top bar offers the switcher there.
 // manage: only owners and admins see the link.
 // count: the number of comments waiting shows on the entry, unless the team switched counts off.
-export type NavItem = { href: string; label: string; icon: IconName; set?: true; manage?: true; count?: "comments" };
+export type NavItem = { href: string; label: string; icon: IconName; set?: true; manage?: true; count?: "comments" | "messages" };
 type NavGroup = { label: string; items: NavItem[] };
 const nav: NavGroup[] = [
   { label: "", items: [{ href: "/home", label: "Home", icon: "home", set: true }] },
@@ -60,7 +60,7 @@ const nav: NavGroup[] = [
   {
     label: "Engage",
     items: [
-      { href: "/inbox", label: "Inbox", icon: "inbox", set: true },
+      { href: "/inbox", label: "Inbox", icon: "inbox", set: true, count: "messages" },
       { href: "/automations", label: "Automations", icon: "automations" },
       { href: "/comments", label: "Comments", icon: "comment", set: true, count: "comments" },
     ],
@@ -445,7 +445,7 @@ function NavSection({ path, group, collapsed, first }: { path: string; group: Na
       <ul id={id} className={`mt-1 gap-0.5 ${open ? "grid" : "hidden"} ${collapsed ? "md:mt-0 md:grid" : ""}`}>
         {group.items.map((item) => {
           const active = current(path, item);
-          const waiting = item.count === "comments" && countsOn && attention ? attention.comments : 0;
+          const waiting = item.count && countsOn && attention ? attention[item.count] : 0;
           return (
             <li key={item.href}>
               <Link
@@ -472,7 +472,7 @@ function NavSection({ path, group, collapsed, first }: { path: string; group: Na
               {/* The link's description, outside it so the name stays "Comments". */}
               {waiting > 0 && (
                 <span id={`${id}-${item.count}`} className="sr-only">
-                  {commentsWaiting(waiting)}
+                  {item.count === "messages" ? messagesWaiting(waiting) : commentsWaiting(waiting)}
                 </span>
               )}
             </li>

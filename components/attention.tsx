@@ -15,7 +15,7 @@ import {
   tasksDueHref,
   type Attention,
 } from "@/lib/attention";
-import { onRefreshAttention } from "@/lib/attention-signal";
+import { onNudgeAttention, onRefreshAttention } from "@/lib/attention-signal";
 
 // How often the shell asks what is waiting while the tab is visible.
 const REFRESH_MS = 60_000;
@@ -49,10 +49,20 @@ export function AttentionProvider({ team, children }: { team: string | null; chi
       clearTimeout(soon);
       soon = setTimeout(ask, 250);
     });
+    // The change is shown before brain has it; the read the same change asks for puts the true number back.
+    const offNudge = onNudgeAttention((by) =>
+      setRead((r) => {
+        if (!r || r.team !== team || !r.value) return r;
+        const comments = Math.max(0, r.value.comments + (by.comments ?? 0));
+        const messages = Math.max(0, r.value.messages + (by.messages ?? 0));
+        return { team, value: { ...r.value, comments, messages, total: comments + messages + r.value.tasks } };
+      }),
+    );
     return () => {
       live = false;
       clearTimeout(soon);
       off();
+      offNudge();
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
