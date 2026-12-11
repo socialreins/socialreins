@@ -8,6 +8,7 @@ import { listSets, type SocialSet } from "@/lib/sets";
 import { manages } from "@/lib/teams";
 import { apiUrl } from "@/lib/waitlist";
 import { closeDialog, ConfirmDialog, Dialog, SecretOnce } from "@/components/dialog";
+import { ConnectAiDialog } from "@/components/connect-ai";
 import { TabIntro } from "@/components/team-tabs";
 import { isFailure, problemText, Status, useAction } from "@/components/team-ui";
 import { EmptyState, Icon, LoadFailed, SkeletonRows } from "@/components/ui";
@@ -40,6 +41,7 @@ function TokensPage() {
   const [tokens, setTokens] = useState<ApiToken[] | Failure | null>(null);
   const [sets, setSets] = useState<SocialSet[]>([]);
   const [creating, setCreating] = useState(false);
+  const [connecting, setConnecting] = useState(false);
   const [revoking, setRevoking] = useState<ApiToken | null>(null);
   const main = useAction();
 
@@ -62,14 +64,20 @@ function TokensPage() {
     <>
       <TabIntro
         action={
-          <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
-            <Icon name="plus" className="size-4" />
-            Create token
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-primary" onClick={() => setConnecting(true)}>
+              <Icon name="plus" className="size-4" />
+              Connect an AI assistant
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => setCreating(true)}>
+              Create token
+            </button>
+          </div>
         }
       >
-        A token lets a server call the SocialReins API for this team. A set token sees only that set&apos;s accounts and posts.
+        A token lets a server or an AI assistant use SocialReins for this team. A set token sees only that set&apos;s accounts and posts.
       </TabIntro>
+      {connecting && <ConnectAiDialog sets={sets} onCreated={(t) => setTokens((l) => [t, ...(Array.isArray(l) ? l : [])])} onClose={() => setConnecting(false)} />}
       {creating && <TokenDialog sets={sets} onCreated={(t) => setTokens((l) => [t, ...(Array.isArray(l) ? l : [])])} onClose={() => setCreating(false)} />}
       <section aria-labelledby="tokens-heading" className="card grid min-w-0 grid-cols-1 gap-4 p-5">
         <h2 id="tokens-heading" className="text-base font-semibold">
