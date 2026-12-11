@@ -15,7 +15,8 @@ export type PostList = {
   updated_at: string;
 };
 // position is 1-based: the post is "Part N" of the list.
-export type ListItem = { post_id: string; position: number; post: Post };
+// part: "Part N" among the list's posts of the same network (absent from a brain older than that); position counts them all.
+export type ListItem = { post_id: string; position: number; part?: number; post: Post };
 export type Privacy = "public" | "unlisted" | "private";
 // The list's playlist on one account. `pending`: made when the first post of the list publishes there.
 export type Playlist = {
@@ -62,4 +63,4 @@ export function moved(ids: string[], from: number, by: -1 | 1): string[] {
 export const fitsList = (list: Pick<PostList, "social_set_id">, setId: string) =>
   list.social_set_id === null || list.social_set_id === setId;
 
-export const partLabel = (l: { name: string; position: number }) => `Part ${l.position} · ${l.name}`;
+export const partLabel = (l: { name: string; position: number; part?: number }) => `Part ${l.part ?? l.position} · ${l.name}`;
