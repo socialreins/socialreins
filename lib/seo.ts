@@ -507,7 +507,7 @@ export function llmsTxt(): string {
     "",
     "## Docs",
     "",
-    "Every docs page is also plain Markdown at its address plus `.md` (for example /docs/self-hosted.md), so it can be read or handed to an agent as it is.",
+    `Every docs page is also plain Markdown at its address plus \`.md\` (for example /docs/self-hosted.md), so it can be read or handed to an agent as it is. All of them in one file: ${SITE_URL}/llms-full.txt.`,
     "",
     ...docs,
     "",
