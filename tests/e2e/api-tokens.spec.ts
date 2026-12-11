@@ -209,3 +209,33 @@ test("a member sees who manages tokens", async ({ page }) => {
   await expect(page.getByRole("button", { name: /^Revoke/ })).toHaveCount(0);
   expect(listed).toBe(false);
 });
+
+test("Connect an AI assistant makes one address with the key inside, and the lines to paste", async ({ page }) => {
+  const state = await brain(page, "owner");
+  await page.goto("/api-tokens");
+  await page.getByRole("button", { name: "Connect an AI assistant" }).click();
+  const dialog = page.getByRole("dialog", { name: "Connect an AI assistant" });
+  await expect(dialog.getByLabel("Name")).toHaveValue("AI assistant");
+  await dialog.getByLabel("What it can see").selectOption({ label: "Clients" });
+  await dialog.getByLabel("Read only").check();
+  await dialog.getByRole("button", { name: "Create connection" }).click();
+
+  const ready = page.getByRole("dialog", { name: "Your assistant is ready to connect" });
+  await expect(ready).toBeVisible();
+  expect(state.bodies.at(-1)).toEqual({ name: "AI assistant", social_set_id: "s1", read_only: true });
+  const url = await ready.getByLabel("Connection address").inputValue();
+  expect(url).toMatch(new RegExp(`/mcp/${SECRET}$`));
+  expect(await ready.getByLabel("Claude Code").inputValue()).toBe(`claude mcp add --transport http socialreins ${url}`);
+  expect(JSON.parse(await ready.getByLabel(/Cursor, VS Code/).inputValue()).mcpServers.socialreins).toEqual({ type: "http", url });
+  const prompt = await ready.getByLabel("Prompt for your AI agent").inputValue();
+  expect(prompt).toContain(url);
+  expect(prompt).toContain("never print it back");
+  // Claude and ChatGPT sign in on their own: the plain address, no key.
+  await ready.getByText("Claude or ChatGPT? You need no key").click();
+  expect(await ready.getByLabel("Connector address").inputValue()).toMatch(/\/mcp$/);
+  expect(await ready.getByLabel("Connector address").inputValue()).not.toContain("sr_");
+  await ready.getByRole("button", { name: "Done" }).click();
+  await expect(ready).toBeHidden();
+  // The new token is in the list.
+  await expect(items(page).first()).toContainText("AI assistant");
+});

@@ -42,3 +42,20 @@ for (const path of ["/docs", "/docs/cloud/inbox", "/docs/api", "/docs/mcp"]) {
     await expect(page.locator('link[rel="alternate"][type="text/markdown"]')).toHaveAttribute("href", new RegExp(`^https://socialreins.com${href.replace(".", "\\.")}$`));
   });
 }
+
+test("the install and connect guides have a prompt to copy for an AI agent", async ({ page, request }) => {
+  await page.goto("/docs/self-hosted");
+  const box = page.getByRole("complementary", { name: "Let your AI agent install it" });
+  await expect(box).toContainText("https://socialreins.com/docs/self-hosted.md");
+  await box.getByRole("button", { name: "Copy prompt" }).click();
+  await expect(box.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe((await box.locator("p.select-all").innerText()).trim());
+
+  await page.goto("/docs/mcp");
+  await expect(page.getByRole("complementary", { name: "Let your AI agent connect itself" })).toContainText("docs/mcp.md");
+  await expect(page.getByRole("heading", { name: "The easiest way: one address" })).toBeVisible();
+
+  // The Markdown twin does not tell an agent to copy a prompt.
+  const md = await (await request.get("/docs/self-hosted.md")).text();
+  expect(md).not.toContain("Let your AI agent install it");
+});

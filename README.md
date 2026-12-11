@@ -35,6 +35,16 @@ SocialReins runs as three containers: Postgres, brain (the API) and web. You nee
 Compose. Images: `ghcr.io/socialreins/brain` and `ghcr.io/socialreins/web`, for `linux/amd64`
 and `linux/arm64`.
 
+### Let an AI agent do it
+
+Paste this into Claude Code, Codex, Cursor or any agent that can run commands on your machine:
+
+```text
+Read https://socialreins.com/docs/self-hosted.md (SocialReins docs, in Markdown). Install and run SocialReins on this machine by following that page step by step. Ask me before you do anything that costs money, opens a port to the internet or needs a secret, and never print a secret back to me. Tell me the address to open when it is running.
+```
+
+To connect an AI assistant to a running install: in the app open Team, API tokens, Connect an AI assistant. One click makes a connection address (`<BRAIN_URL>/mcp/<key>`) and a prompt your agent can follow. Claude and ChatGPT need no key: add `<BRAIN_URL>/mcp` as a connector and sign in.
+
 ### Quick start
 
 1. Get the repo and the settings template:

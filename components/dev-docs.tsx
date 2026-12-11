@@ -1,6 +1,7 @@
 import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { connection } from "next/server";
+import { CopyPrompt } from "@/components/copy-prompt";
 import { DocActions } from "@/components/doc-actions";
 import { C, Code, link } from "@/components/docs";
 import { JsonLd } from "@/components/json-ld";
@@ -250,6 +251,19 @@ export function McpDocs() {
       title="Use SocialReins from an AI assistant"
       intro="SocialReins has a built-in MCP server. Claude, ChatGPT, Cursor and other assistants can read your accounts and posts and schedule, change and check posts for you."
     >
+      <CopyPrompt
+        title="Let your AI agent connect itself"
+        prompt={agentPrompt("/docs/mcp")}
+        hint="Paste this into Claude Code, Cursor or any agent. It reads this page and sets itself up."
+      />
+      <h2>The easiest way: one address</h2>
+      <p>
+        In the app, open Team, then API tokens, and press <strong>Connect an AI assistant</strong>. One click makes a connection address with the key inside it, plus the line to paste into Claude Code, the settings entry for Cursor, VS Code and Windsurf, and a prompt for your agent. The address looks like this:
+      </p>
+      <Code>{`${API}/mcp/YOUR_TOKEN`}</Code>
+      <p>
+        Choose <strong>Read only</strong> and a set to limit what it can do. The address is a secret: anyone who has it can use SocialReins as that token, so keep it out of shared files, and revoke it on the same page when you are done. brain keeps the key out of its logs.
+      </p>
       <h2>The server address</h2>
       <p>
         On SocialReins Cloud: <C>{API}/mcp</C>. On your own install: your <C>BRAIN_URL</C> followed by <C>/mcp</C>. It speaks streamable HTTP and needs no extra process.

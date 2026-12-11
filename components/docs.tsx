@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { CopyPrompt } from "@/components/copy-prompt";
 import { DocActions } from "@/components/doc-actions";
 import { JsonLd } from "@/components/json-ld";
 import { SiteFooter } from "@/components/site-footer";
@@ -89,6 +90,11 @@ function Start({ mode }: { mode: Mode }) {
     );
   return (
     <>
+      <CopyPrompt
+        title="Let your AI agent install it"
+        prompt={agentPrompt("/docs/self-hosted")}
+        hint="Paste this into Claude Code, Codex, Cursor or any agent that can run commands on your machine. It reads this guide and does the steps, and asks before anything costs money or needs a secret."
+      />
       <p>
         SocialReins runs as three containers: Postgres, brain (the API) and web. You need a machine with Docker and Docker Compose. The images are built for <C>linux/amd64</C> and <C>linux/arm64</C>.
       </p>
@@ -753,6 +759,16 @@ function Ai({ mode }: { mode: Mode }) {
         SocialReins has a built-in MCP server, so an AI assistant such as Claude can read your accounts and posts and create, schedule and delete posts for you. MCP is the open standard assistants use to call tools.
         {mode === "self-hosted" ? " On your own install it is part of brain, with nothing more to run." : ""}
       </p>
+      <CopyPrompt
+        title="Let your AI agent connect itself"
+        prompt={agentPrompt("/docs/mcp")}
+        hint="Paste this into your agent. It reads the MCP guide and sets itself up, and asks you for the connection address when it needs one."
+      />
+      <h2>One address, no setup: Connect an AI assistant</h2>
+      <p>
+        In the app, open Team, then API tokens, and press <strong>Connect an AI assistant</strong>. One click makes a connection address with the key inside it, and shows the line to paste into Claude Code, the settings entry for Cursor, VS Code and Windsurf, and a prompt your agent can follow by itself. Choose Read only to let it look without changing anything. Treat the address like a password: it is shown once, and you can revoke it from the token list.
+      </p>
+      <Code>{`${api}/mcp/YOUR_TOKEN`}</Code>
       <h2>Sign in from the assistant</h2>
       <p>
         Assistants that support MCP sign-in, such as Claude, ChatGPT and Cursor, need only the server address <C>{api}/mcp</C>. When you add it, the assistant opens
