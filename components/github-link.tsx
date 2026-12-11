@@ -29,7 +29,7 @@ export async function GitHubLink({
       {label}
       {total !== null && (
         <span className="border-l border-current/25 pl-2 text-sm">
-          <span aria-hidden="true">★ {formatStars(total)}</span>
+          <span aria-hidden="true">{formatStars(total)}</span>
           <span className="sr-only">, {total === 1 ? "1 star" : `${total} stars`}</span>
         </span>
       )}
@@ -49,7 +49,7 @@ export async function GitHubStars({ className }: { className: string }) {
       {stars && (
         <>
           <span aria-hidden="true" className="text-sm font-bold">
-            ★ {formatStars(stars.total)}
+            {formatStars(stars.total)}
           </span>
           <span className="sr-only">, {stars.total === 1 ? "1 star" : `${stars.total} stars`}</span>
         </>
