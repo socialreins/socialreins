@@ -113,3 +113,19 @@ describe("what moves the header's count", () => {
     expect(movesAttention("/v1/posts", "POST")).toBe(false);
   });
 });
+
+describe("nudging the header's number", () => {
+  it("tells the shell what changed, and stops when it stops listening", async () => {
+    const { nudgeAttention, onNudgeAttention } = await import("@/lib/attention-signal");
+    const heard: object[] = [];
+    const target = new EventTarget();
+    vi.stubGlobal("window", target);
+    const off = onNudgeAttention((by) => heard.push(by));
+    nudgeAttention({ comments: -1 });
+    nudgeAttention({ messages: -2, comments: -1 });
+    off();
+    nudgeAttention({ comments: -5 });
+    vi.unstubAllGlobals();
+    expect(heard).toEqual([{ comments: -1 }, { messages: -2, comments: -1 }]);
+  });
+});

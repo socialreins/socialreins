@@ -110,7 +110,7 @@ import { TagEditor } from "@/components/tag-editor";
 import { AddAsTestimonial } from "@/components/testimonials";
 import { ReplySuggestions, useReplySuggestions, type Suggested } from "@/components/reply-suggestions";
 import { CreateTask } from "@/components/tasks";
-import { refreshAttention } from "@/lib/attention-signal";
+import { nudgeAttention, refreshAttention } from "@/lib/attention-signal";
 import { isFailure, linkButton, planLimit, problemText, Status, useAction, useSearchInUrl } from "@/components/team-ui";
 import { Icon } from "@/components/ui";
 import { ReplyImageButton, ReplyImages, useReplyPictures } from "@/components/reply-images";
@@ -909,11 +909,13 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   }
 
   // A changed item: the detail shows it, the list keeps its row only while it fits the tab.
-  function changed(i: Item) {
+  // `refetch` is false while a reply is still being sent: brain would answer with the numbers from before it, so the counts
+  // are moved on screen by `answeredNow` and read again when the send is over.
+  function changed(i: Item, refetch = true) {
     const k = threadKey(i);
     setShown((s) => (s && !isFailure(s.item) && threadKey(s.item) === k ? { asked: s.asked, item: patched(s.item, i) } : s));
     // Done or reopened: the open counts moved.
-    refreshCounts();
+    if (refetch) refreshCounts();
     setPage((p) =>
       p && !isFailure(p) ? { ...p, items: i.state === state ? p.items.map((x) => (threadKey(x) === k ? patched(x, i) : x)) : p.items.filter((x) => threadKey(x) !== k) } : p,
     );
@@ -921,9 +923,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
 
   // A reply to a comment or mention went out, which makes it done: like Mark done, the next one in the list opens.
   // A DM stays open after a reply, as a chat does, and so does anything that still fits the tab.
-  function replied(i: Item) {
+  function replied(i: Item, refetch = true) {
     const at = ordered.findIndex((x) => threadKey(x) === threadKey(i));
-    changed(i);
+    changed(i, refetch);
     if (i.state !== state && at >= 0 && threadKey(i) === openKey) advance(at);
   }
 
@@ -932,7 +934,14 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const answeredNow = (i: Item) => {
     afterReply.current = true;
     answering.current.add(threadKey(i));
-    replied(i);
+    // The numbers move with it, at once: the list's badge, and the header's and sidebar's count of comments waiting.
+    // Brain still counts it until the send is over, so nothing is asked of it now; the send's end reads them again.
+    const was = ordered.find((x) => threadKey(x) === threadKey(i));
+    if (was && was.state === "open") {
+      setCounted((c) => (key in c ? { ...c, [key]: Math.max(0, c[key]! - 1) } : c));
+      if (!was.replied_at) nudgeAttention({ comments: -1 });
+    }
+    replied(i, false);
   };
   // It went out after the reader had moved on: what brain holds is laid over the list; a comment brain left open comes back.
   function wentOutLater(name: string, r: Item) {
@@ -945,6 +954,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     answering.current.delete(threadKey(row));
     // The reader may still show it as answered (no next item opened): it is open again there too, and the counts move back.
     changed(row);
+    refreshAttention();
     putBack({ row, under: [] });
   }
 
@@ -985,6 +995,10 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     if (row) {
       const gone = new Set([row.id, ...under.map((x) => x.id)]);
       setPage((p) => (p && !isFailure(p) ? { ...p, items: p.items.filter((x) => !gone.has(x.id)) } : p));
+      // The numbers follow the rows at once; the PATCH's end reads them again (and a refusal puts them back).
+      setCounted((c) => (key in c ? { ...c, [key]: Math.max(0, c[key]! - gone.size) } : c));
+      const waiting = [row, ...under].filter((x) => x.kind !== "dm" && !x.replied_at).length;
+      if (waiting) nudgeAttention({ comments: -waiting });
       advance(at, new Set(under.map(threadKey)));
     }
     saved.then((r) => {
@@ -992,6 +1006,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       if (isFailure(r)) {
         putBack(u);
         failUndo(u, r);
+        refreshCounts();
+        refreshAttention();
       } else if (row) refreshCounts();
       else changed(r);
     });
