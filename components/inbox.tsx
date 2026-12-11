@@ -2757,6 +2757,14 @@ function Detail({
                   </a>
                 )}
                 {!dm && r.item.id === item.id && <LikeButton item={item} onChange={onChange} />}
+                {/* Threads gives apps no like call, so liking is one tap away on Threads itself. */}
+                {r.item.platform === "threads" && (r.item.kind === "comment" || r.item.kind === "mention") && r.item.remote_url && (
+                  <a href={r.item.remote_url} target="_blank" rel="noopener noreferrer" title="Threads does not let apps like a post, so this opens it on Threads" className="flex items-center gap-1 font-bold hover:text-ink">
+                    <Icon name="heart" className="size-3.5" />
+                    Like on Threads
+                    <span className="sr-only">(opens in a new tab: Threads does not let apps like a post)</span>
+                  </a>
+                )}
                 {!dm && r.item.id === item.id && <BlueskyLike item={item} state={acts.actions} reload={acts.reload} />}
                 {tree.length > 1 && (
                   <button

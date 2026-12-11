@@ -123,6 +123,16 @@ test("the post at the top of the reader is not repeated in the thread under it",
   await expect(detail.getByText("Does this work on the free plan?")).toBeVisible();
 });
 
+test("a Threads reply offers Like on Threads, a link to the reply there, since apps cannot like", async ({ page }) => {
+  await brain(page, "owner");
+  await page.goto("/comments?item=t1");
+  const detail = page.getByRole("region", { name: "Item" });
+  const like = detail.getByRole("link", { name: /Like on Threads/ });
+  await expect(like).toHaveAttribute("href", "https://www.threads.com/@ann/post/200");
+  await expect(like).toHaveAttribute("target", "_blank");
+  await expect(detail.getByRole("button", { name: /^Like$/ })).toHaveCount(0);
+});
+
 test("a Threads reply shows the post above it, counts an emoji by its bytes and sends a public reply", async ({ page }) => {
   const state = await brain(page, "owner");
   await page.goto("/comments?item=t1");
