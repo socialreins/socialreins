@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { TeamLink as Link } from "@/components/team-link";
 import { isFailure, problemText } from "@/components/team-ui";
 import { Icon } from "@/components/ui";
-import { moderateItem, REACTIONS, reactToItem, type Item, type ModerationAction } from "@/lib/inbox";
+import { moderateItem, reactionsFor, reactToItem, type Item, type ModerationAction } from "@/lib/inbox";
 
 const done: Record<ModerationAction, string> = {
   hide: "Hidden.",
@@ -126,7 +126,7 @@ export function MessageReaction({ item, onChange }: { item: Item; onChange: (i: 
   }
   return (
     <span role="group" aria-label="React to this message" className="flex flex-wrap items-center gap-0.5 text-xs">
-      {REACTIONS.map((emoji) => (
+      {reactionsFor(item.platform).map((emoji) => (
         <button
           key={emoji}
           type="button"

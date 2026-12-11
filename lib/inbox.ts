@@ -643,6 +643,9 @@ export const REPORT_REASONS: [string, string][] = [
 export type ActionInput = { action: ActionName; reply_id?: string; reason_type?: string; reason?: string; account?: boolean; emoji?: string };
 // The reactions offered on a message: Bluesky takes one emoji.
 export const REACTIONS = ["👍", "❤️", "😂", "😮", "😢"];
+// Telegram lets a bot react with its own fixed list only, and 😂 and 😮 are not on it.
+export const TELEGRAM_REACTIONS = ["👍", "❤", "🔥", "🤣", "😢"];
+export const reactionsFor = (platform: string) => (platform === "telegram" ? TELEGRAM_REACTIONS : REACTIONS);
 // Facebook and Instagram DMs: react to a person's message with an emoji (a new one replaces the old), or null to take it back.
 // The item as it now stands, or what went wrong; a 422 with a code and words from brain is a SendError.
 export async function reactToItem(id: string, emoji: string | null): Promise<Item | Failure | SendError> {

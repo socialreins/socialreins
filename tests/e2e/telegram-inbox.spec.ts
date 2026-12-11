@@ -132,6 +132,9 @@ test("a comment in a Telegram discussion group is answered in 4096 characters an
   await expect(detail.getByRole("link", { name: "View on Telegram" })).toHaveAttribute("href", "https://t.me/acme_news/12?comment=55");
   // A comment on Telegram takes a reaction, as a message does elsewhere.
   const group = detail.getByRole("group", { name: "React to this message" });
+  // Telegram's own list: 😂 and 😮 are not offered to a bot.
+  await expect(group.getByRole("button", { name: "React 😂" })).toHaveCount(0);
+  await expect(group.getByRole("button", { name: "React 🔥" })).toBeVisible();
   await group.getByRole("button", { name: "React 👍" }).click();
   await expect(group.getByRole("button", { name: "Remove your 👍 reaction", pressed: true })).toBeVisible();
   await group.getByRole("button", { name: "Remove your 👍 reaction" }).click();
@@ -152,7 +155,7 @@ test("a refused Telegram reaction says why and puts the emoji back", async ({ pa
   state.refuseReaction = true;
   await page.goto("/comments?item=tc1");
   const group = page.getByRole("region", { name: "Item" }).getByRole("group", { name: "React to this message" });
-  await group.getByRole("button", { name: "React ❤️" }).click();
+  await group.getByRole("button", { name: "React ❤" }).click();
   await expect(group.getByRole("alert")).toContainText("the bot is not an administrator of this chat");
   await expect(group.getByRole("button", { pressed: true })).toHaveCount(0);
 });
