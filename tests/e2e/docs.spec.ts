@@ -39,6 +39,7 @@ test("the install guide has the commands, and a docs page fits a phone", async (
   await page.goto("/docs/self-hosted");
   await expect(page.getByRole("article")).toContainText("docker compose up -d");
   await expect(page.getByRole("article")).toContainText("ENCRYPTION_KEY");
+  await expect(page.getByRole("link", { name: "Deploy SocialReins on Railway" })).toHaveAttribute("href", "https://railway.com/new/template/socialreins");
   // Long setting names wrap, so even the narrowest phone has no sideways scroll.
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });

@@ -35,6 +35,12 @@ SocialReins runs as three containers: Postgres, brain (the API) and web. You nee
 Compose. Images: `ghcr.io/socialreins/brain` and `ghcr.io/socialreins/web`, for `linux/amd64`
 and `linux/arm64`.
 
+### Deploy on Railway
+
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/socialreins)
+
+Starts Postgres, brain and web from the release images and asks for your email. After the first deploy add a custom domain to each of web and brain (sign-in needs them on one registrable domain, and Railway's default addresses are separate sites), set `BRAIN_URL` and `WEB_URL` on brain to them and redeploy. The template's page lists the steps.
+
 ### Let an AI agent do it
 
 Paste this into Claude Code, Codex, Cursor or any agent that can run commands on your machine:
