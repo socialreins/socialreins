@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { DocActions } from "@/components/doc-actions";
 import { JsonLd } from "@/components/json-ld";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { RULES } from "@/lib/broadcasts";
+import { agentPrompt } from "@/lib/doc-prompts";
 import { breadcrumbSchema, docPath, docTitles, pageMetadata } from "@/lib/seo";
 import type { Guide, Mode } from "@/lib/seo";
 
@@ -1140,12 +1142,15 @@ export function DocPage({ mode, guide }: { mode: Mode; guide: Guide }) {
         </aside>
         <article className="grid min-w-0 max-w-3xl content-start gap-6">
           <div className="grid gap-2">
-            <p className="text-sm font-bold tracking-wide text-ink-soft uppercase">
-              <Link href="/docs" className="hover:text-signal-deep">
-                Docs
-              </Link>{" "}
-              / {modes[mode].name}
-            </p>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm font-bold tracking-wide text-ink-soft uppercase">
+                <Link href="/docs" className="hover:text-signal-deep">
+                  Docs
+                </Link>{" "}
+                / {modes[mode].name}
+              </p>
+              <DocActions path={docPath(mode, guide)} prompt={agentPrompt(docPath(mode, guide))} />
+            </div>
             <h1 className="font-display text-4xl font-extrabold tracking-tight">{docTitles[guide][mode]}</h1>
           </div>
           {mode === "cloud" && <CloudNotice />}

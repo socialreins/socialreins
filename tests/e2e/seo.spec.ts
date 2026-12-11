@@ -159,3 +159,22 @@ test("the home page has Organization structured data", async ({ request }) => {
   const json = html.match(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/)?.[1];
   expect(JSON.parse(json ?? "{}")).toMatchObject({ "@type": "Organization", name: "SocialReins", url: "https://socialreins.com" });
 });
+
+for (const path of ["/docs", "/docs/self-hosted", "/docs/cloud/inbox", "/docs/api", "/docs/mcp"]) {
+  test(`${path} is also plain Markdown at its address plus .md`, async ({ request }) => {
+    const res = await request.get(path === "/docs" ? "/docs.md" : `${path}.md`);
+    expect(res.status()).toBe(200);
+    expect(res.headers()["content-type"]).toContain("text/markdown");
+    const md = await res.text();
+    expect(md).toContain(`Markdown version of https://socialreins.com${path}`);
+    expect(md).toMatch(/^# \w|\n# \w/);
+    // Only the page: no menu bar, no footer, no Copy page button.
+    expect(md).not.toContain("Copy page");
+    expect(md).not.toContain("SocialReins is run by Binary Labs LLC");
+  });
+}
+
+test("a page that is not in the docs has no Markdown", async ({ request }) => {
+  expect((await request.get("/docs/cloud/nope.md")).status()).toBe(404);
+  expect((await request.get("/docs/md/..%2Fadmin")).status()).toBe(404);
+});

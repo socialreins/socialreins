@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { docModes, docPath, docTitle, guides } from "@/components/docs";
+import { DocActions } from "@/components/doc-actions";
 import { JsonLd } from "@/components/json-ld";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
+import { agentPrompt } from "@/lib/doc-prompts";
 import { breadcrumbSchema, pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata("/docs");
@@ -19,9 +21,12 @@ export default function Docs() {
       <SiteHeader />
       <JsonLd data={breadcrumbSchema([{ name: "Home", path: "/" }, { name: "Docs", path: "/docs" }])} />
       <div className="grid gap-8">
-        <div className="grid max-w-2xl gap-2">
-          <h1 className="font-display text-4xl font-extrabold tracking-tight">Docs</h1>
-          <p className="text-ink-soft">Pick how you run SocialReins. Every guide has both versions, and you can switch between them on any page.</p>
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+          <div className="grid max-w-2xl gap-2">
+            <h1 className="font-display text-4xl font-extrabold tracking-tight">Docs</h1>
+            <p className="text-ink-soft">Pick how you run SocialReins. Every guide has both versions, and you can switch between them on any page.</p>
+          </div>
+          <DocActions path="/docs" prompt={agentPrompt("/docs")} />
         </div>
         <div className="grid gap-5 md:grid-cols-2">
           {docModes.map((m) => (

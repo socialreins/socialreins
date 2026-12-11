@@ -32,6 +32,11 @@ const nextConfig: NextConfig = {
       ],
     },
   ],
+  // A docs page as Markdown, for AI agents and the Copy page menu: /docs/cloud/inbox.md and /docs.md (app/docs/md).
+  rewrites: async () => [
+    { source: "/docs.md", destination: "/docs/md/index" },
+    { source: "/docs/:path(.+)\\.md", destination: "/docs/md/:path" },
+  ],
   turbopack: {
     rules: {
       "*.css": {
