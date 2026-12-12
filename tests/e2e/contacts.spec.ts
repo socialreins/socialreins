@@ -196,6 +196,33 @@ test("contacts are listed, searched and filtered by tag and network, all kept in
   await expect.poll(() => state.contactQueries.some((q) => q.get("q") === "bo" && q.get("tag") === "vip" && q.get("platform") === "instagram")).toBe(true);
 });
 
+test("a picked set narrows contacts to the people who wrote to its accounts, and the default set narrows nothing", async ({ page }) => {
+  const state = await brain(page);
+  const sets = [
+    { id: "d", name: "All sets", is_default: true, account_ids: ["c1"], account_count: 1, created_at: "", deleted_at: null },
+    { id: "s1", name: "BN", is_default: false, account_ids: ["c1"], account_count: 1, created_at: "", deleted_at: null },
+    { id: "s2", name: "Empty", is_default: false, account_ids: [], account_count: 0, created_at: "", deleted_at: null },
+  ];
+  await page.route(/\/v1\/social-sets$/, (route) => route.fulfill({ json: sets }));
+  await page.addInitScript(() => localStorage.getItem("current-set:t1") ?? localStorage.setItem("current-set:t1", "s1"));
+  await page.goto("/contacts");
+  await expect(list(page).getByRole("listitem")).toHaveCount(2);
+  expect(state.contactQueries.every((q) => q.get("account_ids") === "c1")).toBe(true);
+  expect(state.contactQueries.length).toBeGreaterThan(0);
+  // The set picker is on the page, and a set with no accounts asks for nobody.
+  await expect(page.getByRole("banner").getByRole("button", { name: /BN/ })).toBeVisible();
+  state.contactQueries.length = 0;
+  await page.evaluate(() => localStorage.setItem("current-set:t1", "s2"));
+  await page.reload();
+  await expect.poll(() => state.contactQueries.some((q) => q.get("account_ids") === "00000000-0000-0000-0000-000000000000")).toBe(true);
+  // Default set: no account filter.
+  state.contactQueries.length = 0;
+  await page.evaluate(() => localStorage.setItem("current-set:t1", "d"));
+  await page.reload();
+  await expect(list(page).getByRole("listitem")).toHaveCount(2);
+  expect(state.contactQueries.every((q) => !q.has("account_ids"))).toBe(true);
+});
+
 test("a contact opens in a panel where tags and notes are edited and its conversations link to the inbox", async ({ page }) => {
   const state = await brain(page);
   await page.goto("/contacts");

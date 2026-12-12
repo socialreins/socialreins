@@ -61,7 +61,7 @@ const nav: NavGroup[] = [
     label: "Engage",
     items: [
       { href: "/inbox", label: "Inbox", icon: "inbox", set: true, count: "messages" },
-      { href: "/automations", label: "Automations", icon: "automations" },
+      { href: "/automations", label: "Automations", icon: "automations", set: true },
       { href: "/comments", label: "Comments", icon: "comment", set: true, count: "comments" },
     ],
   },
@@ -81,7 +81,7 @@ const nav: NavGroup[] = [
       { href: "/testimonials", label: "Testimonials", icon: "quote" },
       { href: "/bio", label: "Link in bio", icon: "share", set: true },
       { href: "/review", label: "Client review", icon: "check" },
-      { href: "/contacts", label: "Contacts", icon: "user" },
+      { href: "/contacts", label: "Contacts", icon: "user", set: true },
       { href: "/broadcasts", label: "Broadcasts", icon: "send" },
       { href: "/newsletters", label: "Newsletters", icon: "mention", manage: true },
     ],

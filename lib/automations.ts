@@ -1289,3 +1289,14 @@ export function proportions(r: Pick<RunStats, "sent" | "skipped" | "failed">) {
   const of = (n: number) => (Math.max(0, n) / total) * 100;
   return { sent: of(r.sent), skipped: of(r.skipped), failed: of(r.failed) };
 }
+
+// Whether an automation belongs under the set picked in the top bar. One that names no set and no account runs on every
+// account, so it shows under any set; otherwise it shows when the accounts it covers (its set's, plus any it names)
+// include one of the picked set's.
+export function fitsSet(c: { social_set_id?: string | null; account_ids?: string[] }, picked: { id: string; ids: string[] | null }, sets: { id: string; account_ids: string[] }[]): boolean {
+  if (!picked.ids) return true;
+  if (!c.social_set_id && !c.account_ids?.length) return true;
+  if (c.social_set_id && c.social_set_id === picked.id) return true;
+  const covered = new Set([...(c.account_ids ?? []), ...(sets.find((s) => s.id === c.social_set_id)?.account_ids ?? [])]);
+  return picked.ids.some((id) => covered.has(id));
+}

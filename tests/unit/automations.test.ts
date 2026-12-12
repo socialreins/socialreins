@@ -5,6 +5,7 @@ import {
   canEdit,
   changeTrigger,
   conditionNotes,
+  fitsSet,
   draftOf,
   duplicateDraft,
   filterRuns,
@@ -1024,5 +1025,31 @@ describe("a comment rule for some networks", () => {
     expect(conditionNotes({ account_ids: [], networks: ["bluesky", "instagram"] })).toEqual(["On Bluesky and Instagram"]);
     expect(changeTrigger({ ...full, networks: ["instagram"] }, "dm_received")).toMatchObject({ draft: { networks: [] } });
     expect(changeTrigger({ ...full, networks: ["instagram"] }, "dm_received").dropped).toContain("the networks");
+  });
+});
+
+describe("fitsSet", () => {
+  const sets = [
+    { id: "s1", account_ids: ["a"] },
+    { id: "s2", account_ids: ["b"] },
+  ];
+  const picked = { id: "s1", ids: ["a"] };
+  it("shows everything when nothing is narrowed", () => {
+    expect(fitsSet({ account_ids: ["b"] }, { id: "", ids: null }, sets)).toBe(true);
+  });
+  it("shows an automation that covers every account, under any set", () => {
+    expect(fitsSet({ social_set_id: null, account_ids: [] }, picked, sets)).toBe(true);
+    expect(fitsSet({}, picked, sets)).toBe(true);
+  });
+  it("shows one that names the picked set, or an account in it, or a set that shares an account", () => {
+    expect(fitsSet({ social_set_id: "s1" }, picked, sets)).toBe(true);
+    expect(fitsSet({ account_ids: ["a", "b"] }, picked, sets)).toBe(true);
+    expect(fitsSet({ social_set_id: "s3" }, picked, [...sets, { id: "s3", account_ids: ["a", "c"] }])).toBe(true);
+  });
+  it("hides one that covers only other accounts", () => {
+    expect(fitsSet({ account_ids: ["b"] }, picked, sets)).toBe(false);
+    expect(fitsSet({ social_set_id: "s2" }, picked, sets)).toBe(false);
+    // A set with no accounts (one id no account has) matches none that name accounts.
+    expect(fitsSet({ account_ids: ["a"] }, { id: "s9", ids: ["0"] }, sets)).toBe(false);
   });
 });

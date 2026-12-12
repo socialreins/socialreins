@@ -14,6 +14,7 @@ import {
   conditionNotes,
   deleteAutomation,
   filterRuns,
+  fitsSet,
   getAutomation,
   listAutomations,
   listMisses,
@@ -38,6 +39,7 @@ import {
   type Step,
   type Trigger,
 } from "@/lib/automations";
+import { useSetScope } from "@/components/use-set-scope";
 import { authorName, getItem, relativeTime, type Author } from "@/lib/inbox";
 import { listConnections, type Connection } from "@/lib/connections";
 import { address, addressOf, moveToNumber } from "@/lib/ref";
@@ -480,6 +482,8 @@ export function Automations() {
   // Cards whose switch waits for brain: they stay in view under any filter, so a refusal shows on the card.
   const [switching, setSwitching] = useState<string[]>([]);
   const { accounts, sets } = useScopeData();
+  // The set picked in the top bar narrows the list to the automations that cover its accounts.
+  const scope = useSetScope();
 
   useEffect(() => {
     listAutomations().then(setList);
@@ -487,7 +491,8 @@ export function Automations() {
 
   // Switching on or off answers without run counts, so the listed ones stay.
   const replace = (a: Automation) => setList((l) => (Array.isArray(l) ? l.map((x) => (x.id === a.id ? { ...a, runs: x.runs } : x)) : l));
-  const all = Array.isArray(list) ? list : [];
+  const everyone = Array.isArray(list) ? list : [];
+  const all = scope.ready ? everyone.filter((a) => fitsSet(a.conditions, scope, sets)) : [];
   const fits = (a: Automation, f: ListFilter) => f === "all" || (f === "on" ? a.active : f === "off" ? !a.active : a.trigger === f);
   const shown = all.filter((a) => fits(a, filter) || switching.includes(a.id));
   const chip = (id: ListFilter, name: string) => ({ id, name, count: all.filter((a) => fits(a, id)).length });
@@ -547,7 +552,7 @@ export function Automations() {
               options={[chip("all", "All"), chip("on", "On"), chip("off", "Off"), ...TRIGGERS.filter((t) => all.some((a) => a.trigger === t)).map((t) => chip(t, triggerShort[t]))]}
             />
           )}
-          {shown.length === 0 && <p className="card p-5 text-ink-soft">No automation fits this filter.</p>}
+          {shown.length === 0 && <p className="card p-5 text-ink-soft">{scope.ids && all.length === 0 ? "No automation covers the accounts of this set." : "No automation fits this filter."}</p>}
           <ul className="grid gap-3">
             {shown.map((a) => (
               <AutomationCard
