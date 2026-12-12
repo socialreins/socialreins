@@ -63,22 +63,6 @@ body { margin: 0; font-family: var(--font-body); font-size: 1.0625rem; line-heig
 /* Closed, it is still read by a screen reader (the same hiding as sr-only, which an unlayered rule would beat). */
 .waitlist-countwrap:is(:has(.waitlist-info:hover), :has(.waitlist-info:focus-visible)) .waitlist-pop:not(.open) { width: auto; height: auto; max-width: min(22rem, 100%); padding: 0.6rem 0.8rem; margin: 0; overflow: visible; clip-path: none; white-space: normal; border: 2px solid var(--color-ink); box-shadow: 3px 3px 0 var(--color-signal); }
 .waitlist-pop:not(.open) { width: 1px; height: 1px; max-width: none; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; box-shadow: none; }
-.waitlist-dots { display: flex; }
-.waitlist-dots > span {
-  width: 1.75rem; height: 1.75rem; border-radius: 999px; border: 2px solid var(--color-canvas);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-ink) 12%, transparent);
-}
-.waitlist-dots > span + span { margin-left: -0.6rem; }
-.waitlist-dots .dot-ink { background: var(--color-ink); }
-.waitlist-dots .dot-signal { background: var(--color-signal); }
-.waitlist-dots .dot-deep { background: var(--color-signal-deep); }
-.waitlist-dots .dot-open { border: 2px dashed var(--color-signal-deep); box-shadow: none; background: var(--color-paper); }
-@media (prefers-reduced-motion: no-preference) {
-  .waitlist-dots { animation: count-in 0.4s ease-out both; }
-  .waitlist-dots > span:nth-child(2) { animation: count-in 0.4s 0.08s ease-out both; }
-  .waitlist-dots > span:nth-child(3) { animation: count-in 0.4s 0.16s ease-out both; }
-}
-@keyframes count-in { from { opacity: 0; transform: translateX(-0.4rem); } }
 .waitlist-error { margin: 0; color: var(--color-signal-deep); font-weight: 700; font-size: 0.95rem; }
 .waitlist-done {
   margin: 0; max-width: 34rem; padding: 1rem 1.25rem; font-weight: 700;

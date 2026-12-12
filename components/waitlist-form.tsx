@@ -32,9 +32,6 @@ const done = "Check your email to confirm your spot on the waitlist for SocialRe
 
 type Step = "email" | "name" | "done";
 
-// One dot per person up to three, in the brand colours.
-const dots = ["dot-ink", "dot-signal", "dot-deep"];
-
 export function WaitlistForm() {
   const [step, setStep] = useState<Step>("email");
   const [problem, setProblem] = useState<string | null>(null);
@@ -170,14 +167,7 @@ export function WaitlistForm() {
           (the field is described by it); the icon only shows it to everyone else. */}
       <div className="waitlist-countwrap" ref={aboutRef}>
         <div className="waitlist-count">
-          {count !== null && (
-            <>
-              <span className="waitlist-dots" aria-hidden="true">
-                {count === 0 ? <span className="dot-open" /> : dots.slice(0, Math.min(count, 3)).map((c) => <span key={c} className={c} />)}
-              </span>
-              <p>{waitlistCountText(count)}</p>
-            </>
-          )}
+          {count !== null && <p>{waitlistCountText(count)}</p>}
           {step === "email" && (
             <button
               type="button"
