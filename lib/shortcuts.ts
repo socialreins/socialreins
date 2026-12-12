@@ -30,6 +30,7 @@ export const globalGroups = (): ShortcutGroup[] => [
       { keys: "N", what: "Write a new post" },
       { keys: "Ctrl or Cmd + K", what: "Search pages and actions" },
       { keys: "?", what: "Show these shortcuts" },
+      { keys: "Ctrl or Cmd + /", what: "Show these shortcuts, also while typing" },
     ],
   },
 ];
@@ -39,6 +40,9 @@ export function typing(target: EventTarget | null): boolean {
   const el = target as (Partial<HTMLElement> & { closest?: (s: string) => unknown }) | null;
   return Boolean(el?.isContentEditable || el?.closest?.("input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable], dialog, [role=menu]"));
 }
+
+// Ctrl or Cmd with / opens the help from anywhere, a box included: the plain ? is a letter there.
+export const opensHelp = (e: { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean }) => e.key === "/" && (e.metaKey || e.ctrlKey) && !e.altKey;
 
 // Escape in a box hands the keyboard back: the box loses focus, so G, N and ? are shortcuts again. Not in a dialog or a menu, where
 // Escape closes that, and not when the page already used the key (it closed a popover, say): the next Escape then leaves the box.

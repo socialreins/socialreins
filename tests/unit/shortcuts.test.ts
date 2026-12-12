@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actOnKey, fieldToBlur, GO_TO, globalGroups, listGroup, nextRow } from "@/lib/shortcuts";
+import { actOnKey, fieldToBlur, opensHelp, GO_TO, globalGroups, listGroup, nextRow } from "@/lib/shortcuts";
 
 const key = (k: string, more: Partial<{ metaKey: boolean; ctrlKey: boolean; altKey: boolean }> = {}, target: EventTarget | null = null) => ({ key: k, metaKey: false, ctrlKey: false, altKey: false, target, ...more });
 
@@ -32,6 +32,14 @@ describe("the keys of every page", () => {
     expect(fieldToBlur(esc(text))).toBe(text);
     expect(fieldToBlur(esc(el({})))).toBeNull();
     expect(fieldToBlur(esc(null))).toBeNull();
+  });
+
+  it("Ctrl or Cmd with / opens the help, a plain / does not", () => {
+    expect(opensHelp(key("/", { ctrlKey: true }))).toBe(true);
+    expect(opensHelp(key("/", { metaKey: true }))).toBe(true);
+    expect(opensHelp(key("/"))).toBe(false);
+    expect(opensHelp(key("/", { ctrlKey: true, altKey: true }))).toBe(false);
+    expect(opensHelp(key("k", { ctrlKey: true }))).toBe(false);
   });
 
   it("leaves Ctrl, Cmd and Alt to the browser and the page", () => {

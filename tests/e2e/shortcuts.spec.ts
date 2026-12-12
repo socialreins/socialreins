@@ -85,6 +85,25 @@ test("Escape in a box gives the keyboard back, so G then a letter works again", 
   await until(page, ["g", "p"], () => expect(page).toHaveURL(/\/posts$/, { timeout: 1000 }));
 });
 
+test("Ctrl or Cmd with / opens the help even while typing in a box", async ({ page }) => {
+  await brain(page);
+  await page.goto("/t/acme22/home");
+  await expect(button(page)).toBeVisible();
+  await page.evaluate(() => {
+    const box = document.createElement("input");
+    box.id = "scratch";
+    document.body.append(box);
+    box.focus();
+  });
+  await page.keyboard.type("?");
+  await expect(help(page)).toHaveCount(0);
+  await page.keyboard.press("Control+/");
+  await expect(help(page)).toBeVisible();
+  await expect(help(page).getByText("Show these shortcuts, also while typing")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(help(page)).toHaveCount(0);
+});
+
 test("the composer adds its own keys to the help", async ({ page }) => {
   await brain(page);
   await page.goto("/t/acme22/posts/new");
