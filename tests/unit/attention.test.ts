@@ -135,19 +135,14 @@ describe("nudging the header's number", () => {
     const inboxes = [{ id: "all", is_all: true, open_dm_count: 3 }];
     const reply = (url: string) => (String(url).includes("/v1/comments/counts") ? answer(comments) : String(url).includes("/v1/inboxes") ? answer(inboxes) : answer(tasks));
     const sets = [
-      { id: "d", is_default: true },
-      { id: "bn", is_default: false },
-    ];
-    const accounts = [
-      { id: "a1", provider: "instagram", set_ids: ["d", "bn"], comments: true },
-      { id: "a2", provider: "youtube", set_ids: ["d"], comments: true },
+      { id: "d", is_default: true, account_ids: ["a1", "a2"] },
+      { id: "bn", is_default: false, account_ids: ["a1"] },
     ];
     const seen: string[] = [];
     const scoped = (url: string) => {
       seen.push(String(url));
       const u = String(url);
       if (u.includes("/v1/social-sets")) return answer(sets);
-      if (u.includes("/v1/connections")) return answer(accounts);
       if (u.includes("/v1/inboxes/all/count")) return answer({ count: 1 });
       return reply(url);
     };
@@ -160,6 +155,8 @@ describe("nudging the header's number", () => {
       const counts = seen.find((u) => u.includes("/v1/comments/counts"))!;
       expect(counts).toContain("account_ids=a1");
       expect(seen.find((u) => u.includes("/v1/inboxes/all/count"))).toContain("account_ids=a1");
+      // The accounts come with the set: no read of them.
+      expect(seen.some((u) => u.includes("/v1/connections"))).toBe(false);
     });
 
     it("keeps the team's totals for the default set", async () => {

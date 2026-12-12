@@ -1,5 +1,4 @@
-import { getCommentCounts, setAccountIds, type CommentCounts } from "@/lib/comments";
-import { listConnections } from "@/lib/connections";
+import { getCommentCounts, getCommentCountsFor, NOBODY, type CommentCounts } from "@/lib/comments";
 import { countItems, listInboxes } from "@/lib/inbox";
 import { listSets } from "@/lib/sets";
 import { isProblem, taskCounts, taskQuery, type DueFilter } from "@/lib/tasks";
@@ -38,17 +37,15 @@ export const messagesWaitingHref = "/inbox";
 export const tasksDueHref = `/tasks${taskQuery({ status: "open", assignee: "", due: "today" as DueFilter, order: "" })}`;
 
 // The set picked in the top bar narrows Comments and the Inbox, so what is counted for the header and the sidebar follows
-// it: a number the page behind it would not show is a number nobody can find. The accounts of that set, or null when the
-// set holds every account (the default set), is unknown, or the sets or accounts cannot be read: then the team's own totals.
+// it: a number the page behind it would not show is a number nobody can find. The accounts of that set (the sets carry
+// their account ids, so no read of the accounts is needed), or null when the set holds every account (the default set), is
+// unknown, or the sets cannot be read: then the team's own totals.
 async function setScope(setId?: string) {
   if (!setId) return null;
-  // The accounts are read only for a set that narrows: the default set (or none known) leaves the team's totals.
   const sets = await listSets();
-  if (!Array.isArray(sets) || !sets.some((s) => s.id === setId && !s.is_default)) return null;
-  const accounts = await listConnections();
-  if (!Array.isArray(accounts)) return null;
-  const ids = setAccountIds(accounts, setId);
-  return ids ? { setId, accounts, ids } : null;
+  const set = Array.isArray(sets) ? sets.find((s) => s.id === setId) : undefined;
+  // A set with no accounts counts nothing: an empty list would mean no narrowing.
+  return set && !set.is_default ? { ids: set.account_ids.length ? set.account_ids : [NOBODY] } : null;
 }
 
 // The calls at once, for the shell's one read. Null when the comments or the tasks fail, so the
@@ -57,7 +54,7 @@ async function setScope(setId?: string) {
 // `setId` is the set picked in the top bar; comments and messages are counted within it.
 export async function readAttention(setId?: string): Promise<Attention | null> {
   const [scope, tasks, inboxes] = await Promise.all([setScope(setId), taskCounts(), listInboxes()]);
-  const comments = await getCommentCounts(scope ? { set: scope.setId } : {}, scope?.accounts ?? [], "open");
+  const comments = await (scope ? getCommentCountsFor(scope.ids, "open") : getCommentCounts({}, [], "open"));
   if (typeof comments === "string" || isProblem(tasks)) return null;
   const all = typeof inboxes === "string" || !Array.isArray(inboxes) ? undefined : inboxes.find((i) => i.is_all);
   let messages = all?.open_dm_count ?? 0;
