@@ -12,7 +12,6 @@ import {
   fitsList,
   getList,
   listLists,
-  moved,
   removeFromList,
   renameList,
   reorderList,
@@ -23,7 +22,7 @@ import {
   type PostList,
   type Privacy,
 } from "@/lib/lists";
-import { platformName } from "@/components/platform-icons";
+import { platformName, platformOf, PlatformIcon } from "@/components/platform-icons";
 import { listPosts, postRef, type Post } from "@/lib/posts";
 import { address, moveToNumber } from "@/lib/ref";
 import { listSets, type SocialSet } from "@/lib/sets";
@@ -320,15 +319,51 @@ const playlistState = (pl: Playlist) =>
         ? `Failed: ${pl.error ?? "no reason given."}`
         : `${pl.videos} ${pl.videos === 1 ? "video" : "videos"} in the playlist.`;
 
-// The list's playlist on each account, and the description and privacy they are made with.
-function Playlists({ list, onChange }: { list: ListDetail; onChange: (l: ListDetail) => void }) {
+// One network's tab of a list: the posts of the list that go to one account (or one network), as its own list.
+type Tab = { key: string; platform: string; account: Playlist | null; at: number[] };
+
+// A tab for each account the list's posts go to, in the order the networks first appear in the list: three Facebook
+// accounts are three tabs, each with its own details. Posts no known account takes (an older brain sends no accounts,
+// or the account left the set) sit under a tab of their network.
+function tabsOf(l: ListDetail): Tab[] {
+  const accounts = l.playlists ?? [];
+  const tabs: Tab[] = [];
+  for (const platform of [...new Set(l.items.map((i) => i.post.platform))]) {
+    const on = (it: ListItem, a: Playlist) => it.post.platform === platform && (!it.post.account_ids?.length || it.post.account_ids.includes(a.social_account_id));
+    const claimed = new Set<number>();
+    for (const a of accounts.filter((x) => x.platform === platform)) {
+      const at = l.items.flatMap((it, i) => (on(it, a) ? [i] : []));
+      at.forEach((i) => claimed.add(i));
+      if (at.length) tabs.push({ key: a.social_account_id, platform, account: a, at });
+    }
+    const rest = l.items.flatMap((it, i) => (it.post.platform === platform && !claimed.has(i) ? [i] : []));
+    if (rest.length) tabs.push({ key: `network:${platform}`, platform, account: null, at: rest });
+  }
+  return tabs;
+}
+
+const accountName = (a: Playlist | null) => a && (a.display_name ?? a.handle ?? null);
+
+// "9 scheduled", "2 published, 7 scheduled".
+function statusLine(items: ListItem[]) {
+  const counts = new Map<string, number>();
+  for (const i of items) counts.set(i.post.status, (counts.get(i.post.status) ?? 0) + 1);
+  return [...counts].map(([status, n]) => `${n} ${status}`).join(", ");
+}
+
+// The tab's own details: the network and account, how many parts and when, and the network's native list (a YouTube
+// playlist) with the description and privacy it is made with. Networks with no native list say so.
+function TabDetails({ list, tab, items, onChange }: { list: ListDetail; tab: Tab; items: ListItem[]; onChange: (l: ListDetail) => void }) {
   const [description, setDescription] = useState(list.description ?? "");
   const [privacy, setPrivacy] = useState<Privacy>(list.privacy ?? "public");
   const { busy, problem, done, run } = useAction();
-  const playlists = list.playlists ?? [];
-  const supported = playlists.filter((pl) => pl.status !== "unsupported");
-  const others = [...new Set(playlists.filter((pl) => pl.status === "unsupported").map((pl) => platformName(pl.platform)))];
+  const platform = platformOf(tab.platform);
+  const network = platformName(tab.platform);
+  const pl = tab.account ?? list.playlists?.find((x) => x.platform === tab.platform) ?? null;
+  const times = items.flatMap((i) => (i.post.scheduled_at ? [new Date(i.post.scheduled_at).getTime()] : []));
+  const day = (t: number) => new Date(t).toLocaleDateString(undefined, { dateStyle: "medium" });
   const changed = description !== (list.description ?? "") || privacy !== (list.privacy ?? "public");
+  const name = accountName(pl);
 
   function onSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -338,84 +373,74 @@ function Playlists({ list, onChange }: { list: ListDetail; onChange: (l: ListDet
     });
   }
 
-  const retry = (pl: Playlist) =>
-    run(`retry:${pl.social_account_id}`, () => retryPlaylist(list.id, pl.social_account_id), (r) => {
+  const retry = (x: Playlist) =>
+    run(`retry:${x.social_account_id}`, () => retryPlaylist(list.id, x.social_account_id), (r) => {
       onChange(r);
-      const now = r.playlists?.find((x) => x.social_account_id === pl.social_account_id);
+      const now = r.playlists?.find((y) => y.social_account_id === x.social_account_id);
       return now?.status === "failed" ? "It failed again. The reason is below." : "The playlist is up to date.";
     });
 
   return (
-    <section aria-labelledby="playlists-heading" className="grid gap-4">
-      <div>
-        <h2 id="playlists-heading" className={heading}>
-          Playlists
-        </h2>
-        <p className="text-sm text-ink-soft">
-          On a network with playlists (YouTube), this list becomes a playlist of each account its posts publish on, made as soon as a post is scheduled, with the
-          videos added in list order as they publish. Deleting the list here keeps the playlists.
-        </p>
+    <aside aria-label={`Details of ${network}`} className="card grid content-start gap-4 p-4">
+      <div className="grid gap-1">
+        <h3 className="flex items-center gap-2 font-display text-lg font-extrabold tracking-tight">
+          {platform && <PlatformIcon platform={platform} className="size-5 shrink-0" />}
+          {network}
+        </h3>
+        {tab.account && name && <p className="text-sm text-ink-soft">{name}</p>}
       </div>
-      <Status problem={problem} done={done} overrides={listMessages} />
-      {playlists.length === 0 ? (
-        <p className="text-ink-soft">No accounts in this set yet.</p>
-      ) : (
-        <>
-          {supported.length === 0 ? (
-            <p className="text-ink-soft">No account of this set is on a network with playlists, so there is nothing to make.</p>
-          ) : (
-            <ul aria-label="Playlist on each account" className="card divide-y divide-ink/10">
-              {supported.map((pl) => (
-                <li key={pl.social_account_id} className="flex flex-wrap items-center gap-3 p-4">
-                  <div className="grid min-w-0 flex-1 basis-48 gap-1">
-                    <strong className="truncate">
-                      {pl.display_name ?? pl.handle ?? "Account"} <span className="font-normal text-ink-soft">· {platformName(pl.platform)}</span>
-                    </strong>
-                    <p className={`text-sm ${pl.status === "failed" ? "text-ink" : "text-ink-soft"}`}>{playlistState(pl)}</p>
-                  </div>
-                  {pl.url && pl.status !== "failed" && (
-                    <a href={pl.url} target="_blank" rel="noreferrer" className="btn btn-quiet btn-sm" aria-label={`Open the playlist of ${pl.display_name ?? pl.handle ?? "the account"}`}>
-                      Open playlist
-                    </a>
-                  )}
-                  {pl.status === "failed" && (
-                    <button type="button" className="btn btn-secondary btn-sm" disabled={busy !== null} onClick={() => retry(pl)} aria-label={`Retry the playlist of ${pl.display_name ?? pl.handle ?? "the account"}`}>
-                      {busy === `retry:${pl.social_account_id}` ? "Retrying..." : "Retry"}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          {others.length > 0 && (
+      <p className="text-sm text-ink-soft">
+        {items.length} {items.length === 1 ? "part" : "parts"}: {statusLine(items)}.
+        {times.length > 0 && ` ${day(Math.min(...times))} to ${day(Math.max(...times))}.`}
+      </p>
+      {list.playlists && pl && (
+        <section aria-label={`${network} list`} className="grid gap-3 border-t border-ink/10 pt-4">
+          {pl.status === "unsupported" ? (
             <p className="text-sm text-ink-soft">
-              No native list on {others.join(", ")}: those networks offer apps no way to make one. The order of their posts is kept here, as Part 1, Part 2 and so on.
+              {network} has no native list: it offers apps no way to make one. The order of these posts is kept here, as Part 1, Part 2 and so on.
             </p>
+          ) : (
+            <>
+              <Status problem={problem} done={done} overrides={listMessages} />
+              <p className={`text-sm ${pl.status === "failed" ? "text-ink" : "text-ink-soft"}`}>
+                <strong className="text-ink">Playlist.</strong> {playlistState(pl)}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {pl.url && pl.status !== "failed" && (
+                  <a href={pl.url} target="_blank" rel="noreferrer" className="btn btn-quiet btn-sm" aria-label={`Open the playlist of ${pl.display_name ?? pl.handle ?? "the account"}`}>
+                    Open playlist
+                  </a>
+                )}
+                {pl.status === "failed" && (
+                  <button type="button" className="btn btn-secondary btn-sm" disabled={busy !== null} onClick={() => retry(pl)} aria-label={`Retry the playlist of ${pl.display_name ?? pl.handle ?? "the account"}`}>
+                    {busy === `retry:${pl.social_account_id}` ? "Retrying..." : "Retry"}
+                  </button>
+                )}
+              </div>
+              <form onSubmit={onSave} className="grid gap-3">
+                <label className="grid gap-1.5">
+                  <span className="label">Playlist description</span>
+                  <textarea className="field resize-y" rows={3} maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} />
+                </label>
+                <label className="grid gap-1.5">
+                  <span className="label">Playlist privacy</span>
+                  <select className="field w-auto" value={privacy} onChange={(e) => setPrivacy(e.target.value as Privacy)}>
+                    {(Object.keys(privacyNames) as Privacy[]).map((p) => (
+                      <option key={p} value={p}>
+                        {privacyNames[p]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button type="submit" className="btn btn-primary" disabled={busy !== null || !changed}>
+                  {busy === "save" ? "Saving..." : "Save playlist settings"}
+                </button>
+              </form>
+            </>
           )}
-        </>
+        </section>
       )}
-      <form onSubmit={onSave} className="card grid gap-3 p-5">
-        <label className="grid gap-1.5">
-          <span className="label">Playlist description</span>
-          <textarea className="field resize-y" rows={3} maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} />
-        </label>
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="grid gap-1.5">
-            <span className="label">Playlist privacy</span>
-            <select className="field w-auto" value={privacy} onChange={(e) => setPrivacy(e.target.value as Privacy)}>
-              {(Object.keys(privacyNames) as Privacy[]).map((p) => (
-                <option key={p} value={p}>
-                  {privacyNames[p]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="submit" className="btn btn-primary" disabled={busy !== null || !changed}>
-            {busy === "save" ? "Saving..." : "Save playlist settings"}
-          </button>
-        </div>
-      </form>
-    </section>
+    </aside>
   );
 }
 
@@ -430,6 +455,9 @@ export function ListView({ id }: { id: string }) {
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const addRef = useRef<HTMLSelectElement>(null);
   const setId = list && !isFailure(list) ? list.social_set_id : undefined;
+  // The network tab on show, by its key (an account, or a network when no account is known); the first until one is picked.
+  const [picked, setPicked] = useState<string | null>(null);
+  const tabButtons = useRef(new Map<string, HTMLButtonElement>());
 
   const [tries, setTries] = useState(0);
   useEffect(() => {
@@ -461,13 +489,19 @@ export function ListView({ id }: { id: string }) {
   const l = list;
   const ids = l.items.map((i) => i.post_id);
   const mixed = new Set(l.items.map((i) => i.post.platform)).size > 1;
+  const tabs = tabsOf(l);
+  const active = tabs.find((t) => t.key === picked) ?? tabs[0]!;
   const addable = posts.filter((p) => p.status !== "deleted" && fitsList(l, p.social_set_id) && !ids.includes(p.id));
 
-  // Keeps focus on the moved post's button, or its other move button once it reaches an end.
-  async function move(from: number, by: -1 | 1) {
+  // Moves the post at `from` to where its neighbour in the tab, at `to`, stands: the two swap places in the list, so
+  // the order of every other network's posts is left alone. Keeps focus on the moved post's button, or its other move
+  // button once it reaches an end.
+  async function move(from: number, to: number, by: -1 | 1) {
     const postId = ids[from]!;
+    const order = [...ids];
+    [order[from], order[to]] = [order[to]!, order[from]!];
     const call = async () => {
-      const r = await reorderList(l.id, moved(ids, from, by));
+      const r = await reorderList(l.id, order);
       if (r === "invalid_order") getList(l.id).then((x) => !isFailure(x) && setList(x));
       return r;
     };
@@ -480,10 +514,10 @@ export function ListView({ id }: { id: string }) {
     (same && !same.disabled ? same : buttons.current.get(`${-by}:${postId}`))?.focus();
   }
 
-  // Focus goes to the next post's Remove, else the previous one's, else Add post.
-  async function remove(at: number) {
+  // Focus goes to the next post's Remove in the tab, else the previous one's, else Add post.
+  async function remove(at: number, near: number | undefined) {
     const postId = ids[at]!;
-    const after = ids[at + 1] ?? ids[at - 1];
+    const after = near === undefined ? undefined : ids[near];
     const ok = await run("remove", () => removeFromList(l.id, postId), () => {
       flushSync(() => setList({ ...l, items: l.items.filter((i) => i.post_id !== postId).map((i, n) => ({ ...i, position: n + 1, part: undefined })) }));
       setNote("Removed from the list. The post stays.");
@@ -523,62 +557,107 @@ export function ListView({ id }: { id: string }) {
         {l.items.length === 0 ? (
           <EmptyState title="No posts in this list yet.">Add one below.</EmptyState>
         ) : (
-          <ol aria-label={`Posts in ${l.name}`} className="card divide-y divide-ink/10">
-            {l.items.map((item, i) => {
-              const p = item.post;
-              const part = partOf(l.items, i);
-              // The buttons say which network's post they mean only when the list holds more than one.
-              const name = mixed ? `Part ${part} on ${platformName(p.platform)}` : `Part ${part}`;
-              const live = liveUrl(p);
-              return (
-                <li key={item.post_id} className="flex flex-wrap items-center gap-3 p-4">
-                  <strong className="w-16 shrink-0">Part {part}</strong>
-                  <div className="grid min-w-0 flex-1 basis-48 gap-1">
-                    <Link href={`/posts/${postRef(p)}`} className="truncate hover:underline">
-                      {snippet(p)}
-                    </Link>
-                    <p className="flex flex-wrap items-center gap-2 text-sm text-ink-soft">
-                      <span className="font-bold text-ink">{platformName(p.platform)}</span>
-                      <StatusBadge status={p.status} />
-                      {p.scheduled_at ? when(p.scheduled_at) : "Not scheduled"}
-                      {live && (
-                        <a href={live} target="_blank" rel="noreferrer" className="font-bold underline">
-                          View on {platformName(p.platform)}
-                          <span className="sr-only"> (opens in a new tab)</span>
-                        </a>
-                      )}
-                    </p>
-                    {p.status === "failed" && p.error && <p className="text-sm text-ink">Failed: {p.error}</p>}
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <button ref={keep(`-1:${p.id}`)} type="button" className="btn btn-quiet btn-sm" aria-label={`Move ${name} up`} disabled={busy !== null || i === 0} onClick={() => move(i, -1)}>
-                      Move up
-                    </button>
-                    <button
-                      ref={keep(`1:${p.id}`)}
-                      type="button"
-                      className="btn btn-quiet btn-sm"
-                      aria-label={`Move ${name} down`}
-                      disabled={busy !== null || i === l.items.length - 1}
-                      onClick={() => move(i, 1)}
-                    >
-                      Move down
-                    </button>
-                    <button
-                      ref={keep(`remove:${p.id}`)}
-                      type="button"
-                      className="btn btn-quiet btn-danger btn-sm"
-                      aria-label={`Remove ${name} from the list`}
-                      disabled={busy !== null}
-                      onClick={() => remove(i)}
-                    >
-                      Remove
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
+          <div className="grid gap-4">
+            <div role="tablist" aria-label="Networks of this list" className="flex flex-wrap gap-2">
+              {tabs.map((t, n) => {
+                const platform = platformOf(t.platform);
+                const several = tabs.filter((x) => x.platform === t.platform).length > 1;
+                const name = several ? accountName(t.account) : null;
+                const on = t.key === active.key;
+                return (
+                  <button
+                    key={t.key}
+                    ref={(el) => {
+                      if (el) tabButtons.current.set(t.key, el);
+                      else tabButtons.current.delete(t.key);
+                    }}
+                    type="button"
+                    role="tab"
+                    id={`tab-${t.key}`}
+                    aria-selected={on}
+                    aria-controls={`panel-${t.key}`}
+                    tabIndex={on ? 0 : -1}
+                    className={`btn btn-sm ${on ? "btn-primary" : "btn-secondary"}`}
+                    onClick={() => setPicked(t.key)}
+                    onKeyDown={(e) => {
+                      const to = e.key === "ArrowRight" ? (n + 1) % tabs.length : e.key === "ArrowLeft" ? (n + tabs.length - 1) % tabs.length : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : null;
+                      if (to === null) return;
+                      e.preventDefault();
+                      const next = tabs[to]!.key;
+                      setPicked(next);
+                      tabButtons.current.get(next)?.focus();
+                    }}
+                  >
+                    {platform && <PlatformIcon platform={platform} className="size-4 shrink-0" />}
+                    {platformName(t.platform)}
+                    {name && <span className="font-normal opacity-80">· {name}</span>}
+                    <span className="font-normal opacity-80">{t.at.length}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div role="tabpanel" id={`panel-${active.key}`} aria-labelledby={`tab-${active.key}`} className="grid items-start gap-4 lg:grid-cols-[19rem_minmax(0,1fr)]">
+              <TabDetails key={active.key} list={l} tab={active} items={active.at.map((i) => l.items[i]!)} onChange={setList} />
+              <ol aria-label={`Posts in ${l.name}`} className="card divide-y divide-ink/10">
+                {active.at.map((i, k) => {
+                  const item = l.items[i]!;
+                  const p = item.post;
+                  const part = partOf(l.items, i);
+                  // The buttons say which network's post they mean only when the list holds more than one.
+                  const name = mixed ? `Part ${part} on ${platformName(p.platform)}` : `Part ${part}`;
+                  const live = liveUrl(p);
+                  const up = active.at[k - 1];
+                  const down = active.at[k + 1];
+                  return (
+                    <li key={item.post_id} className="flex flex-wrap items-center gap-3 p-4">
+                      <strong className="w-16 shrink-0">Part {part}</strong>
+                      <div className="grid min-w-0 flex-1 basis-48 gap-1">
+                        <Link href={`/posts/${postRef(p)}`} className="truncate hover:underline">
+                          {snippet(p)}
+                        </Link>
+                        <p className="flex flex-wrap items-center gap-2 text-sm text-ink-soft">
+                          <StatusBadge status={p.status} />
+                          {p.scheduled_at ? when(p.scheduled_at) : "Not scheduled"}
+                          {live && (
+                            <a href={live} target="_blank" rel="noreferrer" className="font-bold underline">
+                              View on {platformName(p.platform)}
+                              <span className="sr-only"> (opens in a new tab)</span>
+                            </a>
+                          )}
+                        </p>
+                        {p.status === "failed" && p.error && <p className="text-sm text-ink">Failed: {p.error}</p>}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button ref={keep(`-1:${p.id}`)} type="button" className="btn btn-quiet btn-sm" aria-label={`Move ${name} up`} disabled={busy !== null || up === undefined} onClick={() => up !== undefined && move(i, up, -1)}>
+                          Move up
+                        </button>
+                        <button
+                          ref={keep(`1:${p.id}`)}
+                          type="button"
+                          className="btn btn-quiet btn-sm"
+                          aria-label={`Move ${name} down`}
+                          disabled={busy !== null || down === undefined}
+                          onClick={() => down !== undefined && move(i, down, 1)}
+                        >
+                          Move down
+                        </button>
+                        <button
+                          ref={keep(`remove:${p.id}`)}
+                          type="button"
+                          className="btn btn-quiet btn-danger btn-sm"
+                          aria-label={`Remove ${name} from the list`}
+                          disabled={busy !== null}
+                          onClick={() => remove(i, down ?? up)}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          </div>
         )}
       </section>
       <form onSubmit={onAdd} className="card flex flex-wrap items-end gap-3 p-5">
@@ -598,8 +677,6 @@ export function ListView({ id }: { id: string }) {
           {busy === "add" ? "Adding..." : "Add to list"}
         </button>
       </form>
-      {/* A brain older than playlists sends none: the section is left out. */}
-      {l.playlists && <Playlists list={l} onChange={setList} />}
     </div>
   );
 }
