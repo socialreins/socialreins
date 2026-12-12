@@ -4,8 +4,8 @@ export type Command = {
   group: "Pages" | "Actions" | "Posts" | "Accounts" | "Sets" | "Lists" | "Automations" | "Search";
   label: string;
   href?: string;
-  // team, set and theme open the top bar's own menus; pickset makes `value` the picked set.
-  run?: "team" | "set" | "theme" | "pickset";
+  // team, set and theme open the top bar's own menus; pickset makes `value` the picked set; keys opens the keyboard help.
+  run?: "team" | "set" | "theme" | "pickset" | "keys";
   value?: string;
   keywords?: string;
   manage?: true;
