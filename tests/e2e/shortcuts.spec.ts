@@ -44,7 +44,8 @@ test("G then a letter goes to a page and N writes a new post, never while typing
   await brain(page);
   await page.goto("/t/acme22/home");
   await expect(button(page)).toBeVisible();
-  await until(page, ["g", "c"], () => expect(page).toHaveURL(/\/calendar$/, { timeout: 1000 }));
+  await until(page, ["g", "c"], () => expect(page).toHaveURL(/\/comments$/, { timeout: 1000 }));
+  await until(page, ["g", "d"], () => expect(page).toHaveURL(/\/calendar$/, { timeout: 1000 }));
   await until(page, ["g", "h"], () => expect(page).toHaveURL(/\/home$/, { timeout: 1000 }));
   await until(page, ["n"], () => expect(page).toHaveURL(/\/posts\/new$/, { timeout: 1000 }));
   // A G that is not followed by a page letter in time, or by anything else, does nothing.
@@ -65,6 +66,23 @@ test("G then a letter goes to a page and N writes a new post, never while typing
   await expect(page.locator("#scratch")).toHaveValue("gp?n");
   await expect(page).toHaveURL(/\/home$/);
   await expect(help(page)).toHaveCount(0);
+});
+
+test("Escape in a box gives the keyboard back, so G then a letter works again", async ({ page }) => {
+  await brain(page);
+  await page.goto("/t/acme22/home");
+  await expect(button(page)).toBeVisible();
+  await page.evaluate(() => {
+    const box = document.createElement("input");
+    box.id = "scratch";
+    document.body.append(box);
+    box.focus();
+  });
+  await page.keyboard.type("g");
+  await expect(page.locator("#scratch")).toHaveValue("g");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#scratch")).not.toBeFocused();
+  await until(page, ["g", "p"], () => expect(page).toHaveURL(/\/posts$/, { timeout: 1000 }));
 });
 
 test("the composer adds its own keys to the help", async ({ page }) => {

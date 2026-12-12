@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actOnKey, GO_TO, globalGroups, listGroup, nextRow } from "@/lib/shortcuts";
+import { actOnKey, fieldToBlur, GO_TO, globalGroups, listGroup, nextRow } from "@/lib/shortcuts";
 
 const key = (k: string, more: Partial<{ metaKey: boolean; ctrlKey: boolean; altKey: boolean }> = {}, target: EventTarget | null = null) => ({ key: k, metaKey: false, ctrlKey: false, altKey: false, target, ...more });
 
@@ -12,6 +12,26 @@ describe("the keys of every page", () => {
     expect(actOnKey(key("p"), false)).toBeNull();
     expect(actOnKey(key("n"), false)).toEqual({ type: "go", href: "/posts/new" });
     expect(actOnKey(key("?"), false)).toEqual({ type: "help" });
+  });
+
+  it("C goes to Comments and Calendar has its own letter", () => {
+    expect(actOnKey(key("c"), true)).toEqual({ type: "go", href: "/comments" });
+    expect(actOnKey(key("d"), true)).toEqual({ type: "go", href: "/calendar" });
+  });
+
+  it("Escape in a box lets go of it, but not in a dialog or a menu, nor after the page used the key", () => {
+    // closest() answers for the two selectors fieldToBlur asks: the dialog or menu one, and the box one.
+    const el = (o: { box?: boolean; dialog?: boolean; editable?: boolean }) => ({ isContentEditable: !!o.editable, closest: (sel: string) => ((sel.startsWith("dialog") ? o.dialog : o.box) ? {} : null) });
+    const esc = (target: unknown, more = {}) => ({ key: "Escape", defaultPrevented: false, target: target as EventTarget, ...more });
+    const box = el({ box: true });
+    expect(fieldToBlur(esc(box))).toBe(box);
+    expect(fieldToBlur(esc(box, { key: "a" }))).toBeNull();
+    expect(fieldToBlur(esc(box, { defaultPrevented: true }))).toBeNull();
+    expect(fieldToBlur(esc(el({ box: true, dialog: true })))).toBeNull();
+    const text = el({ editable: true });
+    expect(fieldToBlur(esc(text))).toBe(text);
+    expect(fieldToBlur(esc(el({})))).toBeNull();
+    expect(fieldToBlur(esc(null))).toBeNull();
   });
 
   it("leaves Ctrl, Cmd and Alt to the browser and the page", () => {

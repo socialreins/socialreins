@@ -7,12 +7,12 @@ export type ShortcutGroup = { title: string; rows: ShortcutRow[] };
 export const GO_TO: { key: string; href: string; what: string }[] = [
   { key: "h", href: "/home", what: "Home" },
   { key: "p", href: "/posts", what: "Posts" },
-  { key: "c", href: "/calendar", what: "Calendar" },
+  { key: "d", href: "/calendar", what: "Calendar" },
   { key: "l", href: "/lists", what: "Lists" },
   { key: "b", href: "/library", what: "Library" },
   { key: "y", href: "/analytics", what: "Analytics" },
   { key: "i", href: "/inbox", what: "Inbox" },
-  { key: "m", href: "/comments", what: "Comments" },
+  { key: "c", href: "/comments", what: "Comments" },
   { key: "u", href: "/automations", what: "Automations" },
   { key: "a", href: "/connections", what: "Accounts" },
   { key: "s", href: "/sets", what: "Sets" },
@@ -38,6 +38,15 @@ export const globalGroups = (): ShortcutGroup[] => [
 export function typing(target: EventTarget | null): boolean {
   const el = target as (Partial<HTMLElement> & { closest?: (s: string) => unknown }) | null;
   return Boolean(el?.isContentEditable || el?.closest?.("input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable], dialog, [role=menu]"));
+}
+
+// Escape in a box hands the keyboard back: the box loses focus, so G, N and ? are shortcuts again. Not in a dialog or a menu, where
+// Escape closes that, and not when the page already used the key (it closed a popover, say): the next Escape then leaves the box.
+export function fieldToBlur(e: { key: string; defaultPrevented: boolean; target: EventTarget | null }): HTMLElement | null {
+  if (e.key !== "Escape" || e.defaultPrevented) return null;
+  const el = e.target as (HTMLElement & { closest?: (s: string) => unknown }) | null;
+  if (!el?.closest || el.closest("dialog, [role=menu]")) return null;
+  return el.isContentEditable || el.closest("input:not([type=checkbox]):not([type=radio]), textarea, select") ? el : null;
 }
 
 type KeyLike = { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; target: EventTarget | null };
