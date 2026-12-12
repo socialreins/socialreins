@@ -115,20 +115,19 @@ test("the waitlist count shows nothing when brain can't say", async ({ page }) =
   await page.goto("/");
   await expect(page.getByLabel("Email for the hosted version waitlist")).toBeVisible();
   await expect(page.getByText(/on the waitlist$/)).toHaveCount(0);
-  await expect(page.locator(".waitlist-dots")).toHaveCount(0);
 });
 
-for (const [count, text, dots] of [
-  [0, "Be the first on the waitlist", 1],
-  [12, "12 people on the waitlist", 3],
+for (const [count, text] of [
+  [0, "Be the first on the waitlist"],
+  [12, "12 people on the waitlist"],
 ] as const) {
   test(`the waitlist count reads "${text}" at ${count}`, async ({ page }) => {
     await page.route("**/auth/me", (route) => route.fulfill({ status: 401, json: { error: "unauthorized" } }));
     await page.route("**/v1/waitlist/count", (route) => route.fulfill({ json: { count } }));
     await page.goto("/");
     await expect(page.locator(".waitlist-count")).toHaveText(text);
-    // The dots are decoration: screen readers get only the sentence.
-    await expect(page.locator(".waitlist-dots[aria-hidden=true] > span")).toHaveCount(dots);
+    // Only the sentence: no decoration beside it.
+    await expect(page.locator(".waitlist-count span")).toHaveCount(0);
   });
 }
 
