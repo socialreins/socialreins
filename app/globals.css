@@ -358,8 +358,8 @@ body { margin: 0; font-family: var(--font-body); font-size: 1.0625rem; line-heig
   .app-main .enter { animation: none; opacity: 1; }
 }
 
-/* The keyboard help eases in: a short fade and rise, none for a person who asked for less motion. */
-@keyframes shortcuts-in { from { opacity: 0; transform: translateY(6px) scale(0.985); } to { opacity: 1; transform: none; } }
+/* The keyboard help eases in: a short fade and rise (never a scale: a button measured mid-way would be under 44px), none for a person who asked for less motion. */
+@keyframes shortcuts-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes shortcuts-veil { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
   dialog.shortcuts[open] { animation: shortcuts-in 0.14s ease-out; }

@@ -3,7 +3,7 @@ import { Menu } from "@/components/menu";
 import { NetworkRows } from "@/components/socials-menu";
 import { features } from "@/lib/features";
 
-const items = [{ href: "/features", name: "All features", short: "Everything SocialReins does today" },
+export const featureItems = [{ href: "/features", name: "All features", short: "Everything SocialReins does today" },
   { href: "/tools", name: "Free tools", short: "Check a post's length, split a thread" }, { href: "/pricing", name: "Pricing", short: "Plans, what each includes and what it costs" },
   ...features.map((f) => ({ href: `/features/${f.slug}`, name: f.name, short: f.short }))];
 
@@ -12,7 +12,7 @@ const items = [{ href: "/features", name: "All features", short: "Everything Soc
 export function FeaturesMenu({ className }: { className: string }) {
   return (
     <Menu summary="Features" className={className} panel="max-h-[calc(100dvh-6rem)] overflow-y-auto sm:left-0 sm:right-auto sm:w-72">
-      {items.map((i) => (
+      {featureItems.map((i) => (
         <li key={i.href}>
           <Link href={i.href} className="grid rounded-lg px-2.5 py-2 hover:bg-ink/5">
             <span className="font-bold">{i.name}</span>
