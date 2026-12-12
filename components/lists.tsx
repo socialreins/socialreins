@@ -31,6 +31,7 @@ import { isFailure, linkButton, problemText, Status, useAction } from "@/compone
 import { useCurrentSet } from "@/components/app-shell";
 import { EmptyState, Icon, LoadFailed, Skeleton, SkeletonRows } from "@/components/ui";
 import { Tip } from "@/components/tip";
+import { ListSupport } from "@/components/list-support";
 
 const heading = "font-display text-xl font-extrabold tracking-tight";
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -163,6 +164,9 @@ export function Lists() {
       <h2 id="lists-heading" className="sr-only">
         Your lists
       </h2>
+      <div className="flex justify-end">
+        <ListSupport />
+      </div>
       <form onSubmit={onCreate} className="card flex flex-wrap items-end gap-3 p-5">
         <label className="grid min-w-0 flex-1 basis-56 gap-1.5">
           <span className="label flex items-center gap-1">
@@ -546,6 +550,9 @@ export function ListView({ id }: { id: string }) {
           </h2>
           <p className="text-sm text-ink-soft">{setLabel(l, sets)}</p>
           {l.items.length > 0 && <p className="text-sm text-ink-soft">{summary(l.items)}</p>}
+          <div className="mt-1">
+            <ListSupport />
+          </div>
         </div>
         <Status problem={problem} done={done} overrides={listMessages} />
         <p role="status" className="sr-only">
