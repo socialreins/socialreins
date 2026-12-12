@@ -269,7 +269,8 @@ async function audit(page: Page): Promise<Audit> {
     for (const el of act) {
       if (tapAllowlist.some((a) => el.matches(a.selector))) continue;
       const r = el.getBoundingClientRect();
-      if (r.width < 44 || r.height < 44) small.push({ tag: el.tagName.toLowerCase(), name: describe(el), w: Math.round(r.width), h: Math.round(r.height) });
+      // A hair of tolerance: a rect read under a CSS transform (a dialog easing in) can come back as 43.9999 for a 44px box.
+      if (r.width < 43.99 || r.height < 43.99) small.push({ tag: el.tagName.toLowerCase(), name: describe(el), w: Number(r.width.toFixed(2)), h: Number(r.height.toFixed(2)) });
     }
 
     // Text cut off by a fixed height, rather than wrapped: a card or row with hidden overflow that holds more than it shows.
