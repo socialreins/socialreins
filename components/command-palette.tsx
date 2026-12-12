@@ -6,7 +6,11 @@ import { useTeamRouter } from "@/components/team-link";
 import { store, useSession, type NavItem } from "@/components/app-shell";
 import { manages } from "@/lib/teams";
 import { Icon } from "@/components/ui";
-import { matchCommands, opensPalette, type Command } from "@/lib/palette";
+import { entityCommands, matchCommands, opensPalette, searchRows, type Command } from "@/lib/palette";
+import { listAutomations } from "@/lib/automations";
+import { listConnections } from "@/lib/connections";
+import { listLists } from "@/lib/lists";
+import { listSets } from "@/lib/sets";
 import { splitTeamPath } from "@/lib/team-path";
 import type {} from "@/lib/status";
 
@@ -20,7 +24,7 @@ const account: Command[] = [
 ];
 // manage: owners and admins only, like the Team tabs these open (components/team-tabs.tsx).
 // The tabs people look for by name; "settings" finds them, as the old Settings page did.
-const team: Command[] = [
+const teamPages: Command[] = [
   { id: "p-tokens", group: "Pages", label: "API tokens", href: "/team/tokens", keywords: "settings developers key", manage: true },
   { id: "p-webhooks", group: "Pages", label: "Webhooks", href: "/team/webhooks", keywords: "settings developers events", manage: true },
   { id: "p-chat", group: "Pages", label: "Chat alerts", href: "/team/chat", keywords: "slack discord notifications channel team alerts", manage: true },
@@ -45,19 +49,25 @@ export function CommandPalette({ pages, admin }: { pages: NavItem[]; admin: bool
   // The box and the list are in the page only while the dialog is open: the Inbox leaves Escape alone while any
   // listbox is in the page (components/inbox.tsx), so a closed one must not be there.
   const [shown, setShown] = useState(false);
+  // The team's accounts, sets, lists and automations, read each time the palette opens (a few small reads, and the list shows
+  // them as they arrive); nothing until then, and none in the admin console, which has no team.
+  const [things, setThings] = useState<Command[]>([]);
   // False on the server, so hydration matches.
   const mac = useSyncExternalStore(never, () => /Mac|iPhone|iPad/.test(navigator.platform), () => false);
 
-  const manager = manages(useSession().user.current_team.role);
+  const team = useSession().user.current_team;
+  const manager = manages(team.role);
   const all: Command[] = [
     ...pages.filter((p) => !p.href.includes("#")).map((p): Command => ({ id: `p-${p.href}`, group: "Pages", label: p.label, href: p.href })),
     ...account,
-    ...(admin ? [] : [...team, ...actions].filter((c) => !c.manage || manager)),
+    ...(admin ? [] : [...teamPages, ...actions].filter((c) => !c.manage || manager)),
   ];
   const typed = query.trim();
+  // Nothing typed lists the pages and actions only; what the team has (accounts, sets, lists, automations) shows once you type.
+  if (typed && !admin) all.push(...things);
   const found = [
     ...matchCommands(all, query),
-    ...(typed && !admin ? [{ id: "posts", group: "Posts", label: `Search posts for "${typed}"`, href: `/posts?q=${encodeURIComponent(typed)}` } satisfies Command] : []),
+    ...(typed && !admin ? searchRows(typed) : []),
   ];
   const picked = Math.min(at, found.length - 1);
 
@@ -70,6 +80,14 @@ export function CommandPalette({ pages, admin }: { pages: NavItem[]; admin: bool
       setShown(true);
     });
     dialog.current?.showModal();
+    if (!admin) loadThings();
+  }
+  // Each read that fails is left out; the others still show.
+  function loadThings() {
+    const ok = <T,>(r: T[] | string): T[] => (Array.isArray(r) ? r : []);
+    Promise.all([listConnections(), listSets(), listLists(), listAutomations()]).then(([accounts, sets, lists, automations]) =>
+      setThings(entityCommands({ accounts: ok(accounts), sets: ok(sets), lists: ok(lists), automations: ok(automations) })),
+    );
   }
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
@@ -85,6 +103,7 @@ export function CommandPalette({ pages, admin }: { pages: NavItem[]; admin: bool
     dialog.current?.close();
     if (c.href) return router.push(c.href);
     if (c.run === "theme") return store("theme", document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+    if (c.run === "pickset") return store(`current-set:${team.id}`, c.value ?? "");
     // The team and the set have their menus in the top bar: open the one asked for. The set picker is hidden on
     // pages no set filters, so there the Sets page opens instead.
     const button = document.querySelector<HTMLElement>(`header button[popovertarget=${c.run}-menu]`);
@@ -136,13 +155,13 @@ export function CommandPalette({ pages, admin }: { pages: NavItem[]; admin: bool
               <Icon name="search" className="size-4 text-[var(--faint)]" />
               <input
                 role="combobox"
-                aria-label="Search pages and actions"
+                aria-label="Search pages, accounts, lists and more"
                 aria-expanded="true"
                 aria-controls="palette-list"
                 aria-activedescendant={found.length ? `palette-${picked}` : undefined}
                 aria-autocomplete="list"
                 autoComplete="off"
-                placeholder="Search pages and actions"
+                placeholder="Search pages, accounts, lists and more"
                 value={query}
                 onChange={(e) => {
                   setQuery(e.target.value);

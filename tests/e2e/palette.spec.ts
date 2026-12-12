@@ -42,7 +42,7 @@ test("Cmd+K or Ctrl+K opens the palette: type to filter, arrows and Enter to go,
 
   await openKey(page);
   await box(page).fill("cal");
-  await expect(palette(page).getByRole("option")).toHaveText([/^Calendar/, /^Search posts for "cal"/]);
+  await expect(palette(page).getByRole("option")).toHaveText([/^Calendar/, /^Search posts for "cal"/, /^Search comments for "cal"/, /^Search the inbox for "cal"/, /^Search contacts for "cal"/]);
   await expect(palette(page).getByRole("option", { name: "Calendar" })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("ArrowDown");
   await expect(palette(page).getByRole("option", { name: /Search posts/ })).toHaveAttribute("aria-selected", "true");
@@ -54,7 +54,6 @@ test("Cmd+K or Ctrl+K opens the palette: type to filter, arrows and Enter to go,
   // Searching posts hands the words to the Posts page's own filter.
   await openKey(page);
   await box(page).fill("launch day");
-  await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL("/t/acme22/posts?q=launch%20day");
 });
@@ -68,7 +67,7 @@ test("the Search button and / open the palette; / is left alone while typing and
   await page.keyboard.press("/");
   await expect(box(page)).toHaveValue("/");
   await box(page).fill("zzzz");
-  await expect(palette(page).getByRole("option")).toHaveText([/^Search posts for "zzzz"/]);
+  await expect(palette(page).getByRole("option")).toHaveText([/^Search posts for "zzzz"/, /^Search comments for "zzzz"/, /^Search the inbox for "zzzz"/, /^Search contacts for "zzzz"/]);
   // A click outside closes it.
   await page.mouse.click(5, 5);
   await expect(palette(page)).toBeHidden();
@@ -82,6 +81,39 @@ test("the Search button and / open the palette; / is left alone while typing and
   await expect(page.getByRole("heading", { name: "Inbox", level: 1 })).toBeVisible();
   await page.locator("body").press("/");
   await expect(palette(page)).toBeHidden();
+});
+
+test("typing also finds the team's accounts, sets, lists and automations, and searches comments, inbox and contacts", async ({ page }) => {
+  await brain(page);
+  await page.route("**/v1/connections", (route) => route.fulfill({ json: [{ id: "c1", provider: "bluesky", external_id: "did:plc:a", handle: "alice.bsky.social", display_name: "Alice", avatar_url: null, token_expires_at: null, set_ids: [], dm_access: true, created_at: "" }] }));
+  await page.route(/\/v1\/social-sets$/, (route) => route.fulfill({ json: [{ id: "d", name: "All sets", is_default: true, account_ids: ["c1"], account_count: 1, created_at: "", deleted_at: null }, { id: "s1", name: "Bangla", is_default: false, account_ids: ["c1"], account_count: 1, created_at: "", deleted_at: null }] }));
+  await page.route("**/v1/lists", (route) => route.fulfill({ json: [{ id: "l1", number: 4, social_set_id: null, name: "Security series", created_at: "", updated_at: "" }] }));
+  await page.route("**/v1/automations", (route) => route.fulfill({ json: [{ id: "a1", number: 7, name: "Price to DM" }] }));
+  await page.goto("/t/acme22/home");
+  await openKey(page);
+  // Nothing typed: pages and actions only.
+  await expect(palette(page).getByRole("option", { name: /alice/i })).toHaveCount(0);
+  await box(page).fill("alice");
+  await expect(palette(page).getByRole("option", { name: /Bluesky @alice\.bsky\.social/ })).toBeVisible();
+  await box(page).fill("bangla");
+  await expect(palette(page).getByRole("option", { name: "Switch to set Bangla" })).toBeVisible();
+  await box(page).fill("security");
+  await palette(page).getByRole("option", { name: "Security series" }).click();
+  await expect(page).toHaveURL(/\/lists\/4$/);
+  await openKey(page);
+  await box(page).fill("price");
+  await palette(page).getByRole("option", { name: "Price to DM" }).click();
+  await expect(page).toHaveURL(/\/automations\/7$/);
+  // Picking a set from the palette makes it the current one.
+  await openKey(page);
+  await box(page).fill("bangla");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("current-set:t1"))).toBe("s1");
+  // The searches carry the words to the page that holds them.
+  await openKey(page);
+  await box(page).fill("refund");
+  await palette(page).getByRole("option", { name: 'Search comments for "refund"' }).click();
+  await expect(page).toHaveURL(/\/comments\?q=refund$/);
 });
 
 test("actions: Toggle theme flips the theme, Switch team opens the team menu", async ({ page }) => {
@@ -137,7 +169,7 @@ test("Add member opens the dialog on Team, Members, and a member is offered neit
   // "settings" still finds what the Settings page held, each at its own tab.
   await openKey(page);
   await box(page).fill("settings");
-  await expect(palette(page).getByRole("option")).toHaveText([/^API tokens/, /^Webhooks/, /^Search posts/]);
+  await expect(palette(page).getByRole("option")).toHaveText([/^API tokens/, /^Webhooks/, /^Search posts/, /^Search comments/, /^Search the inbox/, /^Search contacts/]);
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL("/t/acme22/team/tokens");
 

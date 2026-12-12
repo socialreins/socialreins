@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchCommands, opensPalette, type Command } from "@/lib/palette";
+import { entityCommands, matchCommands, opensPalette, searchRows, type Command } from "@/lib/palette";
 import { statusUrl } from "@/lib/status";
 
 const all: Command[] = [
@@ -43,5 +43,35 @@ describe("statusUrl", () => {
   it("is an https address or nothing", () => {
     expect(statusUrl("https://status.example.com")).toBe("https://status.example.com/");
     for (const bad of [undefined, "", "status.example.com", "http://status.example.com", "javascript:alert(1)"]) expect(statusUrl(bad)).toBeNull();
+  });
+});
+
+describe("what the team has, and the searches", () => {
+  const things = entityCommands({
+    accounts: [
+      { id: "a1", provider: "bluesky", handle: "alice.bsky.social", display_name: "Alice" },
+      { id: "a2", provider: "youtube", handle: null, display_name: "Docs channel" },
+    ],
+    sets: [
+      { id: "d", name: "All sets", is_default: true },
+      { id: "s1", name: "Bangla", is_default: false },
+    ],
+    lists: [{ id: "l1", number: 4, name: "Security series" }],
+    automations: [{ id: "x1", name: "Price to DM" }],
+  });
+  it("names an account by its network and handle, or its name when it has no handle", () => {
+    expect(things.find((c) => c.id === "acc-a1")?.label).toBe("Bluesky @alice.bsky.social");
+    expect(things.find((c) => c.id === "acc-a2")?.label).toBe("YouTube Docs channel");
+    expect(matchCommands(things, "alice")[0]?.id).toBe("acc-a1");
+    expect(matchCommands(things, "youtube docs")[0]?.id).toBe("acc-a2");
+  });
+  it("picks a set by value (the default set clears the pick) and opens lists and automations by number, else by id", () => {
+    expect(things.find((c) => c.id === "set-s1")).toMatchObject({ run: "pickset", value: "s1", label: "Switch to set Bangla" });
+    expect(things.find((c) => c.id === "set-d")).toMatchObject({ run: "pickset", value: "" });
+    expect(things.find((c) => c.id === "list-l1")?.href).toBe("/lists/4");
+    expect(things.find((c) => c.id === "auto-x1")?.href).toBe("/automations/x1");
+  });
+  it("adds a search of posts, comments, the inbox and contacts, the words encoded", () => {
+    expect(searchRows("a & b").map((c) => c.href)).toEqual(["/posts?q=a%20%26%20b", "/comments?q=a%20%26%20b", "/inbox?q=a%20%26%20b", "/contacts?q=a%20%26%20b"]);
   });
 });
