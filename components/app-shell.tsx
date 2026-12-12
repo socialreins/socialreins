@@ -218,6 +218,8 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
   }, [urlTeam, router, admin]);
 
   const user = typeof me === "object" && me ? me.user : null;
+  // The set picked in the top bar (see useCurrentSet): what the header and sidebar count follows it.
+  const pickedSet = useStored(`current-set:${user?.current_team.id ?? ""}`) ?? "";
   const member = !user || user.current_team.role === "member";
   const allowed = (i: NavItem) => !i.manage || !member;
   const groups = admin ? adminNav : nav.map((g) => ({ ...g, items: g.items.filter(allowed) }));
@@ -286,7 +288,7 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
   return (
     <SessionContext.Provider value={session}>
       <BillingContext.Provider value={billing}>
-      <AttentionProvider team={user && !admin ? user.current_team.id : null}>
+      <AttentionProvider team={user && !admin ? user.current_team.id : null} setId={pickedSet || undefined}>
       <TeamCode.Provider value={user ? teamSegment(user.current_team) : MY_TEAM}>
       <ShortcutsProvider>
       <Suspense fallback={null}>
