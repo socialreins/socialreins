@@ -9,6 +9,7 @@ import { snoozePasskeyPrompt } from "@/components/passkey-prompt";
 import { linkButton, Status, useAction } from "@/components/team-ui";
 import { SlugField, slugOk, useSlugCheck } from "@/components/slug-field";
 import { setSlug } from "@/lib/teams";
+import { CommentDigestChoice } from "@/components/comment-digest";
 import type { Team } from "@/lib/auth";
 
 const noSubscribe = () => () => {};
@@ -60,6 +61,7 @@ export function Welcome() {
   return (
     <div className="grid gap-6">
       {me.user.current_team.role === "owner" && !me.user.current_team.slug && <AddressStep team={me.user.current_team} />}
+      {me.user.current_team.role === "owner" && <DigestStep team={me.user.current_team} />}
       <div className="grid gap-3">
         <h1 className="font-display text-4xl font-extrabold leading-tight tracking-tight text-balance">
           Add a passkey to sign in faster
@@ -118,5 +120,20 @@ function AddressStep({ team }: { team: Team }) {
       </div>
       <Status problem={problem} done={done} />
     </form>
+  );
+}
+
+// The first-run choice of the email about comments nobody has answered: on, once a week, and saved as soon as it is picked.
+function DigestStep({ team }: { team: Team }) {
+  const [now, setNow] = useState(team);
+  return (
+    <section aria-labelledby="welcome-digest" className="grid gap-3 rounded-lg border border-[var(--line)] p-4">
+      <h2 id="welcome-digest" className="text-base font-semibold">Email about waiting comments</h2>
+      <p className="hint">
+        We email the owners and admins of <strong className="text-ink">{team.name}</strong> the comments and mentions nobody has answered yet. Once a week is
+        the default; change it now or later in Team settings.
+      </p>
+      <CommentDigestChoice team={now} onChanged={setNow} />
+    </section>
   );
 }
