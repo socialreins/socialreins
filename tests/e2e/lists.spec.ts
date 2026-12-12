@@ -73,6 +73,23 @@ test("the set picked in the top bar filters the lists: its own and the team-wide
   await expect(page.getByRole("link", { name: "Default series" })).toHaveCount(0);
 });
 
+test("the default set (All sets) shows every list", async ({ page }) => {
+  await brain(page);
+  await page.addInitScript(() => localStorage.setItem("current-set:t1", "d"));
+  await page.route(/\/v1\/lists$/, (route) =>
+    route.fulfill({
+      json: [
+        list({ id: "a", number: 1, name: "Clients series", social_set_id: "s1" }),
+        list({ id: "b", number: 2, name: "Default series", social_set_id: "d" }),
+        list({ id: "c", number: 3, name: "Whole team series", social_set_id: null }),
+      ],
+    }),
+  );
+  await page.goto("/lists");
+  await expect(page.getByRole("link", { name: /series$/ })).toHaveCount(3);
+  await expect(page.getByText("No lists in this set.")).toHaveCount(0);
+});
+
 test("creates, renames and deletes a list", async ({ page }) => {
   await brain(page);
   let sent: unknown = null;

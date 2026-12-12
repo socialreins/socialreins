@@ -92,10 +92,12 @@ export function Lists() {
   useEffect(() => {
     listLists().then(setLists);
   }, [tries]);
-  // The set picked in the top bar filters the page: its own lists and the team-wide ones. Without a pick, every list.
+  // The set picked in the top bar filters the page: its own lists and the team-wide ones. Without a pick, or with the
+  // default set (named All sets until renamed, it holds every account), every list.
   // A list made on this visit stays in view even when it went to another set.
   const [made, setMade] = useState<string[]>([]);
-  const shown = Array.isArray(lists) && current ? lists.filter((l) => fitsList(l, current) || made.includes(l.id)) : lists;
+  const narrowed = sets.some((s) => s.id === current && !s.is_default);
+  const shown = Array.isArray(lists) && narrowed ? lists.filter((l) => fitsList(l, current) || made.includes(l.id)) : lists;
 
   function show(kind: "rename" | "delete", l: PostList) {
     flushSync(() => {
