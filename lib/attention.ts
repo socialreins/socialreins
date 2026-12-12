@@ -42,10 +42,12 @@ export const tasksDueHref = `/tasks${taskQuery({ status: "open", assignee: "", d
 // set holds every account (the default set), is unknown, or the sets or accounts cannot be read: then the team's own totals.
 async function setScope(setId?: string) {
   if (!setId) return null;
-  const [sets, accounts] = await Promise.all([listSets(), listConnections()]);
-  if (!Array.isArray(sets) || !Array.isArray(accounts)) return null;
-  const set = sets.find((s) => s.id === setId);
-  const ids = set && !set.is_default ? setAccountIds(accounts, setId) : undefined;
+  // The accounts are read only for a set that narrows: the default set (or none known) leaves the team's totals.
+  const sets = await listSets();
+  if (!Array.isArray(sets) || !sets.some((s) => s.id === setId && !s.is_default)) return null;
+  const accounts = await listConnections();
+  if (!Array.isArray(accounts)) return null;
+  const ids = setAccountIds(accounts, setId);
   return ids ? { setId, accounts, ids } : null;
 }
 
