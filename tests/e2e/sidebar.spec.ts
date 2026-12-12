@@ -463,12 +463,15 @@ test("dark theme stays in the app: after signing out the landing page is light",
   expect(await page.evaluate(() => getComputedStyle(document.body).color)).toBe("rgb(18, 18, 18)");
 });
 
-test("the account menu links to Plans, also on the icon rail", async ({ page }) => {
+test("the account menu holds only personal pages: the team's Plans is under Team, also on the icon rail", async ({ page }) => {
   await brain(page);
   await page.goto("/posts");
   await page.getByRole("button", { name: "Collapse sidebar" }).click();
   await page.getByRole("button", { name: "Account: Mira" }).click();
-  await accountMenu(page).getByRole("link", { name: "Plans" }).click();
+  await expect(accountMenu(page).getByRole("link", { name: "Profile" })).toBeVisible();
+  await expect(accountMenu(page).getByRole("link", { name: "Plans" })).toHaveCount(0);
+  await page.goto("/team");
+  await page.getByRole("navigation", { name: "Team" }).getByRole("link", { name: "Plans" }).click();
   await expect(page).toHaveURL("/t/acme22/billing");
 });
 
