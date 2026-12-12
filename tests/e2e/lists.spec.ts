@@ -90,6 +90,23 @@ test("the default set (All sets) shows every list", async ({ page }) => {
   await expect(page.getByText("No lists in this set.")).toHaveCount(0);
 });
 
+test("a popup says which networks support lists: YouTube yes, Facebook read only, the rest no", async ({ page }) => {
+  await brain(page);
+  await page.route(/\/v1\/lists$/, (route) => route.fulfill({ json: [] }));
+  await page.goto("/lists");
+  await page.getByRole("button", { name: "Which networks support lists?" }).click();
+  const dialog = page.getByRole("dialog", { name: "Which networks support lists?" });
+  await expect(dialog).toBeVisible();
+  const row = (name: string) => dialog.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
+  await expect(row("YouTube")).toContainText("Supported");
+  await expect(row("Facebook")).toContainText("Read only");
+  await expect(row("Instagram")).toContainText("Not supported");
+  await expect(row("Threads")).toContainText("Not supported");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Which networks support lists?" })).toBeFocused();
+});
+
 test("creates, renames and deletes a list", async ({ page }) => {
   await brain(page);
   let sent: unknown = null;

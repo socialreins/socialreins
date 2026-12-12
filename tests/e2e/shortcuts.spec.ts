@@ -25,6 +25,13 @@ test("the keyboard button and the ? key open one help on every page, with the ke
   await expect(help(page).getByRole("heading", { name: "Go to" })).toBeVisible();
   await expect(help(page).getByRole("heading", { name: "Everywhere" })).toBeVisible();
   await expect(help(page).getByText("G then P")).toBeVisible();
+  // The keys are keycaps, and the dialog itself holds the focus, not its Close button.
+  await expect(help(page).locator("kbd").first()).toBeVisible();
+  await expect(help(page)).toBeFocused();
+  // A click on the veil closes it.
+  await page.mouse.click(5, 5);
+  await expect(help(page)).toHaveCount(0);
+  await button(page).click();
   await page.keyboard.press("Escape");
   await expect(help(page)).toHaveCount(0);
   await expect(button(page)).toBeFocused();
