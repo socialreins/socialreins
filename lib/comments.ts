@@ -57,7 +57,7 @@ export function pickedAccounts(f: Filters, accounts: Connection[]): Connection[]
 }
 
 // An account id no account has: a pick that matches no account lists nothing instead of everything.
-const NOBODY = "00000000-0000-0000-0000-000000000000";
+export const NOBODY = "00000000-0000-0000-0000-000000000000";
 const MAX_ACCOUNTS = 100;
 
 // The set picked in the header narrows Comments and the Inbox like it narrows Posts. Comments sends it as its
@@ -128,6 +128,12 @@ export function getCommentCounts(f: Filters, accounts: Connection[], state: "ope
   const term = (search.trim() || f.q?.trim() || "").slice(0, 100);
   if (term) q.set("q", term);
   q.set("tz", browserZone());
+  return api<CommentCounts>(`/v1/comments/counts?${q}`);
+}
+
+// The same counts for the accounts of a set, given by id (the header and sidebar count within the set picked in the top bar).
+export function getCommentCountsFor(accountIds: string[], state: "open" | "done") {
+  const q = new URLSearchParams({ account_ids: accountIds.slice(0, MAX_ACCOUNTS).join(",") || NOBODY, state, tz: browserZone() });
   return api<CommentCounts>(`/v1/comments/counts?${q}`);
 }
 

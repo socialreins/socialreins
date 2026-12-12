@@ -128,4 +128,42 @@ describe("nudging the header's number", () => {
     vi.unstubAllGlobals();
     expect(heard).toEqual([{ comments: -1 }, { messages: -2, comments: -1 }]);
   });
+
+  describe("within the set picked in the top bar", () => {
+    const comments = { all: 6, unanswered: 2, assigned_to_me: 0, hidden: 0, by_network: {} };
+    const tasks = { open: 5, done: 1, overdue: 1, due_today: 2, mine_open: 0 };
+    const inboxes = [{ id: "all", is_all: true, open_dm_count: 3 }];
+    const reply = (url: string) => (String(url).includes("/v1/comments/counts") ? answer(comments) : String(url).includes("/v1/inboxes") ? answer(inboxes) : answer(tasks));
+    const sets = [
+      { id: "d", is_default: true, account_ids: ["a1", "a2"] },
+      { id: "bn", is_default: false, account_ids: ["a1"] },
+    ];
+    const seen: string[] = [];
+    const scoped = (url: string) => {
+      seen.push(String(url));
+      const u = String(url);
+      if (u.includes("/v1/social-sets")) return answer(sets);
+      if (u.includes("/v1/inboxes/all/count")) return answer({ count: 1 });
+      return reply(url);
+    };
+
+    it("counts the set's comments and DMs, not the team's", async () => {
+      seen.length = 0;
+      vi.stubGlobal("fetch", vi.fn(async (url: string) => scoped(url)));
+      const a = await readAttention("bn");
+      expect(a).toEqual({ comments: 2, messages: 1, tasks: 3, total: 6 });
+      const counts = seen.find((u) => u.includes("/v1/comments/counts"))!;
+      expect(counts).toContain("account_ids=a1");
+      expect(seen.find((u) => u.includes("/v1/inboxes/all/count"))).toContain("account_ids=a1");
+      // The accounts come with the set: no read of them.
+      expect(seen.some((u) => u.includes("/v1/connections"))).toBe(false);
+    });
+
+    it("keeps the team's totals for the default set", async () => {
+      seen.length = 0;
+      vi.stubGlobal("fetch", vi.fn(async (url: string) => scoped(url)));
+      expect(await readAttention("d")).toEqual({ comments: 2, messages: 3, tasks: 3, total: 8 });
+      expect(seen.find((u) => u.includes("/v1/comments/counts"))).not.toContain("account_ids");
+    });
+  });
 });
