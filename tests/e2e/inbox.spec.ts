@@ -1836,7 +1836,7 @@ test("Facebook and Instagram comments are hidden, liked and deleted from the inb
     accounts: [alice, fbPage, igPage],
     items: [
       item("p1", "comment", "Love it", { platform: "facebook", social_account_id: "f1", moderation: can("hide", "delete", "like") }),
-      item("p2", "comment", "So nice", { platform: "instagram", social_account_id: "i1", received_at: ago(60), moderation: can("hide", "delete") }),
+      item("p2", "comment", "So nice", { platform: "instagram", social_account_id: "i1", received_at: ago(60), moderation: can("hide", "delete", "like") }),
     ],
   });
   const asked: { id: string; action: string }[] = [];
@@ -1891,15 +1891,41 @@ test("Facebook and Instagram comments are hidden, liked and deleted from the inb
   await expect(detail.getByText("This comment was deleted on Facebook, so it takes no reply.")).toBeVisible();
   await expect(detail.getByLabel("Reply publicly")).toBeHidden();
 
-  // Instagram has no like. Meta refusing the token says what to do.
+  // Instagram offers Like too (the account likes it). Meta refusing the token says what to do.
   await page.goto("/inbox/i2?item=p2");
   await detail.getByRole("button", { name: /^Actions for / }).click();
   const ig = detail.getByRole("region", { name: "Moderate" });
-  await expect(ig.getByRole("button", { name: "Like" })).toHaveCount(0);
-  await expect(ig.getByText("Like: not available on Instagram")).toBeVisible();
+  await expect(ig.getByRole("button", { name: "Like", exact: true })).toBeVisible();
+  await expect(ig.getByText("Like: not available on Instagram")).toHaveCount(0);
   await ig.getByRole("button", { name: "Hide", exact: true }).click();
   await expect(ig.getByRole("alert")).toContainText("Meta refused this account's sign-in.");
   await expect(ig.getByRole("alert").getByRole("link", { name: "Reconnect it under Accounts" })).toHaveAttribute("href", "/t/acme22/connections");
+});
+
+test("an Instagram comment is liked as the account, and a missing permission says how to grant it", async ({ page }) => {
+  const state = await brain(page, "owner", {
+    accounts: [alice, fbPage, igPage],
+    items: [item("p2", "comment", "So nice", { platform: "instagram", social_account_id: "i1", received_at: ago(60), moderation: can("hide", "delete", "like") })],
+  });
+  let refuse = true;
+  await page.route(/\/v1\/inbox-items\/[^/]+\/moderate$/, (route) => {
+    if (refuse) {
+      refuse = false;
+      return route.fulfill({ status: 422, json: { error: "meta_denied", message: "Instagram likes need the instagram_manage_engagement permission: connect this account again under Accounts and allow it. Meta said: (#10) no" } });
+    }
+    const found = state.items.find((i) => i.id === "p2") as unknown as { moderation: ReturnType<typeof can> };
+    found.moderation = { ...found.moderation, liked: true, can: ["hide", "delete", "unlike"] };
+    return route.fulfill({ json: found });
+  });
+  await page.goto("/comments?item=p2");
+  const detail = page.getByRole("region", { name: "Item" });
+  await detail.getByRole("button", { name: /^Actions for / }).click();
+  const bar = detail.getByRole("region", { name: "Moderate" });
+  await bar.getByRole("button", { name: "Like", exact: true }).click();
+  await expect(bar.getByRole("alert")).toContainText("instagram_manage_engagement");
+  await bar.getByRole("button", { name: "Like", exact: true }).click();
+  await expect(bar.getByText("Liked as your account.")).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Remove like" })).toBeVisible();
 });
 
 test("a member can hide a comment but not delete it", { tag: "@cross-browser" }, async ({ page }) => {

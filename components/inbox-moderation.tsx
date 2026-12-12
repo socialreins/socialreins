@@ -10,7 +10,7 @@ const done: Record<ModerationAction, string> = {
   hide: "Hidden.",
   unhide: "Shown again.",
   delete: "Deleted.",
-  like: "Liked as your Page.",
+  like: "Liked as your Page.", // on Instagram: see `likedAs`
   unlike: "Like removed.",
   hold: "Held for review. It is hidden on YouTube until you publish it.",
   publish: "Published again.",
@@ -52,7 +52,7 @@ const advice: Record<string, ReactNode> = {
 };
 
 // Like, right on the comment: a heart beside its time, where the network lets the account like a comment (Facebook
-// today; `moderation.can` says so). The networks' APIs take a like and nothing else, so there is no Love or Haha to
+// and Instagram; `moderation.can` says so). The networks' APIs take a like and nothing else, so there is no Love or Haha to
 // offer. Pressed means the account likes it; a refusal says why beside it.
 export function LikeButton({ item, onChange }: { item: Item; onChange: (i: Item) => void }) {
   const m = item.moderation;
@@ -145,7 +145,7 @@ export function MessageReaction({ item, onChange }: { item: Item; onChange: (i: 
 }
 
 // Hide, like and delete a Facebook or Instagram comment on the platform. What is offered is what brain says
-// can be done now (`moderation.can`); Instagram has no like, so none is offered there. Delete is for owners and admins.
+// can be done now (`moderation.can`). Delete is for owners and admins.
 export function ModerationBar({ item, canDelete, onChange }: { item: Item; canDelete: boolean; onChange: (i: Item) => void }) {
   const m = item.moderation;
   const [busy, setBusy] = useState<ModerationAction | null>(null);
@@ -164,7 +164,7 @@ export function ModerationBar({ item, canDelete, onChange }: { item: Item; canDe
     if (isFailure(r)) return setSaid({ ok: false, text: problemText(r) });
     if ("code" in r) return setSaid({ ok: false, text: advice[r.code] ?? r.message });
     onChange(r);
-    setSaid({ ok: true, text: done[action] });
+    setSaid({ ok: true, text: action === "like" && item.platform === "instagram" ? "Liked as your account." : done[action] });
   }
 
   const can = new Set(m.can);
@@ -191,8 +191,8 @@ export function ModerationBar({ item, canDelete, onChange }: { item: Item; canDe
         {m.liked && !m.deleted && <span className="badge tone">Liked</span>}
         {button(hide)}
         {button(like)}
-        {item.platform === "instagram" && !m.deleted && (
-          <span className="text-ink-soft" title="Instagram's API has no like for comments">
+        {item.platform === "instagram" && !m.deleted && !like && (
+          <span className="text-ink-soft" title="Instagram only lets an app like a comment once the account is connected with the like permission">
             Like: not available on Instagram
           </span>
         )}

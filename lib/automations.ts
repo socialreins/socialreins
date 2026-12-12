@@ -1053,7 +1053,7 @@ export const reasonText: Record<string, string> = {
   threads_reconnect_required: "Threads refused the account's token. Reconnect the account",
   threads_permission_missing: "This Threads account was connected without the permission to reply. Reconnect it",
   threads_failed: "Threads refused it. Look at the account under Accounts, then try again",
-  not_supported: "This network does not allow this on this item (Reposting and following back are Bluesky only; Instagram has no like for a comment)",
+  not_supported: "This network does not allow this on this item (Reposting and following back are Bluesky only)",
   already_done: "The account followed this person a moment ago, so it was not done twice",
   action_in_progress: "The same action on this item was being done at that moment",
   not_applicable: "This item has nothing to do that to",
