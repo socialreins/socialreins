@@ -169,7 +169,7 @@ test("an admin manages members and invitations but can't touch owners or delete 
   expect(calls).toEqual(['PATCH /v1/team/members/u-max {"role":"admin"}', "DELETE /v1/team/members/u-max "]);
 
   // Add member is a dialog, not a form on the page.
-  await expect(page.getByLabel("Email")).toHaveCount(0);
+  await expect(page.getByLabel("Email", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Add member" }).click();
   const dialog = page.getByRole("dialog", { name: "Add member" });
   await expect(dialog.getByLabel("Email")).toBeFocused();
@@ -399,6 +399,33 @@ test("the likes answer comments switch saves through the team update and reads t
   await expect(page.getByText("Only a reply answers a comment again.")).toBeVisible();
   await expect(answer).not.toBeChecked();
   expect(saved[1]).toEqual({ likes_answer: false });
+});
+
+test("the waiting-comments email is weekly until an owner picks another, and a member does not see it", async ({ page }) => {
+  await signedIn(page, "owner");
+  const saved: unknown[] = [];
+  await page.route("**/v1/team", (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    const body = route.request().postDataJSON();
+    saved.push(body);
+    return route.fulfill({ json: { ...acme("owner"), comment_digest: body.comment_digest } });
+  });
+  await page.goto("/team");
+  const group = page.getByRole("group", { name: "How often to email about waiting comments" });
+  await expect(group.getByRole("radio", { name: "Once a week (recommended)" })).toBeChecked();
+  await group.getByRole("radio", { name: "Every day" }).click();
+  await expect(page.getByText("You will get an email every day there is something waiting.")).toBeVisible();
+  await expect(group.getByRole("radio", { name: "Every day" })).toBeChecked();
+  await group.getByRole("radio", { name: "Never" }).click();
+  await expect(page.getByText("You will get no emails about waiting comments.")).toBeVisible();
+  expect(saved).toEqual([{ comment_digest: "daily" }, { comment_digest: "off" }]);
+
+  const member = await page.context().newPage();
+  await member.route("**/auth/me", (route) => route.fulfill({ json: me("member") }));
+  await member.route("**/v1/team/members", (route) => route.fulfill({ json: members("member") }));
+  await member.goto("/team");
+  await expect(member.getByRole("heading", { name: "Name and address" })).toBeVisible();
+  await expect(member.getByRole("group", { name: "How often to email about waiting comments" })).toHaveCount(0);
 });
 
 test("the sidebar counts switch is on until an owner turns it off, and a member does not see it", async ({ page }) => {

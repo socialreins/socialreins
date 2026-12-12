@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { MY_TEAM, teamPath, teamSegment } from "@/lib/team-path";
 import { getProviders, type Failure, type Role, type Team, type User } from "@/lib/auth";
 import { useSession } from "@/components/app-shell";
+import { CommentDigestChoice } from "@/components/comment-digest";
 import { useTurnstile } from "@/components/turnstile";
 import {
   deleteTeam,
@@ -78,6 +79,11 @@ export function TeamGeneral() {
       </TabIntro>
       <Rename team={team} onRenamed={setTeam} />
       {manages(team.role) && <SidebarCounts team={team} onChanged={setTeam} />}
+      {manages(team.role) && (
+        <Card id="comment-email-heading" title="Email about waiting comments" help="One email to the team's owners and admins listing the comments and mentions nobody has answered yet.">
+          <CommentDigestChoice team={team} onChanged={setTeam} />
+        </Card>
+      )}
     </>
   );
 }

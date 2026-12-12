@@ -117,6 +117,26 @@ test("welcome without WebAuthn goes straight to next", async ({ page }) => {
   await expect(page).toHaveURL("/invitations/abc");
 });
 
+test("welcome offers the waiting-comments email, weekly already picked, and saves a change at once", async ({ page }) => {
+  await signedIn(page);
+  const saved: unknown[] = [];
+  await page.route("**/v1/team", (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    const body = route.request().postDataJSON();
+    saved.push(body);
+    return route.fulfill({ json: { ...user.current_team, comment_digest: body.comment_digest } });
+  });
+  await page.goto("/welcome");
+  await expect(page.getByRole("heading", { name: "Email about waiting comments" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Once a week (recommended)" })).toBeChecked();
+  expect(saved).toEqual([]);
+  await page.getByRole("radio", { name: "Never" }).click();
+  await expect(page.getByText("You will get no emails about waiting comments.")).toBeVisible();
+  expect(saved).toEqual([{ comment_digest: "off" }]);
+  // The passkey step is still there.
+  await expect(page.getByRole("button", { name: "Add a passkey" })).toBeVisible();
+});
+
 test("welcome offers the team address: suggested from the name, checked while typed, saved on its own", async ({ page }) => {
   await page.route("**/auth/me", (route) => route.fulfill({ json: { ...user, current_team: { ...user.current_team, name: "Moon Labs" } } }));
   await page.route("**/v1/slugs/check*", (route) => {
