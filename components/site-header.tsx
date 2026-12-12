@@ -71,7 +71,8 @@ export function SiteHeader({ className = "" }: { className?: string }) {
       </nav>
       <div className="ml-auto flex items-center justify-end gap-2 sm:ml-0 sm:justify-self-end sm:gap-5">
         <div className="sm:hidden">
-          <GitHubStars className="min-h-10 rounded-full border-2 border-ink px-2.5 hover:bg-ink hover:text-paper" />
+          {/* The star total goes first on the narrowest phones: 320px has no room for it beside Get started and the menu button. */}
+          <GitHubStars countClass="max-[359px]:hidden" className="min-h-10 rounded-full border-2 border-ink px-2.5 hover:bg-ink hover:text-paper" />
         </div>
         <SessionActions linkClass={navLink} buttonClass={button} menu={<PhoneItems />} />
       </div>

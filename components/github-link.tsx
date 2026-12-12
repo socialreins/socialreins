@@ -38,7 +38,8 @@ export async function GitHubLink({
 }
 
 // The header's GitHub link: the mark and the org-wide star total, straight to the main repo.
-export async function GitHubStars({ className }: { className: string }) {
+// `countClass` styles the star total, so a narrow bar can hide it and keep the mark.
+export async function GitHubStars({ className, countClass = "" }: { className: string; countClass?: string }) {
   const stars = await getStars();
   return (
     <a href={`${org}/socialreins`} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-2 whitespace-nowrap ${className}`}>
@@ -48,7 +49,7 @@ export async function GitHubStars({ className }: { className: string }) {
       <span className="sr-only">GitHub</span>
       {stars && (
         <>
-          <span aria-hidden="true" className="text-sm font-bold">
+          <span aria-hidden="true" className={`text-sm font-bold ${countClass}`}>
             {formatStars(stars.total)}
           </span>
           <span className="sr-only">, {stars.total === 1 ? "1 star" : `${stars.total} stars`}</span>
