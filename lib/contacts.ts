@@ -40,13 +40,15 @@ export function addTag(tags: string[], raw: string, max = MAX_TAGS) {
 
 const enc = encodeURIComponent;
 
-export type ContactQuery = { q?: string; tag?: string; platform?: string };
+// `accountIds`: only people who wrote to one of these accounts (the picked set's).
+export type ContactQuery = { q?: string; tag?: string; platform?: string; accountIds?: string[] };
 // Latest seen first; pass `next_cursor` back as `cursor` for the next page.
-export function listContacts({ q, tag, platform }: ContactQuery, cursor?: string | null) {
+export function listContacts({ q, tag, platform, accountIds }: ContactQuery, cursor?: string | null) {
   const p = new URLSearchParams();
   if (q) p.set("q", q);
   if (tag) p.set("tag", tag);
   if (platform) p.set("platform", platform);
+  if (accountIds?.length) p.set("account_ids", accountIds.slice(0, 100).join(","));
   if (cursor) p.set("cursor", cursor);
   return api<ContactPage>(`/v1/contacts${p.size ? `?${p}` : ""}`);
 }
