@@ -34,7 +34,7 @@ test("Cmd+K or Ctrl+K opens the palette: type to filter, arrows and Enter to go,
   await openKey(page);
   await expect(box(page)).toBeFocused();
   // Every page of the nav, the ones behind More and the account's, then the actions.
-  for (const name of ["Posts", "Calendar", "Tasks", "Newsletters", "Team", "API tokens", "Webhooks", "Profile", "New post", "Connect account", "Add member", "Switch team", "Switch set", "Toggle theme"]) {
+  for (const name of ["Posts", "Calendar", "Tasks", "Newsletters", "Team", "API tokens", "Webhooks", "Profile", "New post", "Connect account", "Add member", "Switch team", "Switch set", "Toggle theme", "Keyboard shortcuts"]) {
     await expect(palette(page).getByRole("option", { name, exact: true })).toBeAttached();
   }
   await page.keyboard.press("Escape");
@@ -114,6 +114,21 @@ test("typing also finds the team's accounts, sets, lists and automations, and se
   await box(page).fill("refund");
   await palette(page).getByRole("option", { name: 'Search comments for "refund"' }).click();
   await expect(page).toHaveURL(/\/comments\?q=refund$/);
+});
+
+test("typing keyboard or shortcuts offers the keyboard help, and picking it opens the popup", async ({ page }) => {
+  await brain(page);
+  await page.goto("/t/acme22/home");
+  for (const word of ["keyboard", "shortcuts", "hotkeys"]) {
+    await openKey(page);
+    await box(page).fill(word);
+    await expect(palette(page).getByRole("option", { name: "Keyboard shortcuts" })).toBeVisible();
+    await palette(page).getByRole("option", { name: "Keyboard shortcuts" }).click();
+    await expect(palette(page)).toBeHidden();
+    await expect(page.getByRole("dialog", { name: /keyboard shortcuts/i })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: /keyboard shortcuts/i })).toBeHidden();
+  }
 });
 
 test("actions: Toggle theme flips the theme, Switch team opens the team menu", async ({ page }) => {

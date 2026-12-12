@@ -7,6 +7,7 @@ import { store, useSession, type NavItem } from "@/components/app-shell";
 import { manages } from "@/lib/teams";
 import { Icon } from "@/components/ui";
 import { entityCommands, matchCommands, opensPalette, searchRows, type Command } from "@/lib/palette";
+import { useShortcuts } from "@/components/shortcuts";
 import { listAutomations } from "@/lib/automations";
 import { listConnections } from "@/lib/connections";
 import { listLists } from "@/lib/lists";
@@ -36,6 +37,7 @@ const actions: Command[] = [
   { id: "a-team", group: "Actions", label: "Switch team", run: "team" },
   { id: "a-set", group: "Actions", label: "Switch set", run: "set" },
   { id: "a-theme", group: "Actions", label: "Toggle theme", run: "theme", keywords: "dark light" },
+  { id: "a-keys", group: "Actions", label: "Keyboard shortcuts", run: "keys", keywords: "keyboard keys hotkeys help" },
 ];
 
 // Search in the top bar: a button, Cmd+K or Ctrl+K, or "/" opens a native modal dialog that lists every page and a
@@ -44,6 +46,7 @@ const actions: Command[] = [
 export function CommandPalette({ pages, admin }: { pages: NavItem[]; admin: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const router = useTeamRouter();
+  const { show: showShortcuts } = useShortcuts();
   const [query, setQuery] = useState("");
   const [at, setAt] = useState(0);
   // The box and the list are in the page only while the dialog is open: the Inbox leaves Escape alone while any
@@ -103,6 +106,7 @@ export function CommandPalette({ pages, admin }: { pages: NavItem[]; admin: bool
     dialog.current?.close();
     if (c.href) return router.push(c.href);
     if (c.run === "theme") return store("theme", document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+    if (c.run === "keys") return showShortcuts();
     if (c.run === "pickset") return store(`current-set:${team.id}`, c.value ?? "");
     // The team and the set have their menus in the top bar: open the one asked for. The set picker is hidden on
     // pages no set filters, so there the Sets page opens instead.
