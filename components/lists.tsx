@@ -393,14 +393,10 @@ function TabDetails({ list, tab, items, onChange }: { list: ListDetail; tab: Tab
         {items.length} {items.length === 1 ? "part" : "parts"}: {statusLine(items)}.
         {times.length > 0 && ` ${day(Math.min(...times))} to ${day(Math.max(...times))}.`}
       </p>
-      {list.playlists && pl && (
+      {/* Only a network that has native lists (YouTube) gets a playlist here; the others say nothing. */}
+      {list.playlists && pl && pl.status !== "unsupported" && (
         <section aria-label={`${network} list`} className="grid gap-3 border-t border-ink/10 pt-4">
-          {pl.status === "unsupported" ? (
-            <p className="text-sm text-ink-soft">
-              {network} has no native list: it offers apps no way to make one. The order of these posts is kept here, as Part 1, Part 2 and so on.
-            </p>
-          ) : (
-            <>
+          <>
               <Status problem={problem} done={done} overrides={listMessages} />
               <p className={`text-sm ${pl.status === "failed" ? "text-ink" : "text-ink-soft"}`}>
                 <strong className="text-ink">Playlist.</strong> {playlistState(pl)}
@@ -436,8 +432,7 @@ function TabDetails({ list, tab, items, onChange }: { list: ListDetail; tab: Tab
                   {busy === "save" ? "Saving..." : "Save playlist settings"}
                 </button>
               </form>
-            </>
-          )}
+          </>
         </section>
       )}
     </aside>

@@ -274,7 +274,9 @@ test("a list has a tab for each network with its own details and parts, and a Yo
   const rows = page.getByRole("list", { name: "Posts in Series" }).getByRole("listitem");
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText("bluesky part for day 0");
-  await expect(page.getByText("Bluesky has no native list")).toBeVisible();
+  // A network with no native list says nothing about it: no playlist section at all.
+  await expect(page.getByText("no native list")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Bluesky list" })).toHaveCount(0);
   await expect(page.getByLabel("Playlist description")).toHaveCount(0);
 
   await tabs.nth(1).click();
