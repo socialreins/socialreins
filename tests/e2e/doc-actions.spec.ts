@@ -13,15 +13,17 @@ test("a docs page has a Copy page menu for people and for AI agents", async ({ p
 
   await page.getByRole("button", { name: "More ways to share this page" }).click();
   const menu = page.getByRole("menu", { name: "Share this page" });
-  await expect(menu.getByText("For people")).toBeVisible();
-  await expect(menu.getByText("For AI agents")).toBeVisible();
-  await expect(menu.getByText("For everyone")).toBeVisible();
+  // One flat list: no group headings.
+  for (const heading of ["For people", "For AI agents", "For everyone"]) await expect(menu.getByText(heading)).toHaveCount(0);
   await expect(menu.getByRole("menuitem", { name: "View as Markdown" })).toHaveAttribute("href", "/docs/self-hosted.md");
   await expect(menu.getByRole("menuitem", { name: "Open in ChatGPT" })).toHaveAttribute("href", /^https:\/\/chatgpt\.com\/\?q=.*docs%2Fself-hosted\.md/);
   await expect(menu.getByRole("menuitem", { name: "Open in Claude" })).toHaveAttribute("href", /^https:\/\/claude\.ai\/new\?q=/);
+  await expect(menu.getByRole("menuitem", { name: "Open in Gemini" })).toHaveAttribute("href", "https://gemini.google.com/app");
+  // Each assistant shows its own mark beside its name.
+  for (const name of ["Open in ChatGPT", "Open in Claude", "Open in Gemini"]) await expect(menu.getByRole("menuitem", { name }).locator("svg")).toHaveCount(1);
   await expect(menu.getByRole("menuitem", { name: "All pages for bots (llms.txt)" })).toHaveAttribute("href", "/llms.txt");
 
-  await menu.getByRole("menuitem", { name: "Copy prompt for your agent" }).click();
+  await menu.getByRole("menuitem", { name: "Copy prompt for another agent" }).click();
   await expect(menu).toBeHidden();
   const prompt = await page.evaluate(() => navigator.clipboard.readText());
   expect(prompt).toContain("https://socialreins.com/docs/self-hosted.md");
@@ -47,6 +49,11 @@ test("the install and connect guides have a prompt to copy for an AI agent", asy
   await page.goto("/docs/self-hosted");
   const box = page.getByRole("complementary", { name: "Let your AI agent install it" });
   await expect(box).toContainText("https://socialreins.com/docs/self-hosted.md");
+  // An icon alone, no words on the button; the assistants open from their own marks beside it.
+  await expect(box.getByRole("button", { name: "Copy prompt" })).toHaveText("");
+  await expect(box.getByRole("link", { name: "Open in Claude" })).toHaveAttribute("href", /^https:\/\/claude\.ai\/new\?q=/);
+  await expect(box.getByRole("link", { name: "Open in ChatGPT" })).toHaveAttribute("href", /^https:\/\/chatgpt\.com\/\?q=/);
+  await expect(box.getByRole("link", { name: "Open in Gemini" })).toBeVisible();
   await box.getByRole("button", { name: "Copy prompt" }).click();
   await expect(box.getByRole("button", { name: "Copied" })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe((await box.locator("p.select-all").innerText()).trim());

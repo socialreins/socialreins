@@ -123,6 +123,35 @@ async function brain(page: Page, role: Role, extra: unknown[] = []) {
   return state;
 }
 
+
+test("a picked set shows the automations that cover its accounts, and the team-wide ones", async ({ page }) => {
+  const bob = { ...alice, id: "c2", handle: "bob.bsky.social", display_name: "Bob", external_id: "did:plc:bob" };
+  const state = await brain(page, "owner", [bob]);
+  state.list = [
+    automation("a1", "Covers every account", { runs: stats }),
+    automation("a2", "Alice only", { runs: stats, conditions: { ...flowConditions, steps: undefined, account_ids: ["c1"] } }),
+    automation("a3", "Bob only", { runs: stats, conditions: { ...flowConditions, account_ids: ["c2"] } }),
+    automation("a4", "Via the BN set", { runs: stats, conditions: { social_set_id: "s1", account_ids: [] } }),
+  ];
+  const sets = [
+    { id: "d", name: "All sets", is_default: true, account_ids: ["c1", "c2"], account_count: 2, created_at: "", deleted_at: null },
+    { id: "s1", name: "BN", is_default: false, account_ids: ["c1"], account_count: 1, created_at: "", deleted_at: null },
+  ];
+  await page.route(/\/v1\/social-sets$/, (route) => route.fulfill({ json: sets }));
+  await page.addInitScript(() => localStorage.getItem("current-set:t1") ?? localStorage.setItem("current-set:t1", "s1"));
+  await page.goto("/automations");
+  const cards = page.getByRole("list").filter({ hasText: "Covers every account" });
+  await expect(cards).toContainText("Covers every account");
+  await expect(cards).toContainText("Alice only");
+  await expect(cards).toContainText("Via the BN set");
+  await expect(cards).not.toContainText("Bob only");
+  await expect(page.getByRole("banner").getByRole("button", { name: /BN/ })).toBeVisible();
+  // The default set holds every account: all four show.
+  await page.evaluate(() => localStorage.setItem("current-set:t1", "d"));
+  await page.reload();
+  await expect(page.getByRole("list").filter({ hasText: "Bob only" })).toContainText("Alice only");
+});
+
 test("lists automations with the trigger in words, keywords, stats and a switch", async ({ page }) => {
   const state = await brain(page, "owner");
   state.list.push(

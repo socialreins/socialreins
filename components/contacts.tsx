@@ -16,6 +16,7 @@ import { TagEditor } from "@/components/tag-editor";
 import { TeamLink as Link, useTeamRouter as useRouter } from "@/components/team-link";
 import { isFailure, problemText, Status, useAction, useSearchInUrl } from "@/components/team-ui";
 import { EmptyState, Icon, LoadFailed, Skeleton } from "@/components/ui";
+import { useSetScope } from "@/components/use-set-scope";
 
 export const contactMessages: Partial<Record<Failure, ReactNode>> = {
   invalid_contact: "That wasn't saved: a tag takes 1 to 30 characters and no commas, a contact 20 tags, and the notes 2000 characters.",
@@ -57,10 +58,13 @@ export function Contacts() {
   const [more, setMore] = useState<Failure | "loading" | null>(null);
   const [importing, setImporting] = useState(false);
   useSearchInUrl(search, q);
+  // The set picked in the top bar: only the people who wrote to its accounts.
+  const scope = useSetScope();
+  const scopeKey = scope.ids?.join(",") ?? "";
 
   // Retry asks again: a new key, so the placeholders show until the answer.
   const [tries, setTries] = useState(0);
-  const key = JSON.stringify([q, tag, platform, tries]);
+  const key = JSON.stringify([q, tag, platform, scopeKey, tries]);
   const page = loaded?.key === key ? loaded.page : null;
   const href = (to: { tag?: string; platform?: string; contact?: string | null }) => {
     const s = new URLSearchParams();
@@ -77,17 +81,18 @@ export function Contacts() {
     loadTags();
   }, []);
   useEffect(() => {
+    if (!scope.ready) return;
     let live = true;
-    listContacts({ q, tag, platform }).then((r) => live && setLoaded({ key, page: isFailure(r) ? r : { items: r.items, next: r.next_cursor } }));
+    listContacts({ q, tag, platform, accountIds: scope.ids ?? undefined }).then((r) => live && setLoaded({ key, page: isFailure(r) ? r : { items: r.items, next: r.next_cursor } }));
     return () => {
       live = false;
     };
-  }, [q, tag, platform, key]);
+  }, [q, tag, platform, key, scope.ready]); // eslint-disable-line react-hooks/exhaustive-deps -- scope.ids is in key
 
   async function loadMore() {
     if (isFailure(page) || !page?.next) return;
     setMore("loading");
-    const r = await listContacts({ q, tag, platform }, page.next);
+    const r = await listContacts({ q, tag, platform, accountIds: scope.ids ?? undefined }, page.next);
     if (isFailure(r)) return setMore(r);
     setMore(null);
     setLoaded((l) => (l?.key === key && !isFailure(l.page) ? { key, page: { items: [...l.page.items, ...r.items], next: r.next_cursor } } : l));

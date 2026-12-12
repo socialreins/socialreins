@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ShortcutsDialog } from "@/components/shortcuts-dialog";
 import { useTeamRouter } from "@/components/team-link";
-import { actOnKey, globalGroups, listGroup, nextRow, type ShortcutGroup } from "@/lib/shortcuts";
+import { actOnKey, fieldToBlur, globalGroups, opensHelp, listGroup, nextRow, type ShortcutGroup } from "@/lib/shortcuts";
 
 type Shortcuts = { show: () => void; set: (key: string, groups: ShortcutGroup[] | null) => void };
 const none: Shortcuts = { show: () => {}, set: () => {} };
@@ -40,6 +40,13 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || document.querySelector("dialog[open]")) return;
+      if (opensHelp(e)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        setOpen(true);
+        return;
+      }
       let act = actOnKey(e, armed);
       // J and K are the page's own where it has no rows marked data-nav (the Inbox walks its own).
       const rows = act?.type === "step" ? visible("[data-nav]") : [];
@@ -66,9 +73,13 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
         to?.scrollIntoView({ block: "nearest" });
       } else go.current(act.href);
     };
+    // After the page has had the key (bubbling, not capturing): Escape in a box gives the keyboard back.
+    const onEscape = (e: KeyboardEvent) => fieldToBlur(e)?.blur();
     window.addEventListener("keydown", onKey, true);
+    window.addEventListener("keydown", onEscape);
     return () => {
       window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keydown", onEscape);
       clearTimeout(timer);
     };
   }, []);

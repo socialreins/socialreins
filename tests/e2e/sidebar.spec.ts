@@ -386,13 +386,13 @@ test("the set switcher shows only on the pages the set filters, with no visible 
   await page.route(/\/v1\/social-sets(\?.*)?$/, (route) => route.fulfill({ json: sets }));
   const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
   const picker = crumbs.getByRole("button", { name: "Set: Everything", exact: true });
-  for (const path of ["/home", "/posts", "/posts/new", "/calendar", "/lists", "/connections", "/inbox", "/inbox/all", "/comments"]) {
+  for (const path of ["/home", "/posts", "/posts/new", "/calendar", "/lists", "/connections", "/inbox", "/inbox/all", "/comments", "/automations", "/contacts"]) {
     await page.goto(path);
     await expect(picker, path).toBeVisible();
   }
   // The button shows the set's own name and nothing else.
   await expect(picker).toHaveText("Everything");
-  for (const path of ["/automations", "/sets", "/team", "/api-tokens", "/profile", "/security", "/billing"]) {
+  for (const path of ["/library", "/tasks", "/sets", "/team", "/api-tokens", "/profile", "/security", "/billing"]) {
     await page.goto(path);
     await expect(crumbs.getByRole("heading", { level: 1 }), path).toBeVisible();
     await expect(crumbs.getByRole("button"), path).toHaveCount(0);
