@@ -69,7 +69,8 @@ test("on a phone the open Features menu stays inside the screen", async ({ page 
     expect(await page.locator("header").first().evaluate((h) => h.scrollWidth <= h.clientWidth), `menu bar fits at ${width}`).toBe(true);
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  const nav = page.getByRole("navigation", { name: "Site" });
+  await page.getByRole("banner").getByLabel("Menu").click();
+  const nav = page.getByRole("navigation", { name: "Pages" });
   await nav.getByText("Features", { exact: true }).click();
   const box = await nav.getByRole("link", { name: /^Inboxes/ }).boundingBox();
   expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true);
@@ -101,11 +102,13 @@ test("when the bar is too narrow, the networks move from their own menu into Fea
   await nav.getByText("Features", { exact: true }).click();
   await expect(nav.getByRole("link", { name: "TikTok", exact: true })).toHaveAttribute("href", "/tiktok");
   await expect(nav.getByRole("link", { name: /^Social media/ })).toHaveAttribute("href", "/socials");
-  // So is a phone's.
+  // A phone has the menu button instead: its Social media group lists them.
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 390, height: 844 });
-  await nav.getByText("Features", { exact: true }).click();
-  await expect(nav.getByRole("link", { name: "TikTok", exact: true })).toBeVisible();
+  await page.getByRole("banner").getByLabel("Menu").click();
+  const phone = page.getByRole("navigation", { name: "Pages" });
+  await phone.getByText("Social media", { exact: true }).click();
+  await expect(phone.getByRole("link", { name: "TikTok", exact: true })).toBeVisible();
 });
 
 test("every public page has the same menu bar, in the same place", async ({ page }) => {

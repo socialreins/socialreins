@@ -266,6 +266,50 @@ test("on a phone the header fits and the page never scrolls sideways", async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+test("on a phone the header is the mark, GitHub, Get started and a menu button that holds the rest", async ({ page }) => {
+  await page.route("**/auth/me", (route) => route.fulfill({ status: 401, json: { error: "unauthorized" } }));
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/");
+    const header = page.getByRole("banner");
+    // No menu of the wide bar is on the phone's bar.
+    await expect(page.getByRole("navigation", { name: "Site" })).toBeHidden();
+    await expect(header.getByRole("link", { name: /^GitHub/ })).toBeInViewport({ ratio: 1 });
+    await expect(header.getByRole("link", { name: "Get started" })).toBeInViewport({ ratio: 1 });
+    await header.getByLabel("Menu").click();
+    const pages = page.getByRole("navigation", { name: "Pages" });
+    await expect(pages).toBeVisible();
+    for (const [name, href] of [["Pricing", "/pricing"], ["Docs", "/docs"], ["Contact", "/contact"], ["Sign in", "/login"]]) {
+      await expect(pages.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
+    }
+    // Features and Social media open in place.
+    await pages.getByText("Features", { exact: true }).click();
+    await expect(pages.getByRole("link", { name: "All features" })).toBeVisible();
+    await pages.getByText("Social media", { exact: true }).click();
+    await expect(pages.getByRole("link", { name: "Bluesky" })).toHaveAttribute("href", "/bluesky");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `fits at ${width}`).toBe(true);
+    // A choice closes the menu; so does Escape.
+    await pages.getByRole("link", { name: "Pricing", exact: true }).click();
+    await expect(page).toHaveURL(/\/pricing$/);
+    await expect(pages).toBeHidden();
+    await page.goto("/");
+    await page.getByRole("banner").getByLabel("Menu").click();
+    await expect(pages).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(pages).toBeHidden();
+  }
+});
+
+test("on a phone a signed-in visitor sees Open Dashboard, and no Sign in in the menu", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { id: "u1", email: "a@b.co", name: "A", username: null, current_team: { id: "t1", name: "T", slug: "t" } } }));
+  await page.goto("/");
+  const header = page.getByRole("banner");
+  await expect(header.getByRole("link", { name: /Open Dashboard/ })).toBeInViewport({ ratio: 1 });
+  await header.getByLabel("Menu").click();
+  await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Sign in" })).toHaveCount(0);
+});
+
 test("the home page lists the seven feature groups and links each to its page", async ({ page }) => {
   await page.goto("/");
   const section = page.getByRole("region", { name: "What it does" });
