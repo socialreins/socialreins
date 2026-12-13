@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import NextLink from "next/link";
 import { TeamLink as Link } from "@/components/team-link";
 import type { Failure } from "@/lib/auth";
 import { useCurrentSet, useSession } from "@/components/app-shell";
@@ -46,7 +45,7 @@ import {
   xPlanSource,
   type XPlan,
 } from "@/lib/connections";
-import { SOCIAL_APPS_PATH } from "@/lib/admin";
+import { SocialAppsLink } from "@/components/social-apps-link";
 import { joinSet, listSets, setAccountSets, setNames, type SocialSet } from "@/lib/sets";
 import { manages } from "@/lib/teams";
 import { PlatformIcon, platformName, platformOf, platforms } from "@/components/platform-icons";
@@ -356,9 +355,9 @@ function ConnectionsPage({ canManage, team, isAdmin }: { canManage: boolean; tea
           {returned.error === "not_configured" && isAdmin && (
             <>
               {" "}
-              <NextLink href={SOCIAL_APPS_PATH} className="font-bold underline decoration-2 underline-offset-4">
+              <SocialAppsLink className="font-bold underline decoration-2 underline-offset-4">
                 Open Social apps
-              </NextLink>
+              </SocialAppsLink>
             </>
           )}
         </p>
@@ -1108,11 +1107,11 @@ function AddAccount({
               return (
                 <li key={p.id}>
                   {state === "not_configured" && isAdmin ? (
-                    <NextLink href={SOCIAL_APPS_PATH} className={`${tile} border-dashed text-ink-soft hover:border-ink`}>
+                    <SocialAppsLink className={`${tile} border-dashed text-ink-soft hover:border-ink`}>
                       <span className="opacity-60">{icon}</span>
                       {p.name}
                       <span className="ml-auto text-xs font-bold underline decoration-2 underline-offset-4">Set up</span>
-                    </NextLink>
+                    </SocialAppsLink>
                   ) : state !== "available" ? (
                     <span className={`${tile} border-dashed text-ink-soft`}>
                       <span className="opacity-60">{icon}</span>
@@ -1150,9 +1149,9 @@ function AddAccount({
               {isAdmin ? (
                 <>
                   A network marked Set up needs an app of your own first: create it on that network and paste its credentials under{" "}
-                  <NextLink href={SOCIAL_APPS_PATH} className="font-bold underline decoration-2 underline-offset-4">
+                  <SocialAppsLink className="font-bold underline decoration-2 underline-offset-4">
                     Social apps
-                  </NextLink>
+                  </SocialAppsLink>
                   .
                 </>
               ) : (
