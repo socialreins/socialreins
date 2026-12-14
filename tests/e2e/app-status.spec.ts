@@ -15,7 +15,7 @@ test("the app status page says what it is, sums up the networks and shows every 
     const card = page.getByTestId(`app-status-${e.slug}`);
     await expect(card.getByRole("heading", { name: e.name, level: 2 })).toBeVisible();
     // The state is words, not only a colour.
-    await expect(card.getByText(stateLabels[e.state], { exact: true })).toBeVisible();
+    await expect(card.locator(".badge")).toContainText(stateLabels[e.state]);
     await expect(card).toContainText("What we are waiting for:");
     await expect(card.locator("time")).toHaveAttribute("datetime", e.checked);
     await expect(card).toContainText("Last checked");
@@ -57,7 +57,7 @@ test("the status page, a network page and the docs networks page link to it", as
   await expect(page).toHaveURL(/\/app-status$/);
 
   await page.goto("/docs/cloud/networks");
-  await page.getByRole("main").getByRole("link", { name: "App status", exact: true }).click();
+  await page.getByRole("article").getByRole("link", { name: "App status", exact: true }).click();
   await expect(page).toHaveURL(/\/app-status$/);
 });
 
