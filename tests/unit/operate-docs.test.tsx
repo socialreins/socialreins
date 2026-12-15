@@ -50,7 +50,7 @@ describe("the Operate guide is a self-hosted page", () => {
   it("has a descriptive title and no em dash anywhere in its table entries", () => {
     const p = seoPage("/docs/self-hosted/operate");
     expect(p.description.length).toBeLessThanOrEqual(200);
-    expect(`${p.title}${p.description}`).not.toContain("—");
+    expect(`${p.title}${p.description}`).not.toContain("\u2014");
   });
 });
 
@@ -154,7 +154,7 @@ describe("logs, health, security, telemetry and sizing", () => {
   });
 
   it("has no em dash", () => {
-    expect(text()).not.toContain("—");
+    expect(text()).not.toContain("\u2014");
   });
 });
 
