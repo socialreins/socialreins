@@ -1311,7 +1311,7 @@ function Operate() {
           Logs: <C>docker compose logs -f --tail 100 brain</C> (and <C>web</C>, <C>postgres</C>). <C>docker compose ps</C> shows what is running. On Railway, open the service and read its deployment log. Set <C>RUST_LOG=debug</C> in <C>.env</C> and run <C>docker compose up -d</C> for more detail, and back to <C>info</C> afterwards.
         </li>
         <li>
-          Health: <C>curl http://127.0.0.1:8080/health</C> (or your API address) answers <C>{`{"status":"ok"}`}</C> when brain can reach its database. Point an uptime monitor at it. web has its own health check in compose, shown by <C>docker compose ps</C>.
+          Health: <C>curl http://127.0.0.1:8080/health</C> (or your API address) answers <C>{`{"status":"ok"}`}</C> when brain can reach its database. Point an uptime monitor at it. Both brain and web have a health check in compose, shown by <C>docker compose ps</C>; brain&apos;s is <C>brain-laravel --health</C>, which asks its own <C>/health</C> and exits 0 or 1 (the image has no curl), and web starts only once brain is healthy.
         </li>
         <li>
           No email set up yet (<C>MAIL_LOG=true</C>, the default of a new <C>.env</C>)? Sign-in links are written to brain&apos;s log, not sent: <C>docker compose logs brain | grep auth/magic</C>. On Railway they are in the brain service&apos;s deployment log. Set up email in the Admin console (Email) to stop needing this, but leave <C>MAIL_LOG=true</C> in <C>.env</C>: release {RELEASE} refuses to start when <C>.env</C> has none of <C>RESEND_API_KEY</C>, <C>SMTP_URL</C> and <C>MAIL_LOG</C>, even if email is saved in the Admin console.
