@@ -1288,7 +1288,7 @@ function Operate() {
         </li>
       </ol>
       <p>
-        brain applies new database migrations by itself each time it starts. Migrations only move forward and are safe to run again, so if a start is cut short, run <C>docker compose up -d</C> again. There is no downgrade: a database that has moved forward cannot be read by an older release, so the way back is the restore above, onto the old image tag.
+        brain applies new database migrations by itself each time it starts. Migrations only move forward and are safe to run again, so if a start is cut short, run <C>docker compose up -d</C> again. There is no downgrade: an older release cannot be trusted with a database that has moved forward, so the way back is the restore above, onto the old image tag.
       </p>
       <p>
         <strong>Pin a release.</strong> The images default to the newest release your checkout knows about (<C>SOCIALREINS_VERSION</C> in <C>docker-compose.yml</C>), and <C>git pull</C> moves that default with each release. To stay on one, set it in <C>.env</C> and run <C>docker compose up -d</C>:
