@@ -1262,7 +1262,7 @@ function Operate() {
       </ol>
 
       <h2 id="update">Update</h2>
-      <p role="note" className="rounded-2xl border-2 border-signal-deep bg-paper p-4">
+      <p className="rounded-2xl border-2 border-signal-deep bg-paper p-4">
         <strong>Updating an install made from v0.4.1 or an older release?</strong> Do these two things first.
       </p>
       <ol className="list-decimal pl-6">
