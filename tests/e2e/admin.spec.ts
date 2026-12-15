@@ -192,6 +192,8 @@ async function brain(page: Page, isAdmin = true) {
     inviteAnswer: null as object | null,
     mail: "sent" as "sent" | "failed" | "already_approved",
     settings: { mode: "closed", domains: [] as string[], source: "env" },
+    // The accounts the overview counts.
+    accounts: overview.accounts.total,
     saves: [] as unknown[],
     plans: [] as string[],
     // Each upload storage budget call, as sent: "PUT t1 {\"bytes\":200}".
@@ -230,7 +232,7 @@ async function brain(page: Page, isAdmin = true) {
   };
   await page.route(/\/v1\/admin\/overview$/, (route) => {
     get(route);
-    return route.fulfill({ json: overview });
+    return route.fulfill({ json: { ...overview, accounts: { ...overview.accounts, total: state.accounts } } });
   });
   const first = { count: state.signups.length, verified: state.signups.filter((s) => s.verified_at).length };
   await page.route(/\/v1\/admin\/waitlist(\?.*)?$/, (route) => {
@@ -450,21 +452,66 @@ test("only site admins get the Admin console link, and it opens a separate conso
   await expect(page.getByRole("link", { name: "Posts", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Admin console" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Waitlist", exact: true })).toHaveCount(0);
+  // Everyone gets the Home page link under Install app, to the landing page; a person who is not an admin gets nothing else there.
+  await expect(page.locator("aside").getByRole("link", { name: "Home page" })).toHaveAttribute("href", "/");
 
   await page.unrouteAll();
   await brain(page, true);
   await page.goto("/posts");
   await expect(page.getByRole("link", { name: "Waitlist", exact: true })).toHaveCount(0);
   await page.locator("aside button[data-account]:visible").click();
-  await page.getByRole("link", { name: "Admin console" }).click();
+  await page.locator(".account-menu").getByRole("link", { name: "Admin console" }).click();
   await expect(page).toHaveURL("/admin");
   await expect(page.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
   await expect(page.locator(".admin-root")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Admin console");
   await expect(page.getByRole("link", { name: "Posts", exact: true })).toHaveCount(0);
   await page.locator("aside button[data-account]:visible").click();
-  await page.getByRole("link", { name: "Back to the app" }).click();
+  await page.locator(".account-menu").getByRole("link", { name: "Back to the app" }).click();
   await expect(page).toHaveURL("/t/acme22/home");
+});
+
+test("the sidebar's own Admin console and Back to the app links sit under Install app, above the account, and the app is not pushed down by the admin bar after leaving", async ({ page }) => {
+  await brain(page, true);
+  await page.goto("/home");
+  const side = page.locator("aside:visible");
+  const foot = side.locator("#app-menu > div:last-child");
+  // The session arrives after the page: the admin link and the account are there only then.
+  await expect(foot.getByRole("link", { name: "Admin console" })).toBeVisible();
+  await expect(foot.locator("[data-account]")).toBeVisible();
+  // Install app, Admin console, Home page, then the account, top to bottom.
+  const order = await foot.locator("a, button").evaluateAll((els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
+  expect(order.slice(0, 3)).toEqual(["Install app", "Admin console", "Home page"]);
+  const y = async (name: string) => (await foot.getByRole(name === "Install app" ? "button" : "link", { name }).boundingBox())!.y;
+  const account = (await foot.locator("[data-account]").boundingBox())!.y;
+  expect(await y("Install app")).toBeLessThan(await y("Admin console"));
+  expect(await y("Admin console")).toBeLessThan(await y("Home page"));
+  expect(await y("Home page")).toBeLessThan(account);
+  await expect(foot.getByRole("link", { name: "Admin console" })).not.toHaveAttribute("aria-current", /.*/);
+
+  await foot.getByRole("link", { name: "Admin console" }).click();
+  await expect(page).toHaveURL("/admin");
+  await expect(page.getByRole("note", { name: "Admin console warning" })).toBeVisible();
+  // In the admin console the same place reads Back to the app, and the console's own link out and menu entry are still there.
+  const adminFoot = page.locator("aside:visible #app-menu > div:last-child");
+  await expect(adminFoot.getByRole("link", { name: "Admin console" })).toHaveCount(0);
+  await expect(adminFoot.getByRole("link", { name: "Home page" })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", { name: "Leave the admin console" })).toBeVisible();
+  await adminFoot.getByRole("link", { name: "Back to the app" }).click();
+  await expect(page).toHaveURL("/t/acme22/home");
+  await expect(page.getByRole("note", { name: "Admin console warning" })).toHaveCount(0);
+  // No blank strip left at the top by the admin bar: the sidebar and the top bar start at the top of the window.
+  expect((await page.locator("aside:visible").boundingBox())?.y).toBe(0);
+  expect((await page.locator("header:visible").first().boundingBox())?.y).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue("--admin-bar"))).toBe("0px");
+});
+
+test("the Home page link in the sidebar opens the landing page in the same tab", async ({ page }) => {
+  await brain(page, false);
+  await page.goto("/home");
+  await page.locator("aside:visible").getByRole("link", { name: "Home page" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
 test("every admin page carries the permanent warning bar above the sidebar, and the app does not", async ({ page }) => {
@@ -1508,20 +1555,26 @@ test("the admin home lists what a new server still needs, each step with its pag
   state.admins = { admins: [{ email: "me@example.com", source: "first_user", removable: false }], notice: "first_user" };
   state.apps = state.apps.map((a) => ({ ...a, configured: false, source: "none" }));
   state.mailSettings = emailGroup("log");
+  state.accounts = 0;
   await page.goto("/admin");
   const list = page.getByTestId("setup-checklist");
   await expect(list.getByRole("heading", { name: "Set up your server" })).toBeVisible();
   const steps = list.getByRole("listitem");
-  await expect(steps).toHaveCount(7);
+  await expect(steps).toHaveCount(9);
   await expect(steps.nth(0)).toContainText("Name who runs this server");
   await expect(steps.nth(0)).toContainText("Needs setup");
   await expect(steps.nth(0).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/admins");
-  await expect(steps.nth(1)).toContainText("Set up email");
-  await expect(steps.nth(1).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/settings/email");
-  await expect(steps.nth(2)).toContainText("Set up a social network");
-  await expect(steps.nth(2).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/settings/apps");
-  await expect(steps.nth(3)).toContainText("Choose where media is kept");
-  await expect(steps.nth(3).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/settings/storage");
+  await expect(steps.nth(1)).toContainText("Decide who can sign up");
+  await expect(steps.nth(1).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/settings");
+  await expect(steps.nth(2)).toContainText("Set up email");
+  await expect(steps.nth(2).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/settings/email");
+  await expect(steps.nth(3)).toContainText("Set up a social network");
+  await expect(steps.nth(3).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/settings/apps");
+  await expect(steps.nth(4)).toContainText("Choose where media is kept");
+  await expect(steps.nth(4).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/settings/storage");
+  await expect(steps.nth(7)).toContainText("Back up your server");
+  await expect(steps.nth(7)).toContainText("Optional");
+  await expect(steps.nth(7).getByRole("link", { name: "Read the guide: Back up your server" })).toHaveAttribute("href", "/docs/self-hosted/operate");
   // Naming an admin ticks the first step, and a network with an app the second.
   await steps.nth(0).getByRole("link", { name: /Set up/ }).click();
   await page.getByLabel("Email address").fill("me@example.com");
@@ -1529,16 +1582,50 @@ test("the admin home lists what a new server still needs, each step with its pag
   await expect(page.getByRole("status").filter({ hasText: "is an admin now." })).toBeVisible();
   await page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Overview" }).click();
   await expect(page.getByTestId("setup-checklist").getByRole("listitem").nth(0)).toContainText("Done");
-  await expect(page.getByTestId("setup-checklist").getByRole("listitem").nth(1)).toContainText("Needs setup");
   await expect(page.getByTestId("setup-checklist").getByRole("listitem").nth(2)).toContainText("Needs setup");
+  await expect(page.getByTestId("setup-checklist").getByRole("listitem").nth(3)).toContainText("Needs setup");
 });
 
 test("the admin home says so when everything is set up", async ({ page }) => {
-  await brain(page);
+  const state = await brain(page);
+  state.settings = { mode: "closed", domains: [], source: "saved" };
   await page.goto("/admin");
   const list = page.getByTestId("setup-checklist");
   await expect(list).toContainText("Everything this server needs is set up.");
-  await expect(list.getByRole("listitem")).toContainText(["Done", "Done", "Done", "Needs setup", "Needs setup", "Needs setup", "Optional"]);
+  await expect(list.getByRole("listitem")).toContainText(["Done", "Done", "Done", "Done", "Needs setup", "Needs setup", "Needs setup", "Optional", "Optional"]);
+});
+
+test("a private trial can skip email, the network and sign-up, and the banner and the list stay quiet on every page and after a reload", async ({ page }) => {
+  const state = await brain(page);
+  state.mailSettings = emailGroup("log");
+  state.apps = state.apps.map((a) => ({ ...a, configured: false, source: "none" }));
+  state.accounts = 0;
+  await page.goto("/admin");
+  const list = page.getByTestId("setup-checklist");
+  await expect(list).toContainText("A few things to set up");
+  await list.getByRole("button", { name: "Skip: Set up email" }).click();
+  await list.getByRole("button", { name: "Skip: Set up a social network" }).click();
+  await list.getByRole("button", { name: "Skip: Decide who can sign up" }).click();
+  await expect(list).toContainText("Everything this server needs is set up.");
+  await expect(list.getByRole("listitem").filter({ hasText: "Set up email" })).toContainText("Skipped");
+  // Skipped means skipped on the next page and on a reload, not only here.
+  await page.goto("/admin/users");
+  await expect(page.getByTestId("setup-banner")).toHaveCount(0);
+  await page.goto("/admin");
+  await expect(page.getByTestId("setup-checklist")).toContainText("Everything this server needs is set up.");
+  // A skip taken back counts again.
+  await page.getByTestId("setup-checklist").getByRole("button", { name: "Undo skip: Set up email" }).click();
+  await expect(page.getByTestId("setup-checklist")).toContainText("A few things to set up");
+  await expect(page.getByTestId("setup-checklist").getByRole("listitem").filter({ hasText: "Set up email" })).toContainText("Needs setup");
+});
+
+test("a connected account counts as the network step, with no app saved", async ({ page }) => {
+  const state = await brain(page);
+  state.apps = state.apps.map((a) => ({ ...a, configured: false, source: "none" }));
+  await page.goto("/admin");
+  // The overview these tests share counts 7 connected accounts.
+  const step = page.getByTestId("setup-checklist").getByRole("listitem").filter({ hasText: "Set up a social network" });
+  await expect(step).toContainText("Done");
 });
 
 test("email: how mail goes now, the steps, and which values come from the server", async ({ page }) => {
