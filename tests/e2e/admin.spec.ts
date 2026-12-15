@@ -42,7 +42,10 @@ const teams = [
   { id: "t3", name: "Initech", created_at: "2026-10-03T10:00:00Z", members: 2, accounts: 1, posts: 9, owner_email: "bob@example.com", plan: "scheduler", plan_status: "active", plan_provider: "stripe", storage_used: 100_000_000, storage_budget: 200_000_000, storage_budget_override: 200_000_000 },
 ];
 
-type AppExtra = { name: string; label: string; set: boolean };
+// What brain shows of a secret: eight dots and its last four characters, only the dots under 12 characters.
+const tail = (v: string) => (v.length < 12 ? "••••••••" : `••••••••${v.slice(-4)}`);
+
+type AppExtra = { name: string; label: string; set: boolean; masked: string | null };
 const socialApp = (provider: string, name: string, more: Record<string, unknown> = {}) => ({
   provider,
   name,
@@ -50,6 +53,7 @@ const socialApp = (provider: string, name: string, more: Record<string, unknown>
   source: "none",
   client_id: null,
   has_secret: false,
+  secret_masked: null as string | null,
   id_label: "Client ID",
   secret_label: "Client secret",
   redirect_uri: `https://api.example.com/connect/${provider}/callback`,
@@ -58,15 +62,16 @@ const socialApp = (provider: string, name: string, more: Record<string, unknown>
   extra: [] as AppExtra[],
   ...more,
 });
-const hook = { name: "webhook_verify_token", label: "Webhook verify token (optional)", set: false };
+const hook: AppExtra = { name: "webhook_verify_token", label: "Webhook verify token (optional)", set: false, masked: null };
 const socialApps = () => [
   socialApp("meta", "Facebook and Instagram", { id_label: "App ID", secret_label: "App secret", extra: [hook] }),
-  socialApp("x", "X", { configured: true, source: "env", client_id: "env-x-id", has_secret: true }),
+  socialApp("x", "X", { configured: true, source: "env", client_id: "env-x-id", has_secret: true, secret_masked: "••••••••6789" }),
   socialApp("google", "Google (YouTube and sign-in)", {
     configured: true,
     source: "saved",
     client_id: "g-id",
     has_secret: true,
+    secret_masked: "••••••••abcd",
     redirect_uri: "https://api.example.com/connect/youtube/callback",
     redirect_uris: ["https://api.example.com/connect/youtube/callback", "https://api.example.com/auth/google/callback"],
   }),
@@ -82,6 +87,7 @@ const mailSetting = (key: string, label: string, secret: boolean, env: string, m
   source: "none",
   has_value: false,
   value: null as string | null,
+  masked: null as string | null,
   ...more,
 });
 // The email group brain lists: the key and the mail server address are secrets (never returned), the address is plain.
@@ -207,7 +213,7 @@ async function brain(page: Page, isAdmin = true) {
     billingSettings: billingGroup(),
     siteSettings: siteGroup(),
     monitoringSettings: monitoringGroup(),
-    mailSettings: emailGroup("resend", { key: { source: "env", has_value: true }, from: { source: "env", has_value: true, value: "Env <env@example.com>" } }),
+    mailSettings: emailGroup("resend", { key: { source: "env", has_value: true, masked: "••••••••1234" }, from: { source: "env", has_value: true, value: "Env <env@example.com>" } }),
     settingWrites: [] as string[],
     settingError: null as { status: number; error: string } | null,
   };
@@ -332,11 +338,11 @@ async function brain(page: Page, isAdmin = true) {
     if (req.method() === "POST") return route.fulfill({ json: path.endsWith("/storage/test") ? { ok: true, provider: state.storageSettings.provider } : { ok: true } });
     const update = <T extends { settings: { key: string; secret: boolean }[] }>(group: T): T["settings"] =>
       group.settings.map((x) => {
-        if (x.key === removed) return { ...x, source: "none", has_value: false, value: null };
+        if (x.key === removed) return { ...x, source: "none", has_value: false, value: null, masked: null };
         const v = values[x.key];
         if (v === undefined) return x;
         if (v === "") return x.secret ? x : { ...x, source: "none", has_value: false, value: null };
-        return { ...x, source: "saved", has_value: true, value: x.secret ? null : v };
+        return { ...x, source: "saved", has_value: true, value: x.secret ? null : v, masked: x.secret ? tail(v) : null };
       });
     if (isMonitoring) {
       const settings = update(state.monitoringSettings) as typeof state.monitoringSettings.settings;
@@ -411,7 +417,8 @@ async function brain(page: Page, isAdmin = true) {
           source: "saved",
           client_id: body.client_id,
           has_secret: true,
-          extra: old.extra.map((e: typeof hook) => ({ ...e, set: e.set || !!body.extra })),
+          secret_masked: body.client_secret ? tail(body.client_secret) : (old.secret_masked ?? "••••••••"),
+          extra: old.extra.map((e: typeof hook) => ({ ...e, set: e.set || !!body.extra, masked: body.extra ? tail(body.extra) : e.masked })),
         }
       : socialApp(name, old.name, { id_label: old.id_label, secret_label: old.secret_label, redirect_uris: old.redirect_uris, redirect_uri: old.redirect_uri });
     state.apps[i] = next;
@@ -1313,12 +1320,16 @@ test("social apps: a banner, then a card for each network with its steps, redire
   await expect(x.getByLabel("Client secret")).toHaveAttribute("required", "");
   await expect(x.getByRole("button", { name: "Remove" })).toHaveCount(0);
   await expect(x.getByLabel("Webhook verify token (optional)")).toHaveCount(0);
+  // It is in use, and only the end of it shows.
+  await expect(x).toContainText("(••••••••6789)");
 
-  // Saved here: the secret box says so, and a blank one is fine. Google's one app takes two redirect URLs.
+  // Saved here: the secret shows as its mask in a read-only box, and Replace opens an empty one. Google's one app takes two redirect URLs.
   const google = card(page, "Google (YouTube and sign-in)");
   await expect(google).toContainText("Set up from the admin panel");
-  await expect(google.getByLabel("Client secret")).toHaveAttribute("placeholder", "Saved. Leave blank to keep it.");
+  await expect(google.getByLabel("Client secret")).toHaveValue("••••••••abcd");
+  await expect(google.getByLabel("Client secret")).toHaveAttribute("readonly", "");
   await expect(google.getByLabel("Client secret")).not.toHaveAttribute("required");
+  await expect(google.getByRole("button", { name: "Replace Client secret" })).toBeVisible();
   await expect(google).toContainText("paste both of these");
   await expect(google.getByText("https://api.example.com/auth/google/callback")).toBeVisible();
   await expect(google.getByRole("button", { name: "Remove" })).toBeVisible();
@@ -1342,8 +1353,9 @@ test("social apps: saving sends the id and secret, and a blank secret keeps the 
   await expect(x.getByRole("status")).toHaveText("Saved. X can be connected now.");
   expect(state.appWrites).toEqual(['PUT x {"client_id":"new-x-id","client_secret":"s3cr3t"}']);
   await expect(x).toContainText("Set up from the admin panel");
-  await expect(x.getByLabel("Client secret")).toHaveValue("");
-  await expect(x.getByLabel("Client secret")).toHaveAttribute("placeholder", "Saved. Leave blank to keep it.");
+  // A short secret shows only dots; the box is shut, read-only, and holds nothing of what was typed.
+  await expect(x.getByLabel("Client secret")).toHaveValue("••••••••");
+  await expect(x.getByLabel("Client secret")).toHaveAttribute("readonly", "");
   await expect(x.getByRole("button", { name: "Remove" })).toBeVisible();
 
   // Only the id changes: the secret is not sent.
@@ -1360,7 +1372,8 @@ test("social apps: saving sends the id and secret, and a blank secret keeps the 
   await meta.getByRole("button", { name: "Save" }).click();
   await expect(meta.getByRole("status")).toHaveText("Saved. Facebook and Instagram can be connected now.");
   expect(state.appWrites.at(-1)).toBe('PUT meta {"client_id":"m-id","client_secret":"m-secret","extra":"my-hook-word"}');
-  await expect(meta.getByLabel("Webhook verify token (optional)")).toHaveAttribute("placeholder", "Saved. Leave blank to keep it.");
+  await expect(meta.getByLabel("Webhook verify token (optional)")).toHaveValue("••••••••");
+  await expect(meta.getByLabel("App secret")).toHaveValue("••••••••");
   await meta.getByRole("button", { name: "Save" }).click();
   await expect(meta.getByRole("status")).toHaveText("Saved. Facebook and Instagram can be connected now.");
   expect(state.appWrites.at(-1)).toBe('PUT meta {"client_id":"m-id"}');
@@ -1534,9 +1547,11 @@ test("email: how mail goes now, the steps, and which values come from the server
   await expect(page.getByRole("heading", { name: "Email", level: 1 })).toBeVisible();
   await expect(page.getByTestId("mail-status")).toHaveText("Sending mail through Resend");
   await expect(page.getByRole("link", { name: "resend.com" })).toHaveAttribute("href", "https://resend.com");
-  await expect(page.getByLabel("Resend API key")).toHaveValue("");
-  await expect(page.getByLabel("Resend API key")).toHaveAttribute("type", "password");
-  await expect(page.getByLabel("Resend API key")).toHaveAttribute("placeholder", "Set in the server's settings. Paste one to replace it.");
+  // The key in the server's settings shows only its end, with Replace; there is no way to see it.
+  await expect(page.getByLabel("Resend API key")).toHaveValue("••••••••1234");
+  await expect(page.getByLabel("Resend API key")).toHaveAttribute("readonly", "");
+  await expect(page.getByRole("button", { name: "Replace Resend API key" })).toBeVisible();
+  await expect(page.getByText("set in the server's settings; saving one here replaces it.").first()).toBeVisible();
   await expect(page.getByLabel("Send mail from")).toHaveValue("Env <env@example.com>");
   // Nothing is saved here yet, so there is nothing to remove.
   await expect(page.getByRole("button", { name: /^Remove the saved/ })).toHaveCount(0);
@@ -1554,8 +1569,9 @@ test("email: saving a key and an address turns mail on, and the key is never sen
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. Mail uses these settings now.");
   expect(state.settingWrites).toEqual(['PUT {"mail.from":"Hi <hi@example.com>","mail.resend_api_key":"re_live_123"}']);
   await expect(page.getByTestId("mail-status")).toHaveText("Sending mail through Resend");
-  await expect(page.getByLabel("Resend API key")).toHaveValue("");
-  await expect(page.getByLabel("Resend API key")).toHaveAttribute("placeholder", "Saved. Leave blank to keep it.");
+  // " re_live_123 " is short: only dots.
+  await expect(page.getByLabel("Resend API key")).toHaveValue("••••••••");
+  await expect(page.getByLabel("Resend API key")).toHaveAttribute("readonly", "");
   await expect(page.getByLabel("Send mail from")).toHaveValue("Hi <hi@example.com>");
   // Only the address changes: the key is not sent.
   await page.getByLabel("Send mail from").fill("Other <other@example.com>");
@@ -1567,7 +1583,7 @@ test("email: saving a key and an address turns mail on, and the key is never sen
 
 test("email: a saved key can be removed after asking, which turns mail back to the log", async ({ page }) => {
   const state = await brain(page);
-  state.mailSettings = emailGroup("resend", { key: { source: "saved", has_value: true }, from: { source: "saved", has_value: true, value: "hi@example.com" } });
+  state.mailSettings = emailGroup("resend", { key: { source: "saved", has_value: true, masked: "••••••••5678" }, from: { source: "saved", has_value: true, value: "hi@example.com" } });
   await page.goto("/admin/settings/email");
   await page.getByRole("button", { name: "Remove the saved Resend key" }).click();
   const ask = page.getByRole("dialog", { name: "Remove the saved Resend key?" });
@@ -1643,8 +1659,9 @@ test("storage: saving a bucket says a restart is due, sends the keys only once t
   await expect(page.getByTestId("restart-pending")).toContainText("take effect when the server restarts");
   // The running server still uses its disk until it restarts.
   await expect(page.getByTestId("group-status")).toHaveText("Using the server's disk");
-  await expect(page.getByLabel("Secret access key")).toHaveValue("");
-  await expect(page.getByLabel("Secret access key")).toHaveAttribute("placeholder", "Saved. Leave blank to keep it.");
+  await expect(page.getByLabel("Secret access key")).toHaveValue("••••••••");
+  await expect(page.getByLabel("Secret access key")).toHaveAttribute("readonly", "");
+  await expect(page.getByLabel("Access key ID")).toHaveValue("••••••••");
   await expect(page.getByLabel("Bucket name")).toHaveValue("media");
   // Only the bucket name changes: the keys are not sent.
   await page.getByLabel("Bucket name").fill("other");
@@ -1691,8 +1708,8 @@ test("ai: the server's key is a secret, a save sends it only once typed, and it 
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved.");
   expect(state.settingWrites).toEqual(['PUT {"ai.anthropic_api_key":"sk-ant-123","ai.daily_cap":"50"}']);
   await expect(page.getByTestId("group-status")).toHaveText("The server has an AI key");
-  await expect(page.getByLabel("Anthropic API key")).toHaveValue("");
-  await expect(page.getByLabel("Anthropic API key")).toHaveAttribute("placeholder", "Saved. Leave blank to keep it.");
+  await expect(page.getByLabel("Anthropic API key")).toHaveValue("••••••••");
+  await expect(page.getByLabel("Anthropic API key")).toHaveAttribute("readonly", "");
   await expect(page.getByLabel("AI calls a team may use each day")).toHaveValue("50");
   await page.getByLabel("AI calls a team may use each day").fill("");
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -1702,6 +1719,50 @@ test("ai: the server's key is a secret, a save sends it only once typed, and it 
   await page.getByRole("dialog").getByRole("button", { name: "Yes, remove" }).click();
   await expect(page.getByTestId("group-status")).toHaveText("No AI key: teams must bring their own");
   expect(state.settingWrites.at(-1)).toBe("DELETE ai.anthropic_api_key");
+});
+
+test("settings: a saved secret shows only its mask, Replace opens an empty box, and nothing of it is sent unless typed", async ({ page }) => {
+  const state = await brain(page);
+  state.aiSettings = aiGroup({ key: { source: "saved", has_value: true, masked: "••••••••wxyz" } });
+  await page.goto("/admin/settings/ai");
+  const key = page.getByLabel("Anthropic API key");
+  await expect(key).toHaveValue("••••••••wxyz");
+  await expect(key).toHaveAttribute("readonly", "");
+  // Nothing on the page can show or copy the secret.
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /show|reveal|copy/i })).toHaveCount(0);
+  // A save with the box shut leaves the key out, so brain keeps the stored one.
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  expect(state.settingWrites).toEqual(['PUT {"ai.daily_cap":""}']);
+  // Replace opens an empty box with the cursor in it; Cancel goes back to the mask.
+  await page.getByRole("button", { name: "Replace Anthropic API key" }).click();
+  await expect(key).toHaveValue("");
+  await expect(key).toHaveAttribute("type", "password");
+  await expect(key).toBeFocused();
+  await page.getByRole("button", { name: "Keep the saved Anthropic API key" }).click();
+  await expect(key).toHaveValue("••••••••wxyz");
+  // A new value is sent once typed, and only its end shows afterwards.
+  await page.getByRole("button", { name: "Replace Anthropic API key" }).click();
+  await key.fill("sk-ant-brand-new-9999");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(key).toHaveValue("••••••••9999");
+  expect(state.settingWrites.at(-1)).toBe('PUT {"ai.anthropic_api_key":"sk-ant-brand-new-9999","ai.daily_cap":""}');
+  expect(await page.locator("body").innerText()).not.toContain("brand-new");
+});
+
+test("settings: a long identifier such as a Sentry DSN is shortened until its eye is pressed", async ({ page }) => {
+  const state = await brain(page);
+  const dsn = "https://0123456789abcdef0123456789abcdef@o1.ingest.sentry.io/2";
+  state.monitoringSettings = monitoringGroup({ source: "saved", has_value: true, value: dsn });
+  await page.goto("/admin/settings/monitoring");
+  const box = page.getByLabel("Sentry DSN");
+  await expect(box).toHaveValue("https://0123…cdef@o1.ingest.sentry.io/2");
+  await expect(box).toHaveAttribute("readonly", "");
+  await page.getByRole("button", { name: "Show Sentry DSN" }).click();
+  await expect(box).toHaveValue(dsn);
+  await page.getByRole("button", { name: "Hide Sentry DSN" }).click();
+  await expect(box).toHaveValue("https://0123…cdef@o1.ingest.sentry.io/2");
 });
 
 test("ai: brain's refusal of a value is explained", async ({ page }) => {
