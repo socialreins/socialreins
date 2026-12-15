@@ -78,7 +78,7 @@ export function setupSteps(admins: AdminList, apps: SocialApp[], settings: Serve
           {
             id: "signup",
             title: "Decide who can sign up",
-            text: "Choose whether anyone can create an account, only people you invite, or only certain email domains. Until you save a choice here, the server follows what its .env says (open to everyone unless it names otherwise).",
+            text: "Choose whether anyone can create an account, only people you invite, or only certain email domains. Until you save a choice here, the server follows what its .env says (REGISTRATION_DISABLED and SIGNUP_DOMAINS).",
             done: facts.signup.source === "saved",
             href: SIGNUP_PATH,
             required: true,
