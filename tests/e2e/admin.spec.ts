@@ -1353,9 +1353,9 @@ test("social apps: a banner, then a card for each network with its steps, redire
   await expect(meta.getByRole("listitem")).toContainText([/^Create an app at the Facebook and Instagram developer site\.$/, /^When it asks for a redirect URL, paste this one:/, /^Copy the App ID and the App secret/, /^Press Save\./]);
   await expect(meta.getByRole("link", { name: "Facebook and Instagram developer site" })).toHaveAttribute("href", "https://developers.example.com/meta");
   await expect(meta.getByText("https://api.example.com/connect/meta/callback")).toBeVisible();
-  await expect(meta.getByLabel("App ID")).toHaveValue("");
-  await expect(meta.getByLabel("App secret")).toHaveAttribute("type", "password");
-  await expect(meta.getByLabel("App secret")).toHaveAttribute("required", "");
+  await expect(meta.getByLabel("App ID", { exact: true })).toHaveValue("");
+  await expect(meta.getByLabel("App secret", { exact: true })).toHaveAttribute("type", "password");
+  await expect(meta.getByLabel("App secret", { exact: true })).toHaveAttribute("required", "");
   await expect(meta.getByLabel("Webhook verify token (optional)", { exact: true })).toBeVisible();
   await expect(meta.getByRole("button", { name: "Remove" })).toHaveCount(0);
 
@@ -1413,14 +1413,14 @@ test("social apps: saving sends the id and secret, and a blank secret keeps the 
 
   // Meta's webhook verify token goes along only when typed.
   const meta = card(page, "Facebook and Instagram");
-  await meta.getByLabel("App ID").fill("m-id");
-  await meta.getByLabel("App secret").fill("m-secret");
+  await meta.getByLabel("App ID", { exact: true }).fill("m-id");
+  await meta.getByLabel("App secret", { exact: true }).fill("m-secret");
   await meta.getByLabel("Webhook verify token (optional)", { exact: true }).fill("my-hook-word");
   await meta.getByRole("button", { name: "Save" }).click();
   await expect(meta.getByRole("status")).toHaveText("Saved. Facebook and Instagram can be connected now.");
   expect(state.appWrites.at(-1)).toBe('PUT meta {"client_id":"m-id","client_secret":"m-secret","extra":"my-hook-word"}');
-  await expect(meta.getByLabel("Webhook verify token (optional)", { exact: true })).toHaveValue("••••••••");
-  await expect(meta.getByLabel("App secret")).toHaveValue("••••••••");
+  await expect(meta.getByLabel("Webhook verify token (optional)", { exact: true })).toHaveValue("••••••••word");
+  await expect(meta.getByLabel("App secret", { exact: true })).toHaveValue("••••••••");
   await meta.getByRole("button", { name: "Save" }).click();
   await expect(meta.getByRole("status")).toHaveText("Saved. Facebook and Instagram can be connected now.");
   expect(state.appWrites.at(-1)).toBe('PUT meta {"client_id":"m-id"}');
@@ -1699,6 +1699,7 @@ test("email: the test email goes to the admin's own address by default and says 
 test("email: a stale sign-in and brain's refusals are explained, and nothing typed is lost", async ({ page }) => {
   const state = await brain(page);
   await page.goto("/admin/settings/email");
+  await page.getByRole("button", { name: "Replace Resend API key" }).click();
   await page.getByLabel("Resend API key", { exact: true }).fill("re_live_123");
   state.settingError = { status: 403, error: "reauth_required" };
   await page.getByRole("button", { name: "Save", exact: true }).click();
