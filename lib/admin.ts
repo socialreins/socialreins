@@ -120,6 +120,8 @@ export type Overview = {
   waitlist: { total: number; verified: number; approved: number; signed_up: number };
   // What the server runs and what the update check found. An older brain sends none.
   running?: Running;
+  // What brain found wrong in the addresses and proxy settings it started with, one plain line each. Left out by an older brain.
+  config_warnings?: string[];
 };
 // `release` is the tag baked into the image (v0.4.1) or "dev"; `latest` is set only while the admin's update check is on and has read once.
 export type Running = {
@@ -140,6 +142,12 @@ export function updateLine(r: Running): string {
   return r.update_available ? `Latest release ${r.latest}.` : `You are on the newest release (${r.latest}).`;
 }
 export const getOverview = () => api<Overview>("/v1/admin/overview");
+
+// The setup checklist's skipped steps, kept on the server so every admin and every browser sees the same list.
+export type SetupState = { skipped: string[] };
+export const getSetupState = () => api<SetupState>("/v1/admin/setup");
+// Replaces the whole list; brain answers 422 invalid_skipped for an id it does not accept.
+export const saveSetupState = (skipped: string[]) => api<SetupState>("/v1/admin/setup", "PUT", { skipped });
 
 export type AdminUser = {
   id: string;
