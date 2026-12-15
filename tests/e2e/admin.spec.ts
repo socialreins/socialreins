@@ -1356,26 +1356,26 @@ test("social apps: a banner, then a card for each network with its steps, redire
   await expect(meta.getByLabel("App ID")).toHaveValue("");
   await expect(meta.getByLabel("App secret")).toHaveAttribute("type", "password");
   await expect(meta.getByLabel("App secret")).toHaveAttribute("required", "");
-  await expect(meta.getByLabel("Webhook verify token (optional)")).toBeVisible();
+  await expect(meta.getByLabel("Webhook verify token (optional)", { exact: true })).toBeVisible();
   await expect(meta.getByRole("button", { name: "Remove" })).toHaveCount(0);
 
   // The server's own settings: the id shows, the secret never, and there is nothing saved here to remove.
   const x = card(page, "X");
   await expect(x).toContainText("Set up from the server's settings");
-  await expect(x.getByLabel("Client ID")).toHaveValue("env-x-id");
-  await expect(x.getByLabel("Client secret")).toHaveValue("");
-  await expect(x.getByLabel("Client secret")).toHaveAttribute("required", "");
+  await expect(x.getByLabel("Client ID", { exact: true })).toHaveValue("env-x-id");
+  await expect(x.getByLabel("Client secret", { exact: true })).toHaveValue("");
+  await expect(x.getByLabel("Client secret", { exact: true })).toHaveAttribute("required", "");
   await expect(x.getByRole("button", { name: "Remove" })).toHaveCount(0);
-  await expect(x.getByLabel("Webhook verify token (optional)")).toHaveCount(0);
+  await expect(x.getByLabel("Webhook verify token (optional)", { exact: true })).toHaveCount(0);
   // It is in use, and only the end of it shows.
   await expect(x).toContainText("(••••••••6789)");
 
   // Saved here: the secret shows as its mask in a read-only box, and Replace opens an empty one. Google's one app takes two redirect URLs.
   const google = card(page, "Google (YouTube and sign-in)");
   await expect(google).toContainText("Set up from the admin panel");
-  await expect(google.getByLabel("Client secret")).toHaveValue("••••••••abcd");
-  await expect(google.getByLabel("Client secret")).toHaveAttribute("readonly", "");
-  await expect(google.getByLabel("Client secret")).not.toHaveAttribute("required");
+  await expect(google.getByLabel("Client secret", { exact: true })).toHaveValue("••••••••abcd");
+  await expect(google.getByLabel("Client secret", { exact: true })).toHaveAttribute("readonly", "");
+  await expect(google.getByLabel("Client secret", { exact: true })).not.toHaveAttribute("required");
   await expect(google.getByRole("button", { name: "Replace Client secret" })).toBeVisible();
   await expect(google).toContainText("paste both of these");
   await expect(google.getByText("https://api.example.com/auth/google/callback")).toBeVisible();
@@ -1391,22 +1391,22 @@ test("social apps: saving sends the id and secret, and a blank secret keeps the 
   const state = await brain(page);
   await page.goto("/admin/settings/apps");
   const x = card(page, "X");
-  await x.getByLabel("Client ID").fill("  new-x-id ");
+  await x.getByLabel("Client ID", { exact: true }).fill("  new-x-id ");
   await x.getByRole("button", { name: "Save" }).click();
   // brain would answer client_secret_required, so the box asks for it before any call.
   expect(state.appWrites).toEqual([]);
-  await x.getByLabel("Client secret").fill("s3cr3t");
+  await x.getByLabel("Client secret", { exact: true }).fill("s3cr3t");
   await x.getByRole("button", { name: "Save" }).click();
   await expect(x.getByRole("status")).toHaveText("Saved. X can be connected now.");
   expect(state.appWrites).toEqual(['PUT x {"client_id":"new-x-id","client_secret":"s3cr3t"}']);
   await expect(x).toContainText("Set up from the admin panel");
   // A short secret shows only dots; the box is shut, read-only, and holds nothing of what was typed.
-  await expect(x.getByLabel("Client secret")).toHaveValue("••••••••");
-  await expect(x.getByLabel("Client secret")).toHaveAttribute("readonly", "");
+  await expect(x.getByLabel("Client secret", { exact: true })).toHaveValue("••••••••");
+  await expect(x.getByLabel("Client secret", { exact: true })).toHaveAttribute("readonly", "");
   await expect(x.getByRole("button", { name: "Remove" })).toBeVisible();
 
   // Only the id changes: the secret is not sent.
-  await x.getByLabel("Client ID").fill("other-id");
+  await x.getByLabel("Client ID", { exact: true }).fill("other-id");
   await x.getByRole("button", { name: "Save" }).click();
   await expect(x.getByRole("status")).toHaveText("Saved. X can be connected now.");
   expect(state.appWrites.at(-1)).toBe('PUT x {"client_id":"other-id"}');
@@ -1415,11 +1415,11 @@ test("social apps: saving sends the id and secret, and a blank secret keeps the 
   const meta = card(page, "Facebook and Instagram");
   await meta.getByLabel("App ID").fill("m-id");
   await meta.getByLabel("App secret").fill("m-secret");
-  await meta.getByLabel("Webhook verify token (optional)").fill("my-hook-word");
+  await meta.getByLabel("Webhook verify token (optional)", { exact: true }).fill("my-hook-word");
   await meta.getByRole("button", { name: "Save" }).click();
   await expect(meta.getByRole("status")).toHaveText("Saved. Facebook and Instagram can be connected now.");
   expect(state.appWrites.at(-1)).toBe('PUT meta {"client_id":"m-id","client_secret":"m-secret","extra":"my-hook-word"}');
-  await expect(meta.getByLabel("Webhook verify token (optional)")).toHaveValue("••••••••");
+  await expect(meta.getByLabel("Webhook verify token (optional)", { exact: true })).toHaveValue("••••••••");
   await expect(meta.getByLabel("App secret")).toHaveValue("••••••••");
   await meta.getByRole("button", { name: "Save" }).click();
   await expect(meta.getByRole("status")).toHaveText("Saved. Facebook and Instagram can be connected now.");
@@ -1442,14 +1442,14 @@ test("social apps: Remove asks first, then falls back to what the server has", a
   expect(state.appWrites).toEqual(["DELETE google"]);
   await expect(google).toContainText("Not set up");
   await expect(google.getByRole("button", { name: "Remove" })).toHaveCount(0);
-  await expect(google.getByLabel("Client ID")).toHaveValue("");
+  await expect(google.getByLabel("Client ID", { exact: true })).toHaveValue("");
 });
 
 test("social apps: a stale sign-in and brain's refusals are explained", async ({ page }) => {
   const state = await brain(page);
   await page.goto("/admin/settings/apps");
   const x = card(page, "X");
-  await x.getByLabel("Client secret").fill("s3cr3t");
+  await x.getByLabel("Client secret", { exact: true }).fill("s3cr3t");
 
   state.appError = { status: 403, error: "reauth_required" };
   await x.getByRole("button", { name: "Save" }).click();
@@ -1458,17 +1458,17 @@ test("social apps: a stale sign-in and brain's refusals are explained", async ({
   await confirmYou.getByRole("button", { name: "Cancel" }).click();
   await expect(x.getByRole("alert")).toContainText("You did not confirm it is you");
   // Nothing typed is lost.
-  await expect(x.getByLabel("Client secret")).toHaveValue("s3cr3t");
+  await expect(x.getByLabel("Client secret", { exact: true })).toHaveValue("s3cr3t");
 
   state.appError = { status: 422, error: "invalid_client_id" };
   await x.getByRole("button", { name: "Save" }).click();
   await expect(x.getByRole("alert")).toHaveText("Check the Client ID. It is one word with no spaces, at most 200 characters.");
-  await expect(x.getByLabel("Client ID")).toHaveAttribute("aria-invalid", "true");
+  await expect(x.getByLabel("Client ID", { exact: true })).toHaveAttribute("aria-invalid", "true");
 
   state.appError = { status: 422, error: "invalid_client_secret" };
   await x.getByRole("button", { name: "Save" }).click();
   await expect(x.getByRole("alert")).toHaveText("Check the Client secret. It is one word with no spaces, at most 500 characters.");
-  await expect(x.getByLabel("Client secret")).toHaveAttribute("aria-invalid", "true");
+  await expect(x.getByLabel("Client secret", { exact: true })).toHaveAttribute("aria-invalid", "true");
 
   state.appError = null;
   await x.getByRole("button", { name: "Save" }).click();
@@ -1635,8 +1635,8 @@ test("email: how mail goes now, the steps, and which values come from the server
   await expect(page.getByTestId("mail-status")).toHaveText("Sending mail through Resend");
   await expect(page.getByRole("link", { name: "resend.com" })).toHaveAttribute("href", "https://resend.com");
   // The key in the server's settings shows only its end, with Replace; there is no way to see it.
-  await expect(page.getByLabel("Resend API key")).toHaveValue("••••••••1234");
-  await expect(page.getByLabel("Resend API key")).toHaveAttribute("readonly", "");
+  await expect(page.getByLabel("Resend API key", { exact: true })).toHaveValue("••••••••1234");
+  await expect(page.getByLabel("Resend API key", { exact: true })).toHaveAttribute("readonly", "");
   await expect(page.getByRole("button", { name: "Replace Resend API key" })).toBeVisible();
   await expect(page.getByText("set in the server's settings; saving one here replaces it.").first()).toBeVisible();
   await expect(page.getByLabel("Send mail from")).toHaveValue("Env <env@example.com>");
@@ -1650,15 +1650,15 @@ test("email: saving a key and an address turns mail on, and the key is never sen
   await page.goto("/admin/settings/email");
   await expect(page.getByTestId("mail-status")).toContainText("Not set up");
   await expect(page.getByRole("button", { name: "Send test email" })).toBeDisabled();
-  await page.getByLabel("Resend API key").fill(" re_live_123 ");
+  await page.getByLabel("Resend API key", { exact: true }).fill(" re_live_123 ");
   await page.getByLabel("Send mail from").fill(" Hi <hi@example.com> ");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. Mail uses these settings now.");
   expect(state.settingWrites).toEqual(['PUT {"mail.from":"Hi <hi@example.com>","mail.resend_api_key":"re_live_123"}']);
   await expect(page.getByTestId("mail-status")).toHaveText("Sending mail through Resend");
   // " re_live_123 " is short: only dots.
-  await expect(page.getByLabel("Resend API key")).toHaveValue("••••••••");
-  await expect(page.getByLabel("Resend API key")).toHaveAttribute("readonly", "");
+  await expect(page.getByLabel("Resend API key", { exact: true })).toHaveValue("••••••••");
+  await expect(page.getByLabel("Resend API key", { exact: true })).toHaveAttribute("readonly", "");
   await expect(page.getByLabel("Send mail from")).toHaveValue("Hi <hi@example.com>");
   // Only the address changes: the key is not sent.
   await page.getByLabel("Send mail from").fill("Other <other@example.com>");
@@ -1699,14 +1699,14 @@ test("email: the test email goes to the admin's own address by default and says 
 test("email: a stale sign-in and brain's refusals are explained, and nothing typed is lost", async ({ page }) => {
   const state = await brain(page);
   await page.goto("/admin/settings/email");
-  await page.getByLabel("Resend API key").fill("re_live_123");
+  await page.getByLabel("Resend API key", { exact: true }).fill("re_live_123");
   state.settingError = { status: 403, error: "reauth_required" };
   await page.getByRole("button", { name: "Save", exact: true }).click();
   const confirmYou = page.getByRole("dialog", { name: "Confirm it's you" });
   await expect(confirmYou.getByRole("button", { name: "Email me a link" })).toBeVisible();
   await confirmYou.getByRole("button", { name: "Cancel" }).click();
   await expect(main(page).getByRole("alert").first()).toContainText("You did not confirm it is you");
-  await expect(page.getByLabel("Resend API key")).toHaveValue("re_live_123");
+  await expect(page.getByLabel("Resend API key", { exact: true })).toHaveValue("re_live_123");
 
   state.settingError = { status: 422, error: "mail_from_required" };
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -1725,8 +1725,8 @@ test("storage: the disk is in use until a bucket is saved, and the keys are secr
   await expect(page.getByTestId("group-status")).toHaveText("Using the server's disk");
   await expect(page.getByTestId("restart-pending")).toHaveCount(0);
   await expect(page.getByLabel("Bucket name")).toHaveValue("");
-  await expect(page.getByLabel("Secret access key")).toHaveAttribute("type", "password");
-  await expect(page.getByLabel("Endpoint")).toHaveAttribute("type", "text");
+  await expect(page.getByLabel("Secret access key", { exact: true })).toHaveAttribute("type", "password");
+  await expect(page.getByLabel("Endpoint", { exact: true })).toHaveAttribute("type", "text");
   await expect(page.getByText("Takes effect after the server restarts.").first()).toBeVisible();
   await expect(page.getByRole("button", { name: /^Remove the saved/ })).toHaveCount(0);
 });
@@ -1735,9 +1735,9 @@ test("storage: saving a bucket says a restart is due, sends the keys only once t
   const state = await brain(page);
   await page.goto("/admin/settings/storage");
   await page.getByLabel("Bucket name").fill(" media ");
-  await page.getByLabel("Endpoint").fill("https://acct.r2.cloudflarestorage.com");
-  await page.getByLabel("Access key ID").fill("AKIA123");
-  await page.getByLabel("Secret access key").fill("s3-secret");
+  await page.getByLabel("Endpoint", { exact: true }).fill("https://acct.r2.cloudflarestorage.com");
+  await page.getByLabel("Access key ID", { exact: true }).fill("AKIA123");
+  await page.getByLabel("Secret access key", { exact: true }).fill("s3-secret");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. Restart the server for this to take effect.");
   expect(state.settingWrites).toEqual([
@@ -1746,9 +1746,9 @@ test("storage: saving a bucket says a restart is due, sends the keys only once t
   await expect(page.getByTestId("restart-pending")).toContainText("take effect when the server restarts");
   // The running server still uses its disk until it restarts.
   await expect(page.getByTestId("group-status")).toHaveText("Using the server's disk");
-  await expect(page.getByLabel("Secret access key")).toHaveValue("••••••••");
-  await expect(page.getByLabel("Secret access key")).toHaveAttribute("readonly", "");
-  await expect(page.getByLabel("Access key ID")).toHaveValue("••••••••");
+  await expect(page.getByLabel("Secret access key", { exact: true })).toHaveValue("••••••••");
+  await expect(page.getByLabel("Secret access key", { exact: true })).toHaveAttribute("readonly", "");
+  await expect(page.getByLabel("Access key ID", { exact: true })).toHaveValue("••••••••");
   await expect(page.getByLabel("Bucket name")).toHaveValue("media");
   // Only the bucket name changes: the keys are not sent.
   await page.getByLabel("Bucket name").fill("other");
@@ -1786,17 +1786,17 @@ test("ai: the server's key is a secret, a save sends it only once typed, and it 
   await page.goto("/admin/settings/ai");
   await expect(page.getByRole("heading", { name: "AI", level: 1 })).toBeVisible();
   await expect(page.getByTestId("group-status")).toHaveText("No AI key: teams must bring their own");
-  await expect(page.getByLabel("Anthropic API key")).toHaveAttribute("type", "password");
+  await expect(page.getByLabel("Anthropic API key", { exact: true })).toHaveAttribute("type", "password");
   await expect(page.getByTestId("restart-pending")).toHaveCount(0);
   await expect(page.getByText("Takes effect after the server restarts.")).toHaveCount(0);
-  await page.getByLabel("Anthropic API key").fill(" sk-ant-123 ");
+  await page.getByLabel("Anthropic API key", { exact: true }).fill(" sk-ant-123 ");
   await page.getByLabel("AI calls a team may use each day").fill("50");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved.");
   expect(state.settingWrites).toEqual(['PUT {"ai.anthropic_api_key":"sk-ant-123","ai.daily_cap":"50"}']);
   await expect(page.getByTestId("group-status")).toHaveText("The server has an AI key");
-  await expect(page.getByLabel("Anthropic API key")).toHaveValue("••••••••");
-  await expect(page.getByLabel("Anthropic API key")).toHaveAttribute("readonly", "");
+  await expect(page.getByLabel("Anthropic API key", { exact: true })).toHaveValue("••••••••");
+  await expect(page.getByLabel("Anthropic API key", { exact: true })).toHaveAttribute("readonly", "");
   await expect(page.getByLabel("AI calls a team may use each day")).toHaveValue("50");
   await page.getByLabel("AI calls a team may use each day").fill("");
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -1812,7 +1812,7 @@ test("settings: a saved secret shows only its mask, Replace opens an empty box, 
   const state = await brain(page);
   state.aiSettings = aiGroup({ key: { source: "saved", has_value: true, masked: "••••••••wxyz" } });
   await page.goto("/admin/settings/ai");
-  const key = page.getByLabel("Anthropic API key");
+  const key = page.getByLabel("Anthropic API key", { exact: true });
   await expect(key).toHaveValue("••••••••wxyz");
   await expect(key).toHaveAttribute("readonly", "");
   // Nothing on the page can show or copy the secret.
@@ -1843,7 +1843,7 @@ test("settings: a long identifier such as a Sentry DSN is shortened until its ey
   const dsn = "https://0123456789abcdef0123456789abcdef@o1.ingest.sentry.io/2";
   state.monitoringSettings = monitoringGroup({ source: "saved", has_value: true, value: dsn });
   await page.goto("/admin/settings/monitoring");
-  const box = page.getByLabel("Sentry DSN");
+  const box = page.getByLabel("Sentry DSN", { exact: true });
   await expect(box).toHaveValue("https://0123…cdef@o1.ingest.sentry.io/2");
   await expect(box).toHaveAttribute("readonly", "");
   await page.getByRole("button", { name: "Show Sentry DSN" }).click();
@@ -1868,16 +1868,16 @@ test("billing: the switch is a checkbox saved as true, the Stripe key stays a se
   await expect(page.getByTestId("group-status")).toHaveText("Not charging: nothing is limited");
   const charge = page.getByRole("checkbox", { name: "Charge for plans" });
   await expect(charge).not.toBeChecked();
-  await expect(page.getByLabel("Stripe secret key")).toHaveAttribute("type", "password");
+  await expect(page.getByLabel("Stripe secret key", { exact: true })).toHaveAttribute("type", "password");
   await charge.check();
-  await page.getByLabel("Stripe secret key").fill("sk_test_123");
+  await page.getByLabel("Stripe secret key", { exact: true }).fill("sk_test_123");
   await page.getByLabel("Scheduler plan, monthly price").fill("price_s1");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. Restart the server for this to take effect.");
   expect(state.settingWrites).toEqual(['PUT {"billing.enabled":"true","billing.stripe_secret_key":"sk_test_123","billing.price_scheduler":"price_s1"}']);
   await expect(page.getByTestId("restart-pending")).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Charge for plans" })).toBeChecked();
-  await expect(page.getByLabel("Stripe secret key")).toHaveValue("");
+  await expect(page.getByLabel("Stripe secret key", { exact: true })).toHaveValue("••••••••");
   // Unticked, it is saved as false.
   await page.getByRole("checkbox", { name: "Charge for plans" }).uncheck();
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -1889,7 +1889,7 @@ test("billing: brain's refusal of a value is explained", async ({ page }) => {
   const state = await brain(page);
   await page.goto("/admin/settings/billing");
   state.settingError = { status: 422, error: "invalid_value" };
-  await page.getByLabel("Stripe secret key").fill("pk_nope");
+  await page.getByLabel("Stripe secret key", { exact: true }).fill("pk_nope");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(main(page).getByRole("alert").first()).toContainText("The key starts with sk_ or rk_");
 });
@@ -1899,15 +1899,15 @@ test("site: the Turnstile secret stays hidden, the contact address is saved, and
   await page.goto("/admin/settings/site");
   await expect(page.getByRole("heading", { name: "Spam protection and contact", level: 1 })).toBeVisible();
   await expect(page.getByTestId("group-status")).toHaveText("Bot check is off");
-  await expect(page.getByLabel("Turnstile secret key")).toHaveAttribute("type", "password");
-  await page.getByLabel("Turnstile site key").fill("0x4AAA");
-  await page.getByLabel("Turnstile secret key").fill("0x4BBB");
+  await expect(page.getByLabel("Turnstile secret key", { exact: true })).toHaveAttribute("type", "password");
+  await page.getByLabel("Turnstile site key", { exact: true }).fill("0x4AAA");
+  await page.getByLabel("Turnstile secret key", { exact: true }).fill("0x4BBB");
   await page.getByLabel("Contact address").fill("help@example.com");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. Restart the server for this to take effect.");
   expect(state.settingWrites).toEqual(['PUT {"site.turnstile_site_key":"0x4AAA","site.turnstile_secret_key":"0x4BBB","site.contact_to":"help@example.com"}']);
   await expect(page.getByTestId("restart-pending")).toBeVisible();
-  await expect(page.getByLabel("Turnstile secret key")).toHaveValue("");
+  await expect(page.getByLabel("Turnstile secret key", { exact: true })).toHaveValue("••••••••");
   await expect(page.getByLabel("Contact address")).toHaveValue("help@example.com");
   state.settingError = { status: 422, error: "invalid_value" };
   await page.getByLabel("Contact address").fill("nope");
@@ -1925,7 +1925,7 @@ test("error tracking: off by default, says so plainly, and has nothing to test",
   await expect(main(page)).toContainText("Nothing, until you save an address above.");
   await expect(page.getByRole("link", { name: "What is a DSN? (Sentry's guide)" })).toHaveAttribute("href", "https://docs.sentry.io/concepts/key-terms/dsn-explainer/");
   // A DSN is public by design: its box is plain text, not a password box.
-  await expect(page.getByLabel("Sentry DSN")).toHaveAttribute("type", "text");
+  await expect(page.getByLabel("Sentry DSN", { exact: true })).toHaveAttribute("type", "text");
   await expect(page.getByRole("button", { name: "Send a test error" })).toBeDisabled();
   await expect(main(page)).toContainText("Save a DSN first.");
   await expect(page.getByRole("button", { name: /^Remove the saved/ })).toHaveCount(0);
@@ -1934,14 +1934,14 @@ test("error tracking: off by default, says so plainly, and has nothing to test",
 test("error tracking: saving a DSN turns it on, says what is waiting for a restart, and the test says how it went", async ({ page }) => {
   const state = await brain(page);
   await page.goto("/admin/settings/monitoring");
-  await page.getByLabel("Sentry DSN").fill(" https://abc123@o1.ingest.de.sentry.io/2 ");
+  await page.getByLabel("Sentry DSN", { exact: true }).fill(" https://abc123@o1.ingest.de.sentry.io/2 ");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. The website and browsers use it within a minute. Restart the API server for it to report too.");
   expect(state.settingWrites).toEqual(['PUT {"monitoring.sentry_dsn":"https://abc123@o1.ingest.de.sentry.io/2"}']);
   await expect(page.getByTestId("group-status")).toHaveText("On, reports go to o1.ingest.de.sentry.io");
   await expect(page.getByTestId("restart-pending")).toContainText("The API server uses it after its next restart.");
   // The address is shown back.
-  await expect(page.getByLabel("Sentry DSN")).toHaveValue("https://abc123@o1.ingest.de.sentry.io/2");
+  await expect(page.getByLabel("Sentry DSN", { exact: true })).toHaveValue("https://abc123@o1.ingest.de.sentry.io/2");
   await page.getByRole("button", { name: "Send a test error" }).click();
   await expect(page.getByRole("status").filter({ hasText: "The API server's test error was accepted" })).toHaveText(
     "The API server's test error was accepted by o1.ingest.de.sentry.io (id 0123456789abcdef0123456789abcdef). The API server starts reporting its own errors after its next restart.",
@@ -1957,11 +1957,11 @@ test("error tracking: a value that is not a DSN is explained, and clearing the b
   await page.goto("/admin/settings/monitoring");
   await expect(page.getByTestId("group-status")).toHaveText("On, reports go to o1.ingest.de.sentry.io");
   state.settingError = { status: 422, error: "invalid_value" };
-  await page.getByLabel("Sentry DSN").fill("nope");
+  await page.getByLabel("Sentry DSN", { exact: true }).fill("nope");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(main(page).getByRole("alert").first()).toContainText("That is not a Sentry DSN.");
   state.settingError = null;
-  await page.getByLabel("Sentry DSN").fill("");
+  await page.getByLabel("Sentry DSN", { exact: true }).fill("");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByTestId("group-status")).toHaveText("Error tracking is off. Nothing is sent anywhere.");
   expect(state.settingWrites.at(-1)).toBe('PUT {"monitoring.sentry_dsn":""}');
