@@ -5,6 +5,7 @@ import { CopyPrompt } from "@/components/copy-prompt";
 import { DocActions } from "@/components/doc-actions";
 import { JsonLd } from "@/components/json-ld";
 import { SiteFooter } from "@/components/site-footer";
+import { LOG_COMMAND } from "@/components/log-link-help";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { RULES } from "@/lib/broadcasts";
 import { agentPrompt } from "@/lib/doc-prompts";
@@ -135,7 +136,7 @@ function Start({ mode }: { mode: Mode }) {
       <p>
         Open your <C>WEB_URL</C>, choose Sign up and enter your name and email: a new install has no account yet, so Sign in would only log a notice that there is none. A new <C>.env</C> has <C>MAIL_LOG=true</C>, so the sign-in link is written to the log and not sent:
       </p>
-      <Code>docker compose logs brain | grep auth/magic</Code>
+      <Code>{LOG_COMMAND}</Code>
       <p>
         Open that link, press the sign-in button and you land in the app with your own team (<C>.env</C> sets <C>TERMS_REQUIRED=false</C>, because the Terms and Privacy Policy the hosted service asks people to accept are not yours; set it to <C>true</C> to ask). To send real email, open the Admin console, then Email, paste a Resend API key (or your mail server&apos;s address) and the address mail comes from, and press Save: it works straight away and you can send yourself a test email there. You can also set <C>RESEND_API_KEY</C> or <C>SMTP_URL</C>, plus <C>MAIL_FROM</C>, in <C>.env</C> and run <C>docker compose up -d</C> again.
       </p>
@@ -1314,7 +1315,7 @@ function Operate() {
           Health: <C>curl http://127.0.0.1:8080/health</C> (or your API address) answers <C>{`{"status":"ok"}`}</C> when brain can reach its database. Point an uptime monitor at it. web has its own health check in compose, shown by <C>docker compose ps</C>.
         </li>
         <li>
-          No email set up yet (<C>MAIL_LOG=true</C>, the default of a new <C>.env</C>)? Sign-in links are written to brain&apos;s log, not sent: <C>docker compose logs brain | grep auth/magic</C>. On Railway they are in the brain service&apos;s deployment log. Set up email in the Admin console (Email) to stop needing this, but leave <C>MAIL_LOG=true</C> in <C>.env</C>: release {RELEASE} refuses to start when <C>.env</C> has none of <C>RESEND_API_KEY</C>, <C>SMTP_URL</C> and <C>MAIL_LOG</C>, even if email is saved in the Admin console.
+          No email set up yet (<C>MAIL_LOG=true</C>, the default of a new <C>.env</C>)? Sign-in links are written to brain&apos;s log, not sent: <C>{LOG_COMMAND}</C>. On Railway they are in the brain service&apos;s deployment log. Set up email in the Admin console (Email) to stop needing this, but leave <C>MAIL_LOG=true</C> in <C>.env</C>: release {RELEASE} refuses to start when <C>.env</C> has none of <C>RESEND_API_KEY</C>, <C>SMTP_URL</C> and <C>MAIL_LOG</C>, even if email is saved in the Admin console.
         </li>
       </ul>
 

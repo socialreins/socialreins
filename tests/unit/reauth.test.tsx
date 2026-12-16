@@ -11,6 +11,7 @@ const auth = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/auth", () => auth);
 
+import { LOG_COMMAND } from "@/components/log-link-help";
 import { confirmIdentity } from "@/components/reauth";
 
 // jsdom has no <dialog> methods: showModal and close open and close the element, and close tells the page.
@@ -77,7 +78,7 @@ describe("the confirm it's you dialog", () => {
     const text = document.body.textContent ?? "";
     expect(text).toContain("No email is set up on this server");
     expect(text).toContain("not emailed: it is in the server's log");
-    expect(text).toContain("docker compose logs brain | grep auth/magic");
+    expect(text).toContain(LOG_COMMAND);
   });
 
   it("after the link is made, does not claim it was emailed and still puts the passkey first", async () => {

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { LOG_COMMAND } from "../../components/log-link-help";
 
 const user = { id: "1", email: "someone@example.com", name: "someone", username: null, current_team: { id: "t1", name: "Acme", code: "acme22", role: "owner" } };
 
@@ -28,7 +29,7 @@ test("a server with no mail says the link is in its log, not on its way", async 
   const done = page.getByRole("heading", { name: "Check the server's log" });
   await expect(done).toBeFocused();
   await expect(page.getByText("No email is set up on this server, so nothing was sent to someone@example.com")).toBeVisible();
-  await expect(page.getByText("docker compose logs brain | grep auth/magic")).toBeVisible();
+  await expect(page.getByText(LOG_COMMAND)).toBeVisible();
   await expect(page.getByText(/on its way/)).toHaveCount(0);
   await page.getByRole("button", { name: "Use a different email" }).click();
   await expect(page.getByLabel("Email")).toBeFocused();

@@ -10,6 +10,7 @@ vi.mock("@/lib/auth", async (orig) => ({
 vi.mock("next/link", () => ({ default: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
 
 import { getProviders } from "@/lib/auth";
+import { LOG_COMMAND } from "@/components/log-link-help";
 import { EmailLinkForm, RESEND_AFTER_MS } from "@/components/email-link-form";
 
 const providers = (mail: boolean | null) => vi.mocked(getProviders).mockResolvedValue({ google: false, turnstileSiteKey: null, signup: null, mail });
@@ -78,7 +79,7 @@ describe("EmailLinkForm", () => {
     const page = document.body.textContent ?? "";
     expect(page).toContain("No email is set up on this server, so nothing was sent to a@b.co");
     expect(page).toContain("the sign-in link is in the server's log");
-    expect(page).toContain("docker compose logs brain | grep auth/magic");
+    expect(page).toContain(LOG_COMMAND);
     expect(page).toContain("/auth/magic");
     expect(page).toMatch(/Railway/);
     expect(page).toContain("expires in 15 minutes");
