@@ -55,7 +55,7 @@ Two addresses (`app.example.com` for web, `api.example.com` for brain) is the de
 | `check` | `npm ci`, `npm run lint`, `npm run typecheck`, `npm test` (the unit tests). `npm run check` is the same three. |
 | `e2e-shards` | Four runners side by side, each: `npm run build`, then its quarter of `npm run test:e2e` (`--shard=N/4`): every Playwright spec in Chromium against the production build, with brain mocked. |
 | `e2e` | The required check: green when all four `e2e-shards` are. |
-| `e2e-engines` | The same build, then the tests tagged `@cross-browser` in WebKit and Firefox. |
+| `e2e-engines` | Three shards, each the same build, then the tests tagged `@cross-browser` in WebKit and Firefox. |
 | `docker-build` | `docker build .`: the production image builds. |
 
 `audit.yml` checks dependencies; `image.yml` publishes `ghcr.io/socialreins/web` on pushes to `main` and on tags (and refuses a tag whose pinned brain commit is not brain's tag). After a merge to `main`, Railway deploys socialreins.com; `/version` on web and on brain show the deployed commit.
