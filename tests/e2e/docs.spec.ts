@@ -259,7 +259,7 @@ test("the which-networks guide says what each network can do, for both versions"
     if (mode === "self-hosted") {
       await expect(article.getByRole("link", { name: "Network apps" })).toHaveAttribute("href", "/docs/self-hosted/apps");
     } else {
-      await expect(article).toContainText("we register the developer apps with each network for you");
+      await expect(article).toContainText("we register and maintain the developer apps with each network and handle their reviews, so nobody needs to create an app or a key");
     }
     // The page still fits a phone; the table scrolls inside its own region.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `fits at 320 on ${mode}`).toBe(true);
