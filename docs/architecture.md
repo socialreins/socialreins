@@ -48,12 +48,13 @@ Two addresses (`app.example.com` for web, `api.example.com` for brain) is the de
 
 ## Tests and CI
 
-`.github/workflows/ci.yml` runs on every pull request:
+`.github/workflows/ci.yml` runs on every pull request. All its jobs start at once, so a run takes as long as its slowest job:
 
 | Job | What it runs |
 |---|---|
 | `check` | `npm ci`, `npm run lint`, `npm run typecheck`, `npm test` (the unit tests). `npm run check` is the same three. |
-| `e2e` | `npm run build`, then `npm run test:e2e`: every Playwright spec in Chromium against the production build, with brain mocked. About 10 to 14 minutes. |
+| `e2e-shards` | Four runners side by side, each: `npm run build`, then its quarter of `npm run test:e2e` (`--shard=N/4`): every Playwright spec in Chromium against the production build, with brain mocked. |
+| `e2e` | The required check: green when all four `e2e-shards` are. |
 | `e2e-engines` | The same build, then the tests tagged `@cross-browser` in WebKit and Firefox. |
 | `docker-build` | `docker build .`: the production image builds. |
 
