@@ -22,6 +22,11 @@ describe("agent plugin packages", () => {
       registrationUrl: "https://brain.socialreins.com/oauth/register",
       client: { mode: "dcr" },
     });
+    const iface = (manifest.extensions as { "com.openai": { interface: { shortDescription: string } } })["com.openai"].interface;
+    expect(iface.shortDescription.length).toBeLessThanOrEqual(30);
+    const review = (manifest.extensions as { "com.openai": { review: { test_cases: { positive: unknown[]; negative: unknown[] } } } })["com.openai"].review;
+    expect(review.test_cases.positive).toHaveLength(5);
+    expect(review.test_cases.negative).toHaveLength(3);
     expect(existsSync(join(root, "plugins/agent/skills/socialreins/SKILL.md"))).toBe(true);
     expect(existsSync(join(root, "plugins/agent/assets/logo.png"))).toBe(true);
     const marketplace = readJson(".agents/plugins/marketplace.json") as { plugins: { source: { path: string } }[] };
