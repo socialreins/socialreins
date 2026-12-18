@@ -806,7 +806,7 @@ test("owners create, edit and delete an inbox; All is not editable", { tag: "@cr
   await dialog.getByLabel("Keywords").press("Enter");
   await expect(dialog.getByRole("button", { name: "Remove price" })).toBeVisible();
   await dialog.getByLabel("Unanswered only").check();
-  await dialog.getByLabel("Also show new followers under Done").check();
+  await dialog.getByLabel("Show new followers").check();
   await dialog.getByRole("button", { name: "Create inbox" }).click();
   await expect(dialog).toBeHidden();
   expect(state.bodies[0]).toEqual({

@@ -161,18 +161,15 @@ export function InboxEditor({
           value={keywords}
           onChange={setKeywords}
         />
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={unanswered} onChange={(e) => setUnanswered(e.target.checked)} />
-          Unanswered only
-        </label>
-        <div className="grid gap-1">
+        <div className="flex flex-wrap gap-x-5 gap-y-1">
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={follows} onChange={(e) => setFollows(e.target.checked)} />
-            Also show new followers under Done
+            <input type="checkbox" checked={unanswered} onChange={(e) => setUnanswered(e.target.checked)} />
+            Unanswered only
           </label>
-          <p className="hint pl-6">
-            A new follower has no reply to send, so it arrives done. Tick this to list it in this inbox under Done, not only in Activity.
-          </p>
+          <label className="flex items-center gap-2" title="Lists new followers under Done in this inbox. They otherwise appear only under Activity.">
+            <input type="checkbox" checked={follows} onChange={(e) => setFollows(e.target.checked)} />
+            Show new followers
+          </label>
         </div>
         <Status problem={problem} done={done} overrides={inboxMessages} />
         <div className="flex flex-wrap items-center gap-2">
