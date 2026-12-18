@@ -48,6 +48,7 @@ export function InboxEditor({
   const [kinds, setKinds] = useState<Kind[]>(f?.kinds ?? []);
   const [keywords, setKeywords] = useState<string[]>(f?.keywords ?? []);
   const [unanswered, setUnanswered] = useState(f?.unanswered ?? false);
+  const [follows, setFollows] = useState(f?.follows ?? false);
   const [confirming, setConfirming] = useState(false);
   const { busy, problem, done, run } = useAction();
 
@@ -58,7 +59,7 @@ export function InboxEditor({
   async function onSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     // No kind ticked means every kind.
-    const body = { name, account_ids: picked, filters: { kinds, keywords, unanswered } };
+    const body = { name, account_ids: picked, filters: { kinds, keywords, unanswered, follows } };
     const call = () => (inbox ? updateInbox(inbox.id, body) : createInbox(body));
     await run("save", call, (saved) => {
       onSaved(saved);
@@ -151,7 +152,7 @@ export function InboxEditor({
         </fieldset>
         <p className="rounded-xl bg-ink/[0.04] px-3 py-2 text-sm" data-testid="inbox-listening" aria-live="polite">
           <span className="text-ink-soft">Listens to </span>
-          <strong>{listeningSummary({ kinds, accountIds: picked, accounts: usable })}</strong>
+          <strong>{listeningSummary({ kinds, accountIds: picked, accounts: usable, follows })}</strong>
         </p>
         <KeywordsField
           id="inbox-keywords"
@@ -164,6 +165,15 @@ export function InboxEditor({
           <input type="checkbox" checked={unanswered} onChange={(e) => setUnanswered(e.target.checked)} />
           Unanswered only
         </label>
+        <div className="grid gap-1">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={follows} onChange={(e) => setFollows(e.target.checked)} />
+            Also show new followers under Done
+          </label>
+          <p className="hint pl-6">
+            A new follower has no reply to send, so it arrives done. Tick this to list it in this inbox under Done, not only in Activity.
+          </p>
+        </div>
         <Status problem={problem} done={done} overrides={inboxMessages} />
         <div className="flex flex-wrap items-center gap-2">
           <button type="submit" className="btn btn-primary" disabled={busy !== null}>
