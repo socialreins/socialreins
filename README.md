@@ -138,7 +138,7 @@ To upgrade, back up the database and `.env` first, then run `git pull && docker 
 
 **Uploaded media lives in the `media` volume** (`/var/lib/brain/media` in the brain container). Keep it between restarts and upgrades, and back it up with the database: a draft, scheduled or queued post that names an uploaded file needs it at publish time, and a post whose file is gone fails with a 404. Remove the volume only on purpose (`docker compose down -v` does). With a bucket (Admin console, Storage; Cloudflare R2, S3 or any S3-compatible service) nothing is kept on the server's disk.
 
-brain waits up to two minutes for posts in flight when it is stopped (`stop_grace_period: 150s`), so `docker compose up -d` can take that long to replace it. web has a health check; brain has none, because its image has neither `curl` nor `wget`, so `docker compose ps` shows brain as running, not as healthy.
+brain waits up to two minutes for posts in flight when it is stopped (`stop_grace_period: 150s`), so `docker compose up -d` can take that long to replace it. brain and web both have health checks (`brain-laravel --health` asks brain's own `/health`; web asks its home page), `web` waits for `brain` to be healthy and `brain` waits for Postgres, so `docker compose ps` shows each one as healthy once it is ready.
 
 Remove everything, data included: `docker compose down -v`.
 
