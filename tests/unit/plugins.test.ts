@@ -52,6 +52,18 @@ describe("agent plugin packages", () => {
     for (const c of commands) expect(readFileSync(join(root, "commands/socialreins", c), "utf8")).toContain("description =");
   });
 
+  it("keeps a fixed-address Claude directory package beside the configurable marketplace plugin", () => {
+    const directory = readJson("plugins/claude-directory/.claude-plugin/plugin.json");
+    expect(directory.name).toBe("socialreins");
+    expect("userConfig" in directory).toBe(false);
+    const mcp = readJson("plugins/claude-directory/.mcp.json") as { mcpServers: { socialreins: { type: string; url: string } } };
+    expect(mcp.mcpServers.socialreins).toEqual({ type: "http", url: "https://brain.socialreins.com/mcp" });
+    expect(existsSync(join(root, "plugins/claude-directory/.claude-plugin/icon.png"))).toBe(true);
+    const configured = readJson("plugin/.mcp.json") as { mcpServers: { socialreins: { url: string } } };
+    expect(configured.mcpServers.socialreins.url).toBe("${user_config.server_url}");
+    expect(readdirSync(join(root, "plugins/claude-directory/commands")).filter((f) => f.endsWith(".md")).sort()).toEqual(["analytics.md", "approvals.md", "post.md", "queue.md"]);
+  });
+
   it("keeps the Claude Code plugin commands and plain-address docs alongside its skill", () => {
     const commands = readdirSync(join(root, "plugin/commands")).filter((f) => f.endsWith(".md")).sort();
     expect(commands).toEqual(["analytics.md", "approvals.md", "post.md", "queue.md"]);
