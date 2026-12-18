@@ -225,6 +225,8 @@ npm run build && npm run test:e2e                  # Playwright against the prod
 - **`WEB_SERVER_KEY`** (optional, at least 32 characters, `openssl rand -hex 32`, the same value as brain's): sent as `X-Web-Key` on the server's own reads of a link in bio page and of a short link (`/l/<code>`), so a visitor's page view or click does not use up brain's per-IP limit (every read comes from this one address). Unset, those reads are limited like any other.
 - **`INDEXNOW_KEY`** (optional): serves `/indexnow.txt` for IndexNow pings (send `keyLocation=https://<your host>/indexnow.txt` with each ping). Unset, it returns 404.
 - **`GA_MEASUREMENT_ID`** (optional, a GA4 `G-` id): turns on Google Analytics for the public marketing pages only (never the signed-in app, `/p/` pages or addresses with a token); `proxy.ts` then allows Google's script and hits in the CSP.
+- **`STATUS_URL`** (optional, an `https` address): links to your status page from the Docs menu and the Cmd or Ctrl + K menu. Unset, no status link is shown.
+- **`SOCIALREINS_EDITION`** (optional, `cloud` or `self-hosted`): overrides how the install chooses its edition. Normally any hostname other than `socialreins.com` is self-hosted: `/` redirects to sign-in and the Cloud marketing pages answer 404. Set `cloud` only for website work on localhost or a preview deploy.
 
 Every response carries `Strict-Transport-Security: max-age=31536000` (no `includeSubDomains`): browsers ignore it over plain http, and once they see it over https they use https for that hostname, on every port, for a year.
 
