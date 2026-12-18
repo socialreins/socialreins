@@ -1,8 +1,3 @@
----
-name: socialreins
-description: Draft, schedule, check, approve and review social media posts with SocialReins over MCP.
----
-
 # SocialReins
 
 Use the connected `socialreins` MCP server for social media scheduling and review. It works with SocialReins Cloud and with a self-hosted SocialReins server; the server signs in through OAuth and the address never holds a key.
