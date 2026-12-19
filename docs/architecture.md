@@ -53,7 +53,7 @@ Two addresses (`app.example.com` for web, `api.example.com` for brain) is the de
 | Job | What it runs |
 |---|---|
 | `check` | `npm ci`, `npm run lint`, `npm run typecheck`, `shellcheck`, `npm test` (the unit tests) and `docker build .` (the production image builds). `npm run check` is lint, typecheck and the unit tests. |
-| `e2e-shards` | Five runners side by side, each: `npm run build`, then its balanced share (`.github/scripts/playwright-shard.mjs`, weighted by measured spec runtime) of `npm run test:e2e`: every Playwright spec in Chromium against the production build, with brain mocked. Playwright runs the tests in parallel and deals them out to the workers; the three specs with a local stand-in server on port 8080 stay in one worker each, in separate shards. |
+| `e2e-shards` | Five runners side by side, each: `npm run build`, then its share of `npm run test:e2e` (`--shard=N/5`, sized by measured runtime with `PWTEST_SHARD_WEIGHTS`): every Playwright spec in Chromium against the production build, with brain mocked. Playwright runs the tests in parallel and deals them out to the workers; the three specs with a local stand-in server on port 8080 stay in one worker each. |
 | `e2e` | The required check: green when all five `e2e-shards` are. |
 | `e2e-engines` | Four shards, each the same build, then the tests tagged `@cross-browser` in WebKit and Firefox. |
 
