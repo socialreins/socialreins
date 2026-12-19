@@ -7,6 +7,7 @@ import { C, Code, link } from "@/components/docs";
 import { JsonLd } from "@/components/json-ld";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
+import { AI_AGENTS_PATH } from "@/lib/ai-agents";
 import { brainUrl } from "@/lib/brain-url";
 import { agentPrompt } from "@/lib/doc-prompts";
 import { breadcrumbSchema } from "@/lib/seo";
@@ -306,7 +307,7 @@ export function PluginsDocs() {
       <h2>All AI agents</h2>
       <p>
         The header&apos;s AI Agents menu lists every assistant SocialReins connects to, from ChatGPT and Claude to Cursor, Codex, OpenClaw and the rest. Each has its own setup guide under{" "}
-        <Link href="/ai-agents" className={link}>
+        <Link href={AI_AGENTS_PATH} className={link}>
           AI agents
         </Link>
         , with the MCP address and the steps for that tool.

@@ -176,14 +176,14 @@ export function AiAgentsIndex() {
           <ul>
             <li>
               <strong>MCP connector:</strong> add <code className="rounded bg-ink/5 px-1.5 py-0.5 font-mono text-xs">{SOCIALREINS_MCP}</code> in the agent&apos;s connector or MCP settings and sign in with OAuth. This is the path every agent above can use. See the{" "}
-              <Link href="/ai-agents/mcp-server" className={link}>
+              <Link href={`${AI_AGENTS_PATH}/mcp-server`} className={link}>
                 MCP Server
               </Link>{" "}
               guide.
             </li>
             <li>
               <strong>Plugin or extension:</strong> Claude Code and Claude Cowork have the official plugin in the Claude directory, Gemini CLI has the SocialReins extension, and Codex and Grok Build use the plugin files in the repository. See{" "}
-              <Link href="/ai-agents/ai-agents-cli" className={link}>
+              <Link href={`${AI_AGENTS_PATH}/ai-agents-cli`} className={link}>
                 AI Agents CLI
               </Link>{" "}
               and the{" "}

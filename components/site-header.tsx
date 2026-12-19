@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AiAgentsMenu } from "@/components/ai-agents-menu";
 import { FeaturesMenu, featureItems } from "@/components/features-menu";
-import { aiAgents } from "@/lib/ai-agents";
+import { aiAgents, AI_AGENTS_PATH } from "@/lib/ai-agents";
 import { GitHubStars } from "@/components/github-link";
 import { LogoMark } from "@/components/logo";
 import { MoreMenu } from "@/components/more-menu";
@@ -21,9 +21,9 @@ function PhoneItems() {
   return (
     <>
       <PhoneGroup name="AI agents">
-        <PhoneLink href="/ai-agents">All AI agents</PhoneLink>
+        <PhoneLink href={AI_AGENTS_PATH}>All AI agents</PhoneLink>
         {aiAgents.map((a) => (
-          <PhoneLink key={a.slug} href={`/ai-agents/${a.slug}`}>
+          <PhoneLink key={a.slug} href={`${AI_AGENTS_PATH}/${a.slug}`}>
             {a.name}
           </PhoneLink>
         ))}

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AiAgentIcon } from "@/components/ai-agent-icons";
 import { Menu } from "@/components/menu";
-import { aiAgents } from "@/lib/ai-agents";
+import { AI_AGENTS_PATH, aiAgents } from "@/lib/ai-agents";
 
 // The header's "AI Agents" menu: every agent SocialReins connects to, in three columns of icon and name.
 export function AiAgentsMenu({ className }: { className: string }) {
@@ -13,14 +13,14 @@ export function AiAgentsMenu({ className }: { className: string }) {
     >
       {aiAgents.map((a) => (
         <li key={a.slug}>
-          <Link href={`/ai-agents/${a.slug}`} className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm font-bold hover:bg-ink/5">
+          <Link href={`${AI_AGENTS_PATH}/${a.slug}`} className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm font-bold hover:bg-ink/5">
             <AiAgentIcon slug={a.slug} className="size-7" />
             <span className="truncate">{a.name}</span>
           </Link>
         </li>
       ))}
       <li className="mt-1 border-t border-ink/10 pt-1.5 sm:col-span-3">
-        <Link href="/ai-agents" className="block rounded-lg px-2.5 py-1.5 text-sm text-ink-soft hover:bg-ink/5">
+        <Link href={AI_AGENTS_PATH} className="block rounded-lg px-2.5 py-1.5 text-sm text-ink-soft hover:bg-ink/5">
           All AI agents and setup guides
         </Link>
       </li>
