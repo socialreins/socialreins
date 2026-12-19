@@ -322,7 +322,7 @@ export function PluginsDocs() {
       <ul>
         <li>Claude Code plugin: live in the Claude plugin directory (v0.5.1, published 2026-12-18) for Claude Code, Cowork and the Claude apps, and available from this repository now.</li>
         <li>Gemini CLI extension: installable from this repository and listed in the Gemini CLI extensions gallery.</li>
-        <li>Grok Build plugin and bot connector: files are ready in this repository; after the 2026-12-18 application, the reviewer asked for a root manifest and fixed MCP URLs, now added, and the Marketplace review is pending resubmission.</li>
+        <li>Grok Build plugin and bot connector: files are ready in this repository; after the 2026-12-18 application, the reviewer asked for a root manifest and fixed MCP URLs, which are now in place.</li>
         <li>OpenAI ChatGPT and Codex plugin: a directory draft is uploaded; submission waits on a reviewer demo account with sample data, a demo recording and OpenAI review.</li>
       </ul>
     </Shell>
