@@ -183,10 +183,10 @@ test("a password-protected review link asks for the password once and keeps the 
   });
   await page.goto(`/r/${token}`);
   await expect(page.getByRole("heading", { name: "Password protected" })).toBeVisible();
-  await page.getByLabel("Password").fill("wrong");
+  await page.getByLabel("Password", { exact: true }).fill("wrong");
   await page.getByRole("button", { name: "Unlock" }).click();
   await expect(page.getByRole("alert")).toContainText("That password is not right");
-  await page.getByLabel("Password").fill("secret-pass");
+  await page.getByLabel("Password", { exact: true }).fill("secret-pass");
   await page.getByRole("button", { name: "Unlock" }).click();
   await expect(page.getByRole("heading", { name: "December posts" })).toBeVisible();
   await page.getByRole("button", { name: "Approve" }).click();
