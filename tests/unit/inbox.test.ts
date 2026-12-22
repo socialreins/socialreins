@@ -33,6 +33,8 @@ describe("accountGroups", () => {
 
   it("offers nothing for an inbox with no accounts", () => {
     expect(accountGroups([], [account("b1", "bluesky", "Alice", "alice.bsky.social")])).toEqual([]);
+    // Mastodon's own handles already start with an @.
+    expect(accountGroups(["m1"], [account("m1", "mastodon", "Demo", "@demo@mastodon.social")])[0].accounts[0].label).toBe("Demo (@demo@mastodon.social)");
   });
 });
 

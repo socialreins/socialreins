@@ -1,6 +1,6 @@
 import { api, failure, request, type Failure } from "@/lib/auth";
 import { refreshAttention } from "@/lib/attention-signal";
-import { CONNECT_TIMEOUT_MS } from "@/lib/connections";
+import { atHandle, CONNECT_TIMEOUT_MS } from "@/lib/connections";
 import { mastodonLength } from "@/lib/counts";
 import { graphemes, threadsLength } from "@/lib/posts";
 import { platformName } from "@/components/platform-icons";
@@ -386,7 +386,7 @@ export type AccountGroup = { network: string; label: string; accounts: { value: 
 // The value of a network row in the menu; the account rows hold the account's id.
 export const NETWORK_PREFIX = "network:";
 export const accountLabel = (a: FilterAccount) => {
-  const handle = a.handle ? `@${a.handle}` : "";
+  const handle = a.handle ? atHandle(a.handle) : "";
   if (a.display_name && handle) return `${a.display_name} (${handle})`;
   return a.display_name || handle || a.external_id || a.id;
 };
