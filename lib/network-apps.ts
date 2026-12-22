@@ -218,7 +218,7 @@ export const networkApps: NetworkApp[] = [
     ],
     redirect: [{ path: "/connect/linkedin/callback", use: "Auth tab, Authorized redirect URLs" }],
     webhooks: [],
-    scopes: ["openid", "profile", "email", "w_member_social", "rw_organization_admin", "r_organization_social_feed", "w_organization_social_feed", "w_organization_social"],
+    scopes: ["openid", "profile", "email", "w_member_social", "rw_organization_admin", "r_organization_social_feed", "w_organization_social_feed", "w_organization_social", "r_member_postAnalytics"],
     env: ["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"],
     time:
       "No review for the two products. LinkedIn's access tokens last 60 days and only a limited set of partners get a refresh token, so each person reconnects about every two months: SocialReins shows the account as expiring. Share on LinkedIn allows 150 requests per member a day and 100,000 per app a day.",
