@@ -209,8 +209,16 @@ const META_MAX: Record<string, { public: number; dm: number }> = {
   youtube: { public: 10000, dm: 0 },
   telegram: { public: 4096, dm: 4096 },
   // Mastodon's own default. A server may take more or less, and brain adds the author's name in front, so brain has the last word.
-  mastodon: { public: 500, dm: 0 },
+  mastodon: { public: 500, dm: 500 },
 };
+// Mastodon shows a private message to everyone it names, so whoever the text names besides the person it answers is
+// said before it goes out.
+export function alsoReads(i: Pick<Item, "kind" | "platform" | "author">, text: string): string[] {
+  if (i.platform !== "mastodon" || i.kind !== "dm") return [];
+  const theirs = (i.author.handle ?? "").toLowerCase();
+  const named = [...text.matchAll(/(?<![\w/@.])@\w+(?:[.-]\w+)*(?:@\w+(?:[.-]\w+)+)?/g)].map((m) => m[0]);
+  return [...new Set(named)].filter((n) => n.slice(1).toLowerCase() !== theirs);
+}
 // What a reply counts against `maxFor`: Threads counts an emoji as its UTF-8 bytes, Mastodon a link as 23, every other network a character.
 export const replyLength = (provider: string | undefined, text: string) =>
   provider === "threads" ? threadsLength(text) : provider === "mastodon" ? mastodonLength(text) : graphemes(text);
