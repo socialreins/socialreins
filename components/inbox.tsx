@@ -630,7 +630,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const [auto, setAuto] = useState<{ key: string; thread: string; id: string } | null>(null);
   const holds = !urlItem && wide && auto?.key === key && items.some((i) => threadKey(i) === auto.thread);
   const opens = holds ? auto : !urlItem && wide && firstUp ? { key, thread: threadKey(firstUp), id: firstUp.id } : null;
-  if (opens !== auto) setAuto(opens);
+  // By value: a new object for the same row must not render again and again.
+  if (opens?.key !== auto?.key || opens?.thread !== auto?.thread || opens?.id !== auto?.id) setAuto(opens);
   const asked = urlItem ?? opens?.id ?? null;
   // Until the item itself answers, its list row stands in, so a row opens at once.
   const detail = !asked ? null : shown && (shown.asked === asked || (!isFailure(shown.item) && isItem(shown.item, asked))) ? shown.item : (items.find((i) => isItem(i, asked)) ?? null);
