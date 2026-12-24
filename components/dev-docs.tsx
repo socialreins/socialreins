@@ -242,7 +242,7 @@ const TOOLS: [string, string[]][] = [
   ["Lists", ["list-lists", "get-list", "create-list", "add-post-to-list", "remove-post-from-list", "reorder-list"]],
   ["Media library and snippets", ["list-media", "add-media", "list-snippets", "save-snippet", "delete-snippet"]],
   ["Feeds and labels", ["list-feeds", "add-feed", "remove-feed", "list-labels"]],
-  ["Analytics", ["get-analytics"]],
+  ["Analytics", ["get-analytics", "get-best-times"]],
 ];
 
 export function PluginsDocs() {
