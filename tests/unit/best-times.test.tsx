@@ -97,7 +97,7 @@ describe("BestTimeSuggestions", () => {
     await flush();
     rerender(<BestTimeSuggestions {...props} setId="s2" />);
     await flush();
-    expect(getBestTimes).toHaveBeenLastCalledWith("bluesky", "UTC", "s2");
+    expect(getBestTimes).toHaveBeenLastCalledWith("bluesky", "UTC", "s2", undefined);
     expect(screen.getByText(/Based on 22 of your posts/)).toBeTruthy();
     await act(async () => first(answer({ posts: 99 })));
     expect(screen.queryByText(/99 of your posts/)).toBeNull();
