@@ -1059,7 +1059,7 @@ test("a bulk change that stops partway keeps the rest ticked and says so", async
   // Brain takes 200 a call: the second one, with the last item, is refused.
   await page.route("**/v1/inbox-items/bulk", (route) => (route.request().postDataJSON().ids.length === 1 ? route.fulfill({ status: 429, json: { error: "rate_limited" } }) : route.fallback()));
   await page.goto("/inbox/i2");
-  await page.getByRole("checkbox", { name: "Select the comment from User 0", exact: true }).check();
+  await page.getByRole("checkbox", { name: /^Select the comment from User 0$/i }).check();
   await page.getByRole("checkbox", { name: "Select all on this page" }).check();
   await expect(page.getByTestId("picked-count")).toHaveText("201 selected");
   await page.getByRole("group", { name: "Bulk actions" }).getByRole("button", { name: "Mark done" }).click();

@@ -484,11 +484,11 @@ const MAX_BULK = 200;
 async function inBulk<T extends { results: unknown[] }>(ids: string[], send: (ids: string[]) => Promise<T | BulkRefusal | Failure>): Promise<(T & BulkLeft) | BulkRefusal | Failure> {
   const first = await send(ids.slice(0, MAX_BULK));
   if (typeof first === "string" || isBulkRefusal(first)) return first;
-  let all: T & BulkLeft = first;
+  let all: T & BulkLeft & { changed?: number } = first;
   for (let at = MAX_BULK; at < ids.length; at += MAX_BULK) {
     const r = await send(ids.slice(at, at + MAX_BULK));
     if (typeof r === "string" || isBulkRefusal(r)) return { ...all, left: { ids: ids.slice(at), problem: typeof r === "string" ? r : "not_found" } };
-    all = { ...all, results: [...all.results, ...r.results] };
+    all = { ...all, results: [...all.results, ...r.results], ...("changed" in r && { changed: (all.changed ?? 0) + Number(r.changed) }) };
   }
   return all;
 }
@@ -497,8 +497,7 @@ export async function bulkChange(
   change: { state?: ItemState; assigned_to?: string | null },
   conversation = true,
 ): Promise<BulkChanged | BulkRefusal | Failure> {
-  const r = await inBulk(ids, (some) => changeSome(some, change, conversation));
-  return typeof r === "string" || isBulkRefusal(r) ? r : { ...r, changed: r.results.filter((x) => x.changed).length };
+  return inBulk(ids, (some) => changeSome(some, change, conversation));
 }
 async function changeSome(ids: string[], change: { state?: ItemState; assigned_to?: string | null }, conversation: boolean): Promise<BulkChanged | BulkRefusal | Failure> {
   const res = await request("/v1/inbox-items/bulk", "PATCH", { ids, ...change, ...whole(conversation) });

@@ -54,7 +54,8 @@ async function brain(page: Page, { posts = [], providers = ["bluesky"], session 
 }
 
 // By role: Next keeps pages that were left in the document, hidden, and a label would find their fields too.
-const text = (page: Page) => page.getByRole("textbox", { name: "Post", exact: true });
+// The kept page's label names the same id, so the field may read as "Post Post".
+const text = (page: Page) => page.getByRole("textbox", { name: /^Post( Post)*$/ });
 const warns = (page: Page) =>
   page.evaluate(() => {
     const e = new Event("beforeunload", { cancelable: true });
