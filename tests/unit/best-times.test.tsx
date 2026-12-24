@@ -68,6 +68,16 @@ describe("BestTimeSuggestions", () => {
     expect(screen.getByText(/No suggestion for LinkedIn/)).toBeTruthy();
   });
 
+  it("reads the one account picked, and the whole set again when the pick widens", async () => {
+    getBestTimes.mockResolvedValue(answer());
+    const { rerender } = render(<BestTimeSuggestions {...props} accountFor={() => "a1"} />);
+    await flush();
+    expect(getBestTimes).toHaveBeenLastCalledWith("bluesky", "UTC", "s1", "a1");
+    rerender(<BestTimeSuggestions {...props} accountFor={() => undefined} />);
+    await flush();
+    expect(getBestTimes).toHaveBeenLastCalledWith("bluesky", "UTC", "s1", undefined);
+  });
+
   it("reads nothing while the schedule row is hidden, then reads when it opens", async () => {
     getBestTimes.mockResolvedValue(answer());
     const { rerender, container } = render(<BestTimeSuggestions {...props} open={false} />);
