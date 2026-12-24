@@ -2045,6 +2045,10 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
                   setId={setId}
                   zone={zone}
                   platforms={selected}
+                  accountFor={(p) => {
+                    const on = accountIdsFor(p);
+                    return on?.length === 1 ? on[0] : undefined;
+                  }}
                   open={scheduleOpen || !!at}
                   at={at}
                   onPick={(iso, wanted) => {
