@@ -1117,8 +1117,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
               });
             }}
           >
-            <PlatformMark platform={p} className="size-4" />
-            {platformName(p)}
+            <PlatformMark platform={p} named className="size-4" />
           </Link>
         ))}
       </ActionMenu>
