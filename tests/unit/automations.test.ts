@@ -129,7 +129,8 @@ describe("automations from a newer brain", () => {
     expect(can({ actions: [], steps: [] })).toBe(false);
     expect(can({ actions: [], steps: [{ type: "send_dm" }] })).toBe(false);
     expect(can({ actions: [], steps: [{ type: "send_dm", text: "Hi", buttons: [{ id: "b1", label: "More" }] }] })).toBe(false);
-    expect(can({ actions: [], steps: [{ type: "send_dm", text: "Hi", image: "x" }] })).toBe(false);
+    expect(can({ actions: [], steps: [{ type: "send_dm", text: "Hi", video: "x" }] })).toBe(false);
+    expect(can({ actions: [], steps: [{ type: "send_dm", text: "Hi", image: 1 }] })).toBe(false);
     expect(can({ actions: [], steps: [{ type: "branch", on: "x" }] })).toBe(false);
     expect(can({ actions: [], steps: [{ type: "wait", minutes: "5" }] })).toBe(false);
     expect(canEdit({ ...known, steps: [{}] } as unknown as Automation)).toBe(false);
