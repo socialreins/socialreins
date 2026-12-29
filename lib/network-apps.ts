@@ -503,8 +503,8 @@ export const networkApps: NetworkApp[] = [
     time:
       "Pinterest emails the answer to the Trial request. We could not find a time that Pinterest states for it, or for Standard access.",
     modes: [
-      "Trial access reads on the real address but refuses new pins there. They go to the sandbox (api-sandbox.pinterest.com), seen only by the account that made them; PINTEREST_SANDBOX=true points SocialReins at it. Video pins do not work in the sandbox.",
-      "Pinterest allows a Trial app 1,000 requests a day.",
+      "Sandbox is a separate test address (api-sandbox.pinterest.com) with its own tokens and boards. PINTEREST_SANDBOX=true points SocialReins at it. Video pins do not work there.",
+      "Trial access reads on the real address but refuses new pins there: they go to the sandbox, seen only by the account that made them. Pinterest allows the whole app 1,000 requests and 300 pin or board changes a day.",
       "Standard access makes pins public and allows 100 changes a minute for each user. Pinterest can change these limits.",
       "Pinterest gives tools no way to read comments, so there is no Pinterest inbox or automation.",
     ],

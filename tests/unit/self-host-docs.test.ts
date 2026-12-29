@@ -48,7 +48,7 @@ describe("where a network's keys go", () => {
 
   it("has a Pinterest row in every table of variables", () => {
     expect(readme).toContain("`PINTEREST_APP_ID`, `PINTEREST_APP_SECRET`");
-    expect(networkApps.find((n) => n.key === "pinterest")!.env).toEqual(["PINTEREST_APP_ID", "PINTEREST_APP_SECRET"]);
+    expect(networkApps.find((n) => n.key === "pinterest")!.env).toEqual(["PINTEREST_APP_ID", "PINTEREST_APP_SECRET", "PINTEREST_SANDBOX"]);
   });
 });
 

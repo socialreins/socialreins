@@ -191,7 +191,7 @@ Create your own app with each platform (the [Network apps guide](https://socialr
 | X | `X_CLIENT_ID`, `X_CLIENT_SECRET` | `https://api.example.com/connect/x/callback` |
 | TikTok | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | `https://api.example.com/connect/tiktok/callback` |
 | YouTube (Google) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `https://api.example.com/connect/youtube/callback` |
-| Pinterest | `PINTEREST_APP_ID`, `PINTEREST_APP_SECRET` | `https://api.example.com/connect/pinterest/callback` |
+| Pinterest | `PINTEREST_APP_ID`, `PINTEREST_APP_SECRET` (`PINTEREST_SANDBOX=true` on Trial access) | `https://api.example.com/connect/pinterest/callback` |
 
 Bluesky, Mastodon and Telegram need no app: Bluesky takes a handle and an app password, Mastodon takes your server (SocialReins registers itself there), and Telegram takes the token of a bot you make with @BotFather.
 
