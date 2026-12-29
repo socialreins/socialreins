@@ -245,7 +245,7 @@ export const networks: Network[] = [
       {
         heading: "Good to know",
         bullets: [
-          "Pinterest shows pins made by an app with Trial access only to the account that made them. Until Pinterest approves the app behind your install for Standard access, your pins are visible only to you.",
+          "Until Pinterest approves the app behind your install for Standard access, your pins go to Pinterest's test area and only you see them.",
           "Secret boards are not listed, so pick or default to a public or protected board.",
           "Pinterest has no way for a tool to read comments on pins, so there is no Pinterest inbox or automation.",
         ],

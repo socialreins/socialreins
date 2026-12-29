@@ -195,13 +195,13 @@ export const appStatus: AppStatusEntry[] = [
     name: "Pinterest",
     state: "partial",
     summary:
-      "Pinterest has approved Trial access for the SocialReins app. Under Trial access a pin is visible only to the account that made it, so public pins need a second approval, Standard access.",
+      "Pinterest has approved Trial access for the SocialReins app. Under Trial access pins go only to Pinterest's test area and are seen by the account that made them, so public pins need a second approval, Standard access.",
     features: [
-      { name: "Publishing", state: "built", note: "Pins and carousels are built and tested against a mock, not tried on the real Pinterest yet. Under Trial access every pin is visible only to the account that made it." },
+      { name: "Publishing", state: "limited", note: "An image pin was published to Pinterest's test area on 2026-12-29. Carousels and video pins are tested against a mock only. Under Trial access every pin is visible only to the account that made it." },
       { name: "Comments and messages", state: "unavailable", note: "We found no comments or messages API for apps at Pinterest." },
       { name: "Analytics", state: "built", note: "Reactions, comments, saves and impressions of a pin are built and tested against a mock." },
     ],
-    waitingFor: "Our own test with a real account, then Pinterest's answer on Standard access, which makes pins public.",
+    waitingFor: "Our demo video, then Pinterest's answer on Standard access, which makes pins public.",
     checked: "2026-12-29",
   },
   {

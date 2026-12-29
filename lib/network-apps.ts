@@ -474,10 +474,10 @@ export const networkApps: NetworkApp[] = [
     name: "Pinterest",
     where: "the Pinterest developer site",
     url: "https://developers.pinterest.com/apps/",
-    intro: "Pinterest gives a new app Trial access. Pins made with it are visible only to you until Pinterest approves Standard access.",
+    intro: "Pinterest gives a new app Trial access. With it pins go only to Pinterest's sandbox, a test area that only you see, until Pinterest approves Standard access.",
     glance: {
       setup: "A Pinterest app, asked for through Connect app.",
-      review: "Trial access first: pins stay private. Standard access needs a demo video.",
+      review: "Trial access first: pins go to the sandbox. Standard access needs a demo video.",
       cost: "We know of no fee from Pinterest.",
     },
     needs: [
@@ -491,6 +491,7 @@ export const networkApps: NetworkApp[] = [
       "Choose Connect app. Give it a name, describe what it does, link your privacy policy and submit the form to ask for Trial access. Pinterest emails you the answer.",
       "When it is approved, open the app: My apps, Manage, the Configure tab, Redirect URIs, and add the redirect address below. Pinterest compares it exactly, and the address must not redirect again.",
       "Copy the App id and the App secret from My apps.",
+      "While the app has Trial access, set PINTEREST_SANDBOX=true on brain: Pinterest refuses new pins from a Trial app anywhere else. The sandbox has its own boards, so make one there through Pinterest's API with a sandbox token from the app's Configure tab. When Standard access is approved, remove the setting and connect your accounts again.",
       "In the admin console, open Settings, Social apps, and the Pinterest card. Paste the App id and secret and press Save. Then open Accounts, choose Add account and Pinterest.",
       "A pin goes to a board you pick, or to the account's default board, which you set under Accounts after connecting. Secret boards are not listed.",
       "To make pins public, choose Upgrade on the app's card. See Test mode and review.",
@@ -498,12 +499,12 @@ export const networkApps: NetworkApp[] = [
     redirect: [{ path: "/connect/pinterest/callback", use: "Configure tab, Redirect URIs" }],
     webhooks: [],
     scopes: ["boards:read", "boards:write", "pins:read", "pins:write", "user_accounts:read"],
-    env: ["PINTEREST_APP_ID", "PINTEREST_APP_SECRET"],
+    env: ["PINTEREST_APP_ID", "PINTEREST_APP_SECRET", "PINTEREST_SANDBOX"],
     time:
       "Pinterest emails the answer to the Trial request. We could not find a time that Pinterest states for it, or for Standard access.",
     modes: [
-      "Sandbox is a separate test address (api-sandbox.pinterest.com) with its own token, which SocialReins does not use.",
-      "Trial access works on the real address, but every pin and board the app makes is visible only to the account that made it. Pinterest allows the whole app 1,000 requests and 300 pin or board changes a day.",
+      "Trial access reads on the real address but refuses new pins there. They go to the sandbox (api-sandbox.pinterest.com), seen only by the account that made them; PINTEREST_SANDBOX=true points SocialReins at it. Video pins do not work in the sandbox.",
+      "Pinterest allows a Trial app 1,000 requests a day.",
       "Standard access makes pins public and allows 100 changes a minute for each user. Pinterest can change these limits.",
       "Pinterest gives tools no way to read comments, so there is no Pinterest inbox or automation.",
     ],
