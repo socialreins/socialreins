@@ -180,7 +180,7 @@ test("an owner requests changes with a note, and the row then shows it", async (
   await expect(row.getByText("Add the link")).toBeVisible();
 });
 
-test("the approval filter lives in the URL and only shows while the team requires approval", async ({ page }) => {
+test("the approval filter lives in the URL and shows while the team requires approval or a post waits", async ({ page }) => {
   await brain(page, me("owner"));
   await page.goto("/t/acme22/posts");
   const chips = page.getByRole("list", { name: "Approval" });
@@ -200,10 +200,17 @@ test("the approval filter lives in the URL and only shows while the team require
   await chips.getByRole("button", { name: "All 4" }).click();
   await expect(page).toHaveURL("/t/acme22/posts");
 
+  // YouTube posts an assistant scheduled wait even with the switch off, so the filter stays.
   await page.route("**/auth/me", (r) => r.fulfill({ json: me("owner", { require_approval: false }) }));
+  await page.goto("/t/acme22/posts?approval=pending");
+  await expect(chips.getByRole("button", { name: "Needs approval 2" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("the approval filter is left out when nothing waits and approval is off", async ({ page }) => {
+  await brain(page, me("owner", { require_approval: false }), [post("p4", { body: "Plain post" })]);
   await page.goto("/t/acme22/posts?approval=rejected");
-  await expect(list.getByText("Launch day")).toBeVisible();
-  await expect(chips).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Posts in November 2026" }).getByText("Plain post")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Approval" })).toHaveCount(0);
 });
 
 test("approving a post someone else already handled says so and reloads the list", async ({ page }) => {
