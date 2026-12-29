@@ -116,7 +116,7 @@ export const postMessages: Partial<Record<Failure, ReactNode>> = {
   approval_required: "This team's posts need an owner or admin to approve them before they go out. Schedule the post to ask for approval.",
   not_awaiting_approval: "This post is no longer waiting for approval. Reload to see it.",
   not_scheduled: "Only a scheduled post can repeat. Schedule it first.",
-  repeat_not_supported: "TikTok posts can't repeat: TikTok needs a person to confirm each post.",
+  repeat_not_supported: "TikTok and YouTube posts can't repeat: each upload needs a person.",
   invalid_repeat: "That repeat isn't valid. Repeat every 1 to 12 days, weeks or months, and end it never, after 1 to 100 more posts or on a date after the post's own.",
   publish_in_progress: "This post is still going out. Wait for it to finish, then try again.",
   nothing_to_retry: "Nothing is left to retry. Reload to see the post as it is now.",

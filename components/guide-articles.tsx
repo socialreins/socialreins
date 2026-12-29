@@ -48,7 +48,7 @@ export function ScheduleSeveral() {
         </li>
         <li>
           Choose a time, <strong>Publish now</strong>, or <strong>Add to queue</strong>. The Repeat control beside the
-          time handles a daily, weekly or monthly repeat, except on TikTok.
+          time handles a daily, weekly or monthly repeat, except on TikTok and YouTube.
         </li>
       </ol>
       <p>
@@ -940,8 +940,8 @@ export function SlashingTime() {
         Two features remove whole batches of typing. Bulk upload takes a CSV file and schedules many posts at once, with
         two exceptions: TikTok needs a person for every post, and a Pinterest pin needs a board on the account. An RSS
         or Atom feed turns each new item into a draft, a queued post or a published post, which suits a blog that already
-        publishes. Recurring posts repeat a post daily, weekly or monthly, forever or until a date you set, and TikTok is
-        the one network left out.
+        publishes. Recurring posts repeat a post daily, weekly or monthly, forever or until a date you set, and TikTok and
+        YouTube are the two networks left out.
       </p>
       <p>
         Both of those last two are for material that already exists. A feed does not write a post, and a repeat does not

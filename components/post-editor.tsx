@@ -534,7 +534,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
     }
     if (mode === "schedule" && !at) return setLocal("Pick a date and time to schedule the post.");
     // A new post's repeat ends on a day in the set's zone; a day already gone would save a rule that never copies.
-    if (!postId && (mode === "schedule" || mode === "queue") && !hasTikTok) {
+    if (!postId && (mode === "schedule" || mode === "queue") && !noRepeats) {
       const endProblem = repeatProblem(repeat, toZoneInput(new Date().toISOString(), zone).slice(0, 10));
       if (endProblem) return setLocal(endProblem);
     }
@@ -577,7 +577,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
     let all: Post[] | null = null;
     // A new post scheduled or queued with a repeat: one call on the first post covers its group. A refusal
     // leaves the post scheduled and is said beside the success.
-    const rule = !postId && (mode === "schedule" || mode === "queue") && !hasTikTok ? repeatRule(repeat) : null;
+    const rule = !postId && (mode === "schedule" || mode === "queue") && !noRepeats ? repeatRule(repeat) : null;
     let unrepeated: Failure | null = null;
     const repeating = async (p: Post) => {
       if (!rule) return p;
@@ -867,8 +867,10 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
     return picked[p]?.filter((id) => all.includes(id)) ?? base;
   };
   const selected = post ? available : available.filter((p) => tickedIds(p).length > 0);
-  // TikTok has a person confirm every post, so a post with a TikTok version can't repeat.
-  const hasTikTok = selected.includes("tiktok") || group.some((g) => g.platform === "tiktok");
+  // TikTok and YouTube want a person behind every upload, so a post with either version can't repeat.
+  const goesTo = (p: Platform) => selected.includes(p) || group.some((g) => g.platform === p);
+  const hasTikTok = goesTo("tiktok");
+  const noRepeats = hasTikTok || goesTo("youtube");
   const threadable = selected.filter((p) => limits[p].thread);
   const noThread = selected.filter((p) => !limits[p].thread);
   // Custom text counts only while its box shows: two or more platforms, this one ticked.
@@ -2095,8 +2097,10 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
                 />
               )}
               <div className="flex basis-full flex-wrap items-center gap-x-2 gap-y-1">
-                {hasTikTok ? (
-                  <p className="hint text-xs">A post that goes to TikTok can&apos;t repeat: TikTok needs a person to confirm each post.</p>
+                {noRepeats ? (
+                  <p className="hint text-xs">
+                    {hasTikTok ? "A post that goes to TikTok can't repeat: TikTok needs a person to confirm each post." : "A post that goes to YouTube can't repeat: YouTube needs a person to approve each upload."}
+                  </p>
                 ) : (
                   <>
                     <RepeatControl
