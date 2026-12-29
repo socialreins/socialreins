@@ -218,6 +218,10 @@ export function ApprovalWorkflow() {
         who opens the app in the morning will look first.
       </p>
       <p>
+        When two or more posts wait, <strong>Approve all</strong> above the Posts list shows each one with its network
+        and time, and approves them together.
+      </p>
+      <p>
         Opening a waiting post shows the approval banner with two actions: <strong>Approve</strong>, or{" "}
         <strong>Request changes</strong> with a note of up to 500 characters. Approving a scheduled post lets it go
         out at its time. Requesting changes does not delete it; it records the decision and the note for the author.
