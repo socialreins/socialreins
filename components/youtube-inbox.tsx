@@ -69,13 +69,10 @@ export function YouTubeInboxSettings({ id, canManage }: { id: string; canManage:
   return (
     <form onSubmit={submit} className="grid gap-3" aria-labelledby={`yt-inbox-${id}`}>
       <fieldset className="grid gap-2" disabled={!canManage}>
-        <legend id={`yt-inbox-${id}`} className="mb-1 font-bold">
+        <legend id={`yt-inbox-${id}`} className="sr-only">
           YouTube inbox
         </legend>
-        <p className="text-sm text-ink-soft">
-          Comments on this channel&apos;s videos and Shorts arrive in your inbox, where you can reply, hold a comment for review or reject it. YouTube allows every SocialReins channel together 10,000 units a day, so this is off until you turn it
-          on, and it stops at the daily budget you set. A comment is kept here for 30 days, as YouTube requires.
-        </p>
+        <p className="text-sm text-ink-soft">Comments arrive in your inbox. All channels share YouTube&apos;s daily quota, so this is off until you turn it on. Comments are kept for 30 days, as YouTube requires.</p>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={on} onChange={(ev) => setOn(ev.target.checked)} />
           Read this channel&apos;s comments
@@ -85,7 +82,7 @@ export function YouTubeInboxSettings({ id, canManage }: { id: string; canManage:
             <strong>Reconnect to enable comments.</strong> <span className="text-ink-soft">This channel was connected without the permission YouTube needs to read comments.</span> {reconnect}
           </p>
         )}
-        <div className="flex flex-wrap items-end gap-4">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div className="grid gap-1">
             <label htmlFor={`yt-every-${id}`} className="label">
               Read every

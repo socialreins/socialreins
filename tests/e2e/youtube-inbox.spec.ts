@@ -64,6 +64,7 @@ test("the YouTube inbox is off until a team turns it on, says what it uses, and 
   await page.goto("/connections");
   await page.getByRole("button", { name: "Settings for The Nomadic Dev" }).click();
   const dialog = page.getByRole("dialog");
+  await dialog.getByRole("tab", { name: "Inbox" }).click();
   await expect(dialog.getByRole("group", { name: "YouTube inbox" })).toBeVisible();
   await expect(dialog.getByLabel("Read this channel's comments")).not.toBeChecked();
   await expect(dialog.getByText("about 48 a day at this pace")).toBeVisible();
@@ -81,6 +82,7 @@ test("a channel connected without the comments permission is asked to reconnect"
   await page.goto("/connections");
   await page.getByRole("button", { name: "Settings for The Nomadic Dev" }).click();
   const dialog = page.getByRole("dialog");
+  await dialog.getByRole("tab", { name: "Inbox" }).click();
   await expect(dialog.getByText("Reconnect to enable comments.")).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Reconnect", exact: true })).toHaveAttribute("href", /\/connections\/youtube\/redirect/);
 });
@@ -90,6 +92,7 @@ test("a used-up budget says when reading goes on, and a quota pause has a Resume
   await page.goto("/connections");
   await page.getByRole("button", { name: "Settings for The Nomadic Dev" }).click();
   const dialog = page.getByRole("dialog");
+  await dialog.getByRole("tab", { name: "Inbox" }).click();
   await expect(dialog.getByText("All channels together used today's share of YouTube's quota.")).toBeVisible();
   await expect(dialog.getByRole("alert").filter({ hasText: "Reading is paused." })).toContainText("daily quota for this app is used up");
   await dialog.getByRole("button", { name: "Resume" }).click();

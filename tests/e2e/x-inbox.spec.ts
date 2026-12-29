@@ -68,6 +68,7 @@ test("the X inbox is off until a team turns it on, says what it costs, and saves
   await page.goto("/connections");
   await page.getByRole("button", { name: "Settings for Ann Lee" }).click();
   const dialog = page.getByRole("dialog");
+  await dialog.getByRole("tab", { name: "Inbox" }).click();
   await expect(dialog.getByRole("group", { name: "X inbox" })).toBeVisible();
   await expect(dialog.getByLabel("Read this account's mentions and replies")).not.toBeChecked();
   await expect(dialog.getByText("Each new mention or reply costs about $0.015")).toBeVisible();
@@ -86,6 +87,7 @@ test("an account connected before the inbox scopes is asked to reconnect for DMs
   await page.goto("/connections");
   await page.getByRole("button", { name: "Settings for Ann Lee" }).click();
   const dialog = page.getByRole("dialog");
+  await dialog.getByRole("tab", { name: "Inbox" }).click();
   await expect(dialog.getByText("Reconnect for DMs, likes and hiding.")).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Reconnect", exact: true })).toHaveAttribute("href", /\/connections\/x\/redirect.*inbox=1/);
   await expect(dialog.getByLabel("Read and send DMs")).toBeDisabled();
@@ -96,6 +98,7 @@ test("an account missing only the like or hide permissions asks to reconnect for
   await page.goto("/connections");
   await page.getByRole("button", { name: "Settings for Ann Lee" }).click();
   const dialog = page.getByRole("dialog");
+  await dialog.getByRole("tab", { name: "Inbox" }).click();
   await expect(dialog.getByText("Reconnect for likes and hiding.")).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Reconnect", exact: true })).toHaveAttribute("href", /\/connections\/x\/redirect.*inbox=1/);
   await dialog.getByLabel("Read this account's mentions and replies").check();
@@ -109,6 +112,7 @@ test("a pause for credits shows X's message and a Resume that asks brain once", 
   await page.goto("/connections");
   await page.getByRole("button", { name: "Settings for Ann Lee" }).click();
   const dialog = page.getByRole("dialog");
+  await dialog.getByRole("tab", { name: "Inbox" }).click();
   await expect(dialog.getByRole("alert").filter({ hasText: "Reading is paused." })).toContainText("out of API credits");
   await dialog.getByRole("button", { name: "Resume" }).click();
   await expect.poll(() => seen.resumes).toBe(1);
@@ -120,6 +124,7 @@ test("a used-up budget has no Resume: it ends with the month or a higher budget"
   await page.goto("/connections");
   await page.getByRole("button", { name: "Settings for Ann Lee" }).click();
   const dialog = page.getByRole("dialog");
+  await dialog.getByRole("tab", { name: "Inbox" }).click();
   await expect(dialog.getByText("Reading is paused.")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Resume" })).toHaveCount(0);
 });
@@ -175,6 +180,7 @@ test("a budget typed with a dollar sign is refused on the page, not saved as not
   await page.goto("/connections");
   await page.getByRole("button", { name: "Settings for Ann Lee" }).click();
   const dialog = page.getByRole("dialog");
+  await dialog.getByRole("tab", { name: "Inbox" }).click();
   await dialog.getByLabel("Most to spend a month ($)").fill("$5");
   await dialog.getByRole("button", { name: "Save inbox settings" }).click();
   await expect(dialog.getByRole("alert").filter({ hasText: "Write the budget as a number of dollars" })).toBeVisible();
@@ -186,6 +192,7 @@ test("DMs left on after the permission was lost do not block saving", async ({ p
   await page.goto("/connections");
   await page.getByRole("button", { name: "Settings for Ann Lee" }).click();
   const dialog = page.getByRole("dialog");
+  await dialog.getByRole("tab", { name: "Inbox" }).click();
   await expect(dialog.getByLabel("Read and send DMs")).not.toBeChecked();
   await dialog.getByLabel("Most to spend a month ($)").fill("3");
   await dialog.getByRole("button", { name: "Save inbox settings" }).click();

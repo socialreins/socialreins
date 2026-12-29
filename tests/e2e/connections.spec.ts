@@ -369,7 +369,7 @@ test("shows the accounts of the set picked in the top bar", async ({ page }) => 
   await pick("Spanish", "English");
   await openSettings(page, "Alice");
   await page.getByRole("group", { name: "Sets" }).getByRole("checkbox", { name: "English" }).uncheck();
-  await page.getByRole("button", { name: "Save sets" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Sets saved for Alice.")).toBeFocused();
   await expect(tabs).toHaveText([/^Facebook\s*1$/]);
   await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
@@ -811,10 +811,11 @@ test("an owner picks the X plan in the account's settings, and it says whose ans
   await openSettings(page, "Ann Lee");
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("X did not say, so 280 characters apply.")).toBeVisible();
-  await dialog.getByLabel(/Paid plan/).check();
-  await dialog.getByRole("button", { name: "Save plan" }).click();
+  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await dialog.getByLabel("X plan").selectOption("paid");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => saved).toEqual([{ plan: "paid" }]);
-  await expect(dialog.getByText("Using your setting: 25,000 characters.")).toBeVisible();
+  await expect(page.getByText("X plan saved for Ann Lee.")).toBeVisible();
 });
 
 test("a member sees the X plan but cannot change it", async ({ page }) => {
@@ -823,7 +824,7 @@ test("a member sees the X plan but cannot change it", async ({ page }) => {
   await openSettings(page, "Ann Lee");
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Detected from X: 25,000 characters.")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Save plan" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
 });
 
 const xInboxState = (extra = {}) => ({
@@ -868,7 +869,7 @@ test("back from connecting X, the inbox is asked about first, with its cost, the
   await ask.getByRole("button", { name: "Allow, with this budget" }).click();
   await expect.poll(() => saved).toEqual([{ enabled: true, poll_minutes: 60, budget_usd: 5 }]);
   // Then the settings open on the plan question.
-  await expect(page.getByRole("dialog").getByText("Which X plan is this account on?")).toBeVisible();
+  await expect(page.getByRole("dialog").getByLabel("X plan")).toBeVisible();
 });
 
 test("back from connecting X, Not now leaves the inbox off", async ({ page }) => {
@@ -936,7 +937,7 @@ test("an owner sets a Pinterest account's default board from its boards", async 
   const select = dialog.getByLabel("Default board");
   await expect(select.getByRole("option", { name: "Travel" })).toHaveCount(1);
   await select.selectOption("222");
-  await dialog.getByRole("button", { name: "Save default board" }).click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => saved).toEqual([{ default_board_id: "222" }]);
   await expect(page.getByText("Default board saved for Ann Pins.")).toBeVisible();
 });
@@ -949,7 +950,7 @@ test("a member sees a Pinterest account's default board but cannot save one", as
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Default board")).toHaveValue("111");
   await expect(dialog.getByLabel("Default board")).toBeDisabled();
-  await expect(dialog.getByRole("button", { name: "Save default board" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
 });
 
 test("back from connecting Pinterest, the settings open on the default board unless one is kept", async ({ page }) => {
@@ -957,7 +958,7 @@ test("back from connecting Pinterest, the settings open on the default board unl
   // Connected a moment ago, so it is the account that just arrived.
   await signedIn(page, "owner", [{ ...pinAccount, created_at: new Date().toISOString() }]);
   await page.goto("/connections?connected=pinterest");
-  await expect(page.getByRole("dialog").getByText("A pin goes to this board when its post doesn't name another one.")).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("A pin goes here when its post names no board.")).toBeVisible();
 });
 
 test("back from reconnecting Pinterest with a default board kept, no question opens", async ({ page }) => {

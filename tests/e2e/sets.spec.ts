@@ -239,7 +239,7 @@ test("a member sees sets read-only", async ({ page }) => {
   await page.goto("/connections");
   await expect(page.getByRole("list", { name: "Sets for Alice" }).getByRole("listitem")).toHaveText(["Clients"]);
   await page.getByRole("button", { name: "Settings for Alice" }).click();
-  await expect(page.getByRole("button", { name: "Save sets" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
 });
 
 test("connections edits an account's sets and never lists the default set", async ({ page }) => {
@@ -264,10 +264,10 @@ test("connections edits an account's sets and never lists the default set", asyn
   await group.getByRole("checkbox", { name: "Clients" }).check();
   // The top bar loads sets too; the page reloads them once after the error.
   const before = setLoads;
-  await page.getByRole("button", { name: "Save sets" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "no longer exists" })).toBeVisible();
   await expect.poll(() => setLoads).toBe(before + 1);
-  await page.getByRole("button", { name: "Save sets" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Sets saved for Bob.")).toBeFocused();
   await expect(page.getByRole("list", { name: "Sets for Bob" }).getByRole("listitem")).toHaveText(["Clients"]);
   expect(bodies).toEqual([{ set_ids: ["d", "s1"] }, { set_ids: ["d", "s1"] }]);

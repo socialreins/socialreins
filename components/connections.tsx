@@ -619,6 +619,14 @@ function AccountSettings({
   const [boards, setBoards] = useState<PinterestBoard[] | Failure | null>(null);
   const disconnectRef = useRef<HTMLButtonElement>(null);
   const { busy, problem, done, run } = useAction();
+  // A channel with an inbox to set up keeps it on a second tab, so neither is a long scroll.
+  const hasInbox = c.provider === "x" || c.provider === "youtube";
+  const [tab, setTab] = useState<"general" | "inbox">("general");
+  const otherSets = sets.filter((s) => !s.is_default);
+  const setIds = sets.filter((s) => s.is_default || checked.includes(s.id)).map((s) => s.id);
+  const setsChanged = otherSets.some((s) => checked.includes(s.id) !== c.set_ids.includes(s.id));
+  const planChanged = c.provider === "x" && plan !== (c.plan ?? "detect");
+  const boardChanged = c.provider === "pinterest" && board !== (c.default_board_id ?? "");
   const name = accountName(c);
   const platform = platformOf(c.provider)?.name ?? c.provider;
   const state = attention(c);
@@ -627,26 +635,6 @@ function AccountSettings({
   function closeConfirm() {
     flushSync(() => setConfirming(false));
     disconnectRef.current?.focus();
-  }
-
-  async function onSave(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const ids = sets.filter((s) => s.is_default || checked.includes(s.id)).map((s) => s.id);
-    const call = async () => {
-      const r = await setAccountSets(c.id, ids);
-      // A set was deleted meanwhile: reload them so the checkboxes match what is left.
-      if (r === "invalid_sets") onStale();
-      return r;
-    };
-    await run("sets", call, (updated) => {
-      onSaved(updated);
-      ref.current?.close();
-    });
-  }
-
-  async function onSavePlan(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    await run("plan", () => setXPlan(c.id, plan === "detect" ? null : plan), (updated) => onSaved(updated, "plan"));
   }
 
   useEffect(() => {
@@ -658,12 +646,42 @@ function AccountSettings({
     };
   }, [c.id, c.provider]);
 
-  async function onSaveBoard(e: FormEvent<HTMLFormElement>) {
+  // One Save for what changed: the X plan or the default board, then the sets.
+  async function onSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const chosen = Array.isArray(boards) ? boards.find((b) => b.id === board) : undefined;
-    await run("board", () => setDefaultBoard(c.id, board || null), (r) =>
-      onSaved({ ...c, default_board_id: r.default_board_id ?? undefined, default_board_name: r.default_board_name ?? chosen?.name }, "board"),
-    );
+    // Told to the page only as the dialog closes, or after a refusal: its message takes the focus, which an open modal keeps.
+    const saved: Parameters<typeof onSaved>[] = [];
+    const tell = () => saved.forEach((s) => onSaved(...s));
+    const save = async () => {
+      let next = c;
+      if (planChanged) {
+        const r = await setXPlan(c.id, plan === "detect" ? null : plan);
+        if (isFailure(r)) return r;
+        next = r;
+        saved.push([next, "plan"]);
+      }
+      if (boardChanged) {
+        const chosen = Array.isArray(boards) ? boards.find((b) => b.id === board) : undefined;
+        const r = await setDefaultBoard(c.id, board || null);
+        if (isFailure(r)) return r;
+        next = { ...next, default_board_id: r.default_board_id ?? undefined, default_board_name: r.default_board_name ?? chosen?.name };
+        saved.push([next, "board"]);
+      }
+      if (setsChanged) {
+        const r = await setAccountSets(c.id, setIds);
+        // A set was deleted meanwhile: reload them so the checkboxes match what is left.
+        if (r === "invalid_sets") onStale();
+        if (isFailure(r)) return r;
+        next = r;
+        saved.push([next]);
+      }
+      return next;
+    };
+    const ok = await run("save", save, () => {
+      ref.current?.close();
+      tell();
+    });
+    if (!ok) tell();
   }
 
   async function onDisconnect() {
@@ -689,6 +707,33 @@ function AccountSettings({
         {platform}
         {c.handle && c.display_name ? `, ${atHandle(c.handle)}` : ""}. Connected {date(c.created_at)}.
       </p>
+      {hasInbox && (
+        <div role="tablist" aria-label="Settings" className="-mb-1 flex gap-1 border-b border-[var(--line)]">
+          {(["general", "inbox"] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`settings-tab-${id}`}
+              aria-controls={`settings-panel-${id}`}
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={`-mb-px border-b-2 px-3 py-2 text-sm font-bold ${tab === id ? "border-[var(--color-signal-deep)] text-ink" : "border-transparent text-ink-soft hover:text-ink"}`}
+            >
+              {id === "general" ? "General" : "Inbox"}
+            </button>
+          ))}
+        </div>
+      )}
+      {hasInbox && (
+        <div role="tabpanel" id="settings-panel-inbox" aria-labelledby="settings-tab-inbox" hidden={tab !== "inbox"}>
+          {c.provider === "x" ? <XInboxSettings id={c.id} canManage={canManage} /> : <YouTubeInboxSettings id={c.id} canManage={canManage} />}
+        </div>
+      )}
+      <div
+        className="grid gap-5"
+        {...(hasInbox ? { role: "tabpanel", id: "settings-panel-general", "aria-labelledby": "settings-tab-general", hidden: tab !== "general" } : {})}
+      >
       {c.provider === "bluesky" && c.dm_access === false && (
         <p className="rounded-xl bg-canvas p-3 text-sm">
           <strong>DMs off.</strong>{" "}
@@ -698,24 +743,19 @@ function AccountSettings({
           </span>
         </p>
       )}
-      {c.provider === "x" && (
-        <form onSubmit={onSavePlan} className="grid gap-3">
+      {c.provider === "telegram" && c.telegram_inbox !== undefined && <TelegramInboxSettings connection={c} canManage={canManage} onSaved={(updated) => onSaved(updated, "inbox")} />}
+      <form onSubmit={onSave} className="grid gap-4">
+        {c.provider === "x" && (
           <fieldset className="grid gap-1.5" disabled={!canManage}>
-            <legend className="mb-1 font-bold">X plan</legend>
-            <p className="text-sm text-ink-soft">Which X plan is this account on? It decides how long a post can be.</p>
-            {(
-              [
-                ["detect", "Detect from X"],
-                ["free", "Free (280 characters)"],
-                ["paid", "Paid plan: Premium, Premium+ or Basic (25,000 characters)"],
-              ] as const
-            ).map(([value, label]) => (
-              <label key={value} className="flex items-center gap-2">
-                <input type="radio" name="x-plan" checked={plan === value} onChange={() => setPlan(value)} />
-                {label}
-              </label>
-            ))}
-            <p className="text-sm" aria-live="polite">
+            <label htmlFor={`x-plan-${c.id}`} className="font-bold">
+              X plan
+            </label>
+            <select id={`x-plan-${c.id}`} className="field" value={plan} onChange={(e) => setPlan(e.target.value as XPlan | "detect")}>
+              <option value="detect">Detect from X</option>
+              <option value="free">Free (280 characters)</option>
+              <option value="paid">Premium or Basic (25,000 characters)</option>
+            </select>
+            <p className="text-sm text-ink-soft" aria-live="polite">
               {xPlanSource(c) === "you"
                 ? `Using your setting: ${c.long_posts ? "25,000" : "280"} characters.`
                 : xPlanSource(c) === "x"
@@ -725,27 +765,17 @@ function AccountSettings({
                   : "X did not say, so 280 characters apply."}
             </p>
           </fieldset>
-          {canManage && (
-            <button type="submit" className="btn btn-primary btn-sm justify-self-start" disabled={busy !== null}>
-              {busy === "plan" ? "Saving..." : "Save plan"}
-            </button>
-          )}
-        </form>
-      )}
-      {c.provider === "x" && <XInboxSettings id={c.id} canManage={canManage} />}
-      {c.provider === "youtube" && <YouTubeInboxSettings id={c.id} canManage={canManage} />}
-      {c.provider === "telegram" && c.telegram_inbox !== undefined && <TelegramInboxSettings connection={c} canManage={canManage} onSaved={(updated) => onSaved(updated, "inbox")} />}
-      {c.provider === "pinterest" && (
-        <form onSubmit={onSaveBoard} className="grid gap-3">
+        )}
+        {c.provider === "pinterest" && (
           <fieldset className="grid gap-1.5" disabled={!canManage}>
             <legend className="mb-1 font-bold">Default board</legend>
-            <p className="text-sm text-ink-soft">A pin goes to this board when its post doesn&apos;t name another one. Secret boards aren&apos;t listed.</p>
+            <p className="text-sm text-ink-soft">A pin goes here when its post names no board. Secret boards aren&apos;t listed.</p>
             {boards !== null && isFailure(boards) ? (
               <p role="alert" className="waitlist-error">
                 The boards couldn&apos;t be read. {boards === "reconnect_required" ? "Reconnect this account first." : problemText(boards)}
               </p>
             ) : (
-              <select id="pinterest-default-board" aria-label="Default board" className="field justify-self-start" value={board} onChange={(e) => setBoard(e.target.value)}>
+              <select id="pinterest-default-board" aria-label="Default board" className="field" value={board} onChange={(e) => setBoard(e.target.value)}>
                 <option value="">{boards === null ? "Loading the boards..." : "No default board"}</option>
                 {(boards ?? []).map((b) => (
                   <option key={b.id} value={b.id}>
@@ -756,38 +786,34 @@ function AccountSettings({
               </select>
             )}
           </fieldset>
-          {canManage && (
-            <button type="submit" className="btn btn-primary btn-sm justify-self-start" disabled={busy !== null}>
-              {busy === "board" ? "Saving..." : "Save default board"}
-            </button>
-          )}
-        </form>
-      )}
-      <form onSubmit={onSave} className="grid gap-3">
-        <fieldset className="grid gap-1.5">
-          <legend className="mb-1 font-bold">Sets</legend>
-          {sets.filter((s) => !s.is_default).map((s) => (
-            <label key={s.id} className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={checked.includes(s.id)}
-                disabled={!canManage}
-                onChange={(e) => setChecked((ids) => (e.target.checked ? [...ids, s.id] : ids.filter((id) => id !== s.id)))}
-              />
-              {s.name}
-            </label>
-          ))}
-          <Link href="/sets" className="justify-self-start text-sm underline decoration-2 underline-offset-4">
-            Manage sets
-          </Link>
+        )}
+        <fieldset className="grid gap-2">
+          <legend className="mb-2 font-bold">Sets</legend>
+          <div className="flex flex-wrap items-center gap-2">
+            {otherSets.map((s) => (
+              <label key={s.id} className="flex cursor-pointer items-center gap-2 rounded-full border border-ink/15 px-3 py-1.5 text-sm font-bold has-[:checked]:border-ink has-[:disabled]:cursor-default">
+                <input
+                  type="checkbox"
+                  className="accent-[var(--color-signal-deep)]"
+                  checked={checked.includes(s.id)}
+                  disabled={!canManage}
+                  onChange={(e) => setChecked((ids) => (e.target.checked ? [...ids, s.id] : ids.filter((id) => id !== s.id)))}
+                />
+                {s.name}
+              </label>
+            ))}
+            <Link href="/sets" className="px-1 text-sm underline decoration-2 underline-offset-4">
+              Manage sets
+            </Link>
+          </div>
         </fieldset>
-        {canManage && sets.length > 1 && (
-          <button type="submit" className="btn btn-primary btn-sm justify-self-start" disabled={busy !== null}>
-            {busy === "sets" ? "Saving..." : "Save sets"}
+        {canManage && (otherSets.length > 0 || c.provider === "x" || c.provider === "pinterest") && (
+          <button type="submit" className="btn btn-primary btn-sm justify-self-start" disabled={busy !== null || !(planChanged || boardChanged || setsChanged)}>
+            {busy === "save" ? "Saving..." : "Save"}
           </button>
         )}
       </form>
-      <div className="grid gap-2">
+      <div className="grid gap-2 border-t border-[var(--line-soft)] pt-4">
         <p className="font-bold">Connection</p>
         {state && (
           <p className="rounded-xl bg-canvas p-3 text-sm">
@@ -868,6 +894,7 @@ function AccountSettings({
             Disconnect
           </button>
         ))}
+      </div>
       <Status problem={problem} done={done} overrides={connectMessages} />
     </Modal>
   );
