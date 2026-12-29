@@ -470,7 +470,7 @@ function Use({ mode, own = false }: { mode: Mode; own?: boolean }) {
 
       <h2 id="recurring">Repeat a post</h2>
       <p>
-        When you schedule a post or add it to the queue, the Repeat control beside the time offers Does not repeat, Every day, Every week, Every month and Custom. Choose whether it ends never, after a number of posts or on a date. Each time the post goes out, the next copy is scheduled. A repeating post shows a Repeats badge in Posts. TikTok posts cannot repeat, because TikTok needs a person to confirm each post.
+        When you schedule a post or add it to the queue, the Repeat control beside the time offers Does not repeat, Every day, Every week, Every month and Custom. Choose whether it ends never, after a number of posts or on a date. Each time the post goes out, the next copy is scheduled. A repeating post shows a Repeats badge in Posts. TikTok and YouTube posts cannot repeat, because each upload there needs a person.
       </p>
 
       <h2 id="feeds">Post from an RSS or Atom feed</h2>

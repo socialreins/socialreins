@@ -162,7 +162,7 @@ test("a refused repeat leaves the post scheduled and says why", async ({ page })
 
 for (const [code, text] of [
   ["not_scheduled", "Only a scheduled post can repeat."],
-  ["repeat_not_supported", "TikTok posts can't repeat"],
+  ["repeat_not_supported", "TikTok and YouTube posts can't repeat"],
   ["too_many_repeats", "Too many repeating posts."],
 ] as const)
   test(`a saved post words ${code} and puts the control back`, async ({ page }) => {
