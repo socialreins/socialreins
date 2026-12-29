@@ -9,7 +9,7 @@ export const metadata: Metadata = pageMetadata("/privacy");
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy Policy" updated="25 December 2026">
+    <LegalPage title="Privacy Policy" updated="29 December 2026">
       <p>
         SocialReins is an open-source social media manager. The hosted service at socialreins.com is operated by Binary Labs
         LLC, a company in Wyoming, United States, and built and supported by Bytech, a company in Bangladesh, which controls
@@ -185,8 +185,13 @@ export default function Privacy() {
         We store the channel&apos;s id, name, handle and picture link, the encrypted tokens, the ids and counts of the videos
         you published, and, only if you turn on the YouTube inbox, the comments on your videos with each writer&apos;s name,
         handle, channel id and picture link. Your team sees this in SocialReins. We share it with nobody else, except where
-        your team tells SocialReins to: a webhook, API token or chat alert your team sets up, or an AI provider if your
-        team turned AI on (see AI replies and AI steps). We never sell it or use it for ads.
+        your team tells SocialReins to: a webhook or chat alert your team sets up, or an AI provider if your team turned AI
+        on (see AI replies and AI steps). We never sell it or use it for ads.
+      </p>
+      <p>
+        A person approves each YouTube action. What an AI assistant or API token schedules for YouTube waits until an owner
+        or admin approves it in SocialReins. It cannot reply, take a video down or read YouTube comments and counts, and an
+        automation&apos;s YouTube reply waits until a team member sends it.
       </p>
       <p>
         Comments and video titles are deleted after 30 days. We check counts and channel details with YouTube again at least

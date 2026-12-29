@@ -271,6 +271,7 @@ export function ApprovalWorkflow() {
         <li>Approval is not per network and not per set. One switch covers the team.</li>
         <li>Owners and admins are never held, even when the switch is on.</li>
         <li>Drafts are not held. A draft is not going out, so there is nothing to approve yet.</li>
+        <li>YouTube is stricter: what an AI assistant or API token schedules there always waits for approval.</li>
       </ul>
       <p>
         If any of those limits is the deciding factor, it is better to know now than to discover it during a launch
