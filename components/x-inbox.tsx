@@ -72,13 +72,10 @@ export function XInboxSettings({ id, canManage }: { id: string; canManage: boole
   return (
     <form onSubmit={submit} className="grid gap-3" aria-labelledby={`x-inbox-${id}`}>
       <fieldset className="grid gap-2" disabled={!canManage}>
-        <legend id={`x-inbox-${id}`} className="mb-1 font-bold">
+        <legend id={`x-inbox-${id}`} className="sr-only">
           X inbox
         </legend>
-        <p className="text-sm text-ink-soft">
-          Mentions and replies to this account&apos;s posts arrive in your inbox, where you can reply, like, repost and hide a reply. X charges for every post, user and DM it sends back, so this is off until you turn it on, and it
-          stops at the budget you set.
-        </p>
+        <p className="text-sm text-ink-soft">Mentions and replies arrive in your inbox. X charges for what it sends, so this is off until you turn it on.</p>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={on} onChange={(ev) => setOn(ev.target.checked)} />
           Read this account&apos;s mentions and replies
@@ -94,16 +91,15 @@ export function XInboxSettings({ id, canManage }: { id: string; canManage: boole
           if (missing.length === 0) return null;
           const need = missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(", ")} and ${missing[missing.length - 1]}`;
           return (
-            <p className="text-sm">
-              <strong>Reconnect for {need}.</strong>{" "}
-              <span className="text-ink-soft">This account was connected without those permissions, so X never gave them.</span>{" "}
-              <a href={inboxConnect()} className="font-bold underline decoration-2 underline-offset-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-canvas p-3 text-sm">
+              <strong>Reconnect for {need}.</strong>
+              <a href={inboxConnect()} className="btn btn-secondary btn-sm">
                 Reconnect
               </a>
-            </p>
+            </div>
           );
         })()}
-        <div className="flex flex-wrap items-end gap-4">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div className="grid gap-1">
             <label htmlFor={`x-every-${id}`} className="label">
               Read every
@@ -120,14 +116,14 @@ export function XInboxSettings({ id, canManage }: { id: string; canManage: boole
             <label htmlFor={`x-budget-${id}`} className="label">
               Most to spend a month ($)
             </label>
-            <input id={`x-budget-${id}`} className="field w-32" inputMode="decimal" value={budget} onChange={(ev) => setBudget(ev.target.value)} aria-describedby={`x-cost-${id}`} />
+            <input id={`x-budget-${id}`} className="field" inputMode="decimal" value={budget} onChange={(ev) => setBudget(ev.target.value)} aria-describedby={`x-cost-${id}`} />
           </div>
         </div>
         <p id={`x-cost-${id}`} className="text-sm text-ink-soft">
           Each new mention or reply costs about {usd(e.per_mention_usd)} and each new DM about {usd(e.per_dm_usd)}. Nothing new costs nothing{state.read_dms ? `, except about ${usd(e.idle_month_usd)} a month to check for DMs` : ""}. Spent this month:{" "}
           <strong>{usd(state.spent_usd)}</strong> of {usd(state.budget_usd)}
           {state.spent_usd > 0 ? `, heading for ${usd(e.projected_month_usd)}` : ""}.{" "}
-          {state.credits ? `On Cloud your X credits pay too: 1 for each reply or action, and 1 for every ${state.reads_per_credit} items read.` : "X bills these to the X developer app's credits."}
+          {state.credits ? `On Cloud your X credits pay too: 1 for each reply or action, and 1 for every ${state.reads_per_credit} items read.` : ""}
         </p>
       </fieldset>
       {state.paused && (
