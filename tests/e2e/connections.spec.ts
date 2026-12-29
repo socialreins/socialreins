@@ -958,7 +958,7 @@ test("back from connecting Pinterest, the settings open on the default board unl
   // Connected a moment ago, so it is the account that just arrived.
   await signedIn(page, "owner", [{ ...pinAccount, created_at: new Date().toISOString() }]);
   await page.goto("/connections?connected=pinterest");
-  await expect(page.getByRole("dialog").getByText("A pin goes to this board when its post doesn't name another one.")).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("A pin goes here when its post names no board.")).toBeVisible();
 });
 
 test("back from reconnecting Pinterest with a default board kept, no question opens", async ({ page }) => {
