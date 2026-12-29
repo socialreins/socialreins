@@ -11,6 +11,7 @@ import { atHandle, connectOf, listConnections, safeAvatar, type Connection } fro
 import { commentCapable, commentsHref, firstToAnswer, getCommentCounts, groupByPost, type PostGroup, inboxCommentsHref, inSet, listArguments, listOf, narrows, readFilters, setAccountIds, type CommentCounts, type Filters as CommentFilters } from "@/lib/comments";
 import { listContactTags, updateContact } from "@/lib/contacts";
 import {
+  extraHandle,
   alsoReads,
   accountGroups,
   assignItem,
@@ -1376,7 +1377,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               )}
               <strong className="min-w-0 truncate">{authorName(i.author)}</strong>
               {/* The handle gives way first when the row is narrow. */}
-              {i.author.handle && i.author.name && <span className="min-w-0 shrink-[4] truncate text-sm text-ink-soft">@{i.author.handle}</span>}
+              {extraHandle(i.author.name, i.author.handle) && <span className="min-w-0 shrink-[4] truncate text-sm text-ink-soft">@{i.author.handle}</span>}
               <time dateTime={c?.last_at ?? i.received_at} className="ml-auto shrink-0 text-xs text-ink-soft">
                 {relativeTime(c?.last_at ?? i.received_at)}
               </time>
@@ -2734,7 +2735,7 @@ function Detail({
             {authorName(item.author)}
           </h2>
           <p className="text-sm text-ink-soft">
-            {item.author.handle && item.author.name ? `@${item.author.handle}, ` : ""}
+            {extraHandle(item.author.name, item.author.handle) ? `@${item.author.handle}, ` : ""}
             {dm ? "DMs with" : isActivity(item.kind) ? "Activity on" : `${kindName[item.kind]} to`} {account ? accountName(account) : gone ? "an account no longer connected" : "your account"}
             {messages ? `, ${messageCount(messages)}` : ""}
             {automations?.some((v) => v.outcome === "ran") ? `, ${automationLine(automations)}` : ""}
@@ -2841,7 +2842,7 @@ function Detail({
                 <p className="flex min-w-0 items-center gap-2 justify-self-stretch text-sm">
                   <AuthorAvatar author={r.item.author} size="size-7" />
                   <strong className="min-w-0 truncate">{authorName(r.item.author)}</strong>
-                  {r.item.author.handle && r.item.author.name && <span className="min-w-0 shrink-[4] truncate text-xs text-ink-soft">@{r.item.author.handle}</span>}
+                  {extraHandle(r.item.author.name, r.item.author.handle) && <span className="min-w-0 shrink-[4] truncate text-xs text-ink-soft">@{r.item.author.handle}</span>}
                   {inline && r.item.id === item.id && (
                     <span className="ml-auto shrink-0">
                       <ReaderMenu item={item} acts={acts} canManage={canManage} onChange={onChange} />
