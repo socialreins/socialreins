@@ -975,9 +975,11 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
   const setName = (id: string) => (Array.isArray(sets) ? sets.find((s) => s.id === id)?.name : undefined);
 
   // The list's filters live in the URL, written with replaceState so typing doesn't add history or reload.
-  // The approval filter only counts while the team requires approval, since its chips are hidden otherwise.
+  // The approval filter and key show while the team requires approval, or a post waits anyway (a
+  // YouTube post an assistant scheduled). Otherwise the chips are hidden and the filter counts for nothing.
+  const approvals = requires || (Array.isArray(posts) && posts.some((p) => approvalState(p) !== null));
   const parsed = parseFilters(useSearchParams());
-  const filters: PostFilters = requires ? parsed : { ...parsed, approval: "all" };
+  const filters: PostFilters = approvals ? parsed : { ...parsed, approval: "all" };
   // The calendar has one filter, the label; the list has them all and filters its own rows.
   // A group stays whole: one of its versions carrying the label keeps them all, so a drag still moves the group.
   const withLabel = new Set(allCalendarPosts.filter((p) => labelsOf(p).some((l) => l.id === filters.label)).map((p) => p.group_id ?? p.id));
@@ -1123,7 +1125,7 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
                 ]}
               />
             ) : null}
-            {requires && (
+            {approvals && (
               <Chips
                 label="Approval"
                 value={filters.approval}
@@ -1270,7 +1272,7 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
               <StatusBadge status={s} />
             </li>
           ))}
-          {requires && (
+          {approvals && (
             <li>
               <span className="badge tone" data-approval="pending">
                 <span aria-hidden="true" className="dot" data-approval="pending" />
