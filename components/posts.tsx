@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
+import { ApproveAll } from "@/components/approve-all";
 import { TeamLink as Link, useTeamPath } from "@/components/team-link";
 import { MediaWarningBadge } from "@/components/media-warnings";
 import type { Failure } from "@/lib/auth";
@@ -1137,6 +1138,7 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
               />
             )}
             {labelChips}
+            {review && <ApproveAll setId={setId ?? undefined} version={reload} messages={postMessages} onDone={() => setReload((n) => n + 1)} />}
             <Status problem={decision.problem} done={decision.done} overrides={postMessages} />
           </div>
         )}

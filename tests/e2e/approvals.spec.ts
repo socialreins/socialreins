@@ -271,3 +271,25 @@ test("home has one row for the posts waiting for approval for an owner, none for
   await expect(page.getByRole("region", { name: "Going out next" }).getByRole("link", { name: /Launch day/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "Needs attention" })).toHaveCount(0);
 });
+
+test("an owner approves every waiting post at once, after seeing each", async ({ page }) => {
+  const calls = await brain(page, me("owner"));
+  await page.goto("/t/acme22/posts");
+  await page.getByRole("button", { name: "Approve all 2" }).click();
+  const dialog = page.getByRole("dialog", { name: "Approve 2 posts?" });
+  await expect(dialog.getByRole("listitem")).toHaveCount(2);
+  await expect(dialog.getByRole("link", { name: "Launch day" })).toBeVisible();
+  expect(calls).toEqual([]);
+  await dialog.getByRole("button", { name: "Approve 2 posts" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Approved 2 posts. Each goes out at its scheduled time." })).toBeVisible();
+  expect(calls.map((c) => c.path)).toEqual(["/posts/p1/approve", "/post-groups/g1/approve"]);
+  await expect(page.getByRole("button", { name: /^Approve all/ })).toHaveCount(0);
+});
+
+test("a member sees no Approve all", async ({ page }) => {
+  await brain(page, me("member"));
+  await page.goto("/t/acme22/posts");
+  await expect(page.getByText("Launch day")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Approve all/ })).toHaveCount(0);
+});
+
