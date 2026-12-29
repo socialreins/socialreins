@@ -74,6 +74,12 @@ export function initialColour(author: Pick<Author, "id" | "handle" | "name">) {
   for (const c of key) h = (h * 31 + c.charCodeAt(0)) % 360;
   return `hsl(${h} 42% 40%)`;
 }
+// The handle worth showing beside a name: null when the name is only the handle again (YouTube sends "@channel" for both).
+export function extraHandle(name: string | null | undefined, handle: string | null | undefined) {
+  if (!name || !handle) return null;
+  const bare = (s: string) => s.trim().replace(/^@+/, "").toLowerCase();
+  return bare(name) === bare(handle) ? null : handle;
+}
 export type Author = { id: string; handle: string | null; name: string | null; avatar_url: string | null };
 // A person's reaction to a message on Messenger or Instagram: one each, the latest emoji wins.
 // The name comes from their contact or what the network said; `emoji` may be Meta's own name for

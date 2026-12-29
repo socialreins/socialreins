@@ -59,6 +59,8 @@ describe("the words and who said them", () => {
     expect(attribution({ ...quote, author_name: null })).toBe("@fan.test on Bluesky");
     expect(attribution({ ...quote, author_handle: null })).toBe("Fan Test on Bluesky");
     expect(attribution({ ...quote, platform: null })).toBe("Fan Test (@fan.test)");
+    // YouTube sends "@channel" as the name too: once is enough.
+    expect(attribution({ ...quote, author_name: "@Fan.Test" })).toBe("@Fan.Test on Bluesky");
     expect(attribution({ author_name: null, author_handle: null, platform: "x" })).toBe("on X");
   });
 

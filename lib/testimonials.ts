@@ -2,6 +2,7 @@ import { failure, request, type Failure } from "@/lib/auth";
 import type { Team } from "@/lib/auth";
 import type { Metadata } from "next";
 import { csvCell } from "@/lib/csv";
+import { extraHandle } from "@/lib/inbox";
 import { platformName } from "@/components/platform-icons";
 import { teamSegment } from "@/lib/team-path";
 import { apiUrl } from "@/lib/waitlist";
@@ -64,7 +65,7 @@ export const permissionName: Record<Permission, string> = { not_asked: "Not aske
 // Who said it: their name, their handle, the network, in that order, each when known.
 export function attribution(t: Pick<Testimonial, "author_name" | "author_handle" | "platform">): string {
   const name = t.author_name?.trim() || (t.author_handle ? `@${t.author_handle}` : "");
-  const handle = t.author_name?.trim() && t.author_handle ? ` (@${t.author_handle})` : "";
+  const handle = extraHandle(t.author_name?.trim(), t.author_handle) ? ` (@${t.author_handle})` : "";
   const network = t.platform ? ` on ${platformName(t.platform)}` : "";
   return `${name}${handle}${network}`.trim();
 }
