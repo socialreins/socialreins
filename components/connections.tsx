@@ -624,7 +624,7 @@ function AccountSettings({
   const [tab, setTab] = useState<"general" | "inbox">("general");
   const otherSets = sets.filter((s) => !s.is_default);
   const setIds = sets.filter((s) => s.is_default || checked.includes(s.id)).map((s) => s.id);
-  const setsChanged = [...setIds].sort().join() !== [...c.set_ids].sort().join();
+  const setsChanged = otherSets.some((s) => checked.includes(s.id) !== c.set_ids.includes(s.id));
   const planChanged = c.provider === "x" && plan !== (c.plan ?? "detect");
   const boardChanged = c.provider === "pinterest" && board !== (c.default_board_id ?? "");
   const name = accountName(c);
@@ -649,35 +649,39 @@ function AccountSettings({
   // One Save for what changed: the X plan or the default board, then the sets.
   async function onSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    await run(
-      "save",
-      async () => {
-        let next = c;
-        if (planChanged) {
-          const r = await setXPlan(c.id, plan === "detect" ? null : plan);
-          if (isFailure(r)) return r;
-          next = r;
-          onSaved(r, "plan");
-        }
-        if (boardChanged) {
-          const chosen = Array.isArray(boards) ? boards.find((b) => b.id === board) : undefined;
-          const r = await setDefaultBoard(c.id, board || null);
-          if (isFailure(r)) return r;
-          next = { ...next, default_board_id: r.default_board_id ?? undefined, default_board_name: r.default_board_name ?? chosen?.name };
-          onSaved(next, "board");
-        }
-        if (setsChanged) {
-          const r = await setAccountSets(c.id, setIds);
-          // A set was deleted meanwhile: reload them so the checkboxes match what is left.
-          if (r === "invalid_sets") onStale();
-          if (isFailure(r)) return r;
-          next = r;
-          onSaved(r);
-        }
-        return next;
-      },
-      () => ref.current?.close(),
-    );
+    // Told to the page only as the dialog closes, or after a refusal: its message takes the focus, which an open modal keeps.
+    const saved: Parameters<typeof onSaved>[] = [];
+    const tell = () => saved.forEach((s) => onSaved(...s));
+    const save = async () => {
+      let next = c;
+      if (planChanged) {
+        const r = await setXPlan(c.id, plan === "detect" ? null : plan);
+        if (isFailure(r)) return r;
+        next = r;
+        saved.push([next, "plan"]);
+      }
+      if (boardChanged) {
+        const chosen = Array.isArray(boards) ? boards.find((b) => b.id === board) : undefined;
+        const r = await setDefaultBoard(c.id, board || null);
+        if (isFailure(r)) return r;
+        next = { ...next, default_board_id: r.default_board_id ?? undefined, default_board_name: r.default_board_name ?? chosen?.name };
+        saved.push([next, "board"]);
+      }
+      if (setsChanged) {
+        const r = await setAccountSets(c.id, setIds);
+        // A set was deleted meanwhile: reload them so the checkboxes match what is left.
+        if (r === "invalid_sets") onStale();
+        if (isFailure(r)) return r;
+        next = r;
+        saved.push([next]);
+      }
+      return next;
+    };
+    const ok = await run("save", save, () => {
+      ref.current?.close();
+      tell();
+    });
+    if (!ok) tell();
   }
 
   async function onDisconnect() {
