@@ -72,7 +72,7 @@ export const appStatus: AppStatusEntry[] = [
       { name: "Analytics", state: "works", note: "Likes, comments and shares of a post. Page insights are not requested, because nothing uses them yet." },
     ],
     waitingFor: "Nothing for what SocialReins asks for today. Replying to a message after 24 hours (Meta's Human Agent feature) was sent to App Review on 2026-12-22 and is not approved yet, so it stays off.",
-    checked: "2026-12-22",
+    checked: "2026-12-29",
   },
   {
     slug: "instagram",
@@ -91,7 +91,7 @@ export const appStatus: AppStatusEntry[] = [
       { name: "Analytics", state: "works", note: "Likes and comments of a post." },
     ],
     waitingFor: "Meta's App Review, sent on 2026-12-22: instagram_manage_engagement for liking comments, and the Human Agent feature for replying after 24 hours.",
-    checked: "2026-12-22",
+    checked: "2026-12-29",
   },
   {
     slug: "threads",
@@ -114,7 +114,7 @@ export const appStatus: AppStatusEntry[] = [
       { name: "Likes and reactions", state: "unavailable", note: "Threads gives apps no way to like, repost or follow." },
     ],
     waitingFor: "Meta's App Review, sent on 2026-12-22: threads_read_replies and threads_manage_mentions for the inbox. threads_manage_insights for post analytics goes in a later round.",
-    checked: "2026-12-22",
+    checked: "2026-12-29",
   },
   {
     slug: "linkedin",
@@ -134,7 +134,7 @@ export const appStatus: AppStatusEntry[] = [
       { name: "Analytics", state: "built", note: "Reactions, comments, reshares and impressions of a post are built for Pages and tested against a mock. They need the Community Management API." },
     ],
     waitingFor: "LinkedIn's Community Management API: we applied on 2026-12-24 and wait for LinkedIn's answer.",
-    checked: "2026-12-25",
+    checked: "2026-12-29",
   },
   {
     slug: "x",
@@ -168,7 +168,7 @@ export const appStatus: AppStatusEntry[] = [
       { name: "Analytics", state: "built", note: "Likes, comments, shares and views of a public video are built and tested against a mock. They need the Display API video.list scope after the audit." },
     ],
     waitingFor: "TikTok's Direct Post audit, sent on 2026-12-23. An answer takes 2 to 4 weeks.",
-    checked: "2026-12-25",
+    checked: "2026-12-29",
   },
   {
     slug: "youtube",
@@ -187,22 +187,22 @@ export const appStatus: AppStatusEntry[] = [
       { name: "Likes and reactions", state: "unavailable", note: "YouTube's API has no like for comments." },
       { name: "Analytics", state: "works", note: "Views, likes and comments of a video." },
     ],
-    waitingFor: "Google's review of the YouTube permissions, sent on 2026-12-25. Google says it can take 4 to 6 weeks. A larger daily quota needs a separate audit later.",
-    checked: "2026-12-25",
+    waitingFor: "Google's review of the YouTube permissions, sent on 2026-12-25. Google wrote on 2026-12-28 with a checklist we have to answer before the review goes on. It says the review can take 4 to 6 weeks. A larger daily quota needs a separate audit later.",
+    checked: "2026-12-29",
   },
   {
     slug: "pinterest",
     name: "Pinterest",
-    state: "none",
+    state: "partial",
     summary:
-      "Pinterest has not approved the SocialReins app. Our first request, for Trial access, was sent on 2026-12-25 and waits for an answer, so nothing has been posted to the real Pinterest.",
+      "Pinterest has approved Trial access for the SocialReins app. Under Trial access a pin is visible only to the account that made it, so public pins need a second approval, Standard access.",
     features: [
-      { name: "Publishing", state: "built", note: "Pins and carousels are built and tested against a mock. Under Trial access every pin is visible only to the account that made it." },
+      { name: "Publishing", state: "built", note: "Pins and carousels are built and tested against a mock, not tried on the real Pinterest yet. Under Trial access every pin is visible only to the account that made it." },
       { name: "Comments and messages", state: "unavailable", note: "We found no comments or messages API for apps at Pinterest." },
       { name: "Analytics", state: "built", note: "Reactions, comments, saves and impressions of a pin are built and tested against a mock." },
     ],
-    waitingFor: "Pinterest's answer on Trial access, then a second request to make pins public.",
-    checked: "2026-12-25",
+    waitingFor: "Our own test with a real account, then Pinterest's answer on Standard access, which makes pins public.",
+    checked: "2026-12-29",
   },
   {
     slug: "bluesky",
