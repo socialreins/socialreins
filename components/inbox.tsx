@@ -3009,7 +3009,7 @@ function Detail({
         {item.ai_draft && !dm && (
           <div className="grid gap-2 rounded-lg bg-ink/5 p-3 text-sm">
             <p>
-              <strong>AI draft, not sent.</strong> An automation wrote this reply for you to review.
+              <strong>{item.platform === "youtube" ? "Draft" : "AI draft"}, not sent.</strong> An automation wrote this reply for you to review.
             </p>
             <p className="whitespace-pre-wrap break-words">{item.ai_draft}</p>
             <div className="flex gap-2">
