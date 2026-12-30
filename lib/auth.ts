@@ -66,12 +66,23 @@ export async function requestLink(email: string, token: string | null = null, na
   }
 }
 
+// The answer the page asked for before the app's scripts were there (earlyMeScript in lib/startup.ts), once, and only for the very same
+// question: brain's address as config.js gave it (without that file no other call can work), this page, this team, just now.
+const EARLY_FOR_MS = 30_000;
+function takeEarlyMe(): Promise<Response> | null {
+  if (typeof window === "undefined") return null;
+  const early = window.__earlyMe;
+  window.__earlyMe = null;
+  return early && early.url === `${apiUrl}/auth/me` && early.path === location.pathname && early.team === tabTeam && Date.now() - early.at < EARLY_FOR_MS ? early.res : null;
+}
+
 // `again` is asked after a try that brain never answered (no connection, a timeout, 502 to 504), with the number of tries so far: true asks
 // once more. An answer from brain itself, whatever it says, is final.
 export async function getMe(again?: (tries: number) => Promise<boolean>): Promise<MeResult> {
   for (let tries = 1; ; tries++) {
     try {
-      const res = await fetch(`${apiUrl}/auth/me`, opts());
+      // Only the shell's check, the one with `again`, is what the early call stands for.
+      const res = await ((again && tries === 1 && takeEarlyMe()) || fetch(`${apiUrl}/auth/me`, opts()));
       if (res.status === 401) return "signed_out";
       if (res.status === 404) return "not_found";
       if (res.ok) return { user: (await res.json()) as User };

@@ -101,3 +101,32 @@ for (const [who, answer, to] of [
     expect(loads).toBe(1);
     if (to === "/login") await expect(email).toHaveValue("someone@example.com");
   });
+
+test("a signed-in page asks who is there before its scripts have loaded, once @cross-browser", async ({ page }) => {
+  await brain(page);
+  const refused: string[] = [];
+  page.on("console", (m) => /content security policy/i.test(m.text()) && refused.push(m.text()));
+  const asked: (string | undefined)[] = [];
+  let scripts: () => void = () => {};
+  const held = new Promise<void>((go) => (scripts = go));
+  await page.route("**/_next/static/chunks/*.js*", async (route) => (await held, route.continue()));
+  await page.route("**/auth/me", (route) => (asked.push(route.request().headers()["x-team"]), route.fulfill({ json: me })));
+  await page.goto("/t/ACME22/posts", { waitUntil: "commit" });
+  await expect.poll(() => asked).toEqual(["acme22"]);
+  scripts();
+  await expect(page.locator("aside").getByRole("link", { name: "Calendar" })).toHaveAttribute("href", "/t/acme22/calendar");
+  await expect(page.getByRole("button", { name: /Acme/ }).first()).toBeVisible();
+  expect(asked).toEqual(["acme22"]);
+  // Another page of the app keeps the session it has.
+  await page.locator("aside").getByRole("link", { name: "Calendar" }).click();
+  await expect(page).toHaveURL("/t/acme22/calendar");
+  expect(asked).toHaveLength(1);
+  expect(refused).toEqual([]);
+});
+
+test("a public page and the page of an unknown address ask nothing", async ({ page }) => {
+  for (const path of ["/docs", "/no-such-page"]) {
+    await page.goto(path);
+    expect([path, await page.evaluate(() => "__earlyMe" in window)]).toEqual([path, false]);
+  }
+});
