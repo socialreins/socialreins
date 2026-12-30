@@ -670,7 +670,7 @@ function SendSteps({ n, dirty, onChange, onStale, onDeleted }: { n: Newsletter; 
             <Confirm
               id="newsletter-send"
               title={`Send to ${atLeast}${people(total)}?`}
-              about={`Each of the ${subscribers(total, orMore)} gets this email, starting now. A sent email can't be taken back.`}
+              about={`${total === 1 && !orMore ? "The" : "Each of the"} ${subscribers(total, orMore)} gets this email, starting now. A sent email can't be taken back.`}
               yes={`Yes, send to ${atLeast}${people(total)}`}
               no="Not yet"
               busy={busy === "send"}

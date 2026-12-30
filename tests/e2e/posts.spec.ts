@@ -590,6 +590,22 @@ test("a failed post is read-only with its error and target statuses", async ({ p
   await expect(page.getByRole("button", { name: /Delete|Take down|Save draft/ })).toHaveCount(0);
 });
 
+test("a failed post that reached no network can be deleted", async ({ page }) => {
+  await brain(page);
+  const calls: string[] = [];
+  await page.route("**/v1/posts/p5", (route) => {
+    calls.push(route.request().method());
+    if (route.request().method() === "DELETE") return route.fulfill({ status: 204 });
+    return route.fulfill({ json: post("p5", { status: "failed", error: "Refused.", targets: [target({ status: "failed", remote_url: null, remote_id: null, error: "Refused." })] }) });
+  });
+  await page.goto("/posts/p5");
+  await page.locator("summary", { hasText: "Actions" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(page).toHaveURL(/\/posts$/);
+  expect(calls).toContain("DELETE");
+});
+
 test("the Saved notice is at the top right, under the header, and Dismiss clears it", async ({ page }) => {
   await brain(page);
   await page.route("**/v1/posts/p6", (route) =>
@@ -1965,6 +1981,9 @@ test("a busy calendar day shows 3 posts and +N more with the whole day, and week
   // Within the one pixel the table's collapsed borders add or take away.
   expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
 
+  // The list is drawn only while it is open.
+  const drawn = page.locator("dialog").getByRole("listitem", { includeHidden: true }).filter({ hasText: "Busy post" });
+  await expect(drawn).toHaveCount(0);
   await more.click();
   const day = page.getByRole("dialog", { name: /Thursday, November 12/ });
   await expect(day.getByRole("link", { name: /^(?!Duplicate).*Busy post/ })).toHaveCount(8);
@@ -1974,4 +1993,12 @@ test("a busy calendar day shows 3 posts and +N more with the whole day, and week
   await page.keyboard.press("Escape");
   await expect(day).toBeHidden();
   await expect(more).toBeFocused();
+  await expect(drawn).toHaveCount(0);
+
+  // By keyboard: Enter opens it on its first control, and Tab goes on into the rows.
+  await page.keyboard.press("Enter");
+  await expect(drawn).toHaveCount(8);
+  await expect(day.getByRole("button", { name: "Close" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(day.getByRole("link", { name: /Busy post 0/ }).first()).toBeFocused();
 });

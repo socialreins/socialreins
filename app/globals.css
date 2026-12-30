@@ -64,6 +64,9 @@ body { margin: 0; font-family: var(--font-body); font-size: 1.0625rem; line-heig
 .waitlist-countwrap:is(:has(.waitlist-info:hover), :has(.waitlist-info:focus-visible)) .waitlist-pop:not(.open) { width: auto; height: auto; max-width: min(22rem, 100%); padding: 0.6rem 0.8rem; margin: 0; overflow: visible; clip-path: none; white-space: normal; border: 2px solid var(--color-ink); box-shadow: 3px 3px 0 var(--color-signal); }
 .waitlist-pop:not(.open) { width: 1px; height: 1px; max-width: none; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; box-shadow: none; }
 .waitlist-error { margin: 0; color: var(--color-signal-deep); font-weight: 700; font-size: 0.95rem; }
+/* The shell's note that the page did not start, shown by the inline script in <head> (lib/startup.ts) when no app code can. */
+.start-note { display: none; }
+:root[data-stuck="failed"] .start-note, :root[data-stuck="slow"]:not([data-app]) .start-note { display: flex; }
 .waitlist-done {
   margin: 0; max-width: 34rem; padding: 1rem 1.25rem; font-weight: 700;
   background: var(--color-paper); border-left: 6px solid var(--color-signal);

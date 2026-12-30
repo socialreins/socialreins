@@ -70,6 +70,45 @@ test("with every set in the browser's zone the calendar says so and tags nothing
   await expect(page.locator("[data-zone-note]")).toContainText("Days and times are in Europe/Berlin, your browser's zone.");
 });
 
+test("the month's posts are asked for beside the zones, and show only once the zones are in", async ({ page }) => {
+  await brain(page, [post("p-en", "s-en", "2026-11-12T20:00:00Z", { body: "Dhaka post" })], "d");
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route(/\/v1\/social-sets\/s-en\/queue$/, async (r) => {
+    await held;
+    await r.fulfill({ json: queue("Asia/Dhaka") });
+  });
+  const answered = page.waitForResponse((r) => /\/v1\/posts\?.*from=/.test(r.url()));
+  await page.goto("/calendar");
+  await (await answered).finished();
+  const link = page.getByRole("link", { name: /Dhaka post/ });
+  // Long enough for a post in the wrong zone to have been drawn.
+  await page.waitForTimeout(300);
+  await expect(link).toHaveCount(0);
+  await expect(page.getByText("Loading posts...").first()).toBeAttached();
+  release();
+  await expect(cell(page, 13).getByRole("link", { name: /Dhaka post/ })).toContainText("2:00 AM");
+});
+
+test("a zone that can't be read leaves its posts in the browser's zone", async ({ page }) => {
+  await brain(page, [post("p-en", "s-en", "2026-11-12T20:00:00Z", { body: "Dhaka post" })], "d");
+  await page.route(/\/v1\/social-sets\/s-en\/queue$/, (r) => r.fulfill({ status: 500, json: { error: "internal" } }));
+  await page.goto("/calendar");
+  await expect(cell(page, 12).getByRole("link", { name: /Dhaka post/ })).toContainText("9:00 PM");
+});
+
+test("a device's first visit asks for the month once, for the set the top bar picks", async ({ page }) => {
+  await brain(page, [post("p-en", "s-en", "2026-11-12T20:00:00Z", { body: "Dhaka post" })], "");
+  const asked: (string | null)[] = [];
+  page.on("request", (r) => {
+    const url = new URL(r.url());
+    if (r.method() === "GET" && url.pathname === "/v1/posts" && url.searchParams.has("from")) asked.push(url.searchParams.get("social_set_id"));
+  });
+  await page.goto("/calendar");
+  await expect(cell(page, 13).getByRole("link", { name: /Dhaka post/ })).toBeVisible();
+  expect(asked).toEqual(["d"]);
+});
+
 test("Home puts the next posts on days by each post's own set zone", async ({ page }) => {
   await brain(
     page,
