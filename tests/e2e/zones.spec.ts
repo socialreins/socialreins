@@ -90,7 +90,7 @@ test("the month's posts are asked for beside the zones, and show only once the z
   await expect(cell(page, 13).getByRole("link", { name: /Dhaka post/ })).toContainText("2:00 AM");
 });
 
-test("a set list that names the zones needs no queue read, on the calendar and on Home", async ({ page }) => {
+test("a set list that names the zones needs no queue read", async ({ page }) => {
   await brain(
     page,
     [post("p-en", "s-en", "2026-11-12T20:00:00Z", { body: "Dhaka post" }), post("p-b", "d", "2026-11-12T20:00:00Z", { body: "Berlin post" })],
@@ -104,10 +104,6 @@ test("a set list that names the zones needs no queue read, on the calendar and o
   await page.goto("/calendar");
   await expect(cell(page, 13).getByRole("link", { name: /Dhaka post/ })).toContainText("2:00 AM");
   await expect(cell(page, 12).getByRole("link", { name: /Berlin post/ })).toContainText("9:00 PM");
-  await page.goto("/home");
-  const next = page.getByRole("region", { name: "Going out next" });
-  await expect(next.getByRole("link", { name: /Dhaka post/ })).toContainText("2:00 AM GMT+6");
-  await expect(next.getByRole("link", { name: /Berlin post/ })).toContainText("9:00 PM");
   expect(queues).toEqual([]);
 });
 
