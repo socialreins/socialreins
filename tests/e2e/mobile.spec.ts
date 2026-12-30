@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 // A phone in portrait. Every page is checked at this size; the shell's desktop sizes are checked once at 1280.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, timezoneId: "Europe/Berlin" });

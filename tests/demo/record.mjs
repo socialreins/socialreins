@@ -9,6 +9,7 @@
 import { chromium } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
+import { readAsBrain } from "../e2e/brain.ts";
 
 const BASE = process.env.DEMO_BASE_URL ?? "http://localhost:3100";
 const RAW = path.resolve("test-results/demo");
@@ -295,7 +296,7 @@ const context = await browser.newContext({
   colorScheme: "light",
 });
 if (SHOTS) await mkdir(SHOTS, { recursive: true });
-const page = await context.newPage();
+const page = readAsBrain(await context.newPage());
 await brain(page);
 
 // The page is recorded at 1440 by 810, the app's own proportions at the size of a laptop window, and

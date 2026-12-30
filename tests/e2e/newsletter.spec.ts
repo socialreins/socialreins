@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 const team = { id: "t1", name: "Acme", code: "acme22", role: "owner", public_pages: true, newsletter: false };
 const me = (extra: Record<string, unknown> = {}) => ({ id: "u-me", email: "me@example.com", name: "Me", username: null, current_team: { ...team, ...extra } });

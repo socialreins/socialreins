@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./brain";
 
 const rivals = { postsyncer: "PostSyncer", manychat: "Manychat", buffer: "Buffer", hootsuite: "Hootsuite", later: "Later", postiz: "Postiz", publer: "Publer", socialbee: "SocialBee", metricool: "Metricool", "sprout-social": "Sprout Social", "post-bridge": "Post Bridge", mixpost: "Mixpost", ayrshare: "Ayrshare", socialpilot: "SocialPilot", agorapulse: "Agorapulse", planable: "Planable", typefully: "Typefully", chatfuel: "Chatfuel", "upload-post": "Upload-Post", openquok: "OpenQuok" };
 // Manychat's column was not read again on the 19th, and the last eight tools were read on the 21st (lib/compare.ts).

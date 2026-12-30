@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 import { openGroup } from "./nav";
 
 // What the composer must not lose: a schedule, the set of a post, and text that is not saved yet.

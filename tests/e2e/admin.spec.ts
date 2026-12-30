@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Page, type Route } from "./brain";
 
 test.use({ timezoneId: "Europe/Berlin", locale: "en-US" });
 

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./brain";
 
 // Kept apart from pwa.spec.ts, which turns the service worker on: in WebKit it would fetch the API past page.route's mocks.
 const signedIn = async (page: import("@playwright/test").Page) => {

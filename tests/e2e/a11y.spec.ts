@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 // axe-core on the public and sign-in surfaces, at the desktop width the site is designed at, and on the
 // signed-in app at 390 with the system theme on dark. The whole file takes a few seconds: one browser, one page

@@ -930,6 +930,9 @@ export function failureAdvice(t: Pick<Target, "error" | "retry_at" | "retried">,
   // Instagram's refusal of a trial reel says what to do itself; the account is fine.
   if (e.includes("as a trial reel")) return { text: "Instagram does not let this app post trial reels for the account. Use Duplicate, turn Trial reel off in the copy and publish it as a normal Reel, or post the trial reel in the Instagram app." };
   if (mayHavePosted(t.error)) return { text: "Check the account on the network first: the post may be live. If it is not, use Duplicate and publish the copy. Retry is not offered, since it could post twice." };
+  // SocialReins could not get or keep the file itself, so the network never saw it.
+  if (/image \d+ (could not be|did not download|is not a public|is a google drive|is over|is not a jpeg)/.test(e))
+    return { text: `Nothing was sent to the network. ${retryable ? "If the file is reachable now, Retry. If not, use" : "Use"} Duplicate, fix or upload the file as the message says, and publish the copy.` };
   // The network refused the content: sending it again changes nothing.
   if (/aspect|too large|too long|too many (images|files|characters|hashtags)|size|format|not supported|unsupported|dimension|resolution|duration|\b(image|video|media)\b/.test(e)) return { text: "The network refused the content. Use Duplicate, change the text or media as the message says, and publish the copy." };
   if (/reconnect|(token|access|password).{0,30}(expired|invalid|revoked|denied)|revoked|unauthori[sz]ed|\b401\b|\b403\b|permission/.test(e)) return { text: "Reconnect the account on the Accounts page, then Retry.", link: "accounts" };

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 const REDIRECT = "https://claude.ai/api/mcp/auth_callback";
 const CHALLENGE = "a".repeat(43);

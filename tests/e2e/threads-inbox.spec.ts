@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 import { queueReplies } from "./reply-queue";
 
 type Role = "owner" | "member";

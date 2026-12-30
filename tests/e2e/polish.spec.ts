@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 // The Posts list names the local month: pin the zone so it reads the same everywhere.
 test.use({ timezoneId: "Europe/Berlin" });

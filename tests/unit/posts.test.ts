@@ -913,6 +913,15 @@ describe("the page of a saved post", () => {
     expect(canRetry(tg({ status: "failed", remote_id: null }), { ...p, status: "deleted" })).toBe(false);
   });
 
+  it("does not blame the network for a file SocialReins could not get", () => {
+    const e = (error: string) => ({ error, retry_at: null, retried: false });
+    for (const error of ["Image 1 could not be downloaded (HTTP 404).", "Image 2 is not a public https URL.", "Image 1 did not download in time: it came slower than 2 MB a second."]) {
+      expect(failureAdvice(e(error), true, "UTC").text).toMatch(/^Nothing was sent to the network\. If the file is reachable now, Retry\./);
+      expect(failureAdvice(e(error), false, "UTC").text).not.toContain("Retry");
+    }
+    expect(failureAdvice(e("The image's aspect ratio is not supported."), false, "UTC").text).toContain("The network refused the content");
+  });
+
   it("says what to do about a failure", () => {
     const e = (error: string, extra: object = {}) => ({ error, retry_at: null, retried: false, ...extra });
     expect(failureAdvice(e("The token expired."), true, "UTC")).toMatchObject({ link: "accounts" });

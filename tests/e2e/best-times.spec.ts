@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 // Best time to post in the composer's schedule picker: from the set's own past posts, in the picker's zone.
 test.use({ timezoneId: "Europe/Berlin" });

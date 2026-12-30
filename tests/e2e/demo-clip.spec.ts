@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./brain";
 
 // The demo clip sits on the landing page and on /features/inboxes: one video element with a still of
 // its own, controls, no autoplay, and the same four lines beside it so the section reads without watching.

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 // Recurring posts: the Repeat control in the composer and on a saved scheduled post, and the Repeats badge.
 test.use({ timezoneId: "Europe/Berlin" });

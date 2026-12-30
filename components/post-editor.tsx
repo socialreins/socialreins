@@ -748,6 +748,20 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
     else if (!ok) askRef.current?.focus();
   }
 
+  // Removes a failed post, each version of it, then goes back to the list.
+  async function removeFailed(ids: string[]) {
+    flushSync(() => setLocal(null));
+    const ok = await run("delete", async () => {
+      for (const id of ids) {
+        const r = await deletePost(id);
+        if (r !== "ok") return typeof r === "string" ? r : ("error" as const);
+      }
+      return "ok" as const;
+    }, () => {});
+    if (ok) router.push("/posts");
+    return ok;
+  }
+
   // Takes the group's published posts down in one call, then shows each platform's result and the group as it now is.
   // TikTok has no delete call, so its answer is left out: the hint under the list says where to delete it.
   async function takeDownGroup() {
@@ -1307,6 +1321,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
         onRetryCover={tryCover}
         onTakeDown={takeDownOne}
         onTakeDownAll={takeDownGroup}
+        onDelete={removeFailed}
       />
     );
   }

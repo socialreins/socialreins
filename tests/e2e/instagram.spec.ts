@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./brain";
 
 test("the Instagram page states the Motion Carousel and its 20-slide limit, and links both ways", async ({ page }) => {
   await page.goto("/instagram");

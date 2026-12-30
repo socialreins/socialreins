@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./brain";
 import { appStatus, appStatusIndexed, stateLabels, summaryLine, stateCounts } from "../../lib/app-status";
 
 test.beforeEach(async ({ page }) => {

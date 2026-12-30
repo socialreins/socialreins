@@ -45,6 +45,18 @@ const opts = (init: RequestInit = {}): RequestInit => ({
   signal: init.signal ?? AbortSignal.timeout(TIMEOUT_MS),
 });
 
+// A read on another origin names its team in the query: the X-Team header costs a CORS preflight, one more round trip.
+// brain takes `?team=` only with the web app's Origin, which the browser does not send when web and brain share an address,
+// so there the header stays. So it does on writes, and on /auth/me, where it also makes the team the current one.
+const elsewhere = () => typeof window !== "undefined" && new URL(apiUrl, location.href).origin !== location.origin;
+
+function call(path: string, method = "GET", body?: unknown, ms = TIMEOUT_MS): Promise<Response> {
+  if (body !== undefined) return fetch(`${apiUrl}${path}`, send(method, body, ms));
+  const signal = AbortSignal.timeout(ms);
+  if (method !== "GET" || !tabTeam || !elsewhere()) return fetch(`${apiUrl}${path}`, opts({ method, signal }));
+  return fetch(`${apiUrl}${path}${path.includes("?") ? "&" : "?"}team=${encodeURIComponent(tabTeam)}`, { method, credentials: "include", signal });
+}
+
 // The API answers 202 for any valid email, so the reply never says whether an account exists.
 // `token` is the Turnstile token, sent only when brain has Turnstile on. `name` comes from the sign-up form; without one the link only logs in to an existing account.
 export async function requestLink(email: string, token: string | null = null, name: string | null = null): Promise<LinkResult> {
@@ -66,15 +78,32 @@ export async function requestLink(email: string, token: string | null = null, na
   }
 }
 
-export async function getMe(): Promise<MeResult> {
-  try {
-    const res = await fetch(`${apiUrl}/auth/me`, opts());
-    if (res.status === 401) return "signed_out";
-    if (res.status === 404) return "not_found";
-    if (!res.ok) return "error";
-    return { user: (await res.json()) as User };
-  } catch {
-    return "error";
+// The answer the page asked for before the app's scripts were there (earlyMeScript in lib/startup.ts), once, and only for the very same
+// question: brain's address as config.js gave it (without that file no other call can work), this page, this team, just now.
+const EARLY_FOR_MS = 30_000;
+function takeEarlyMe(): Promise<Response> | null {
+  if (typeof window === "undefined") return null;
+  const early = window.__earlyMe;
+  window.__earlyMe = null;
+  return early && early.url === `${apiUrl}/auth/me` && early.path === location.pathname && early.team === tabTeam && Date.now() - early.at < EARLY_FOR_MS ? early.res : null;
+}
+
+// `again` is asked after a try that brain never answered (no connection, a timeout, 502 to 504), with the number of tries so far: true asks
+// once more. An answer from brain itself, whatever it says, is final.
+export async function getMe(again?: (tries: number) => Promise<boolean>): Promise<MeResult> {
+  for (let tries = 1; ; tries++) {
+    try {
+      // Only the shell's check, the one with `again`, is what the early call stands for.
+      const res = await ((again && tries === 1 && takeEarlyMe()) || fetch(`${apiUrl}/auth/me`, opts()));
+      if (res.status === 401) return "signed_out";
+      if (res.status === 404) return "not_found";
+      if (res.ok) return { user: (await res.json()) as User };
+      if (![502, 503, 504].includes(res.status)) return "error";
+    } catch (e) {
+      // An answer that is not JSON came through; asking again would bring the same.
+      if (e instanceof SyntaxError) return "error";
+    }
+    if (!(await again?.(tries))) return "error";
   }
 }
 
@@ -458,7 +487,7 @@ const send = (method: string, body: unknown, ms = TIMEOUT_MS) =>
 
 export async function listPasskeys(): Promise<Passkey[] | Failure> {
   try {
-    const res = await fetch(`${apiUrl}/auth/passkeys`, opts());
+    const res = await call("/auth/passkeys");
     return res.ok ? ((await res.json()) as Passkey[]) : await failure(res);
   } catch (e) {
     return caught(e);
@@ -525,8 +554,7 @@ export async function signInWithPasskey(): Promise<"ok" | Failure | "cancelled">
 // One call to brain, for callers that read the raw response (e.g. an error body with extra fields).
 export async function request(path: string, method = "GET", body?: unknown, ms = TIMEOUT_MS): Promise<Response | Failure> {
   try {
-    const init = body === undefined ? opts({ method, signal: AbortSignal.timeout(ms) }) : send(method, body, ms);
-    const res = await fetch(`${apiUrl}${path}`, init);
+    const res = await call(path, method, body, ms);
     // What the header says is waiting may just have changed: it asks again now, not at its next minute.
     if (res.ok && movesAttention(path, method)) refreshAttention();
     return res;
@@ -564,8 +592,7 @@ export const api = <T = "ok">(path: string, method = "GET", body?: unknown, ms =
 
 async function once<T>(path: string, method: string, body: unknown, ms: number): Promise<T | Failure> {
   try {
-    const init = body === undefined ? opts({ method, signal: AbortSignal.timeout(ms) }) : send(method, body, ms);
-    const res = await fetch(`${apiUrl}${path}`, init);
+    const res = await call(path, method, body, ms);
     if (!res.ok) return await failure(res);
     return (res.status === 204 ? "ok" : await res.json()) as T;
   } catch (e) {
@@ -577,8 +604,7 @@ async function once<T>(path: string, method: string, body: unknown, ms: number):
 export type Refused = { failure: Failure; detail: string | null };
 export async function apiDetail<T>(path: string, method = "GET", body?: unknown, ms = TIMEOUT_MS): Promise<T | Refused> {
   try {
-    const init = body === undefined ? opts({ method, signal: AbortSignal.timeout(ms) }) : send(method, body, ms);
-    const res = await fetch(`${apiUrl}${path}`, init);
+    const res = await call(path, method, body, ms);
     if (res.ok) return (await res.json()) as T;
     const said = await res
       .clone()

@@ -18,7 +18,7 @@ brain lives in `brain/`, a git submodule pinned to one commit (see [CONTRIBUTING
 
 1. The browser opens a page, for example `/t/<team>/posts`. `proxy.ts` runs first: it sets the Content-Security-Policy (with a fresh nonce, naming brain's origin from `BRAIN_URL` at run time), redirects old addresses, and handles short links and link-in-bio pages.
 2. The page is a Next.js route in `app/`. The signed-in app is `app/(app)/` inside `components/app-shell.tsx` (sidebar, team switcher, session check); the admin console is `app/admin/`.
-3. The page is mostly a client component (`components/<area>.tsx`) that calls brain through a typed helper in `lib/<area>.ts`. Calls go to `{BRAIN_URL}/v1/...` with the session cookie (`credentials: "include"`) and the team's code in `X-Team`.
+3. The page is mostly a client component (`components/<area>.tsx`) that calls brain through a typed helper in `lib/<area>.ts`. Calls go to `{BRAIN_URL}/v1/...` with the session cookie (`credentials: "include"`) and the team's code: `?team=` on a read from another origin (no CORS preflight), `X-Team` on everything else.
 4. brain answers JSON; the component renders it.
 
 Two addresses (`app.example.com` for web, `api.example.com` for brain) is the default. With `BRAIN_PROXY_URL` set, web forwards brain's paths (`/v1`, `/auth`, `/mcp`, `/connect`, `/webhooks`, `/media` and a few more; the list is in `lib/brain-proxy.ts`) to brain over the private network, so one address serves both and sign-in needs no second domain.

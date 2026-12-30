@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 // Sets in different time zones: the calendar and Home put each post on the day and time of its own set's zone,
 // and say which zone that is. Browser in Berlin; the clock is 10 November 2026, 12:00 in Berlin.
@@ -100,7 +100,7 @@ test("a set list that names the zones needs no queue read, on the calendar and o
   const named = [{ ...sets[0], time_zone: "UTC", slot_count: 0 }, { ...sets[1], time_zone: "Asia/Dhaka", slot_count: 1 }, { ...sets[2], time_zone: "America/New_York", slot_count: 1 }];
   await page.route(/\/v1\/social-sets$/, (r) => r.fulfill({ json: named }));
   const queues: string[] = [];
-  page.on("request", (r) => void (/\/queue$/.test(r.url()) && queues.push(r.url())));
+  page.on("request", (r) => void (/\/queue(\?|$)/.test(r.url()) && queues.push(r.url())));
   await page.goto("/calendar");
   await expect(cell(page, 13).getByRole("link", { name: /Dhaka post/ })).toContainText("2:00 AM");
   await expect(cell(page, 12).getByRole("link", { name: /Berlin post/ })).toContainText("9:00 PM");

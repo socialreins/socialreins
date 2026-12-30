@@ -199,7 +199,7 @@ export const draftProblem = (subject: string, body: string): "subject" | "body" 
 
 // The foot of every newsletter email: who sent it, their postal address, why the reader gets it, and Unsubscribe.
 // brain's footer line, word for word: the team name keeps only letters, digits, spaces, _ ' and -.
-export const footerWhy = (team: string) => `You get this because you signed up on a ${team.replace(/[^\p{L}\p{N} _'-]/gu, " ").trim()} page.`;
+export const footerWhy = (team: string) => `You get this because you signed up on a page of ${team.replace(/[^\p{L}\p{N} _'-]/gu, " ").trim()}.`;
 
 // `orMore`: the list was cut off at brain's limit, so `n` is only a lower bound.
 export const subscribers = (n: number, orMore = false) => `${orMore ? "at least " : ""}${n} confirmed ${n === 1 ? "subscriber" : "subscribers"}`;

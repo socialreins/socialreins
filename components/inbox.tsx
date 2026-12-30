@@ -1,11 +1,10 @@
 "use client";
 
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
 import { Notice, noticeButton, noticeClass } from "@/components/notices";
 import { flushSync } from "react-dom";
-import { TeamLink as Link } from "@/components/team-link";
+import { QueryLink, TeamLink as Link, useQueryRouter as useRouter } from "@/components/team-link";
 import { useSearchParams } from "next/navigation";
-import { useTeamRouter as useRouter } from "@/components/team-link";
 import type { Failure } from "@/lib/auth";
 import { atHandle, connectOf, listConnections, safeAvatar, type Connection } from "@/lib/connections";
 import { commentCapable, commentsHref, firstToAnswer, getCommentCounts, groupByPost, type PostGroup, inboxCommentsHref, inSet, listArguments, listOf, narrows, readFilters, setAccountIds, type CommentCounts, type Filters as CommentFilters } from "@/lib/comments";
@@ -49,6 +48,7 @@ import {
   itemSummary,
   limitNote,
   missingContent,
+  noonToday,
   kindName,
   listeningSummary,
   listInboxes,
@@ -92,6 +92,7 @@ import {
   type Reaction,
   type ThreadContext,
 } from "@/lib/inbox";
+import { dateText } from "@/lib/date-format";
 import { taskTitle } from "@/lib/tasks";
 import { createSnippet, isProblem, libraryText, type Problem } from "@/lib/library";
 import { proxiedImage } from "@/lib/posts";
@@ -1358,7 +1359,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
           onChange={() => togglePicked(threadKey(i))}
           aria-label={`Select the ${kindName[i.kind]} from ${authorName(i.author)}`}
         />
-        <Link
+        <QueryLink
           href={href({ item: address(i) })}
           scroll={false}
           onClick={() => setOpened(i.id)}
@@ -1425,7 +1426,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               )}
             </span>
           </span>
-        </Link>
+        </QueryLink>
       </li>
     );
   };
@@ -1458,7 +1459,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
           <div className="flex items-start gap-2.5">
             <PostFace url={who.avatar} name={who.name} size="size-9" />
             <div className="min-w-0 flex-1">
-              <Link
+              <QueryLink
                 href={href({ item: address(target) })}
                 scroll={false}
                 onClick={() => setOpened(target.id)}
@@ -1466,11 +1467,11 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               >
                 <span className={`block truncate ${look.name}`}>{who.name}</span>
                 <span className="sr-only">, open the first comment</span>
-              </Link>
+              </QueryLink>
               <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-ink-soft">
                 {who.handle && <span className="min-w-0 truncate">{atHandle(who.handle)}</span>}
                 {who.handle && <span aria-hidden="true">·</span>}
-                <time dateTime={at}>{new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</time>
+                <time dateTime={at}>{dateText(new Date(at), { day: "numeric", month: "short", year: "numeric" })}</time>
                 <span aria-hidden="true">·</span>
                 <span className="inline-flex items-center gap-1">
                   {glyph && <PlatformIcon platform={glyph} className="size-3.5 opacity-60" />}
@@ -1738,14 +1739,14 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             </label>
             <nav aria-label="State" className="flex shrink-0 gap-0.5 rounded-full bg-ink/5 p-1">
               {(["open", "done"] as const).map((s) => (
-                <Link
+                <QueryLink
                   key={s}
                   aria-current={state === s ? "true" : undefined}
                   href={href({ state: s, item: urlItem })}
                   className={`rounded-full px-3 py-1 text-center text-sm font-bold ${state === s ? "bg-paper text-ink shadow-sm" : "text-ink-soft hover:text-ink"}`}
                 >
                   {s === "open" ? "Open" : "Done"}
-                </Link>
+                </QueryLink>
               ))}
             </nav>
             <button type="button" className="icon-btn" aria-label="Refresh" title="Read Facebook and Instagram now" aria-busy={refreshing === "busy"} disabled={refreshing === "busy"} onClick={refreshNow}>
@@ -1761,41 +1762,41 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               {account && (
                 <li className={chip}>
                   Account: {accountLabels.get(account) ?? "one account"}
-                  <Link href={href({ account: "", item: urlItem })} scroll={false} aria-label="Clear the account filter" className={chipClear}>
+                  <QueryLink href={href({ account: "", item: urlItem })} scroll={false} aria-label="Clear the account filter" className={chipClear}>
                     <Icon name="close" className="size-3" />
-                  </Link>
+                  </QueryLink>
                 </li>
               )}
               {network && (
                 <li className={chip}>
                   Network: {platformName(network)}
-                  <Link href={href({ network: "", item: urlItem })} scroll={false} aria-label={`Clear the ${platformName(network)} filter`} className={chipClear}>
+                  <QueryLink href={href({ network: "", item: urlItem })} scroll={false} aria-label={`Clear the ${platformName(network)} filter`} className={chipClear}>
                     <Icon name="close" className="size-3" />
-                  </Link>
+                  </QueryLink>
                 </li>
               )}
               {kind !== "all" && (
                 <li className={chip}>
                   {kindOptions.find((o) => o.value === kind)?.label}
-                  <Link href={href({ kind: "", item: urlItem })} scroll={false} aria-label="Clear the kind filter" className={chipClear}>
+                  <QueryLink href={href({ kind: "", item: urlItem })} scroll={false} aria-label="Clear the kind filter" className={chipClear}>
                     <Icon name="close" className="size-3" />
-                  </Link>
+                  </QueryLink>
                 </li>
               )}
               {assigned && (
                 <li className={chip}>
                   Assigned: {assignedOptions.find((o) => o.value === assigned)?.label ?? "one person"}
-                  <Link href={href({ assigned: "", item: urlItem })} scroll={false} aria-label="Clear the assigned filter" className={chipClear}>
+                  <QueryLink href={href({ assigned: "", item: urlItem })} scroll={false} aria-label="Clear the assigned filter" className={chipClear}>
                     <Icon name="close" className="size-3" />
-                  </Link>
+                  </QueryLink>
                 </li>
               )}
               {tag && (
                 <li className={chip}>
                   Tag: {tag}
-                  <Link href={href({ tag: "", item: urlItem })} scroll={false} aria-label={`Clear the tag filter ${tag}`} className={chipClear}>
+                  <QueryLink href={href({ tag: "", item: urlItem })} scroll={false} aria-label={`Clear the tag filter ${tag}`} className={chipClear}>
                     <Icon name="close" className="size-3" />
-                  </Link>
+                  </QueryLink>
                 </li>
               )}
             </ul>
@@ -2001,10 +2002,10 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       </section>
 
       {!nothingYet && <section aria-label="Item" className={`${show("detail")} lg:block lg:overflow-y-auto lg:overscroll-contain lg:p-px`}>
-        <Link href={href({ item: null })} scroll={false} className="mb-3 flex items-center gap-1 text-sm font-bold text-ink-soft hover:text-ink lg:hidden">
+        <QueryLink href={href({ item: null })} scroll={false} className="mb-3 flex items-center gap-1 text-sm font-bold text-ink-soft hover:text-ink lg:hidden">
           <Icon name="left" className="size-4" />
           Back to {comments ? "Comments" : current ? inboxName(current) : "the inbox"}
-        </Link>
+        </QueryLink>
         {!asked ? (
           <div className="hidden h-full place-content-center justify-items-center gap-3 p-8 text-center text-sm text-ink-soft lg:grid">
             <p>Pick an item to read it and reply.</p>
@@ -2190,7 +2191,7 @@ const Key = ({ children }: { children: ReactNode }) => (
 
 // The reply box grows with its text up to this height, then scrolls.
 const REPLY_MAX_PX = 192;
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+const when = (iso: string) => dateText(new Date(iso), { dateStyle: "medium", timeStyle: "short" });
 
 function Detail({
   item,
@@ -2252,7 +2253,7 @@ function Detail({
   const [picked, setPicked] = useState<Item | null>(null);
   const target = replyTarget(item, picked ?? item);
   // A draft per target, so switching between the comment and a reply never mixes two answers.
-  const draftOf = (t: Item | null) => (t && t.id !== item.id ? `${threadKey(item)}>${t.id}` : threadKey(item));
+  const draftOf = useCallback((t: Item | null) => (t && t.id !== item.id ? `${threadKey(item)}>${t.id}` : threadKey(item)), [item]);
   const draftKey = draftOf(picked);
   const [text, setText] = useState(() => drafts.get(draftKey) ?? "");
   useEffect(() => {
@@ -2308,12 +2309,15 @@ function Detail({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const threadRef = useRef<HTMLOListElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
-  const pickTarget = (t: Item | null) => {
-    const next = t?.id === item.id ? null : t;
-    setPicked(next);
-    setText(drafts.get(draftOf(next)) ?? "");
-    boxRef.current?.focus();
-  };
+  const pickTarget = useCallback(
+    (t: Item | null) => {
+      const next = t?.id === item.id ? null : t;
+      setPicked(next);
+      setText(drafts.get(draftOf(next)) ?? "");
+      boxRef.current?.focus();
+    },
+    [item.id, drafts, draftOf, setPicked, setText],
+  );
   // What the team's automations did here: the count in the metadata line, the reasons behind Why? under the thread.
   const automations = useItemAutomations(item.id);
   // The reply box's own suggestions: the button in its toolbar, the panel under it.
@@ -2362,13 +2366,18 @@ function Detail({
       live = false;
     };
   }, [withReplies, item.id, reloads, pending.length]);
-  const tree = replyTree(item, under?.id === item.id ? under.items : []);
-  const depthOf = new Map(tree.map((n) => [n.item.id, n.depth]));
-  const thread = dm ? (convo?.items ?? []) : tree.map((n) => n.item);
+  // The thread and its rows are kept between renders, so typing in the reply box draws none of the messages again. `today` is in
+  // their making: past midnight, or with the clock on another time zone, they are drawn anew.
+  const today = noonToday();
+  const { tree, depthOf, thread, rows } = useMemo(() => {
+    const tree = replyTree(item, under?.id === item.id ? under.items : []);
+    const thread = dm ? (convo?.items ?? []) : tree.map((n) => n.item);
+    // A comment's thread in its tree order, each reply under the one it answers, our replies under theirs.
+    const rows = dm ? chatRows(thread, today) : tree.flatMap((n) => chatRows([n.item], today).filter((r) => r.type !== "day"));
+    return { tree, depthOf: new Map(tree.map((n) => [n.item.id, n.depth])), thread, rows };
+  }, [dm, item, under, convo, today]);
   // A reply goes to the latest message of a conversation, or to the comment or reply picked.
   const latest = dm ? (thread.at(-1) ?? item) : target.to;
-  // A comment's thread in its tree order, each reply under the one it answers, our replies under theirs.
-  const rows = dm ? chatRows(thread) : tree.flatMap((n) => chatRows([n.item]).filter((r) => r.type !== "day"));
   // A Meta DM says under our last reply when the person read it; nothing when Meta never said, or for a comment.
   const lastUs = rows.findLast((r) => r.type === "us");
   const seen = dm ? readByThem(rows, item.read_by_them_at) : null;
@@ -2832,7 +2841,7 @@ function Detail({
             )}
           </li>
         )}
-        {rows.map((r) =>
+        {useMemo(() => rows.map((r) =>
           r.type === "day" ? (
             <li key={r.key} data-row="day" className="flex items-center gap-3 text-xs font-bold text-ink-soft before:h-px before:flex-1 before:bg-ink/10 after:h-px after:flex-1 after:bg-ink/10">
               {r.label}
@@ -2923,7 +2932,7 @@ function Detail({
               </p>
             </li>
           ),
-        )}
+        ), [rows, item, dm, inline, acts, canManage, onChange, account, gone, automations, platform, tree, depthOf, thread, picked, pickTarget, seen, lastUs])}
         {pending.map((p) => (
           <li key={p.id} data-row="us" className="grid justify-items-end gap-1">
             <p className={`max-w-[90%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl rounded-tr-md px-4 py-3 ${settled(p) ? "bg-ink/10 text-ink" : "bg-ink/60 text-paper"}`}>

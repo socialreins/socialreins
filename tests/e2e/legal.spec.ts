@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./brain";
 
 test("privacy policy covers Google user data and is dated", async ({ page }) => {
   await page.goto("/privacy");

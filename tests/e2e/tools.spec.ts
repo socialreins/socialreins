@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./brain";
 
 // The free tools: they run in the browser, so these tests need no brain and no mock. The character counter and the
 // thread splitter count with lib/counts.ts, the same rules as the composer (pinned by tests/unit/tools.test.ts).

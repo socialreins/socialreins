@@ -1,4 +1,5 @@
 import { failure, request, type Failure } from "@/lib/auth";
+import { dateFormat } from "@/lib/date-format";
 import { browserZone } from "@/lib/queue";
 
 // A task on the team's to-do list: a title, an optional note, an assignee from the team, an optional
@@ -118,7 +119,7 @@ export const deleteTask = (id: string) => call(`/v1/tasks/${enc(id)}`, "DELETE")
 export type DueWords = { text: string; overdue: boolean; at: Date };
 const dayKey = (at: Date, zone: string) =>
   // en-CA writes a sortable date (2026-11-30), which compares as text and parses as UTC midnight.
-  new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+  dateFormat({ timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }, "en-CA").format(at);
 
 export function dueWords(dueAt: string | null, now = new Date(), zone = browserZone()): DueWords | null {
   if (!dueAt) return null;
@@ -127,12 +128,7 @@ export function dueWords(dueAt: string | null, now = new Date(), zone = browserZ
   const overdue = at.getTime() < now.getTime();
   const days = Math.round((Date.parse(dayKey(at, zone)) - Date.parse(dayKey(now, zone))) / 86_400_000);
   const sameYear = dayKey(at, zone).slice(0, 4) === dayKey(now, zone).slice(0, 4);
-  const date = new Intl.DateTimeFormat("en-GB", {
-    timeZone: zone,
-    day: "numeric",
-    month: "short",
-    ...(sameYear ? {} : { year: "numeric" }),
-  }).format(at);
+  const date = dateFormat({ timeZone: zone, day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) }, "en-GB").format(at);
   const text = overdue ? "Overdue" : days === 0 ? "Due today" : days === 1 ? "Due tomorrow" : `Due ${date}`;
   return { text, overdue, at };
 }

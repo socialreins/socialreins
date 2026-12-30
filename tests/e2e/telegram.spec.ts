@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 // Telegram: a channel or group connected with the team's own bot (a token and a chat, no sign-in page), and its
 // limits in the composer.

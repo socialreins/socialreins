@@ -53,6 +53,7 @@ export type DetailProps = {
   onRetryCover: (id: string) => Promise<unknown>;
   onTakeDown: (p: Post) => Promise<boolean>;
   onTakeDownAll: () => Promise<boolean>;
+  onDelete: (ids: string[]) => Promise<boolean>;
 };
 
 // The page of a post that can no longer be edited (published, failed, publishing or taken down): what it is, where it
@@ -71,6 +72,13 @@ export function PostDetail({ statusRef, ...d }: DetailProps) {
   const retryable = members.filter((m) => m.targets.some((t) => canRetry(t, m)));
   const waiting = members.some((m) => m.targets.some((t) => t.retry_at));
   const [confirm, setConfirm] = useState<null | "all" | string>(null);
+  // Delete is offered only when nothing of the post reached any network, which is when brain allows it.
+  const deletable = members.every((m) => m.status === "failed" && m.targets.every((t) => !t.remote_id));
+  const [asking, setAsking] = useState(false);
+  const askingRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (asking) askingRef.current?.focus();
+  }, [asking]);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const [now, setNow] = useState(() => Date.now());
   const downsRef = useRef<HTMLDivElement>(null);
@@ -284,6 +292,12 @@ export function PostDetail({ statusRef, ...d }: DetailProps) {
                     {tabbed ? "Take down all" : "Take down"}
                   </button>
                 )}
+                {deletable && !asking && (
+                  <button data-ask="delete" type="button" className={`${menuItem} text-[#d63a2f]`} disabled={d.busy !== null} onClick={() => setAsking(true)}>
+                    <Icon name="trash" className="size-4" />
+                    Delete
+                  </button>
+                )}
               </ActionMenu>
             </div>
           </div>
@@ -301,6 +315,27 @@ export function PostDetail({ statusRef, ...d }: DetailProps) {
           )}
           {d.messages}
           {confirm === "all" && confirmCard("all")}
+          {asking && deletable && (
+            <div className="card grid gap-3 p-4" role="group" aria-labelledby={`${panelId}-del`}>
+              <p id={`${panelId}-del`}>Delete this post? This can&apos;t be undone.</p>
+              <div className="flex flex-wrap gap-2">
+                <button ref={askingRef} type="button" className="btn btn-primary btn-sm" disabled={d.busy !== null} onClick={() => d.onDelete(members.map((m) => m.id))}>
+                  {d.busy === "delete" ? "Deleting..." : "Yes, delete"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-quiet btn-sm"
+                  disabled={d.busy !== null}
+                  onClick={() => {
+                    flushSync(() => setAsking(false));
+                    focusAsk("delete");
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
           {tiktokUp && <p className="hint">TikTok does not let other apps delete a post. Delete it in the TikTok app.</p>}
           {d.downs && (
             <div key={d.downsShown} ref={downsRef} tabIndex={-1} role={left.length ? "alert" : "status"} className="grid gap-3 rounded-lg bg-ink/[0.04] p-3">

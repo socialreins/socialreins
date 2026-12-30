@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./brain";
 import { aiAgents } from "../../lib/ai-agents";
 
 test("the AI Agents menu lists every agent with its icon and links to its page", async ({ page }) => {

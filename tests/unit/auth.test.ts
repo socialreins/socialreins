@@ -75,6 +75,23 @@ describe("getMe", () => {
     vi.stubGlobal("fetch", offline());
     expect(await getMe()).toBe("error");
   });
+
+  it("offers another try only when brain never answered", async () => {
+    const again = vi.fn(async (tries: number) => tries < 2);
+    for (const fetch of [offline(), respond(502), respond(503), respond(504)]) {
+      again.mockClear();
+      vi.stubGlobal("fetch", fetch);
+      expect(await getMe(again)).toBe("error");
+      expect(again.mock.calls).toEqual([[1], [2]]);
+      expect(fetch).toHaveBeenCalledTimes(2);
+    }
+    again.mockClear();
+    for (const fetch of [respond(401), respond(404), respond(429), respond(500), vi.fn().mockResolvedValue(new Response("<html>"))]) {
+      vi.stubGlobal("fetch", fetch);
+      await getMe(again);
+    }
+    expect(again).not.toHaveBeenCalled();
+  });
 });
 
 describe("updateName", () => {
