@@ -99,6 +99,28 @@ describe("the read", () => {
   });
 });
 
+describe("the counts within a set", () => {
+  it("ask what the Comments page and the Inbox ask for the same accounts", async () => {
+    const { getCommentCounts } = await import("@/lib/comments");
+    const { countItems } = await import("@/lib/inbox");
+    const { NOBODY, openCommentCounts, openDmCount } = await import("@/lib/waiting");
+    const fetch = vi.fn(async (url: string) => (void url, answer({})));
+    vi.stubGlobal("fetch", fetch);
+    const asked = (n: number) => {
+      const url = new URL(fetch.mock.calls[n]![0], "https://brain.test");
+      return [url.pathname, Object.fromEntries(url.searchParams)];
+    };
+    await openCommentCounts();
+    await getCommentCounts({}, [], "open");
+    expect(asked(0)).toEqual(asked(1));
+    await openDmCount("all", ["a", "b"]);
+    await countItems("all", "open", "dm", "", { accountIds: ["a", "b"] });
+    expect(asked(2)).toEqual(asked(3));
+    await openCommentCounts([]);
+    expect(asked(4)[1]).toMatchObject({ account_ids: NOBODY, state: "open" });
+  });
+});
+
 describe("what moves the header's count", () => {
   it("is a change to a task or an inbox item, and not a read, and not the queueing of a reply", async () => {
     const { movesAttention } = await import("@/lib/attention-signal");

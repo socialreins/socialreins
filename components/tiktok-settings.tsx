@@ -5,7 +5,7 @@ import type { Failure } from "@/lib/auth";
 import { mediaPreview } from "@/lib/media-preview";
 import { privacyName, type TikTokCreator, type TikTokSettings } from "@/lib/posts";
 import { isFailure, problemText } from "@/components/team-ui";
-import { postMessages } from "@/components/posts";
+import { postMessages } from "@/components/post-parts";
 
 const MUSIC = "https://www.tiktok.com/legal/page/global/music-usage-confirmation/en";
 const BRANDED = "https://www.tiktok.com/legal/page/global/bc-policy/en";

@@ -26,7 +26,7 @@ import { platformName, platformOf, PlatformIcon } from "@/components/platform-ic
 import { listPosts, postRef, type Post } from "@/lib/posts";
 import { address, moveToNumber } from "@/lib/ref";
 import { listSets, type SocialSet } from "@/lib/sets";
-import { snippet, StatusBadge } from "@/components/posts";
+import { snippet, StatusBadge } from "@/components/post-parts";
 import { isFailure, linkButton, problemText, Status, useAction } from "@/components/team-ui";
 import { useCurrentSet } from "@/components/app-shell";
 import { EmptyState, Icon, LoadFailed, Skeleton, SkeletonRows } from "@/components/ui";

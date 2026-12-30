@@ -10,6 +10,22 @@ const signedIn = async (page: import("@playwright/test").Page) => {
 };
 const offer = (page: import("@playwright/test").Page) => page.locator("aside").getByRole("button", { name: "Install app" });
 
+test("steps whose file is lost say so in a dialog that closes, and the page stays", async ({ page }) => {
+  await page.route("**/_next/static/chunks/*.js*", async (route) => {
+    const res = await route.fetch();
+    return (await res.text()).includes("The browser inside another app") ? route.abort("connectionreset") : route.fulfill({ response: res });
+  });
+  await signedIn(page);
+  await page.goto("/posts");
+  await offer(page).click();
+  const lost = page.getByRole("dialog", { name: "Install SocialReins" });
+  await expect(lost.getByRole("alert")).toHaveText("The steps could not be loaded. Reload the page to try again.");
+  await lost.getByRole("button", { name: "Close" }).click();
+  await expect(lost).toHaveCount(0);
+  await expect(offer(page)).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Posts", level: 1 })).toBeVisible();
+});
+
 test("Install app always opens the steps for this system and browser, marked Your device, and any other can be picked", { tag: "@cross-browser" }, async ({ page, browserName }) => {
   await signedIn(page);
   await page.goto("/posts");

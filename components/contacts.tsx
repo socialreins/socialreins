@@ -10,7 +10,7 @@ import { manages } from "@/lib/teams";
 import { useSession } from "@/components/app-shell";
 import { useListKeys } from "@/components/shortcuts";
 import { ContactImport } from "@/components/contact-import";
-import { AuthorAvatar, KindBadge } from "@/components/inbox";
+import { AuthorAvatar, KindBadge } from "@/components/author";
 import { platformOf, platformName, PlatformIcon, platforms } from "@/components/platform-icons";
 import { TagEditor } from "@/components/tag-editor";
 import { TeamLink as Link, useTeamRouter as useRouter } from "@/components/team-link";
