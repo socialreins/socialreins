@@ -339,8 +339,8 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
   const starting = (
     <div className="grid gap-6">
       <div role="alert" className="start-note card flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
-        <p className="waitlist-error">This page didn&apos;t finish loading. Check your connection, then reload.</p>
-        <button type="button" data-reload className="btn btn-secondary btn-sm">
+        <p className="font-bold">This page didn&apos;t finish loading. Check your connection, then reload.</p>
+        <button type="button" data-reload className="btn btn-secondary">
           Reload the page
         </button>
       </div>
