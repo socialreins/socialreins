@@ -323,6 +323,9 @@ function CreateDialog({ onClose, onMade }: { onClose: () => void; onMade: (l: Re
             minLength={4}
             maxLength={100}
             autoComplete="new-password"
+            // For the client, not a login of ours: password managers stay out of it.
+            data-1p-ignore
+            data-lpignore="true"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             aria-describedby={`${id}-password-hint`}
