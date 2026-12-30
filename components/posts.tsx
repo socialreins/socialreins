@@ -836,7 +836,10 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
   const now = inZone(new Date(), setId ? setZones.get(setId) : undefined);
   const [month, setMonth] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const [sets, setSets] = useState<SocialSet[] | Failure | null>(null);
-  const [posts, setPosts] = useState<Post[] | Failure | null>(null);
+  const [readPosts, setPosts] = useState<Post[] | Failure | null>(null);
+  // The month's posts are asked for beside the zones, but show once each set's zone is read, so none jumps a day.
+  const [zonesRead, setZonesRead] = useState(false);
+  const posts = zonesRead || isFailure(readPosts) ? readPosts : null;
   const [drafts, setDrafts] = useState<Post[] | Failure | null>(null);
   // Unique ids: Next can keep /posts and /calendar both mounted, one hidden.
   const ids = useId();
@@ -864,8 +867,6 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
   }
   const review: Review | undefined = manages(team.role) ? { busy: decision.busy !== null, approve: (g) => decide(g, "approve"), reject: setRejecting } : undefined;
 
-  // Each set's zone is read before the month's posts show, so none jumps a day.
-  const [zonesRead, setZonesRead] = useState(false);
   useEffect(() => {
     listSets().then(async (r) => {
       setSets(r);
@@ -874,17 +875,19 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
     });
   }, []);
 
+  // On a device's first visit the top bar picks the default set once the sets are in: ask for that one then, once.
+  const askSet = setId || (sets === null ? null : (Array.isArray(sets) && sets.find((s) => s.is_default)?.id) || "");
   useEffect(() => {
-    if (!zonesRead) return;
+    if (askSet === null) return;
     let live = true;
     // A day either side: a post's day in its set's zone can be a day off the browser's month.
     const { from, to } = monthRange(month.y, month.m);
     const pad = (iso: string, days: number) => new Date(new Date(iso).getTime() + days * 86_400_000).toISOString();
-    listPosts({ social_set_id: setId, from: pad(from, -1), to: pad(to, 1) }).then((r) => live && setPosts(r));
+    listPosts({ social_set_id: askSet, from: pad(from, -1), to: pad(to, 1) }).then((r) => live && setPosts(r));
     return () => {
       live = false;
     };
-  }, [month, setId, reload, zonesRead]);
+  }, [month, askSet, reload]);
 
   // Moves the versions of one post to `day` at the same time: shown there at once, then one PUT each with
   // the post as it is and the new time. A version brain refuses goes back to its day, named with brain's reason.
@@ -1081,7 +1084,8 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
             </h2>
           </div>
         </div>
-        {zonesRead && <ZoneNote setId={setId} sets={sets} posts={calendarPosts} />}
+        {/* Its line is kept free meanwhile, so the page doesn't move down when the note and the posts arrive together. */}
+        {zonesRead ? <ZoneNote setId={setId} sets={sets} posts={calendarPosts} /> : <div aria-hidden="true" className="h-6" />}
         {view === "list" && (
           <div className="grid gap-3">
             <div role="search" className="flex w-full max-w-md items-center gap-2">
