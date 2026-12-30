@@ -1,7 +1,7 @@
 "use client";
 
 import { TeamLink as Link } from "@/components/team-link";
-import { accountName, NetworkChip } from "@/components/connections";
+import { accountName, NetworkChip } from "@/components/account-parts";
 import { oauthProviders, type Connection } from "@/lib/connections";
 import { RECONNECT_BANNER, RECONNECT_TO_REPLY } from "@/lib/reconnect";
 

@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { SITE_URL } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site-url";
 
 // Makes the app installable (Chrome, Edge, Safari "Add to Dock", Android and iOS home screens). public/sw.js gives it an offline page.
 // The icons are the brand mark (brand/logo-square.svg); the maskable one keeps the mark inside the central safe circle.

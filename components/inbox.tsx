@@ -101,7 +101,7 @@ import { address, addressOf, isUuid, moveParam, moveToNumber } from "@/lib/ref";
 import { getBilling, type Billing } from "@/lib/billing";
 import { listMembers, manages } from "@/lib/teams";
 import { store, useCurrentSet, useSession, useStored } from "@/components/app-shell";
-import { accountName } from "@/components/connections";
+import { accountName } from "@/components/account-parts";
 import { CommentsPanel, excerpt, Group as FilterGroup, usePosts } from "@/components/comments-panel";
 import { SavedViews, useViews } from "@/components/saved-views";
 import { InboxEditor, inboxMessages } from "@/components/inbox-editor";

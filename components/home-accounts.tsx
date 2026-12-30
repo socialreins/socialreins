@@ -6,9 +6,8 @@ import { compact, postTotals, statWords, type Analytics } from "@/lib/analytics"
 import type { Connection } from "@/lib/connections";
 import { accountHealth, bestPost } from "@/lib/home";
 import { postRef } from "@/lib/posts";
-import { Avatar, accountName, ReconnectAction } from "@/components/connections";
-import { platformName } from "@/components/platform-icons";
-import { PlatformMark } from "@/components/posts";
+import { Avatar, accountName, ReconnectAction } from "@/components/account-parts";
+import { platformName, PlatformMark } from "@/components/platform-icons";
 import { isFailure, problemText } from "@/components/team-ui";
 import { LoadFailed, Skeleton } from "@/components/ui";
 import { STATS_NOTE } from "@/components/home-trend";

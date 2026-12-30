@@ -4,7 +4,7 @@ import { useState } from "react";
 import { TeamLink as Link } from "@/components/team-link";
 import { platformName, platformOf, PlatformIcon } from "@/components/platform-icons";
 import { Icon, type IconName } from "@/components/ui";
-import { accountName } from "@/components/connections";
+import { accountName } from "@/components/account-parts";
 import { atHandle, safeAvatar, type Connection } from "@/lib/connections";
 import { authorName, relativeTime, type Item, type PostSummary } from "@/lib/inbox";
 import { proxiedImage } from "@/lib/posts";

@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Avatar, accountName } from "@/components/connections";
-import { platformName } from "@/components/platform-icons";
-import { PlatformMark } from "@/components/posts";
+import { Avatar, accountName } from "@/components/account-parts";
+import { platformName, PlatformMark } from "@/components/platform-icons";
 import { Icon } from "@/components/ui";
 import { atHandle, type Connection } from "@/lib/connections";
 import { mediaPreview } from "@/lib/media-preview";

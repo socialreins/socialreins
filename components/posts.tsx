@@ -40,7 +40,7 @@ import {
 } from "@/lib/posts";
 import { listSets, type SocialSet } from "@/lib/sets";
 import { loadZones, setZones, zoneFor, zoneOf, zoneTag, browserZone } from "@/lib/queue";
-import { PlatformIcon, platformName, platformOf } from "@/components/platform-icons";
+import { PlatformIcon, platformName, platformOf, PlatformMark } from "@/components/platform-icons";
 import { manages } from "@/lib/teams";
 import { isFailure, problemText, Status, useAction } from "@/components/team-ui";
 import { useCurrentSet, useSession } from "@/components/app-shell";
@@ -310,19 +310,6 @@ export function AccountNote() {
         Connect an account
       </Link>
     </div>
-  );
-}
-
-// A platform's icon, named for screen readers, or beside its name with `named`.
-export function PlatformMark({ platform, className = "size-3.5", named }: { platform: string; className?: string; named?: boolean }) {
-  const p = platformOf(platform);
-  return (
-    <>
-      <span className="inline-flex shrink-0 align-[-0.15em]" style={{ color: p?.color }} title={named ? undefined : platformName(platform)}>
-        {p && <PlatformIcon platform={p} className={className} />}
-      </span>
-      {named ? <span className="font-bold">{platformName(platform)}</span> : <span className="sr-only">{platformName(platform)}: </span>}
-    </>
   );
 }
 

@@ -2,8 +2,7 @@
 
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
-import { platformName } from "@/components/platform-icons";
-import { PlatformMark } from "@/components/posts";
+import { platformName, PlatformMark } from "@/components/platform-icons";
 import { hasTalk, Talk } from "@/components/review-talk";
 import { Icon } from "@/components/ui";
 import { pageMedia } from "@/lib/posts";

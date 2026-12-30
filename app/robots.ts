@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { SITE_URL } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site-url";
 
 // The public pages are open to crawlers; the app, team, public post, admin and sign-in addresses are not.
 // Their pages also carry a noindex meta tag, for a crawler that lands on one from a link anyway.

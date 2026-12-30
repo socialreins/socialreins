@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { PlatformMark } from "@/components/platform-icons";
 import { TeamLink as Link } from "@/components/team-link";
 import type { Failure } from "@/lib/auth";
 import { firstImage, groupUpcoming } from "@/lib/home";
 import { approvalState, postRef, type Post } from "@/lib/posts";
 import { zoneFor, zoneTag } from "@/lib/queue";
-import { ApprovalBadge, PlatformMark, RepeatBadge, StatusBadge } from "@/components/posts";
+import { ApprovalBadge, RepeatBadge, StatusBadge } from "@/components/posts";
 import { isFailure, problemText } from "@/components/team-ui";
 import { Skeleton } from "@/components/ui";
 

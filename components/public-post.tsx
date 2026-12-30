@@ -7,8 +7,7 @@ import { subscribe, type SubscribeResult } from "@/lib/newsletter";
 import { reportPage, REPORT_REASONS, type ReportReason, type ReportResult } from "@/lib/page-report";
 import { captchaMessages, useTurnstile } from "@/components/turnstile";
 import { getPublicPost, linked, pageMedia, type PublicPost } from "@/lib/posts";
-import { platformName } from "@/components/platform-icons";
-import { PlatformMark } from "@/components/posts";
+import { platformName, PlatformMark } from "@/components/platform-icons";
 import { Icon } from "@/components/ui";
 
 // The author's text with its links made clickable. They are someone else's links: no referrer, not endorsed.

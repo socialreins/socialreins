@@ -1,10 +1,9 @@
 "use client";
 
 import { useRef } from "react";
-import { Avatar, accountName } from "@/components/connections";
+import { Avatar, accountName } from "@/components/account-parts";
 import { useDismiss } from "@/components/menu";
-import { platformName } from "@/components/platform-icons";
-import { PlatformMark } from "@/components/posts";
+import { platformName, PlatformMark } from "@/components/platform-icons";
 import type { Connection } from "@/lib/connections";
 import type { Platform } from "@/lib/posts";
 

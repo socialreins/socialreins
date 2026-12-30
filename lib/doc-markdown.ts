@@ -1,6 +1,7 @@
 import TurndownService from "turndown";
 import { EDITION_HEADER, type Edition } from "@/lib/edition";
-import { SITE_URL, seoPages } from "@/lib/seo";
+import { seoPages } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site-url";
 
 // Every docs page also exists as plain Markdown, at its own address plus ".md" (/docs/cloud/inbox.md, /docs.md for the index),
 // for AI agents and for anyone who wants to paste a page into a chat. The Markdown is made from the page's own HTML, so the two

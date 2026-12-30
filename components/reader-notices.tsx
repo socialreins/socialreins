@@ -5,7 +5,7 @@ import { Dialog, closeDialog } from "@/components/dialog";
 import { TeamLink as Link } from "@/components/team-link";
 import { platformName } from "@/components/platform-icons";
 import { Icon } from "@/components/ui";
-import { NetworkAccount } from "@/components/connections";
+import { NetworkAccount } from "@/components/account-parts";
 import { attention, endDate, type Connection } from "@/lib/connections";
 import type { Item } from "@/lib/inbox";
 import { needsReconnectToReply, RECONNECT_TO_REPLY } from "@/lib/reconnect";
