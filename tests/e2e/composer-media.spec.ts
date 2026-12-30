@@ -204,3 +204,122 @@ test("an upload holds saving until it is in or cancelled, and each refused file 
   await expect(page.getByText("notes.txt was not uploaded: it is not a JPEG")).toBeVisible();
   expect(bodies.sort((a, b) => a - b)).toEqual([10, 64, 500]);
 });
+
+// A brain that takes three uploads at once and refuses the next, as the real one does. Each photo's first bytes name it;
+// `answer` holds a photo until it is let go, by name.
+async function threeAtOnce(page: Page) {
+  const state = { most: 0, now: 0, tries: [] as string[], refused: 0, cut: new Set<string>(), others: 0, held: null as null | Map<string, () => void> };
+  await page.route("**/v1/uploads", async (route) => {
+    const name = route.request().postDataBuffer()!.toString("latin1").trim();
+    state.tries.push(name);
+    if (state.now + state.others >= 3) {
+      state.refused++;
+      return route.fulfill({ status: 429, json: { error: "uploads_in_progress" } });
+    }
+    state.now++;
+    state.most = Math.max(state.most, state.now);
+    // The later of three is the first to finish.
+    if (state.held) await new Promise<void>((go) => state.held!.set(name, go));
+    else await new Promise((go) => setTimeout(go, 120 - (Number(name.replace(/\D/g, "")) % 3) * 50));
+    state.now--;
+    // The page may have cancelled it by now.
+    if (state.cut.has(name)) return route.abort("connectionreset").catch(() => {});
+    return route.fulfill({ status: 201, json: { id: name, url: `https://brain.example/media/${name}.png`, content_type: "image/png", size: 9 } }).catch(() => {});
+  });
+  return state;
+}
+const photos = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => ({ name: `p${from + i}.png`, mimeType: "image/png", buffer: Buffer.from(`p${from + i}`) }));
+const links = (...numbers: number[]) => numbers.map((n) => `https://brain.example/media/p${n}.png`);
+const attached = (page: Page) => page.getByLabel(/^Image \d+ link$/).evaluateAll((all) => all.map((i) => (i as HTMLInputElement).value));
+async function openComposer(page: Page) {
+  await brain(page);
+  // LinkedIn takes 20 files.
+  await page.route("**/v1/connections", (route) => route.fulfill({ json: [account("c1", "linkedin", "alice")] }));
+  await page.goto("/posts/new");
+  await page.getByLabel("Post", { exact: true }).fill("Photos");
+  return page.getByLabel("Upload files", { exact: true });
+}
+
+test("ten photos at once all go up, three at a time, and stay in the order they were picked", async ({ page }) => {
+  const input = await openComposer(page);
+  const state = await threeAtOnce(page);
+  await input.setInputFiles(photos(1, 10));
+  await expect(page.getByRole("button", { name: "Save draft" })).toBeDisabled();
+  await expect(page.locator("progress")).toHaveCount(0);
+  expect(await attached(page)).toEqual(links(1, 2, 3, 4, 5, 6, 7, 8, 9, 10));
+  expect(state.refused).toBe(0);
+  expect(state.most).toBe(3);
+  await expect(page.getByRole("button", { name: "Save draft" })).toBeEnabled();
+});
+
+test("a photo refused because others are uploading waits and goes up by itself", async ({ page }) => {
+  const input = await openComposer(page);
+  const state = await threeAtOnce(page);
+  state.others = 3;
+  await input.setInputFiles(photos(1, 2));
+  await expect.poll(() => state.refused).toBeGreaterThanOrEqual(2);
+  await expect(page.getByText("Waiting")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Save draft" })).toBeDisabled();
+  state.others = 0;
+  await expect.poll(() => attached(page), { timeout: 15_000 }).toEqual(links(1, 2));
+});
+
+test("a photo whose connection dropped keeps its place, and Retry sends the same file", async ({ page }) => {
+  const input = await openComposer(page);
+  const state = await threeAtOnce(page);
+  state.cut = new Set(["p2", "p4"]);
+  await input.setInputFiles(photos(1, 5));
+  await expect(page.getByRole("alert").filter({ hasText: "p2.png was not uploaded" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "p4.png was not uploaded" })).toBeVisible();
+  await expect(page.locator("progress")).toHaveCount(0);
+  expect(await attached(page)).toEqual(links(1, 3, 5));
+  // The rest can be saved without them.
+  await expect(page.getByRole("button", { name: "Save draft" })).toBeEnabled();
+  await page.getByRole("button", { name: "Retry uploading p2.png" }).click();
+  await expect(page.getByRole("button", { name: "Cancel uploading p2.png" })).toBeFocused();
+  // Still cut off: it is offered again.
+  await expect(page.getByRole("button", { name: "Retry uploading p2.png" })).toBeVisible();
+  state.cut.clear();
+  await page.getByRole("button", { name: "Retry all 2 failed uploads" }).click();
+  await expect.poll(() => attached(page)).toEqual(links(1, 2, 3, 4, 5));
+  expect(state.tries.filter((n) => n === "p2")).toHaveLength(3);
+  await expect(page.getByRole("button", { name: /^Retry/ })).toHaveCount(0);
+});
+
+test("waiting, running and failed photos can be removed, and a second drop goes in after the first", async ({ page }) => {
+  const input = await openComposer(page);
+  const state = await threeAtOnce(page);
+  state.held = new Map();
+  state.cut = new Set(["p3"]);
+  await input.setInputFiles(photos(1, 5));
+  await expect.poll(() => [...state.held!.keys()].sort()).toEqual(["p1", "p2", "p3"]);
+  await input.setInputFiles(photos(6, 7));
+  await expect(page.getByText("Saving waits for 7 uploads to finish.")).toBeVisible();
+  // Waiting, then running: the next in line takes the free place.
+  await page.getByRole("button", { name: "Cancel uploading p4.png" }).click();
+  await page.getByRole("button", { name: "Cancel uploading p1.png" }).click();
+  state.held.get("p1")!();
+  await expect.poll(() => [...state.held!.keys()].sort()).toContain("p5");
+  for (const n of [5, 3]) state.held.get(`p${n}`)!();
+  await page.getByRole("button", { name: "Remove p3.png" }).click();
+  await expect(page.getByText("p3.png")).toHaveCount(0);
+  await expect.poll(() => [...state.held!.keys()]).toEqual(expect.arrayContaining(["p6", "p7"]));
+  for (const n of [7, 2, 6]) state.held.get(`p${n}`)!();
+  await expect.poll(() => attached(page)).toEqual(links(2, 5, 6, 7));
+  await expect(page.getByRole("button", { name: "Save draft" })).toBeEnabled();
+  expect(state.tries).not.toContain("p4");
+});
+
+test("leaving the composer stops the uploads, waiting ones too", async ({ page }) => {
+  const input = await openComposer(page);
+  const state = await threeAtOnce(page);
+  state.held = new Map();
+  await input.setInputFiles(photos(1, 8));
+  await expect.poll(() => state.held!.size).toBe(3);
+  page.on("dialog", (d) => void d.accept());
+  await page.getByRole("navigation").getByRole("link", { name: "Library" }).first().click();
+  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  state.held.forEach((go) => go());
+  await page.waitForTimeout(500);
+  expect(state.tries).toHaveLength(3);
+});

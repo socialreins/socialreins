@@ -2280,9 +2280,12 @@ function ImageLinks({
   const imageRefs = useRef<(HTMLInputElement | null)[]>([]);
   const [saved, setSaved] = useState<{ text: string; ok: boolean } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  // Files on their way to brain, each with the share sent so far and its cancel.
-  const [sending, setSending] = useState<{ key: number; name: string; sent: number; ctrl: AbortController }[]>([]);
-  // One line per file that did not go up, and one for files left out.
+  // Files waiting for their turn or on their way to brain, each with the share sent so far and its cancel, and those that
+  // failed (`why`), which keep their place until they are sent again or removed.
+  const [sending, setSending] = useState<{ key: number; file: File; sent: number; ctrl: AbortController; why?: ReactNode }[]>([]);
+  // Every file picked here, in that order, with its link once it is up.
+  const picked = useRef<{ key: number; url?: string }[]>([]);
+  // One line per file brain will never take, and one for files left out.
   const [upErrors, setUpErrors] = useState<{ key: number; text: ReactNode }[]>([]);
   // Closing the editor (or this box) cancels what is still uploading.
   const running = useRef(new Set<AbortController>());
@@ -2290,7 +2293,7 @@ function ImageLinks({
     const all = running.current;
     return () => all.forEach((c) => c.abort());
   }, []);
-  // Uploads finish in any order, so each adds its link to the media as it is then.
+  // Uploads finish in any order, so each puts its link in the media as it is then (`place`).
   const latest = useRef(media);
   useEffect(() => {
     latest.current = media;
@@ -2304,39 +2307,51 @@ function ImageLinks({
     imageRefs.current[media.length]?.focus();
   }
 
-  async function upload(files: File[]) {
+  function upload(files: File[]) {
     const room = max - latest.current.filter((m) => m.trim()).length - sending.length;
     setUpErrors(files.length > room ? [{ key: -1, text: `Only ${Math.max(room, 0)} more ${room === 1 ? "file fits" : "files fit"}; the rest were left out.` }] : []);
-    await Promise.all(
-      files.slice(0, Math.max(room, 0)).map(async (file) => {
-        const key = Math.random();
-        const ctrl = new AbortController();
-        running.current.add(ctrl);
-        onUploading?.(1);
-        setSending((s) => [...s, { key, name: file.name, sent: 0, ctrl }]);
-        const r = await uploadFile(file, (sent) => setSending((s) => s.map((x) => (x.key === key ? { ...x, sent } : x))), ctrl.signal);
-        running.current.delete(ctrl);
-        onUploading?.(-1);
-        setSending((s) => s.filter((x) => x.key !== key));
-        if (ctrl.signal.aborted) return;
-        if (!isFailure(r) && !isStorageFull(r)) {
-          latest.current = [...latest.current.filter((m) => m.trim()), r.url].slice(0, max);
-          return onChange(latest.current);
-        }
-        const why = isStorageFull(r) ? storageFullText(r) : (uploadRefusal(r) ?? problemText(r, postMessages));
-        setUpErrors((list) => [
-          ...list,
-          {
-            key,
-            text: (
-              <>
-                {file.name} was not uploaded: {why}
-              </>
-            ),
-          },
-        ]);
-      }),
-    );
+    for (const file of files.slice(0, Math.max(room, 0))) {
+      const key = Math.random();
+      picked.current.push({ key });
+      void send(key, file);
+    }
+  }
+
+  async function send(key: number, file: File) {
+    const ctrl = new AbortController();
+    const item = { key, file, sent: 0, ctrl };
+    const change = (to: { sent?: number; why?: ReactNode }) => setSending((s) => s.map((x) => (x.key === key ? { ...x, ...to } : x)));
+    running.current.add(ctrl);
+    onUploading?.(1);
+    setSending((s) => (s.some((x) => x.key === key) ? s.map((x) => (x.key === key ? item : x)) : [...s, item]));
+    const r = await uploadFile(file, (sent) => change({ sent }), ctrl.signal);
+    running.current.delete(ctrl);
+    onUploading?.(-1);
+    if (ctrl.signal.aborted) return forget(key);
+    if (!isFailure(r) && !isStorageFull(r)) {
+      forget(key);
+      return place(key, r.url);
+    }
+    const why = isStorageFull(r) ? storageFullText(r) : (uploadRefusal(r) ?? problemText(r, postMessages));
+    if (r !== "media_too_large" && r !== "media_type_not_supported") return change({ why });
+    // Sending this file again cannot help.
+    forget(key);
+    setUpErrors((list) => [...list, { key, text: <>{file.name} was not uploaded: {why}</> }]);
+  }
+
+  const failed = sending.filter((f) => f.why);
+  const forget = (key: number) => setSending((s) => s.filter((x) => x.key !== key));
+
+  // Puts an uploaded file's link after the files picked before it, else before those picked after it, else last.
+  function place(key: number, url: string) {
+    const links = latest.current.filter((m) => m.trim());
+    const at = picked.current.findIndex((x) => x.key === key);
+    picked.current[at]!.url = url;
+    const there = (list: { url?: string }[]) => list.flatMap((x) => (x.url && links.includes(x.url) ? [links.indexOf(x.url)] : []));
+    const before = there(picked.current.slice(0, at)).at(-1);
+    const to = before !== undefined ? before + 1 : (there(picked.current.slice(at + 1))[0] ?? links.length);
+    latest.current = links.length < max ? [...links.slice(0, to), url, ...links.slice(to)] : links;
+    onChange(latest.current);
   }
 
   function removeImage(i: number) {
@@ -2353,7 +2368,7 @@ function ImageLinks({
       onDrop={(e) => {
         if (e.dataTransfer.files.length === 0) return;
         e.preventDefault();
-        void upload([...e.dataTransfer.files]);
+        upload([...e.dataTransfer.files]);
       }}
     >
       <legend className={post ? "text-sm font-bold" : "label"}>
@@ -2450,15 +2465,59 @@ function ImageLinks({
         <ul className="grid gap-1" aria-live="polite">
           {sending.map((f) => (
             <li key={f.key} className="flex items-center gap-2 text-sm">
-              <span className="truncate">{f.name}</span>
-              <progress className="w-32" value={f.sent} max={1} aria-label={`Uploading ${f.name}`} />
-              <span className="hint tabular-nums">{Math.round(f.sent * 100)}%</span>
-              <button type="button" className="btn btn-quiet btn-sm" onClick={() => f.ctrl.abort()}>
-                Cancel<span className="sr-only"> uploading {f.name}</span>
+              {f.why ? (
+                <>
+                  <span role="alert" className="waitlist-error min-w-0 break-words">
+                    {f.file.name} was not uploaded: {f.why}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={(e) => {
+                      // Retry goes away; the button beside it stays, as Cancel.
+                      (e.currentTarget.nextElementSibling as HTMLElement).focus();
+                      void send(f.key, f.file);
+                    }}
+                  >
+                    Retry<span className="sr-only"> uploading {f.file.name}</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span className="truncate">{f.file.name}</span>
+                  <progress className="w-32" value={f.sent} max={1} aria-label={`Uploading ${f.file.name}`} />
+                  <span className="hint tabular-nums">{f.sent ? `${Math.round(f.sent * 100)}%` : "Waiting"}</span>
+                </>
+              )}
+              <button
+                key="stop"
+                type="button"
+                className="btn btn-quiet btn-sm"
+                onClick={() => {
+                  if (!f.why) return f.ctrl.abort();
+                  flushSync(() => forget(f.key));
+                  addRef.current?.focus();
+                }}
+              >
+                {f.why ? "Remove" : "Cancel"}
+                <span className="sr-only"> {f.why ? "" : "uploading "}{f.file.name}</span>
               </button>
             </li>
           ))}
         </ul>
+      )}
+      {failed.length > 1 && (
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm justify-self-start"
+          onClick={() => {
+            addRef.current?.focus();
+            failed.forEach((f) => void send(f.key, f.file));
+          }}
+        >
+          Retry all {failed.length}
+          <span className="sr-only"> failed uploads{of}</span>
+        </button>
       )}
       {upErrors.length > 0 && (
         <ul role="alert" className="grid gap-1">
@@ -2481,7 +2540,7 @@ function ImageLinks({
           onChange={(e) => {
             const files = [...(e.target.files ?? [])];
             e.target.value = "";
-            void upload(files);
+            upload(files);
           }}
         />
         {filled.length + sending.length < max && (
@@ -2497,7 +2556,7 @@ function ImageLinks({
           </button>
         )}
         <DrivePickerButton remaining={max - filled.length - sending.length} of={post ? ` to post ${post}` : of} onPick={(urls) => onChange([...filled, ...urls.filter((u) => !filled.includes(u))].slice(0, max))} />
-        <LibraryPicker remaining={max - filled.length} of={post ? ` to post ${post}` : of} onPick={(urls) => onChange([...filled, ...urls.filter((u) => !filled.includes(u))].slice(0, max))} />
+        <LibraryPicker remaining={max - filled.length - sending.length} of={post ? ` to post ${post}` : of} onPick={(urls) => onChange([...filled, ...urls.filter((u) => !filled.includes(u))].slice(0, max))} />
       </div>
     </fieldset>
   );
