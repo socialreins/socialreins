@@ -590,6 +590,22 @@ test("a failed post is read-only with its error and target statuses", async ({ p
   await expect(page.getByRole("button", { name: /Delete|Take down|Save draft/ })).toHaveCount(0);
 });
 
+test("a failed post that reached no network can be deleted", async ({ page }) => {
+  await brain(page);
+  const calls: string[] = [];
+  await page.route("**/v1/posts/p5", (route) => {
+    calls.push(route.request().method());
+    if (route.request().method() === "DELETE") return route.fulfill({ status: 204 });
+    return route.fulfill({ json: post("p5", { status: "failed", error: "Refused.", targets: [target({ status: "failed", remote_url: null, remote_id: null, error: "Refused." })] }) });
+  });
+  await page.goto("/posts/p5");
+  await page.locator("summary", { hasText: "Actions" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(page).toHaveURL(/\/posts$/);
+  expect(calls).toContain("DELETE");
+});
+
 test("the Saved notice is at the top right, under the header, and Dismiss clears it", async ({ page }) => {
   await brain(page);
   await page.route("**/v1/posts/p6", (route) =>
