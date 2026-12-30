@@ -3,9 +3,8 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
 import { Notice, noticeButton, noticeClass } from "@/components/notices";
 import { flushSync } from "react-dom";
-import { TeamLink as Link } from "@/components/team-link";
+import { QueryLink, TeamLink as Link, useQueryRouter as useRouter } from "@/components/team-link";
 import { useSearchParams } from "next/navigation";
-import { useTeamRouter as useRouter } from "@/components/team-link";
 import type { Failure } from "@/lib/auth";
 import { atHandle, connectOf, listConnections, safeAvatar, type Connection } from "@/lib/connections";
 import { commentCapable, commentsHref, firstToAnswer, getCommentCounts, groupByPost, type PostGroup, inboxCommentsHref, inSet, listArguments, listOf, narrows, readFilters, setAccountIds, type CommentCounts, type Filters as CommentFilters } from "@/lib/comments";
@@ -1358,7 +1357,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
           onChange={() => togglePicked(threadKey(i))}
           aria-label={`Select the ${kindName[i.kind]} from ${authorName(i.author)}`}
         />
-        <Link
+        <QueryLink
           href={href({ item: address(i) })}
           scroll={false}
           onClick={() => setOpened(i.id)}
@@ -1425,7 +1424,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               )}
             </span>
           </span>
-        </Link>
+        </QueryLink>
       </li>
     );
   };
@@ -1458,7 +1457,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
           <div className="flex items-start gap-2.5">
             <PostFace url={who.avatar} name={who.name} size="size-9" />
             <div className="min-w-0 flex-1">
-              <Link
+              <QueryLink
                 href={href({ item: address(target) })}
                 scroll={false}
                 onClick={() => setOpened(target.id)}
@@ -1466,7 +1465,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               >
                 <span className={`block truncate ${look.name}`}>{who.name}</span>
                 <span className="sr-only">, open the first comment</span>
-              </Link>
+              </QueryLink>
               <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-ink-soft">
                 {who.handle && <span className="min-w-0 truncate">{atHandle(who.handle)}</span>}
                 {who.handle && <span aria-hidden="true">·</span>}
@@ -1738,14 +1737,14 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             </label>
             <nav aria-label="State" className="flex shrink-0 gap-0.5 rounded-full bg-ink/5 p-1">
               {(["open", "done"] as const).map((s) => (
-                <Link
+                <QueryLink
                   key={s}
                   aria-current={state === s ? "true" : undefined}
                   href={href({ state: s, item: urlItem })}
                   className={`rounded-full px-3 py-1 text-center text-sm font-bold ${state === s ? "bg-paper text-ink shadow-sm" : "text-ink-soft hover:text-ink"}`}
                 >
                   {s === "open" ? "Open" : "Done"}
-                </Link>
+                </QueryLink>
               ))}
             </nav>
             <button type="button" className="icon-btn" aria-label="Refresh" title="Read Facebook and Instagram now" aria-busy={refreshing === "busy"} disabled={refreshing === "busy"} onClick={refreshNow}>
@@ -1761,41 +1760,41 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               {account && (
                 <li className={chip}>
                   Account: {accountLabels.get(account) ?? "one account"}
-                  <Link href={href({ account: "", item: urlItem })} scroll={false} aria-label="Clear the account filter" className={chipClear}>
+                  <QueryLink href={href({ account: "", item: urlItem })} scroll={false} aria-label="Clear the account filter" className={chipClear}>
                     <Icon name="close" className="size-3" />
-                  </Link>
+                  </QueryLink>
                 </li>
               )}
               {network && (
                 <li className={chip}>
                   Network: {platformName(network)}
-                  <Link href={href({ network: "", item: urlItem })} scroll={false} aria-label={`Clear the ${platformName(network)} filter`} className={chipClear}>
+                  <QueryLink href={href({ network: "", item: urlItem })} scroll={false} aria-label={`Clear the ${platformName(network)} filter`} className={chipClear}>
                     <Icon name="close" className="size-3" />
-                  </Link>
+                  </QueryLink>
                 </li>
               )}
               {kind !== "all" && (
                 <li className={chip}>
                   {kindOptions.find((o) => o.value === kind)?.label}
-                  <Link href={href({ kind: "", item: urlItem })} scroll={false} aria-label="Clear the kind filter" className={chipClear}>
+                  <QueryLink href={href({ kind: "", item: urlItem })} scroll={false} aria-label="Clear the kind filter" className={chipClear}>
                     <Icon name="close" className="size-3" />
-                  </Link>
+                  </QueryLink>
                 </li>
               )}
               {assigned && (
                 <li className={chip}>
                   Assigned: {assignedOptions.find((o) => o.value === assigned)?.label ?? "one person"}
-                  <Link href={href({ assigned: "", item: urlItem })} scroll={false} aria-label="Clear the assigned filter" className={chipClear}>
+                  <QueryLink href={href({ assigned: "", item: urlItem })} scroll={false} aria-label="Clear the assigned filter" className={chipClear}>
                     <Icon name="close" className="size-3" />
-                  </Link>
+                  </QueryLink>
                 </li>
               )}
               {tag && (
                 <li className={chip}>
                   Tag: {tag}
-                  <Link href={href({ tag: "", item: urlItem })} scroll={false} aria-label={`Clear the tag filter ${tag}`} className={chipClear}>
+                  <QueryLink href={href({ tag: "", item: urlItem })} scroll={false} aria-label={`Clear the tag filter ${tag}`} className={chipClear}>
                     <Icon name="close" className="size-3" />
-                  </Link>
+                  </QueryLink>
                 </li>
               )}
             </ul>
@@ -2001,10 +2000,10 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       </section>
 
       {!nothingYet && <section aria-label="Item" className={`${show("detail")} lg:block lg:overflow-y-auto lg:overscroll-contain lg:p-px`}>
-        <Link href={href({ item: null })} scroll={false} className="mb-3 flex items-center gap-1 text-sm font-bold text-ink-soft hover:text-ink lg:hidden">
+        <QueryLink href={href({ item: null })} scroll={false} className="mb-3 flex items-center gap-1 text-sm font-bold text-ink-soft hover:text-ink lg:hidden">
           <Icon name="left" className="size-4" />
           Back to {comments ? "Comments" : current ? inboxName(current) : "the inbox"}
-        </Link>
+        </QueryLink>
         {!asked ? (
           <div className="hidden h-full place-content-center justify-items-center gap-3 p-8 text-center text-sm text-ink-soft lg:grid">
             <p>Pick an item to read it and reply.</p>
