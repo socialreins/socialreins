@@ -1,4 +1,5 @@
 import { api } from "@/lib/auth";
+import { browserZone, dateFormat } from "@/lib/date-format";
 
 // A slot is primary (the post you most want out) or secondary (the extra). brain says primary when a slot has no kind.
 export type SlotKind = "primary" | "secondary";
@@ -80,12 +81,12 @@ export async function zoneOf(setId: string) {
 
 // Each set's zone as pages place its posts on days and times, read again (`loadZones`) each time a page loads.
 export const setZones = new Map<string, string>();
-export const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+export { browserZone };
 export const zoneFor = (setId: string) => setZones.get(setId) ?? browserZone();
 export const loadZones = (setIds: Iterable<string>) => Promise.all([...new Set(setIds)].map((id) => zoneOf(id).then((z) => void setZones.set(id, z))));
 // A post's time is tagged with its zone ("GMT+6", "EST") only when it is not the browser's.
 export const zoneTag = (zone: string, at: Date) =>
-  zone === browserZone() ? null : (new Intl.DateTimeFormat(undefined, { timeZone: zone, timeZoneName: "short" }).formatToParts(at).find((p) => p.type === "timeZoneName")?.value ?? zone);
+  zone === browserZone() ? null : (dateFormat({ timeZone: zone, timeZoneName: "short" }).formatToParts(at).find((p) => p.type === "timeZoneName")?.value ?? zone);
 
 // Every IANA zone the browser knows, with UTC and `extra` (the saved one) in case it is missing.
 export function timeZones(extra: string) {

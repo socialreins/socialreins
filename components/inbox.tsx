@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
 import { Notice, noticeButton, noticeClass } from "@/components/notices";
 import { flushSync } from "react-dom";
 import { TeamLink as Link } from "@/components/team-link";
@@ -49,6 +49,7 @@ import {
   itemSummary,
   limitNote,
   missingContent,
+  noonToday,
   kindName,
   listeningSummary,
   listInboxes,
@@ -92,6 +93,7 @@ import {
   type Reaction,
   type ThreadContext,
 } from "@/lib/inbox";
+import { dateText } from "@/lib/date-format";
 import { taskTitle } from "@/lib/tasks";
 import { createSnippet, isProblem, libraryText, type Problem } from "@/lib/library";
 import { proxiedImage } from "@/lib/posts";
@@ -1470,7 +1472,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
               <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-ink-soft">
                 {who.handle && <span className="min-w-0 truncate">{atHandle(who.handle)}</span>}
                 {who.handle && <span aria-hidden="true">·</span>}
-                <time dateTime={at}>{new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</time>
+                <time dateTime={at}>{dateText(new Date(at), { day: "numeric", month: "short", year: "numeric" })}</time>
                 <span aria-hidden="true">·</span>
                 <span className="inline-flex items-center gap-1">
                   {glyph && <PlatformIcon platform={glyph} className="size-3.5 opacity-60" />}
@@ -2190,7 +2192,7 @@ const Key = ({ children }: { children: ReactNode }) => (
 
 // The reply box grows with its text up to this height, then scrolls.
 const REPLY_MAX_PX = 192;
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+const when = (iso: string) => dateText(new Date(iso), { dateStyle: "medium", timeStyle: "short" });
 
 function Detail({
   item,
@@ -2252,7 +2254,7 @@ function Detail({
   const [picked, setPicked] = useState<Item | null>(null);
   const target = replyTarget(item, picked ?? item);
   // A draft per target, so switching between the comment and a reply never mixes two answers.
-  const draftOf = (t: Item | null) => (t && t.id !== item.id ? `${threadKey(item)}>${t.id}` : threadKey(item));
+  const draftOf = useCallback((t: Item | null) => (t && t.id !== item.id ? `${threadKey(item)}>${t.id}` : threadKey(item)), [item]);
   const draftKey = draftOf(picked);
   const [text, setText] = useState(() => drafts.get(draftKey) ?? "");
   useEffect(() => {
@@ -2308,12 +2310,15 @@ function Detail({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const threadRef = useRef<HTMLOListElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
-  const pickTarget = (t: Item | null) => {
-    const next = t?.id === item.id ? null : t;
-    setPicked(next);
-    setText(drafts.get(draftOf(next)) ?? "");
-    boxRef.current?.focus();
-  };
+  const pickTarget = useCallback(
+    (t: Item | null) => {
+      const next = t?.id === item.id ? null : t;
+      setPicked(next);
+      setText(drafts.get(draftOf(next)) ?? "");
+      boxRef.current?.focus();
+    },
+    [item.id, drafts, draftOf, setPicked, setText],
+  );
   // What the team's automations did here: the count in the metadata line, the reasons behind Why? under the thread.
   const automations = useItemAutomations(item.id);
   // The reply box's own suggestions: the button in its toolbar, the panel under it.
@@ -2362,13 +2367,18 @@ function Detail({
       live = false;
     };
   }, [withReplies, item.id, reloads, pending.length]);
-  const tree = replyTree(item, under?.id === item.id ? under.items : []);
-  const depthOf = new Map(tree.map((n) => [n.item.id, n.depth]));
-  const thread = dm ? (convo?.items ?? []) : tree.map((n) => n.item);
+  // The thread and its rows are kept between renders, so typing in the reply box draws none of the messages again. `today` is in
+  // their making: past midnight, or with the clock on another time zone, they are drawn anew.
+  const today = noonToday();
+  const { tree, depthOf, thread, rows } = useMemo(() => {
+    const tree = replyTree(item, under?.id === item.id ? under.items : []);
+    const thread = dm ? (convo?.items ?? []) : tree.map((n) => n.item);
+    // A comment's thread in its tree order, each reply under the one it answers, our replies under theirs.
+    const rows = dm ? chatRows(thread, today) : tree.flatMap((n) => chatRows([n.item], today).filter((r) => r.type !== "day"));
+    return { tree, depthOf: new Map(tree.map((n) => [n.item.id, n.depth])), thread, rows };
+  }, [dm, item, under, convo, today]);
   // A reply goes to the latest message of a conversation, or to the comment or reply picked.
   const latest = dm ? (thread.at(-1) ?? item) : target.to;
-  // A comment's thread in its tree order, each reply under the one it answers, our replies under theirs.
-  const rows = dm ? chatRows(thread) : tree.flatMap((n) => chatRows([n.item]).filter((r) => r.type !== "day"));
   // A Meta DM says under our last reply when the person read it; nothing when Meta never said, or for a comment.
   const lastUs = rows.findLast((r) => r.type === "us");
   const seen = dm ? readByThem(rows, item.read_by_them_at) : null;
@@ -2832,7 +2842,7 @@ function Detail({
             )}
           </li>
         )}
-        {rows.map((r) =>
+        {useMemo(() => rows.map((r) =>
           r.type === "day" ? (
             <li key={r.key} data-row="day" className="flex items-center gap-3 text-xs font-bold text-ink-soft before:h-px before:flex-1 before:bg-ink/10 after:h-px after:flex-1 after:bg-ink/10">
               {r.label}
@@ -2923,7 +2933,7 @@ function Detail({
               </p>
             </li>
           ),
-        )}
+        ), [rows, item, dm, inline, acts, canManage, onChange, account, gone, automations, platform, tree, depthOf, thread, picked, pickTarget, seen, lastUs])}
         {pending.map((p) => (
           <li key={p.id} data-row="us" className="grid justify-items-end gap-1">
             <p className={`max-w-[90%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl rounded-tr-md px-4 py-3 ${settled(p) ? "bg-ink/10 text-ink" : "bg-ink/60 text-paper"}`}>

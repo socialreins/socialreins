@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { ApproveAll } from "@/components/approve-all";
 import { TeamLink as Link, useTeamPath } from "@/components/team-link";
 import { MediaWarningBadge } from "@/components/media-warnings";
 import type { Failure } from "@/lib/auth";
 import { listConnections } from "@/lib/connections";
+import { dateText } from "@/lib/date-format";
 import { partLabel } from "@/lib/lists";
 import {
   approvalName,
@@ -190,7 +192,7 @@ export const statusName: Record<PostStatus, string> = {
 function Stamp({ post, block }: { post: Post; block?: boolean }) {
   const d = postDay(post)!;
   const zone = zoneFor(post.social_set_id);
-  const text = d.toLocaleTimeString(undefined, { timeStyle: "short", timeZone: zone });
+  const text = dateText(d, { timeStyle: "short", timeZone: zone });
   const tag = zoneTag(zone, d);
   return (
     <span title={`${text} in ${zone.replaceAll("_", " ")}`} className="tabular-nums">
@@ -417,9 +419,13 @@ function GridChip({ posts, onDrag, onMove }: { posts: Post[]; onDrag: (posts: Po
 function DayMore({ day, list, hidden, onMove }: { day: Date; list: Post[][]; hidden: number; onMove: (posts: Post[]) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
-  const date = day.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+  // The rows are drawn while the list is open: in a full month they are half the page.
+  const [shown, setShown] = useState(false);
+  const date = dateText(day, { weekday: "long", day: "numeric", month: "long" });
   const open = (e: MouseEvent<HTMLButtonElement>) => {
     const d = ref.current!;
+    // Drawn before the dialog is measured and takes the focus.
+    flushSync(() => setShown(true));
     d.showModal();
     const b = e.currentTarget.getBoundingClientRect();
     const { width, height } = d.getBoundingClientRect();
@@ -443,6 +449,7 @@ function DayMore({ day, list, hidden, onMove }: { day: Date; list: Post[][]; hid
       <dialog
         ref={ref}
         aria-labelledby={id}
+        onClose={() => setShown(false)}
         onClick={(e) => e.target === ref.current && ref.current.close()}
         className="fixed m-0 max-h-[calc(100vh-1rem)] w-[min(30rem,calc(100vw-1rem))] overflow-auto rounded-lg bg-paper p-0 text-ink shadow-2xl backdrop:bg-transparent"
       >
@@ -455,7 +462,7 @@ function DayMore({ day, list, hidden, onMove }: { day: Date; list: Post[][]; hid
           </button>
         </div>
         <ul className="divide-y divide-[var(--line-soft)]">
-          {list.map((v) => (
+          {shown && list.map((v) => (
             <PostRow key={v[0]!.id} posts={v} onMove={movable(v) ? onMove : undefined} />
           ))}
         </ul>

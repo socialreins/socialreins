@@ -1965,6 +1965,9 @@ test("a busy calendar day shows 3 posts and +N more with the whole day, and week
   // Within the one pixel the table's collapsed borders add or take away.
   expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
 
+  // The list is drawn only while it is open.
+  const drawn = page.locator("dialog").getByRole("listitem", { includeHidden: true }).filter({ hasText: "Busy post" });
+  await expect(drawn).toHaveCount(0);
   await more.click();
   const day = page.getByRole("dialog", { name: /Thursday, November 12/ });
   await expect(day.getByRole("link", { name: /^(?!Duplicate).*Busy post/ })).toHaveCount(8);
@@ -1974,4 +1977,12 @@ test("a busy calendar day shows 3 posts and +N more with the whole day, and week
   await page.keyboard.press("Escape");
   await expect(day).toBeHidden();
   await expect(more).toBeFocused();
+  await expect(drawn).toHaveCount(0);
+
+  // By keyboard: Enter opens it on its first control, and Tab goes on into the rows.
+  await page.keyboard.press("Enter");
+  await expect(drawn).toHaveCount(8);
+  await expect(day.getByRole("button", { name: "Close" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(day.getByRole("link", { name: /Busy post 0/ }).first()).toBeFocused();
 });
