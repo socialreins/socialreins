@@ -2543,7 +2543,7 @@ test.describe("moving inside the page", () => {
   });
 
   // Untagged: Playwright's offline switch differs between engines.
-  test("a reply sent with no connection keeps its text while other items are opened", async ({ page, context }) => {
+  test("a reply sent and one half typed with no connection keep their text while other items are opened", async ({ page, context }) => {
     await brain(page, "member");
     await queueReplies(page, "**/v1/inbox-items/p1/reply-jobs", (route) => route.abort());
     await page.goto("/inbox/i2?item=p1");
@@ -2559,9 +2559,10 @@ test.describe("moving inside the page", () => {
     await box.fill("Half an answer");
     const warns = await page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
     expect(warns).toBe(true);
-    await box.fill("");
     await row(page, /can we talk/).click();
     await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p3");
+    await row(page, /Loving @alice/).click();
+    await expect(box).toHaveValue("Half an answer");
     await line.getByRole("button").click();
     await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p1");
     await expect(reader(page).getByText("It is free!")).toBeVisible();
