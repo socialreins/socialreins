@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./brain";
 
 // A font that arrives after first paint must not re-wrap the text already on screen.
 test.use({ viewport: { width: 412, height: 823 } });

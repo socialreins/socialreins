@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 // Alt text for each image: written in the composer, sent with the post, loaded back on an edit.
 const me = {

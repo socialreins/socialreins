@@ -1,5 +1,5 @@
 import { generateKeyPairSync } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./brain";
 
 const user = { id: "1", email: "someone@example.com", name: "someone", username: null, current_team: { id: "t1", name: "Acme", code: "acme22", role: "owner" } };
 

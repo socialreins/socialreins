@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 // Link in bio. The public page at /l/<handle> is answered from the server (proxy.ts asks brain whether the
 // handle exists, and the page reads it), which page.route cannot reach, so a stand-in for brain's public route

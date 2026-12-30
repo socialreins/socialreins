@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 // Google Analytics loads only after Accept. Every other test starts with Reject already chosen (playwright.config.ts).
 test.use({ storageState: { cookies: [], origins: [] } });

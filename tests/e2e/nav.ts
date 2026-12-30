@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page } from "./brain";
 
 // The sidebar folds its labelled groups by default, so a link inside one opens its group first.
 export const nav = (page: Page) => page.getByRole("navigation", { name: "App" });

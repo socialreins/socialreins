@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 // Fixed zone, so the CSV's local times convert to known UTC times.
 test.use({ timezoneId: "Europe/Berlin" });

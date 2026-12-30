@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:http";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 // The public wall at /wall/<team>, read in the browser from brain's public route: no sign-in. The
 // page itself answers a team that is none with a 404, so it asks brain from the server as well;

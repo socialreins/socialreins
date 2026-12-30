@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 type Role = "owner" | "admin" | "member";
 const me = (role: Role, admin = false) => ({

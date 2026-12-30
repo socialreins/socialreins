@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 const team = { id: "t1", name: "Acme", code: "acme22", role: "owner", public_pages: true, newsletter: true, newsletter_sender: { name: "Acme", address: "1 Mill Lane" } };
 const me = { id: "u-me", email: "me@example.com", name: "Me", username: null, current_team: team };

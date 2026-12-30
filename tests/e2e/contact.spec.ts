@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Request } from "@playwright/test";
+import { expect, test, type Page, type Request } from "./brain";
 
 type Stub = { callback(t: string): void; action: string; sitekey: string };
 declare global {

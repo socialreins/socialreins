@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 import { openGroup } from "./nav";
 
 // Team addresses: /t/<code>/<page>. Old addresses (/posts) lead to the current team's.

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./brain";
 
 // A self-hosted install (lib/edition.ts): this spec runs against the second server of playwright.config.ts, whose edition is left to the
 // address. localhost is not socialreins.com, so it is a self-hosted install, exactly as docker compose on a first try is. Cloud's own pages

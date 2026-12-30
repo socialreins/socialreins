@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:http";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./brain";
 
 // The web server asks brain (BRAIN_URL, :8080 in playwright.config.ts) where a team address that was given up leads now,
 // from the server, so page.route cannot answer: this stands in for brain's GET /v1/public/team-slugs/<slug>.

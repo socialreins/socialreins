@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./brain";
 
 // The service worker is blocked in the other specs (playwright.config.ts); these turn it on.
 test.use({ serviceWorkers: "allow" });

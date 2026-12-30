@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 // Client review links: the client's page at /r/<token> (read in the browser from brain, so page.route reaches it) and the team's page.
 const token = "ab12".repeat(16);
