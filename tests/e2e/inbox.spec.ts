@@ -2462,3 +2462,134 @@ test("a comment answered while its reply is still going out stays gone when the 
   await expect(page.getByTestId("reply-status")).toContainText("Reply to Bob sent.");
   await expect(row).toHaveCount(0);
 });
+
+// A move that only changes the query (the open item, Open or Done, a filter) is written into the address in the browser
+// (moveHere in components/team-link.tsx), so none of them waits for the web server.
+test.describe("moving inside the page", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  const reader = (page: Page) => page.getByRole("region", { name: "Item" });
+  const row = (page: Page, text: RegExp) => page.getByRole("region", { name: "Questions" }).getByRole("link", { name: text });
+  // Every request for this page's own server data (Next's _rsc) is held and never answered, so a move that needs it would hang.
+  // A link read ahead (a prefetch) is no move and holds nothing up.
+  const asksServer = async (page: Page) => {
+    const asked: string[] = [];
+    await page.route(/\/t\/acme22\/inbox\/i2\?(.*&)?_rsc=/, (route) => {
+      if (route.request().headers()["next-router-prefetch"]) return route.fallback();
+      asked.push(route.request().url());
+    });
+    return asked;
+  };
+
+  test("items, J and K, Mark done, filters, Open and Done, Back and Forward need no answer from the web server", { tag: "@cross-browser" }, async ({ page }) => {
+    await brain(page, "owner");
+    await page.goto("/inbox/i2?item=p1");
+    await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p1");
+    await expect(reader(page)).toContainText("What is the price?");
+    const asked = await asksServer(page);
+    await row(page, /Loving @alice/).click();
+    await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p2");
+    await expect(reader(page)).toContainText("Loving @alice lately");
+    // The reader of the item just opened takes the focus.
+    await expect(reader(page).getByRole("heading", { name: "Bob" })).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p1");
+    await expect(reader(page)).toContainText("What is the price?");
+    await expect(row(page, /What is the price/)).toHaveAttribute("aria-current", "true");
+    await page.goForward();
+    await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p2");
+    await expect(reader(page)).toContainText("Loving @alice lately");
+
+    await page.keyboard.press("j");
+    await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p3");
+    await page.keyboard.press("k");
+    await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p2");
+    await page.getByRole("combobox", { name: "Kind" }).selectOption({ label: "Mentions" });
+    await expect(page).toHaveURL(/kind=mention/);
+    await expect(row(page, /What is the price/)).toHaveCount(0);
+    await page.getByRole("link", { name: "Clear the kind filter" }).click();
+    await expect(page).not.toHaveURL(/kind=/);
+    await row(page, /What is the price/).click();
+    await reader(page).getByRole("button", { name: "Mark done" }).click();
+    await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p2");
+    await expect(row(page, /What is the price/)).toHaveCount(0);
+    await page.getByRole("link", { name: "Done", exact: true }).click();
+    await expect(page).toHaveURL(/state=done/);
+    await expect(row(page, /What is the price/)).toBeVisible();
+    expect(asked).toEqual([]);
+  });
+
+  test("a click on the open item adds no step for Back", { tag: "@cross-browser" }, async ({ page }) => {
+    await brain(page, "owner");
+    await page.goto("/inbox/i2?item=p1");
+    await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p1");
+    await row(page, /Loving @alice/).click();
+    await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p2");
+    await row(page, /Loving @alice/).click();
+    await page.goBack();
+    await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p1");
+  });
+
+  // Untagged: which key opens a new tab, and how, is each browser's own.
+  test("a row still opens in a new tab, and this one stays where it is", async ({ page, context }) => {
+    await brain(page, "owner");
+    await page.goto("/inbox/i2?item=p1");
+    await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p1");
+    const opened = context.waitForEvent("page");
+    await row(page, /Loving @alice/).click({ modifiers: ["ControlOrMeta"] });
+    const tab = await opened;
+    await expect.poll(() => tab.url()).toContain("/t/acme22/inbox/i2?item=p2");
+    await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p1");
+    await expect(reader(page)).toContainText("What is the price?");
+  });
+
+  // Untagged: Playwright's offline switch differs between engines.
+  test("a reply sent and one half typed with no connection keep their text while other items are opened", async ({ page, context }) => {
+    await brain(page, "member");
+    await queueReplies(page, "**/v1/inbox-items/p1/reply-jobs", (route) => route.abort());
+    await page.goto("/inbox/i2?item=p1");
+    const box = reader(page).getByLabel("Reply publicly");
+    await box.fill("It is free!");
+    await context.setOffline(true);
+    await reader(page).getByRole("button", { name: "Reply", exact: true }).click();
+    // The next item opens, and the line says the reply is not known to have gone out.
+    await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p2");
+    const line = page.getByRole("alert").filter({ hasText: /not (have been )?sent/ });
+    await expect(line).toHaveCount(1);
+    // Text in the box of another item still asks before the page is left.
+    await box.fill("Half an answer");
+    const warns = await page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+    expect(warns).toBe(true);
+    await row(page, /can we talk/).click();
+    await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p3");
+    await row(page, /Loving @alice/).click();
+    await expect(box).toHaveValue("Half an answer");
+    await line.getByRole("button").click();
+    await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p1");
+    await expect(reader(page).getByText("It is free!")).toBeVisible();
+    await context.setOffline(false);
+  });
+});
+
+test.describe("moving on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  test("the browser's Back and the page's own link both lead from an item to the list", { tag: "@cross-browser" }, async ({ page }) => {
+    await brain(page, "owner");
+    await page.goto("/inbox/i2");
+    const list = page.getByRole("region", { name: "Questions" });
+    const item = page.getByRole("region", { name: "Item" });
+    await list.getByRole("link", { name: /What is the price/ }).click();
+    await expect(item).toBeVisible();
+    await expect(list).toBeHidden();
+    await page.goBack();
+    await expect(page).toHaveURL("/t/acme22/inbox/i2");
+    await expect(list).toBeVisible();
+    await list.getByRole("link", { name: /What is the price/ }).click();
+    await page.getByRole("link", { name: "Back to Questions" }).click();
+    await expect(page).toHaveURL("/t/acme22/inbox/i2");
+    await expect(list).toBeVisible();
+    // The link was a step of its own: Back opens the item again.
+    await page.goBack();
+    await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p1");
+    await expect(item).toBeVisible();
+  });
+});
