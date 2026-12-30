@@ -149,7 +149,7 @@ export const appStatus: AppStatusEntry[] = [
         note: "Mentions and replies arrive in SocialReins, checked on real X on 2026-12-29. Replying from SocialReins is built and not tried on real X. Both are off until you switch them on.",
       },
       { name: "Messages (DMs)", state: "limited", note: "Receiving a DM was checked on real X on 2026-12-29. Sending one is built and not tried on real X. Off until you switch it on." },
-      { name: "Likes and reactions", state: "built", note: "Liking, reposting and hiding a reply are part of the reply switch." },
+      { name: "Likes and reactions", state: "built", note: "Liking, reposting and hiding a reply are part of the reply switch. DMs, liking and hiding also need X's inbox scopes, which SocialReins asks for when you turn DMs on." },
       { name: "Analytics", state: "built", note: "Likes, replies, reposts, quotes and views of a post are built and switched off: X charges credits for each post read." },
     ],
     waitingFor: "Nothing from X. Posting, reading, DMs and replying are each switched on per account, because X charges for each.",
