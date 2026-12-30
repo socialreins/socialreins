@@ -5,7 +5,9 @@ test.use({ viewport: { width: 412, height: 823 } });
 
 for (const path of ["/app-status", "/guides/self-hosting-a-social-media-scheduler"]) {
   test(`${path} does not shift when the web fonts arrive late`, async ({ page }) => {
+    let delayed = 0;
     await page.route("**/*.woff2*", async (route) => {
+      delayed += 1;
       await new Promise((resolve) => setTimeout(resolve, 1500));
       await route.continue();
     });
@@ -21,6 +23,7 @@ for (const path of ["/app-status", "/guides/self-hosting-a-social-media-schedule
     await page.goto(path, { waitUntil: "load" });
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(500);
+    expect(delayed).toBeGreaterThan(0);
     expect(await page.evaluate(() => (window as unknown as { cls: number }).cls)).toBeLessThan(0.05);
   });
 }

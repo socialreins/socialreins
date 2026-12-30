@@ -19,7 +19,8 @@ import "./globals.css";
 // already started the font loads, and the late preloads only drew "unused preload" warnings in production.
 const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-bricolage", preload: false });
 // display "optional" on the body font: swapping it in late re-wrapped paragraphs and moved the page (CLS over 0.1 on /app-status and
-// the guides). A visit where it is not ready at first paint keeps the size-matched fallback; the next page has it from cache.
+// the guides). A visit where it is not ready at first paint keeps the size-matched
+// fallback until the next full page load.
 const body = Geist({ subsets: ["latin"], variable: "--font-geist", preload: false, display: "optional" });
 
 // Bump this once whenever app/favicon.ico, app/icon.svg or app/apple-icon.png changes.
