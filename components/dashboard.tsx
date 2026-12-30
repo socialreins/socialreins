@@ -13,6 +13,7 @@ import { countItems, inboxCapable, listInboxes } from "@/lib/inbox";
 import { needsMe, type NeedRow } from "@/lib/home";
 import { approvalState, listPosts, postRef, rows, type Post } from "@/lib/posts";
 import { loadZones } from "@/lib/queue";
+import { listSets } from "@/lib/sets";
 import { isProblem, taskCounts } from "@/lib/tasks";
 import type { ChecklistCounts } from "@/lib/checklist";
 import { useCurrentSet, useSession } from "@/components/app-shell";
@@ -99,9 +100,14 @@ export function Dashboard() {
 
   // Each post's set zone is read with the posts, so no time or day shifts once they show.
   const [posts, retryPosts] = useLoad(async () => {
+    // Asked beside the posts: they name the zones, where each set's queue would be one more read after them.
+    const listed = listSets();
     // A week back is all the failures need.
     const r = await listPosts({ social_set_id: setId, from: new Date(now - 7 * DAY).toISOString(), to: new Date(now + 30 * DAY).toISOString() });
-    if (Array.isArray(r)) await loadZones(r.map((p) => p.social_set_id));
+    if (Array.isArray(r) && r.length > 0) {
+      const sets = await listed;
+      await loadZones(r.map((p) => p.social_set_id), Array.isArray(sets) ? sets : undefined);
+    }
     return r;
   }, `posts ${setId}`);
   // Only the checklist reads this: whether the team ever published, however long ago.

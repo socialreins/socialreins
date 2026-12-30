@@ -7,6 +7,9 @@ export type SocialSet = {
   is_default: boolean;
   account_ids: string[];
   account_count: number;
+  // The zone and the number of slots of the set's posting queue; absent from an older brain, null on a deleted set.
+  time_zone?: string | null;
+  slot_count?: number | null;
   created_at: string;
   deleted_at: string | null;
 };

@@ -90,6 +90,27 @@ test("the month's posts are asked for beside the zones, and show only once the z
   await expect(cell(page, 13).getByRole("link", { name: /Dhaka post/ })).toContainText("2:00 AM");
 });
 
+test("a set list that names the zones needs no queue read, on the calendar and on Home", async ({ page }) => {
+  await brain(
+    page,
+    [post("p-en", "s-en", "2026-11-12T20:00:00Z", { body: "Dhaka post" }), post("p-b", "d", "2026-11-12T20:00:00Z", { body: "Berlin post" })],
+    "d",
+  );
+  // The default set's queue was never saved: UTC without slots, which is the browser's zone.
+  const named = [{ ...sets[0], time_zone: "UTC", slot_count: 0 }, { ...sets[1], time_zone: "Asia/Dhaka", slot_count: 1 }, { ...sets[2], time_zone: "America/New_York", slot_count: 1 }];
+  await page.route(/\/v1\/social-sets$/, (r) => r.fulfill({ json: named }));
+  const queues: string[] = [];
+  page.on("request", (r) => void (/\/queue$/.test(r.url()) && queues.push(r.url())));
+  await page.goto("/calendar");
+  await expect(cell(page, 13).getByRole("link", { name: /Dhaka post/ })).toContainText("2:00 AM");
+  await expect(cell(page, 12).getByRole("link", { name: /Berlin post/ })).toContainText("9:00 PM");
+  await page.goto("/home");
+  const next = page.getByRole("region", { name: "Going out next" });
+  await expect(next.getByRole("link", { name: /Dhaka post/ })).toContainText("2:00 AM GMT+6");
+  await expect(next.getByRole("link", { name: /Berlin post/ })).toContainText("9:00 PM");
+  expect(queues).toEqual([]);
+});
+
 test("a zone that can't be read leaves its posts in the browser's zone", async ({ page }) => {
   await brain(page, [post("p-en", "s-en", "2026-11-12T20:00:00Z", { body: "Dhaka post" })], "d");
   await page.route(/\/v1\/social-sets\/s-en\/queue$/, (r) => r.fulfill({ status: 500, json: { error: "internal" } }));
