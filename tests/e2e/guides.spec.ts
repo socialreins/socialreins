@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./brain";
 
 // Kept here rather than read from lib/guides: the test should fail when the copy or a slug changes unexpectedly.
 const guides = [

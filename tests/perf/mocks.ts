@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { readAsBrain } from "../e2e/brain";
 
 // A mock brain holding the heavy data the perf run measures: the same shapes tests/e2e uses, at the
 // size the task names (Comments 200, the Inbox list 200, one conversation of 100 messages, 300 posts
@@ -88,6 +89,7 @@ export async function mockBrain(page: Page, opts: { comments?: number; inbox?: n
   // One conversation of 100 DMs: the open one, oldest first.
   const messages = Array.from({ length: opts.messages ?? 100 }, (_, i) => ({ ...item(i + 1, "dm", 600 - i * 3), convo_id: "convo1" })).sort((a, b) => a.received_at.localeCompare(b.received_at));
   const posts = Array.from({ length: opts.posts ?? 300 }, (_, i) => post(i + 1));
+  readAsBrain(page);
   const state = { itemCalls: 0, conversationCalls: 0, postCalls: 0, listCalls: 0, images: 0 };
 
   await page.addInitScript(() => {

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 const team = { id: "t1", name: "Acme", code: "acme22", role: "owner" };
 const current = "2026-11-29";

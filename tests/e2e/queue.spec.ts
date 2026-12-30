@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 // Fixed zone, so the browser's zone and the composer's times are known.
 test.use({ timezoneId: "Europe/Berlin" });

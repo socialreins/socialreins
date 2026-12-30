@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 // "Publish at" is a local time: pin the zone so it converts to a known UTC time.
 test.use({ timezoneId: "Europe/Berlin" });

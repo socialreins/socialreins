@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 // Drag to reschedule and "Move to..." on the calendar, and Duplicate. Fixed zone and clock: 10 November 2026, noon in Berlin.
 test.use({ timezoneId: "Europe/Berlin" });

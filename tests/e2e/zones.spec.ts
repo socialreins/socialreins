@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 // Sets in different time zones: the calendar and Home put each post on the day and time of its own set's zone,
 // and say which zone that is. Browser in Berlin; the clock is 10 November 2026, 12:00 in Berlin.

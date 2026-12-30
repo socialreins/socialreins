@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 // The month the list asks for starts at local midnight: pin the zone so it is the same everywhere.
 test.use({ timezoneId: "Europe/Berlin" });

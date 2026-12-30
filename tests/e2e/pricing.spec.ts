@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./brain";
 
 test("the pricing page shows the two cloud plans with yearly prices first, and self-hosted as free", async ({ page }) => {
   await page.goto("/");

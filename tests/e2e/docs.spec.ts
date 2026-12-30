@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./brain";
 
 test("the docs index lists every guide for both versions and says Cloud is by invitation", async ({ page }) => {
   await page.goto("/");

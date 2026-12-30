@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./brain";
 
 test("the API page explains tokens, checking a post and retries, and links the openapi file", async ({ page }) => {
   await page.goto("/docs/api");

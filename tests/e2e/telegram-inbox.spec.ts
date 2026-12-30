@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 import { queueReplies } from "./reply-queue";
 
 // The Telegram inbox: the switch in the chat's settings, and a comment from the channel's discussion group answered and

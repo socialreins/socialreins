@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 import { openGroup } from "./nav";
 
 // Where focus goes after a client-side navigation (components/route-focus.tsx). brain is not running under the e2e

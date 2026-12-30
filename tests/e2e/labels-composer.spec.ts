@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 
 // Post labels in the composer, the analytics filter and across teams. Labels belong to a whole group.
 test.use({ timezoneId: "Europe/Berlin" });

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./brain";
 
 // The root layout streams (it reads the nonce from headers), so next/font's font preloads used to be
 // injected after hydration, by which time the render-blocking stylesheet's @font-face rules had already

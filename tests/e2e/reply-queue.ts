@@ -1,4 +1,4 @@
-import type { Page, Route } from "@playwright/test";
+import type { Page, Route } from "./brain";
 
 type Fulfilled = { status?: number; json?: unknown; body?: string };
 

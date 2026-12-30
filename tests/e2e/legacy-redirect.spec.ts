@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./brain";
 
 // A relative Location is read against the site's own address: a redirect to another host would show as another origin.
 const where = (res: { headers(): Record<string, string> }, base: string) => new URL(res.headers().location, base);

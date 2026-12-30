@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./brain";
 import { openGroup } from "./nav";
 
 // A team's own address: /t/<slug>/<page>. The code keeps working and is what every call carries.
