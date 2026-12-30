@@ -313,6 +313,11 @@ export function AccountNote() {
   );
 }
 
+// The open calendar reads its month again once a minute: a read is the month's whole posts, so not as often as the Inbox. Coming
+// back to the tab reads it at once, but not when it was read a moment ago.
+const REFRESH_MS = 60_000;
+const JUST_READ_MS = 10_000;
+
 // The versions of one post on a day's line: the same status and time, so both show once.
 const chips = (posts: Post[]) => rows(posts, (p) => `${p.status} ${approvalState(p)} ${p.social_set_id} ${Math.floor((postDay(p)?.getTime() ?? 0) / 60_000)}`);
 
@@ -844,6 +849,12 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
   const [picking, setPicking] = useState<Post[] | null>(null);
   const [moved, setMoved] = useState<{ ok: boolean; text: ReactNode } | null>(null);
   const [reload, setReload] = useState(0);
+  // Moves still being saved, and the posts as last drawn, for the calendar's own refresh.
+  const saving = useRef(0);
+  const shown = useRef(readPosts);
+  useEffect(() => {
+    shown.current = readPosts;
+  });
   const [draftsReload, setDraftsReload] = useState(0);
   // Approvals: owners and admins approve a waiting row or ask for changes (the dialog is open for `rejecting`).
   const team = useSession().user.current_team;
@@ -896,6 +907,7 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
     const label = to.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone });
     const ids = new Set(group.map((p) => p.id));
     setMoved({ ok: true, text: `Moving to ${label}...` });
+    saving.current++;
     setPosts((old) => (Array.isArray(old) ? old.map((p) => (ids.has(p.id) ? { ...p, scheduled_at: iso } : p)) : old));
     const saved: Post[] = [];
     const failed: { platform: Platform; failure: Failure }[] = [];
@@ -918,8 +930,48 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
         </>
       ),
     });
+    saving.current--;
     setReload((n) => n + 1);
   }
+
+  // While the calendar shows, what brain did meanwhile (a post went out, a colleague moved one) comes in by itself. Never while
+  // a chip is dragged, a move is being saved, a dialog is open or someone types; a failed read waits for the next.
+  const held = useRef(false);
+  useEffect(() => {
+    held.current = dragging !== null;
+  });
+  const loadedOnce = Array.isArray(posts);
+  useEffect(() => {
+    if (view !== "calendar" || askSet === null || !loadedOnce) return;
+    let live = true;
+    let reading = false;
+    let last = Date.now();
+    const busy = () => held.current || saving.current > 0 || document.querySelector("dialog[open]") !== null || inABox(document.activeElement);
+    // The same days as the first read above.
+    const { from, to } = monthRange(month.y, month.m);
+    const pad = (iso: string, days: number) => new Date(new Date(iso).getTime() + days * 86_400_000).toISOString();
+    const check = async () => {
+      if (document.visibilityState !== "visible" || reading || busy()) return;
+      reading = true;
+      last = Date.now();
+      const before = shown.current;
+      const r = await listPosts({ social_set_id: askSet, from: pad(from, -1), to: pad(to, 1) });
+      reading = false;
+      if (!live || isFailure(r) || busy()) return;
+      // Only over the posts it was asked for: a move or another read since then is newer. The same posts draw nothing.
+      setPosts((old) => (old !== before || JSON.stringify(old) === JSON.stringify(r) ? old : r));
+    };
+    const timer = setInterval(check, REFRESH_MS);
+    const onVisible = () => {
+      if (Date.now() - last >= JUST_READ_MS) void check();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      live = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [view, month, askSet, loadedOnce]);
 
   useEffect(() => {
     if (view !== "list") return;
