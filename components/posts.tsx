@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent, ty
 import { flushSync } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { ApproveAll } from "@/components/approve-all";
+import { whyNot } from "@/components/not-done";
 import { TeamLink as Link, useTeamPath } from "@/components/team-link";
 import { MediaWarningBadge } from "@/components/media-warnings";
 import type { Failure } from "@/lib/auth";
@@ -51,6 +52,7 @@ import { Tip } from "@/components/tip";
 import { postTotals, statWords } from "@/lib/analytics";
 import { BulkLabels, LabelChips, LabelDots, useLabels } from "@/components/labels";
 import { labelsOf, unionLabels } from "@/lib/labels";
+import { sendTogether } from "@/lib/send-together";
 
 export const postMessages: Partial<Record<Failure, ReactNode>> = {
   x_posting_off: "Posting is off for this X account. Turn it on in Accounts.",
@@ -869,6 +871,8 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
     });
   }, []);
 
+  // The month and set the posts on the screen were read for.
+  const shownFor = useRef("");
   // On a device's first visit the top bar picks the default set once the sets are in: ask for that one then, once.
   const askSet = setId || (sets === null ? null : (Array.isArray(sets) && sets.find((s) => s.is_default)?.id) || "");
   useEffect(() => {
@@ -877,13 +881,22 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
     // A day either side: a post's day in its set's zone can be a day off the browser's month.
     const { from, to } = monthRange(month.y, month.m);
     const pad = (iso: string, days: number) => new Date(new Date(iso).getTime() + days * 86_400_000).toISOString();
-    listPosts({ social_set_id: askSet, from: pad(from, -1), to: pad(to, 1) }).then((r) => live && setPosts(r));
+    const asked = `${from} ${askSet}`;
+    listPosts({ social_set_id: askSet, from: pad(from, -1), to: pad(to, 1) }).then((r) => {
+      if (!live) return;
+      const again = shownFor.current === asked;
+      if (!isFailure(r)) shownFor.current = asked;
+      // Read again after a change: a failure keeps the posts, and what was said about the change, on the screen.
+      setPosts((old) => (again && isFailure(r) && Array.isArray(old) ? old : r));
+    });
     return () => {
       live = false;
     };
   }, [month, askSet, reload]);
 
-  // Moves the versions of one post to `day` at the same time: shown there at once, then one PUT each with
+  // The move of each post still being saved: moving it again waits for that one, so the last move is the one that stays.
+  const moving = useRef(new Map<string, Promise<unknown>>());
+  // Moves the versions of one post to `day` at the same time: shown there at once, then one PUT each, together, with
   // the post as it is and the new time. A version brain refuses goes back to its day, named with brain's reason.
   async function move(group: Post[], day: Date) {
     setDragging(null);
@@ -898,10 +911,12 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
     setMoved({ ok: true, text: `Moving to ${label}...` });
     setPosts((old) => (Array.isArray(old) ? old.map((p) => (ids.has(p.id) ? { ...p, scheduled_at: iso } : p)) : old));
     const saved: Post[] = [];
-    const failed: { platform: Platform; failure: Failure }[] = [];
-    for (const p of group) {
-      const r = await updatePost(p.id, editInput(p, iso));
-      if (isFailure(r)) failed.push({ platform: p.platform, failure: r });
+    const failed: { platform: Platform; failure: Failure | null }[] = [];
+    const before = Promise.all(group.map((p) => moving.current.get(p.id)));
+    const saving = before.then(() => sendTogether(group, (p) => updatePost(p.id, editInput(p, iso))));
+    for (const p of group) moving.current.set(p.id, saving);
+    for (const [i, r] of (await saving).entries()) {
+      if (r === null || isFailure(r)) failed.push({ platform: group[i]!.platform, failure: r });
       else saved.push(r);
     }
     setPosts((old) => (Array.isArray(old) ? old.map((p) => saved.find((v) => v.id === p.id) ?? (ids.has(p.id) ? group.find((g) => g.id === p.id)! : p)) : old));
@@ -912,7 +927,7 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
           {saved.length > 0 && `Moved ${failed.length ? `${saved.map((v) => platformName(v.platform)).join(", ")} ` : ""}to ${label}. `}
           {failed.map((f) => (
             <span key={f.platform}>
-              Not moved on {platformName(f.platform)}: {problemText(f.failure, postMessages)}{" "}
+              Not moved on {platformName(f.platform)}: {whyNot(f.failure, postMessages)}{" "}
             </span>
           ))}
         </>
@@ -1177,6 +1192,7 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
                 labels={labelList}
                 onAll={() => setPicked(new Set(shownRows.map((r) => r[0]!.id)))}
                 onSaved={(p) => setPosts((old) => (Array.isArray(old) ? old.map((x) => (x.id === p.id ? { ...x, labels: p.labels } : x)) : old))}
+                onStale={() => setReload((n) => n + 1)}
                 onClose={() => setPicked(null)}
               />
             )}

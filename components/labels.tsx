@@ -4,6 +4,7 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import type { Failure } from "@/lib/auth";
 import { useSession } from "@/components/app-shell";
 import { closeDialog, ConfirmDialog, Dialog } from "@/components/dialog";
+import { NotDoneList, type NotDone } from "@/components/not-done";
 import { TabIntro } from "@/components/team-tabs";
 import { isFailure, problemText, Status, useAction } from "@/components/team-ui";
 import { EmptyState, Icon, LoadFailed, SkeletonRows } from "@/components/ui";
@@ -27,6 +28,7 @@ import {
   type LabelColor,
 } from "@/lib/labels";
 import type { Post } from "@/lib/posts";
+import { sendTogether, unsure } from "@/lib/send-together";
 
 const overrides = {
   label_name_taken: "The team already has a label with that name.",
@@ -35,6 +37,8 @@ const overrides = {
   invalid_labels: "A label on this post is gone or is not the team's. Reload and try again.",
   not_found: "This label is gone. Reload the page to see the latest.",
 };
+// The same codes about a post, not about a label.
+const postOverrides = { ...overrides, not_found: "This post is no longer there." };
 const card = "card grid min-w-0 grid-cols-1 gap-4 p-5";
 
 // One label: a coloured dot and its name in the page's own ink, so the text keeps its contrast in both themes.
@@ -154,19 +158,24 @@ export function PostLabels({ posts, onSaved }: { posts: Post[]; onSaved: (p: Pos
 }
 
 // The bar under the Posts list while posts are being picked: puts one label on every picked post, or takes it off. Like
-// PostLabels it sets only the labels, one call per version that changes, and says which posts were left as they were.
-export function BulkLabels({ rows, total, labels, onAll, onSaved, onClose }: { rows: Post[][]; total: number; labels: Label[]; onAll: () => void; onSaved: (p: Post) => void; onClose: () => void }) {
+// PostLabels it sets only the labels, one call per version that changes, several posts at once and the versions of one post in
+// turn, and names every post it could not change. `onStale`: a change got no clear answer, so the list has to be read again.
+export function BulkLabels({ rows, total, labels, onAll, onSaved, onStale, onClose }: { rows: Post[][]; total: number; labels: Label[]; onAll: () => void; onSaved: (p: Post) => void; onStale: () => void; onClose: () => void }) {
   const [chosen, setChosen] = useState("");
   const { busy, problem, done, run } = useAction();
   const [left, setLeft] = useState("");
+  const [missed, setMissed] = useState<{ said: string; items: NotDone[] } | null>(null);
   const id = labels.some((l) => l.id === chosen) ? chosen : (labels[0]?.id ?? "");
   const name = labels.find((l) => l.id === id)?.name ?? "";
   const posts = (n: number) => (n === 1 ? "1 post" : `${n} posts`);
   async function apply(add: boolean) {
     setLeft("");
-    let changed = 0;
+    setMissed(null);
     let full = 0;
-    for (const [i, row] of rows.entries()) {
+    let changed = 0;
+    const saved = new Set<string>();
+    const waits = (p: Post) => !saved.has(p.id) && labelsOf(p).some((l) => l.id === id) !== add;
+    const answers = await sendTogether(rows, async (row) => {
       let touched = false;
       for (const p of row) {
         const ids = labelsOf(p).map((l) => l.id);
@@ -176,19 +185,28 @@ export function BulkLabels({ rows, total, labels, onAll, onSaved, onClose }: { r
           break;
         }
         const r = await setPostLabels(p.id, add ? [...ids, id] : ids.filter((x) => x !== id));
-        if (isFailure(r)) {
-          setLeft(`Stopped after ${i} of ${posts(rows.length)}. Try again to finish.`);
-          return r;
-        }
+        if (isFailure(r)) return r;
+        saved.add(p.id);
         onSaved(r);
         touched = true;
       }
       if (touched) changed++;
-    }
+      return "ok" as const;
+    });
     if (full) setLeft(`${posts(full)} already had ${MAX_POST_LABELS} labels and stayed as they were.`);
-    return { changed };
+    const items = rows.flatMap((row, i): NotDone[] => {
+      const r = answers[i]!;
+      return r === "ok" || !row.some(waits) ? [] : [{ post: row[0]!, on: row.length > 1 ? row.filter(waits).map((p) => p.platform) : undefined, why: r }];
+    });
+    return { changed, items };
   }
-  const go = (add: boolean) => run(add ? "add" : "remove", () => apply(add), ({ changed }) => (changed === 0 ? "Nothing to change." : `${add ? `Put "${name}" on` : `Took "${name}" off`} ${posts(changed)}.`));
+  const go = (add: boolean) =>
+    run(add ? "add" : "remove", () => apply(add), ({ changed, items }) => {
+      const said = `${add ? `Put "${name}" on` : `Took "${name}" off`} ${posts(changed)}.`;
+      if (items.length === 0) return changed === 0 ? "Nothing to change." : said;
+      setMissed({ said: `${changed === 0 ? "" : `${said} `}Not changed, ${posts(items.length)}:`, items });
+      if (items.some((i) => unsure(i.why))) onStale();
+    });
   return (
     <section aria-label="Label posts" className="card sticky bottom-3 z-20 grid gap-2 bg-paper p-3 shadow-lg">
       <div className="flex flex-wrap items-center gap-2">
@@ -218,6 +236,7 @@ export function BulkLabels({ rows, total, labels, onAll, onSaved, onClose }: { r
         </button>
       </div>
       {left && <p className="text-sm text-signal-deep">{left}</p>}
+      {missed && <NotDoneList {...missed} overrides={postOverrides} />}
       <Status problem={problem} done={done} overrides={overrides} />
     </section>
   );

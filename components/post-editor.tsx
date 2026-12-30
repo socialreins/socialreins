@@ -97,6 +97,8 @@ import { PostTo } from "@/components/post-to";
 import { Tip } from "@/components/tip";
 import { useShortcutGroups } from "@/components/shortcuts";
 import { platformName, PlatformMark } from "@/components/platform-icons";
+import { whyNot } from "@/components/not-done";
+import { sendTogether, unsure } from "@/lib/send-together";
 import { AccountNote, ApprovalBadge, ChangesDialog, postMessages, snippet, StatusBadge } from "@/components/posts";
 import { Notice, noticeClass } from "@/components/notices";
 import { isFailure, linkButton, problemText, Status, useAction } from "@/components/team-ui";
@@ -156,7 +158,7 @@ function platformProblem(platform: Platform, failure: Failure, xLong = false): R
     return platform === "linkedin" ? "LinkedIn takes one video or one PDF on its own, or images." : platform === "x" ? "X takes up to 4 images, or one GIF, or one video, not a mix." : platform === "tiktok" ? "TikTok takes one MP4 or MOV video, or photos, not both." : `${name} takes a video on its own, not with other media.`;
   if (failure === "invalid_cover_type") return `${name} takes ${coverTypes[platform] ?? "a JPEG or PNG"} cover image.`;
   if (failure === "first_comment_too_long") return `${name} takes a first comment of at most ${(limits[platform].comment ?? 0).toLocaleString("en")} characters.`;
-  return postMessages[failure] ?? failure;
+  return problemText(failure, postMessages);
 }
 
 // `id` opens a saved post; `from` starts a new one as a copy of that post (Duplicate), or with `add` as that
@@ -587,21 +589,35 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
     };
     await run(mode, async () => {
       if (together.length > 1) {
-        // Each version is saved on its own; one that is refused is named and the rest wait for the next save.
-        const saved: Post[] = [];
-        for (const g of together) {
-          const r = asIs(g) ? g : await updatePost(g.id, { ...shared, ...time(g), platform: g.platform, ...entry(g.platform) });
-          setGroup((old) => old.map((x) => saved.find((v) => v.id === x.id) ?? x));
-          if (isFailure(r)) {
-            // The form keeps what was typed; this page's post is the saved one, so leaving the form shows it.
-            const mine = saved.find((v) => v.id === postId);
-            if (mine) setPost(mine);
-            setLocal(<>{saved.length > 0 ? `Saved ${names(saved.map((v) => v.platform))}. ` : ""}{platformProblem(g.platform, r)} Fix it and save again, so every version is saved the same way.</>);
-            return r;
-          }
-          saved.push(r);
-        }
+        // Each version is saved on its own, together; each one that is refused is named. Into a list they go one by one, so they
+        // stand there in this order.
+        const answers = await sendTogether(together, (g) => (asIs(g) ? g : updatePost(g.id, { ...shared, ...time(g), platform: g.platform, ...entry(g.platform) })), shared.list_id ? 1 : undefined);
+        const saved = answers.filter((r): r is Post => r !== null && !isFailure(r));
         setGroup((old) => old.map((x) => saved.find((v) => v.id === x.id) ?? x));
+        const failed = together.flatMap((g, i) => {
+          const why = answers[i]!;
+          return why === null || isFailure(why) ? [{ platform: g.platform, why }] : [];
+        });
+        if (failed.length > 0) {
+          // Without a clear answer a version may be saved all the same: the saved posts are read again.
+          const now = groupId && failed.some((f) => unsure(f.why)) ? await listPosts({ group_id: groupId }) : null;
+          if (Array.isArray(now)) setGroup(now);
+          // The form keeps what was typed; this page's post is the saved one, so leaving the form shows it.
+          const mine = (Array.isArray(now) ? now : saved).find((v) => v.id === postId);
+          if (mine) setPost(mine);
+          setLocal(
+            <>
+              {saved.length > 0 && `Saved ${names(saved.map((v) => v.platform))}. `}
+              {failed.map((f) => (
+                <span key={f.platform}>
+                  Not saved on {platformName(f.platform)}: {f.why === null || unsure(f.why) ? whyNot(f.why) : platformProblem(f.platform, f.why)}{" "}
+                </span>
+              ))}
+              {failed.some((f) => f.why !== null && !unsure(f.why)) ? "Fix it and save" : "Save"} again, so every version is saved the same way.
+            </>,
+          );
+          return failed.find((f) => f.why !== null)!.why!;
+        }
         all = saved;
         made = saved.length;
         if (mode !== "publish") return saved[0]!;
