@@ -4,6 +4,7 @@ export type WaitlistResult = "joined" | "invalid" | "rate_limited" | "timeout" |
 declare global {
   interface Window {
     __BRAIN_URL?: string;
+    __earlyMe?: import("@/lib/startup").EarlyMe | null;
   }
 }
 

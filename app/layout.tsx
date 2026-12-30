@@ -10,7 +10,8 @@ import { Pwa } from "@/components/pwa";
 import { RouteFocus } from "@/components/route-focus";
 import { SourceCapture } from "@/components/source-capture";
 import { currentOrigin, isSelfHosted } from "@/lib/edition-server";
-import { startupScript } from "@/lib/startup";
+import { brainUrl } from "@/lib/brain-url";
+import { earlyMeScript, startupScript } from "@/lib/startup";
 import { organizationSchema, SITE_URL, softwareApplicationSchema, websiteSchema } from "@/lib/seo";
 import { Bricolage_Grotesque, Geist } from "next/font/google";
 import "./globals.css";
@@ -80,6 +81,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     // The theme script sets data-theme before React hydrates, so React must not flag the attribute.
     <html lang="en" className={`${display.variable} ${body.variable}`} data-edition={selfHosted ? "self-hosted" : undefined} suppressHydrationWarning>
       <head>
+        {/* A signed-in page waits for this answer before it can ask for anything else. An async module, and first: a plain inline script, and
+            all that follows one, waits for the stylesheets. */}
+        <script type="module" async nonce={nonce} dangerouslySetInnerHTML={{ __html: earlyMeScript(brainUrl()) }} />
         {/* Before paint, so the app never flashes the wrong theme (components/theme.tsx keeps it in step after). */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />
         {/* Before the script files, so it hears about one that fails to load. */}
