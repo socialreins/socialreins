@@ -1,4 +1,5 @@
 import { api } from "@/lib/auth";
+import type { SocialSet } from "@/lib/sets";
 import { browserZone, dateFormat } from "@/lib/date-format";
 
 // A slot is primary (the post you most want out) or secondary (the extra). brain says primary when a slot has no kind.
@@ -66,9 +67,12 @@ export const sameSlots = (a: Slot[], b: Slot[]) => a.length === b.length && a.ev
 // A queue brain has never saved is UTC with no slots: start it in the browser's zone instead.
 export const startZone = (q: Queue, browser: string) => (q.time_zone === "UTC" && q.slots.length === 0 ? browser : q.time_zone);
 // The set's time zone as the composer uses it: the browser's when its queue can't be read.
-export async function zoneOf(setId: string) {
+// `sets`, when the caller has them, name it already; an older brain leaves it out, so the queue is read.
+export async function zoneOf(setId: string, sets: SocialSet[] = []) {
   const browser = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const q = await getQueue(setId);
+  const set = sets.find((s) => s.id === setId);
+  // Only whether there is a slot matters here, not which.
+  const q = set?.time_zone && typeof set.slot_count === "number" ? { time_zone: set.time_zone, slots: Array<Slot>(set.slot_count), next: [] } : await getQueue(setId);
   const zone = typeof q === "string" ? browser : startZone(q, browser);
   // A zone this browser's ICU doesn't know would throw in every date call: use the browser's.
   try {
@@ -83,7 +87,8 @@ export async function zoneOf(setId: string) {
 export const setZones = new Map<string, string>();
 export { browserZone };
 export const zoneFor = (setId: string) => setZones.get(setId) ?? browserZone();
-export const loadZones = (setIds: Iterable<string>) => Promise.all([...new Set(setIds)].map((id) => zoneOf(id).then((z) => void setZones.set(id, z))));
+export const loadZones = (setIds: Iterable<string>, sets?: SocialSet[]) =>
+  Promise.all([...new Set(setIds)].map((id) => zoneOf(id, sets).then((z) => void setZones.set(id, z))));
 // A post's time is tagged with its zone ("GMT+6", "EST") only when it is not the browser's.
 export const zoneTag = (zone: string, at: Date) =>
   zone === browserZone() ? null : (dateFormat({ timeZone: zone, timeZoneName: "short" }).formatToParts(at).find((p) => p.type === "timeZoneName")?.value ?? zone);

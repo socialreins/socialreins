@@ -877,7 +877,7 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
   useEffect(() => {
     listSets().then(async (r) => {
       setSets(r);
-      if (Array.isArray(r)) await loadZones(r.map((s) => s.id));
+      if (Array.isArray(r)) await loadZones(r.map((s) => s.id), r);
       setZonesRead(true);
     });
   }, []);

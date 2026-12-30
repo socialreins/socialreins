@@ -108,6 +108,22 @@ describe("zoneOf", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ time_zone: "Not/AZone", slots: [{ weekday: 1, time: "09:00" }], next: [] })));
     expect(await zoneOf("s1")).toBe(browserZone());
   });
+
+  it("comes from the set list without reading the queue, by the same rules", async () => {
+    const fetch = vi.fn(async () => Response.json({ time_zone: "Asia/Tokyo", slots: [{ weekday: 1, time: "09:00" }], next: [] }));
+    vi.stubGlobal("fetch", fetch);
+    const set = (id: string, time_zone?: string | null, slot_count?: number | null) =>
+      ({ id, name: id, is_default: false, account_ids: [], account_count: 0, created_at: "2026-11-01T10:00:00Z", deleted_at: null, time_zone, slot_count });
+    const sets = [set("dhaka", "Asia/Dhaka", 0), set("never", "UTC", 0), set("utc", "UTC", 7), set("odd", "Not/AZone", 7), set("old"), set("gone", null, null)];
+    expect(await zoneOf("dhaka", sets)).toBe("Asia/Dhaka");
+    expect(await zoneOf("never", sets)).toBe(browserZone());
+    expect(await zoneOf("utc", sets)).toBe("UTC");
+    expect(await zoneOf("odd", sets)).toBe(browserZone());
+    expect(fetch).not.toHaveBeenCalled();
+    // An older brain, a deleted set and a set not in the list: the queue says it.
+    for (const id of ["old", "gone", "elsewhere"]) expect(await zoneOf(id, sets)).toBe("Asia/Tokyo");
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
 });
 
 describe("zoneTag", () => {
