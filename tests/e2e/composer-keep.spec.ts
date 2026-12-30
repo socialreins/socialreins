@@ -236,3 +236,38 @@ test("opening another version asks before it drops unsaved changes", async ({ pa
   await page.getByRole("navigation", { name: "Versions of this post" }).getByRole("link", { name: /Bluesky/ }).click();
   await expect(text(page)).toHaveValue("Hello");
 });
+
+test("the text box stays where it is when the accounts arrive for one network, and for many from the second visit on", async ({ page }) => {
+  const providers = ["bluesky"];
+  await page.setViewportSize({ width: 390, height: 844 });
+  await brain(page, { providers });
+  let arrive: () => void = () => {};
+  let late = Promise.resolve();
+  await page.route(/\/v1\/connections(\?.*)?$/, async (r) => (await late, r.fallback()));
+  const top = async () => (await text(page).boundingBox())!.y;
+  const loading = page.getByRole("status").filter({ hasText: "Loading accounts..." });
+  const visit = async () => {
+    late = new Promise<void>((go) => (arrive = go));
+    await page.goto("/posts/new");
+    await expect(loading).toBeAttached();
+    await text(page).fill("typed early");
+    const before = await top();
+    arrive();
+    await expect(page.getByRole("button", { name: "Select all" }).first()).toBeVisible();
+    await expect(text(page)).toHaveValue("typed early");
+    return Math.abs((await top()) - before);
+  };
+  // A first visit keeps the room of one row of networks.
+  expect(await visit()).toBeLessThanOrEqual(8);
+  // Ten take several, and a tab each: the visit after the first one knows.
+  providers.push("threads", "facebook", "instagram", "linkedin", "x", "youtube", "pinterest", "telegram", "mastodon");
+  expect(await visit()).toBeGreaterThan(8);
+  await expect.poll(() => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("room:post-to:")).map(([, v]) => Number(v) > 180))).toEqual([true]);
+  expect(await visit()).toBeLessThanOrEqual(8);
+  // Nothing is held once it is known that there are fewer.
+  providers.length = 0;
+  await page.goto("/posts/new");
+  await expect(page.getByText("No connected account is in this set.")).toBeVisible();
+  await expect(page.getByRole("tablist", { name: "Post versions" })).toHaveCount(0);
+  expect(await page.getByRole("group", { name: "Post to" }).locator("..").evaluate((e) => (e as HTMLElement).style.minHeight)).toBe("");
+});

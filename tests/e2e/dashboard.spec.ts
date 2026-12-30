@@ -127,6 +127,37 @@ test("a section that fails to load says so with Retry while the others render", 
   await expect(page.getByText("All clear. Nothing needs your attention.")).toBeVisible();
 });
 
+test("Performance stays where it is when Needs attention arrives, from the second visit on", async ({ page }) => {
+  const failed = ["bluesky", "threads", "x"].map((platform, i) => post(`p${i}`, { platform, status: "failed", scheduled_at: "2026-11-09T09:00:00Z", error: "Refused" }));
+  const posts: unknown[] = [...failed];
+  await brain(page);
+  let arrive: () => void = () => {};
+  let late = Promise.resolve();
+  await page.route(/\/v1\/posts(\?.*)?$/, async (r) => (await late, r.fulfill({ json: posts })));
+  const performance = page.getByRole("region", { name: "Performance" });
+  const top = async () => (await performance.boundingBox())!.y;
+  const visit = async (then: () => Promise<void>) => {
+    late = new Promise<void>((go) => (arrive = go));
+    await page.goto("/home");
+    await expect(strip(page, "Engagement")).toBeVisible();
+    const before = await top();
+    arrive();
+    await then();
+    return (await top()) - before;
+  };
+  const shows = () => expect(page.getByRole("region", { name: "Needs attention" }).getByRole("listitem")).toHaveCount(3);
+  expect(await visit(shows)).toBeGreaterThan(50);
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("room:needs-attention:")))).toBe(true);
+  expect(Math.abs(await visit(shows))).toBeLessThanOrEqual(1);
+  // Nothing to attend to any more: no room is left empty, and the next visit does not move either.
+  posts.length = 0;
+  const calm = () => expect(page.getByText("All clear. Nothing needs your attention.")).toBeVisible();
+  await visit(calm);
+  expect((await page.getByText("All clear.").locator("..").boundingBox())!.height).toBeLessThan(40);
+  await expect.poll(() => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("room:needs-attention:")).map(([, v]) => Number(v) < 40))).toEqual([true]);
+  expect(Math.abs(await visit(calm))).toBeLessThanOrEqual(1);
+});
+
 test("the inbox counts failing says so with Retry, and Home does not claim all is clear", async ({ page }) => {
   await brain(page);
   let down = true;

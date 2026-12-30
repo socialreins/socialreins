@@ -24,6 +24,7 @@ import { platformName, PlatformMark } from "@/components/platform-icons";
 import { AccountNote } from "@/components/posts";
 import { isFailure, problemText } from "@/components/team-ui";
 import { Icon, Skeleton } from "@/components/ui";
+import { KeepRoom } from "@/components/keep-room";
 import { useLoad } from "@/components/use-load";
 
 const DAY = 86_400_000;
@@ -233,30 +234,38 @@ export function Dashboard() {
       </div>
 
       <div className="grid content-start gap-10 xl:col-start-1 xl:row-start-2 xl:row-span-2">
-        {calm ? (
-          <p className="enter flex items-center gap-2 text-ink-soft">
-            <Icon name="check" className="size-4 text-[#2f9e5b]" />
-            All clear. Nothing needs your attention.
-          </p>
-        ) : pending ? (
-          <Skeleton className="my-0.5 h-4 w-64 max-w-full" />
-        ) : (
-          (needs.length > 0 || unknown.length > 0) && (
-            <section id="needs-attention" aria-labelledby="needs-attention-heading" className="enter scroll-mt-16">
-              <h2 id="needs-attention-heading" className="pb-2 font-semibold">
-                Needs attention
-              </h2>
-              <ul className="card divide-y divide-[var(--line-soft)] overflow-hidden">
-                {needs.map((row) => (
-                  <Need key={row.id} row={row} />
-                ))}
-                {unknown.map((u) => (
-                  <Unknown key={u.what} {...u} />
-                ))}
-              </ul>
-            </section>
-          )
-        )}
+        <KeepRoom name="needs-attention" ready={!pending} className="grid grid-rows-[auto_minmax(0,1fr)] empty:hidden">
+          {calm ? (
+            <p className="enter flex items-center gap-2 text-ink-soft">
+              <Icon name="check" className="size-4 text-[#2f9e5b]" />
+              All clear. Nothing needs your attention.
+            </p>
+          ) : pending ? (
+            <>
+              <Skeleton className="my-0.5 h-4 w-64 max-w-full" />
+              {/* Fills the room kept from the last visit; nothing when there is none. */}
+              <div aria-hidden="true" className="relative">
+                <Skeleton className="absolute inset-x-0 top-3 bottom-0 rounded-xl" />
+              </div>
+            </>
+          ) : (
+            (needs.length > 0 || unknown.length > 0) && (
+              <section id="needs-attention" aria-labelledby="needs-attention-heading" className="enter scroll-mt-16">
+                <h2 id="needs-attention-heading" className="pb-2 font-semibold">
+                  Needs attention
+                </h2>
+                <ul className="card divide-y divide-[var(--line-soft)] overflow-hidden">
+                  {needs.map((row) => (
+                    <Need key={row.id} row={row} />
+                  ))}
+                  {unknown.map((u) => (
+                    <Unknown key={u.what} {...u} />
+                  ))}
+                </ul>
+              </section>
+            )
+          )}
+        </KeepRoom>
 
         <TrendPanel setId={setId} now={now} week={week} retryWeek={retryWeek} scheduled={scheduledWeek} />
 
