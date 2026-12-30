@@ -200,5 +200,5 @@ test("DMs left on after the permission was lost do not block saving", async ({ p
   await expect(dialog.getByLabel("Read and send DMs")).not.toBeChecked();
   await dialog.getByLabel("Most to spend a month ($)").fill("3");
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect.poll(() => seen.puts).toEqual([{ enabled: true, read_dms: false, poll_minutes: 60, budget_usd: 3 }]);
+  await expect.poll(() => seen.puts).toEqual([{ post: false, reply: false, enabled: true, read_dms: false, poll_minutes: 60, budget_usd: 3 }]);
 });
