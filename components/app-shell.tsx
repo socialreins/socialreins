@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { TeamCode, TeamLink as Link, usePagePath } from "@/components/team-link";
 import { usePathname, useRouter } from "next/navigation";
 import { getMe, getTabTeam, setTabTeam, termsGate, type Failure, type MeResult, type Team, type User } from "@/lib/auth";
+import { retryPause } from "@/lib/startup";
 import { takeInvitation } from "@/lib/pending-invite";
 import { loadBilling, type Billing } from "@/lib/billing";
 import { tabAt, teamMenus, visibleTabs, type TeamMenuId } from "@/lib/team-menus";
@@ -185,6 +186,11 @@ function useAppMark() {
 export function AppShell({ children, admin = false }: { children: ReactNode; admin?: boolean }) {
   const router = useRouter();
   const [me, setMe] = useState<MeResult | null>(null);
+  // The sign-in check went unanswered more than once and is still being tried.
+  const [lost, setLost] = useState(false);
+  // Counts the fresh starts of the check: the button, and the browser coming back online.
+  const [attempt, setAttempt] = useState(0);
+  const retryRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
   // The plan of the team in the session, for the top bar. One read a session, and a new one when the team changes.
@@ -216,6 +222,8 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
   useEffect(() => {
     if (urlTeam === undefined) return;
     let live = true;
+    let answered = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     // The address names the team and every call carries it. A page outside /t/ (profile, /admin) keeps the team this tab
     // is on. "_" names none: brain answers with the account's current team.
     // This also runs when Next shows a kept shell again (Back), so the tab's team and the sign-in are checked afresh.
@@ -223,8 +231,30 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
     const known = loaded.current;
     if (urlTeam === null) setTabTeam(known?.code ?? getTabTeam());
     else setTabTeam(urlTeam === MY_TEAM ? null : known && isTeamSegment(known, urlTeam) ? known.code : urlTeam);
-    getMe().then((r) => {
+    const again = (tries: number) => {
+      const pause = live ? retryPause(tries) : null;
+      if (pause === null) return Promise.resolve(false);
+      // One lost request is usually made good at once, so it is not worth a message.
+      if (tries > 1) setLost(true);
+      return new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(true), pause);
+      });
+    };
+    // Not only while it waits: a request sent into a dead connection can hang long after the connection is back.
+    const online = () => {
+      if (answered) return;
+      setMe((m) => (m === "error" ? null : m));
+      setAttempt((n) => n + 1);
+    };
+    window.addEventListener("online", online);
+    getMe(again).then((r) => {
       if (!live) return;
+      answered = r !== "error";
+      if (answered) {
+        // The button goes away with its message: a keyboard user who pressed it goes on from the page, not from the top.
+        if (retryRef.current && retryRef.current === document.activeElement) document.getElementById("main")?.focus();
+        setLost(false);
+      }
       if (r === "signed_out") return router.replace("/login");
       if (typeof r !== "object") return setMe(r);
       // The Terms come before the app: whoever has not accepted them is sent to /welcome/terms, which
@@ -249,8 +279,10 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
     });
     return () => {
       live = false;
+      clearTimeout(timer);
+      window.removeEventListener("online", online);
     };
-  }, [urlTeam, router, admin]);
+  }, [urlTeam, router, admin, attempt]);
 
   const user = typeof me === "object" && me ? me.user : null;
   // The set picked in the top bar (see useCurrentSet): what the header and sidebar count follows it.
@@ -302,11 +334,42 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
       </div>
   );
 
+  // The first load, where a script file can go missing. Hidden until the inline script in <head> says so (lib/startup.ts), which also
+  // answers the button, as no code of this file may ever run.
+  const starting = (
+    <div className="grid gap-6">
+      <div role="alert" className="start-note card flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+        <p className="font-bold">This page didn&apos;t finish loading. Check your connection, then reload.</p>
+        <button type="button" data-reload className="btn btn-secondary">
+          Reload the page
+        </button>
+      </div>
+      {waiting}
+    </div>
+  );
+
+  function tryAgain() {
+    // A script file is missing (config.js names brain's address), so only a reload can help.
+    if (document.documentElement.dataset.stuck === "failed") return window.location.reload();
+    // Keeps the message, and the focus on its button, while the new try runs.
+    setLost(true);
+    setMe(null);
+    setAttempt((n) => n + 1);
+  }
+
   const content =
-    me === "error" ? (
-      <p role="alert" className="waitlist-error">
-        Sign-in couldn&apos;t be checked. Reload to try again.
-      </p>
+    me === "error" || (lost && !me) ? (
+      <div className="grid gap-6">
+        <div role="alert" className="card flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+          <p className="waitlist-error">
+            {me === "error" ? "Sign-in couldn't be checked. Check your connection and try again." : "SocialReins can't be reached. Trying again..."}
+          </p>
+          <button ref={retryRef} type="button" className="btn btn-secondary btn-sm" onClick={tryAgain}>
+            Try again
+          </button>
+        </div>
+        {me !== "error" && waiting}
+      </div>
     ) : me === "not_found" ? (
       // A team the user is not in and a code no team has look the same, here and in brain.
       <div className="grid gap-3">
@@ -318,13 +381,14 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
       </div>
     ) : session ? (
       // A new current team remounts the page, so it loads that team's data.
-      <Suspense fallback={waiting}>
+      <Suspense fallback={starting}>
         <OnTeam key={session.user.current_team.id} team={session.user.current_team} old={oldSegment} fallback={waiting}>
+          <Started />
           {children}
         </OnTeam>
       </Suspense>
     ) : (
-      waiting
+      starting
     );
 
   return (
@@ -431,6 +495,16 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
 function OnTeam({ team, old, fallback, children }: { team: Team; old: string | null; fallback: ReactNode; children: ReactNode }) {
   const inAddress = splitTeamPath(usePathname())[0];
   return inAddress === null || inAddress === old || isTeamSegment(team, inAddress) ? <div>{children}</div> : fallback;
+}
+
+// Next to the page under Suspense, so it runs once the page's own code is here: the start is over (lib/startup.ts).
+function Started() {
+  useEffect(() => {
+    const { dataset } = document.documentElement;
+    dataset.started = "";
+    delete dataset.stuck;
+  }, []);
+  return null;
 }
 
 // Reads the team (slug or code) from the address. On its own under Suspense: usePathname waits for the request on /t/[team] pages.
