@@ -1,6 +1,7 @@
 import { api, failure, request, type Failure } from "@/lib/auth";
 import { refreshAttention } from "@/lib/attention-signal";
 import { atHandle, CONNECT_TIMEOUT_MS, type Connection } from "@/lib/connections";
+import { relativeFormat } from "@/lib/date-format";
 import { mastodonLength, X_LONG_CHARS } from "@/lib/counts";
 import { graphemes, threadsLength, utf8Bytes, xWeight } from "@/lib/posts";
 import { platformName } from "@/components/platform-icons";
@@ -778,6 +779,8 @@ export const threadKey = (i: Item) => (i.kind === "dm" ? `dm:${i.social_account_
 export const messageCount = (n: number) => `${n} ${n === 1 ? "message" : "messages"}`;
 
 const dayOf = (iso: string) => new Date(iso).toDateString();
+// The middle of today in the reader's time zone: the same number all day, for day labels kept between renders.
+export const noonToday = () => new Date().setHours(12, 0, 0, 0);
 // "Today", "Yesterday", else the date, in the reader's own time zone.
 export function dayLabel(iso: string, now = Date.now()) {
   const day = dayOf(iso);
@@ -1020,8 +1023,7 @@ const units: [Intl.RelativeTimeFormatUnit, number][] = [
 // "5 minutes ago", "yesterday"; under a minute is "now".
 export function relativeTime(iso: string, now = Date.now()) {
   const seconds = Math.round((Date.parse(iso) - now) / 1000);
-  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
-  for (const [unit, size] of units) if (Math.abs(seconds) >= size) return rtf.format(Math.round(seconds / size), unit);
+  for (const [unit, size] of units) if (Math.abs(seconds) >= size) return relativeFormat().format(Math.round(seconds / size), unit);
   return "now";
 }
 

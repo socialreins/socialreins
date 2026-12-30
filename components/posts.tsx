@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { ApproveAll } from "@/components/approve-all";
 import { TeamLink as Link, useTeamPath } from "@/components/team-link";
 import { MediaWarningBadge } from "@/components/media-warnings";
 import type { Failure } from "@/lib/auth";
 import { listConnections } from "@/lib/connections";
+import { dateText } from "@/lib/date-format";
 import { partLabel } from "@/lib/lists";
 import {
   approvalName,
@@ -190,7 +192,7 @@ export const statusName: Record<PostStatus, string> = {
 function Stamp({ post, block }: { post: Post; block?: boolean }) {
   const d = postDay(post)!;
   const zone = zoneFor(post.social_set_id);
-  const text = d.toLocaleTimeString(undefined, { timeStyle: "short", timeZone: zone });
+  const text = dateText(d, { timeStyle: "short", timeZone: zone });
   const tag = zoneTag(zone, d);
   return (
     <span title={`${text} in ${zone.replaceAll("_", " ")}`} className="tabular-nums">
@@ -417,9 +419,13 @@ function GridChip({ posts, onDrag, onMove }: { posts: Post[]; onDrag: (posts: Po
 function DayMore({ day, list, hidden, onMove }: { day: Date; list: Post[][]; hidden: number; onMove: (posts: Post[]) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
-  const date = day.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+  // The rows are drawn while the list is open: in a full month they are half the page.
+  const [shown, setShown] = useState(false);
+  const date = dateText(day, { weekday: "long", day: "numeric", month: "long" });
   const open = (e: MouseEvent<HTMLButtonElement>) => {
     const d = ref.current!;
+    // Drawn before the dialog is measured and takes the focus.
+    flushSync(() => setShown(true));
     d.showModal();
     const b = e.currentTarget.getBoundingClientRect();
     const { width, height } = d.getBoundingClientRect();
@@ -443,6 +449,7 @@ function DayMore({ day, list, hidden, onMove }: { day: Date; list: Post[][]; hid
       <dialog
         ref={ref}
         aria-labelledby={id}
+        onClose={() => setShown(false)}
         onClick={(e) => e.target === ref.current && ref.current.close()}
         className="fixed m-0 max-h-[calc(100vh-1rem)] w-[min(30rem,calc(100vw-1rem))] overflow-auto rounded-lg bg-paper p-0 text-ink shadow-2xl backdrop:bg-transparent"
       >
@@ -455,7 +462,7 @@ function DayMore({ day, list, hidden, onMove }: { day: Date; list: Post[][]; hid
           </button>
         </div>
         <ul className="divide-y divide-[var(--line-soft)]">
-          {list.map((v) => (
+          {shown && list.map((v) => (
             <PostRow key={v[0]!.id} posts={v} onMove={movable(v) ? onMove : undefined} />
           ))}
         </ul>
@@ -836,7 +843,10 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
   const now = inZone(new Date(), setId ? setZones.get(setId) : undefined);
   const [month, setMonth] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const [sets, setSets] = useState<SocialSet[] | Failure | null>(null);
-  const [posts, setPosts] = useState<Post[] | Failure | null>(null);
+  const [readPosts, setPosts] = useState<Post[] | Failure | null>(null);
+  // The month's posts are asked for beside the zones, but show once each set's zone is read, so none jumps a day.
+  const [zonesRead, setZonesRead] = useState(false);
+  const posts = zonesRead || isFailure(readPosts) ? readPosts : null;
   const [drafts, setDrafts] = useState<Post[] | Failure | null>(null);
   // Unique ids: Next can keep /posts and /calendar both mounted, one hidden.
   const ids = useId();
@@ -864,8 +874,6 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
   }
   const review: Review | undefined = manages(team.role) ? { busy: decision.busy !== null, approve: (g) => decide(g, "approve"), reject: setRejecting } : undefined;
 
-  // Each set's zone is read before the month's posts show, so none jumps a day.
-  const [zonesRead, setZonesRead] = useState(false);
   useEffect(() => {
     listSets().then(async (r) => {
       setSets(r);
@@ -874,17 +882,19 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
     });
   }, []);
 
+  // On a device's first visit the top bar picks the default set once the sets are in: ask for that one then, once.
+  const askSet = setId || (sets === null ? null : (Array.isArray(sets) && sets.find((s) => s.is_default)?.id) || "");
   useEffect(() => {
-    if (!zonesRead) return;
+    if (askSet === null) return;
     let live = true;
     // A day either side: a post's day in its set's zone can be a day off the browser's month.
     const { from, to } = monthRange(month.y, month.m);
     const pad = (iso: string, days: number) => new Date(new Date(iso).getTime() + days * 86_400_000).toISOString();
-    listPosts({ social_set_id: setId, from: pad(from, -1), to: pad(to, 1) }).then((r) => live && setPosts(r));
+    listPosts({ social_set_id: askSet, from: pad(from, -1), to: pad(to, 1) }).then((r) => live && setPosts(r));
     return () => {
       live = false;
     };
-  }, [month, setId, reload, zonesRead]);
+  }, [month, askSet, reload]);
 
   // Moves the versions of one post to `day` at the same time: shown there at once, then one PUT each with
   // the post as it is and the new time. A version brain refuses goes back to its day, named with brain's reason.
@@ -1081,7 +1091,8 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
             </h2>
           </div>
         </div>
-        {zonesRead && <ZoneNote setId={setId} sets={sets} posts={calendarPosts} />}
+        {/* Its line is kept free meanwhile, so the page doesn't move down when the note and the posts arrive together. */}
+        {zonesRead ? <ZoneNote setId={setId} sets={sets} posts={calendarPosts} /> : <div aria-hidden="true" className="h-6" />}
         {view === "list" && (
           <div className="grid gap-3">
             <div role="search" className="flex w-full max-w-md items-center gap-2">

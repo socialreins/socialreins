@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   actionButtons,
   actionDone,
@@ -39,7 +39,8 @@ export function useItemActions(item: Pick<Item, "id" | "kind" | "platform">) {
     };
   }, [wanted, n]);
   const here = read?.id === wanted ? read : null;
-  return { actions: here?.actions ?? null, loading: wanted !== null && here === null, failed: here?.failed ?? false, wanted: wanted !== null, reload: () => setN((x) => x + 1) };
+  // The same object until something in it changes, so the reader's kept rows stay kept.
+  return useMemo(() => ({ actions: here?.actions ?? null, loading: wanted !== null && here === null, failed: here?.failed ?? false, wanted: wanted !== null, reload: () => setN((x) => x + 1) }), [here, wanted]);
 }
 
 type Outcome = { ok: string } | { error: ReactNode };
