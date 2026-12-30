@@ -1084,7 +1084,8 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
             </h2>
           </div>
         </div>
-        {zonesRead && <ZoneNote setId={setId} sets={sets} posts={calendarPosts} />}
+        {/* Its line is kept free meanwhile, so the page doesn't move down when the note and the posts arrive together. */}
+        {zonesRead ? <ZoneNote setId={setId} sets={sets} posts={calendarPosts} /> : <div aria-hidden="true" className="h-6" />}
         {view === "list" && (
           <div className="grid gap-3">
             <div role="search" className="flex w-full max-w-md items-center gap-2">
