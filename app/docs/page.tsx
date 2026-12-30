@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/intent-link";
 import { docModes, docPath, docTitle } from "@/components/docs";
 import { DocActions } from "@/components/doc-actions";
 import { JsonLd } from "@/components/json-ld";

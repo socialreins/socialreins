@@ -287,3 +287,24 @@ test("the which-networks guide says what each network can do, for both versions"
     expect(await region.evaluate((el) => el.scrollWidth > el.clientWidth), `the table overflows its region on ${mode}`).toBe(true);
   }
 });
+
+test("a docs page loads no other docs page ahead until somebody goes for its link", { tag: "@cross-browser" }, async ({ page }) => {
+  const ahead: string[] = [];
+  page.on("request", (r) => {
+    const url = new URL(r.url());
+    if (url.searchParams.has("_rsc") && url.pathname.startsWith("/docs")) ahead.push(url.pathname);
+  });
+  await page.goto("/docs/self-hosted/use");
+  const menu = page.getByRole("navigation", { name: "Docs" });
+  // The header's links are still loaded ahead (its Docs link too), so by the time all is quiet the menu's would have been.
+  await page.waitForLoadState("networkidle");
+  expect(ahead.filter((path) => path !== "/docs")).toEqual([]);
+  await menu.getByRole("link", { name: "Comments", exact: true }).hover();
+  await expect.poll(() => ahead).toContain("/docs/self-hosted/comments");
+  expect(ahead).not.toContain("/docs/self-hosted/inbox");
+  // The keyboard's focus counts as well, and a link still opens its page without any loading ahead.
+  await menu.getByRole("link", { name: "Inbox", exact: true }).focus();
+  await expect.poll(() => ahead).toContain("/docs/self-hosted/inbox");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/docs\/self-hosted\/inbox$/);
+});

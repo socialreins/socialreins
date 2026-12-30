@@ -1,5 +1,5 @@
 import { cacheLife } from "next/cache";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/intent-link";
 import { connection } from "next/server";
 import { CopyPrompt } from "@/components/copy-prompt";
 import { DocActions } from "@/components/doc-actions";

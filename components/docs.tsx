@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/intent-link";
 import { Fragment, type ReactNode } from "react";
 import { CloudAppStatus, formatDay } from "@/components/app-status-list";
 import { CopyPrompt } from "@/components/copy-prompt";
