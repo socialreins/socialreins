@@ -615,6 +615,26 @@ test("post ids the automation came with are saved as they are, whatever they loo
   expect(state.bodies[1]).toMatchObject({ conditions: { post_remote_ids: [ids[0], "at://did:plc:alice/app.bsky.feed.post/3abc"] } });
 });
 
+test("runs that say who they answered ask for no inbox item", async ({ page }) => {
+  await brain(page, "owner");
+  let calls = 0;
+  await page.route(/\/v1\/inbox-items\/[^/]+$/, (route) => ((calls += 1), route.fulfill({ status: 404, json: { error: "not_found" } })));
+  const bob = { id: "did:plc:bob", handle: "bob.bsky.social", name: "Bob", avatar_url: null };
+  await page.route(/\/v1\/automations\/a1\/runs/, (route) =>
+    route.fulfill({
+      json: new URL(route.request().url()).searchParams.get("cursor")
+        ? { runs: [{ ...older, author: { ...bob, name: null } }], next_cursor: null }
+        : { runs: [{ ...run("r1", "sent", null, []), author: bob }, { ...run("r2", "sent", null, []), inbox_item_id: "p2", inbox_item_number: null, author: null }], next_cursor: "r2" },
+    }),
+  );
+  await page.goto("/automations/a1");
+  const who = page.getByRole("region", { name: "Run history" }).getByRole("row").locator("td:nth-child(2)");
+  await expect(who).toHaveText(["Bob", "Unknown"]);
+  await page.getByRole("button", { name: "Load more" }).click();
+  await expect(who).toHaveText(["Bob", "Unknown", "@bob.bsky.social"]);
+  expect(calls).toBe(0);
+});
+
 test("a who lookup that failed is tried again on Load more, four at a time at most", async ({ page }) => {
   await brain(page, "owner");
   let calls = 0;

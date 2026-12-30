@@ -2,6 +2,7 @@ import { api } from "@/lib/auth";
 import { platformName } from "@/components/platform-icons";
 import { cleanTag } from "@/lib/contacts";
 import type { Connection } from "@/lib/connections";
+import type { Author } from "@/lib/inbox";
 import { graphemes, threadsLength } from "@/lib/posts";
 
 export type Trigger = "comment_received" | "dm_received" | "mention_received" | "new_follower" | "story_reply" | "story_mention" | "button_clicked" | "like_received" | "repost_received";
@@ -105,6 +106,8 @@ export type Run = {
   automation_id: string;
   inbox_item_id: string;
   inbox_item_number: number | null;
+  // Who wrote the item it answered, null when the item is gone. An older brain leaves it out.
+  author?: Author | null;
   status: RunStatus;
   reason: string | null;
   results: ActionResult[];
