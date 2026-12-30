@@ -9,7 +9,9 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/t/acme22/home", useRout
 vi.mock("@/lib/billing", async (original) => ({ ...(await original<typeof import("@/lib/billing")>()), loadBilling: async () => ({ kind: "error" }) }));
 
 import { AppShell } from "@/components/app-shell";
-import { retryPause, SLOW_MS, startupScript } from "@/lib/startup";
+import { apiUrl } from "@/lib/waitlist";
+import { earlyMeScript, retryPause, SLOW_MS, startupScript } from "@/lib/startup";
+import { readdirSync } from "node:fs";
 
 // What brain does with the next /auth/me: a status, or "drop" for a lost connection.
 let brain: () => Response | "drop";
@@ -170,5 +172,107 @@ describe("the inline start script", () => {
     landing.doc.dispatchEvent(new Event("DOMContentLoaded"));
     landing.lose("script", "https://x.test/_next/a.js");
     expect(landing.stuck()).toBeUndefined();
+  });
+});
+
+describe("the early sign-in check", () => {
+  const calls: { url: string; init: RequestInit }[] = [];
+  // Runs the inline script as the browser would on `path`, and says what it asked.
+  function early(path: string, answer: () => Promise<Response> = async () => up()) {
+    history.replaceState(null, "", path);
+    calls.length = 0;
+    delete window.__earlyMe;
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+      if (!url.endsWith("/auth/me")) return Promise.resolve(new Response("{}", { status: 500 }));
+      calls.push({ url, init });
+      return calls.length === 1 ? answer() : Promise.resolve(up());
+    });
+    new Function(earlyMeScript(apiUrl))();
+    return calls;
+  }
+  afterEach(() => {
+    delete window.__earlyMe;
+    history.replaceState(null, "", "/");
+  });
+  const show = async () => {
+    render(<AppShell>the page</AppShell>);
+    await pass(0);
+  };
+
+  it("asks what the shell would ask: the address's team, in lower case, or none", () => {
+    for (const [path, team] of [["/t/acme22/home", "acme22"], ["/t/ACME22/posts/1", "acme22"], ["/t/_/home", undefined], ["/security", undefined], ["/profile/shortcuts", undefined], ["/admin", undefined], ["/admin/users", undefined]] as const) {
+      const [call, second] = early(path);
+      expect([path, call.url, call.init.credentials, call.init.headers]).toEqual([path, `${apiUrl}/auth/me`, "include", team ? { "X-Team": team } : {}]);
+      expect(second).toBeUndefined();
+    }
+  });
+
+  it("asks nothing on a public or a sign-in page", () => {
+    for (const path of ["/", "/login", "/login/email", "/signup", "/welcome/terms", "/pricing", "/docs/cloud/use", "/r/token", "/wall/acme22", "/l/acme", "/p/acme22/terms", "/invite/x", "/tools", "/security-policy", "/administrators"]) {
+      expect([path, early(path).length]).toEqual([path, 0]);
+    }
+  });
+
+  it("knows every page that has the shell", () => {
+    const top = [...readdirSync("app/(app)", { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name), "admin"];
+    for (const dir of top) expect([dir, early(`/${dir}/acme22`).length]).toEqual([dir, 1]);
+  });
+
+  it("can't be broken out of by brain's address", () => {
+    expect(earlyMeScript('https://x.example/</script><script>alert(1)//"')).not.toContain("</script");
+  });
+
+  it("is the shell's one check, used once", async () => {
+    early("/t/acme22/home");
+    await show();
+    expect(screen.getByText("the page")).toBeTruthy();
+    expect(calls).toHaveLength(1);
+    expect(window.__earlyMe).toBeNull();
+    cleanup();
+    await show();
+    expect(calls).toHaveLength(2);
+  });
+
+  it("asks nothing when the shell was first", async () => {
+    early("/t/acme22/home");
+    await show();
+    new Function(earlyMeScript(apiUrl))();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("still sends a signed-out visitor to the sign-in page", async () => {
+    early("/t/acme22/home", async () => new Response("{}", { status: 401 }));
+    await show();
+    expect(replace).toHaveBeenCalledWith("/login");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("still puts the Terms first", async () => {
+    early("/t/acme22/home", async () => Response.json({ ...user, terms: { accepted: false, version: null, current: "2026-11-30" } }));
+    await show();
+    expect(replace).toHaveBeenCalledWith("/welcome/terms?next=%2Ft%2Facme22%2Fhome");
+  });
+
+  it("counts as the first try when it is lost", async () => {
+    early("/t/acme22/home", () => Promise.reject(new TypeError("Failed to fetch")));
+    await show();
+    expect(calls).toHaveLength(1);
+    await pass(625);
+    expect(calls).toHaveLength(2);
+    expect(screen.getByText("the page")).toBeTruthy();
+  });
+
+  it.each([
+    ["for another team", () => (window.__earlyMe!.team = "beta33")],
+    ["for another page", () => (window.__earlyMe!.path = "/t/acme22/posts")],
+    ["from another address than config.js names", () => (window.__earlyMe!.url = "https://api.example.com/auth/me")],
+    ["too long ago", () => (window.__earlyMe!.at -= 30_000)],
+    ["before the page was left", () => window.dispatchEvent(new Event("pagehide"))],
+  ])("is not used when it was asked %s", async (_, change) => {
+    early("/t/acme22/home");
+    change();
+    await show();
+    expect(calls).toHaveLength(2);
+    expect(window.__earlyMe).toBeNull();
   });
 });
