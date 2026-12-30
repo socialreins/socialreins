@@ -863,7 +863,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
   const tickedIds = (p: Platform) => {
     const all = inSet(p).map((a) => a.id);
     if (chosen && !chosen.includes(p) && !picked[p]) return [];
-    const base = chosen?.includes(p) ? all : inSet(p).filter((a) => a.post_by_default !== false).map((a) => a.id);
+    const base = chosen?.includes(p) ? all : inSet(p).filter((a) => a.post_by_default !== false && !a.posting_off).map((a) => a.id);
     return picked[p]?.filter((id) => all.includes(id)) ?? base;
   };
   const selected = post ? available : available.filter((p) => tickedIds(p).length > 0);
@@ -1874,6 +1874,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
                           <label className="flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm ring-1 ring-[var(--line)] hover:ring-[var(--edge)] has-checked:bg-ink/[0.04] has-checked:ring-[var(--color-ink)]/40">
                             <input type="checkbox" className="size-3.5 accent-[var(--color-signal-deep)]" checked={(accountIdsFor(p) ?? [a.id]).includes(a.id)} onChange={() => toggleAccount(p, a.id)} />
                             {accountName(a)}
+                            {a.posting_off && <span className="text-xs text-ink-soft">Posting off</span>}
                             <span className="sr-only"> on {platformName(p)}</span>
                           </label>
                         </li>

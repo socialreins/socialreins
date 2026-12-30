@@ -293,6 +293,8 @@ export const codes = [
   "linkedin_no_testimonial",
   "not_granted",
   "approval_required",
+  "x_posting_off",
+  "x_reply_off",
   "not_awaiting_approval",
   "not_scheduled",
   "repeat_not_supported",
