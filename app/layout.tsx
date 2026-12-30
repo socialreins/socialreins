@@ -10,6 +10,7 @@ import { Pwa } from "@/components/pwa";
 import { RouteFocus } from "@/components/route-focus";
 import { SourceCapture } from "@/components/source-capture";
 import { currentOrigin, isSelfHosted } from "@/lib/edition-server";
+import { startupScript } from "@/lib/startup";
 import { organizationSchema, SITE_URL, softwareApplicationSchema, websiteSchema } from "@/lib/seo";
 import { Bricolage_Grotesque, Geist } from "next/font/google";
 import "./globals.css";
@@ -81,6 +82,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <head>
         {/* Before paint, so the app never flashes the wrong theme (components/theme.tsx keeps it in step after). */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {/* Before the script files, so it hears about one that fails to load. */}
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: startupScript }} />
       </head>
       <body>
         {/* One block per type, the same on every page: the organization, the site, and the product with its plans. */}

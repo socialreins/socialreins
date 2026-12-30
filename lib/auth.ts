@@ -66,15 +66,21 @@ export async function requestLink(email: string, token: string | null = null, na
   }
 }
 
-export async function getMe(): Promise<MeResult> {
-  try {
-    const res = await fetch(`${apiUrl}/auth/me`, opts());
-    if (res.status === 401) return "signed_out";
-    if (res.status === 404) return "not_found";
-    if (!res.ok) return "error";
-    return { user: (await res.json()) as User };
-  } catch {
-    return "error";
+// `again` is asked after a try that brain never answered (no connection, a timeout, 502 to 504), with the number of tries so far: true asks
+// once more. An answer from brain itself, whatever it says, is final.
+export async function getMe(again?: (tries: number) => Promise<boolean>): Promise<MeResult> {
+  for (let tries = 1; ; tries++) {
+    try {
+      const res = await fetch(`${apiUrl}/auth/me`, opts());
+      if (res.status === 401) return "signed_out";
+      if (res.status === 404) return "not_found";
+      if (res.ok) return { user: (await res.json()) as User };
+      if (![502, 503, 504].includes(res.status)) return "error";
+    } catch (e) {
+      // An answer that is not JSON came through; asking again would bring the same.
+      if (e instanceof SyntaxError) return "error";
+    }
+    if (!(await again?.(tries))) return "error";
   }
 }
 
