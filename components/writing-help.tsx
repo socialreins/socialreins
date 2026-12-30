@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { AiStopped, AiWait, useAiAsk } from "@/components/ai-wait";
 import { platformName } from "@/components/platform-icons";
 import { isFailure } from "@/components/team-ui";
 import { Icon } from "@/components/ui";
@@ -34,7 +35,8 @@ export function WritingHelp({
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState<HelpTask | null>(null);
+  const { busy, stopped, ask: askAi, stop } = useAiAsk();
+  const [asking, setAsking] = useState<HelpTask | null>(null);
   const [answer, setAnswer] = useState<{ task: HelpTask; got: Composed } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [toSettings, setToSettings] = useState(false);
@@ -43,11 +45,11 @@ export function WritingHelp({
   const empty = !text.trim();
 
   async function ask(task: HelpTask) {
-    setBusy(task);
+    setAsking(task);
     setProblem(null);
     setPut(null);
-    const r = await askHelp(task, text, Object.fromEntries(platforms.map((p) => [p, limitOf(p)])));
-    setBusy(null);
+    const r = await askAi((cancel) => askHelp(task, text, Object.fromEntries(platforms.map((p) => [p, limitOf(p)])), cancel));
+    if (r === null) return;
     if (isFailure(r)) {
       setToSettings(fixedInAiSettings(r));
       return setProblem(helpProblem(r));
@@ -68,11 +70,13 @@ export function WritingHelp({
           </p>
           <div className="flex flex-wrap gap-2">
             {asks.map(({ task, label }) => (
-              <button key={task} type="button" className="btn btn-secondary btn-sm" disabled={empty || busy !== null || (task === "rewrite" && platforms.length === 0)} onClick={() => ask(task)}>
-                {busy === task ? "Writing..." : label}
+              <button key={task} type="button" className="btn btn-secondary btn-sm" disabled={empty || busy || (task === "rewrite" && platforms.length === 0)} onClick={() => ask(task)}>
+                {busy && asking === task ? "Writing..." : label}
               </button>
             ))}
           </div>
+          {busy && <AiWait onStop={stop} />}
+          {stopped && <AiStopped />}
           {problem && (
             <p role="alert" className="waitlist-error">
               {problem}

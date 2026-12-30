@@ -83,3 +83,70 @@ test("writing help says plainly why it can't help", async ({ page }) => {
     if (c !== "rate_limited") await expect(alert.getByRole("link", { name: "AI settings" })).toHaveAttribute("href", "/t/acme22/ai");
   }
 });
+
+test("an answer that takes 30 seconds arrives, and the page says it is still working", async ({ page }) => {
+  await page.clock.install();
+  await brain(page, () => reply([]));
+  let answer: () => void = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route("**/v1/ai/compose", async (route) => {
+    await held;
+    return route.fulfill(reply([{ platform: null, text: "Worth the wait" }]));
+  });
+  await page.goto("/posts/new");
+  await page.getByLabel("Post", { exact: true }).fill("Launch day");
+  await page.getByRole("button", { name: "Writing help" }).click();
+  const help = page.getByRole("region", { name: "Writing help" });
+  await help.getByRole("button", { name: "Caption ideas" }).click();
+  await expect(help.getByRole("status")).toHaveText("Writing...");
+  await page.clock.runFor(30_000);
+  await expect(help.getByRole("status")).toHaveText("Still working. This can take up to 45 seconds.");
+  answer();
+  await expect(help.getByText("Worth the wait")).toBeVisible();
+  await expect(help.getByRole("button", { name: "Stop writing" })).toHaveCount(0);
+});
+
+test("an answer that never comes ends at 45 seconds and says so", async ({ page }) => {
+  await page.clock.install();
+  await brain(page, () => reply([]));
+  await page.route("**/v1/ai/compose", () => {});
+  await page.goto("/posts/new");
+  await page.getByLabel("Post", { exact: true }).fill("Launch day");
+  await page.getByRole("button", { name: "Writing help" }).click();
+  const help = page.getByRole("region", { name: "Writing help" });
+  await help.getByRole("button", { name: "Caption ideas" }).click();
+  await expect(help.getByRole("status")).toHaveText("Writing...");
+  await page.clock.runFor(44_000);
+  await expect(help.getByRole("alert")).toHaveCount(0);
+  await page.clock.runFor(2_000);
+  await expect(help.getByRole("alert")).toHaveText("The AI took too long to answer. Try again in a moment.");
+  await expect(help.getByRole("button", { name: "Caption ideas" })).toBeEnabled();
+});
+
+test("Stop ends the wait at once, says the ask may count, and a late answer changes nothing", async ({ page }) => {
+  await brain(page, () => reply([]));
+  let answer: () => void = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  let asked = 0;
+  await page.route("**/v1/ai/compose", async (route) => {
+    if (++asked === 1) await held;
+    return route.fulfill(reply([{ platform: null, text: `Answer ${asked}` }])).catch(() => {});
+  });
+  await page.goto("/posts/new");
+  const post = page.getByLabel("Post", { exact: true });
+  await post.fill("Launch day");
+  await page.getByRole("button", { name: "Writing help" }).click();
+  const help = page.getByRole("region", { name: "Writing help" });
+  await help.getByRole("button", { name: "Caption ideas" }).click();
+  const gone = page.waitForEvent("requestfailed", (r) => r.url().includes("/v1/ai/compose"));
+  await help.getByRole("button", { name: "Stop writing" }).click();
+  await gone;
+  await expect(help.getByRole("status")).toHaveText("Stopped. This ask may still count toward the team's AI use.");
+  await expect(help.getByRole("status")).toBeFocused();
+  answer();
+  await help.getByRole("button", { name: "Hashtags" }).click();
+  await expect(help.getByText("Answer 2")).toBeVisible();
+  await expect(help.getByText("Answer 1")).toHaveCount(0);
+  await expect(help.getByText("Stopped.")).toHaveCount(0);
+  await expect(post).toHaveValue("Launch day");
+});

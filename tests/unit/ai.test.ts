@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { keyInput, saveAi, setAiKey, suggestReplies, testText, usageText } from "@/lib/ai";
+import { keyInput, saveAi, setAiKey, suggestReplies, testAiKey, testText, usageText, writeVoice } from "@/lib/ai";
+import { AI_WAIT_MS } from "@/lib/ai-wait";
+import { askHelp } from "@/lib/writing-help";
 
 const reply = (status: number, body?: unknown) =>
   vi.fn(async () => (body === undefined ? new Response(null, { status }) : Response.json(body, { status })));
@@ -60,5 +62,49 @@ describe("AI words", () => {
     expect(usageText({ used: 12, cap: 200 })).toBe("12 of 200 used, 188 left in the last 24 hours.");
     expect(usageText({ used: 205, cap: 200 })).toContain("0 left");
     expect(usageText({ used: 3, cap: 0 })).toMatch(/No daily limit/);
+  });
+});
+
+describe("the wait for an AI answer", () => {
+  // A fetch that never answers and fails with its signal's reason, as a browser's does.
+  const never = () => vi.fn((_: string, init: RequestInit) => new Promise<Response>((_, no) => init.signal!.addEventListener("abort", () => no(init.signal!.reason))));
+
+  it("fits brain's two model calls of 20 seconds", () => expect(AI_WAIT_MS).toBeGreaterThan(2 * 20_000));
+
+  it("gives up at its own limit, not at the 10 seconds of other calls", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("fetch", never());
+      const cancel = new AbortController().signal;
+      let done = 0;
+      const asks = [suggestReplies("12", [], "", cancel), askHelp("ideas", "x", {}, cancel)].map((p) => p.finally(() => done++));
+      await vi.advanceTimersByTimeAsync(AI_WAIT_MS - 1);
+      expect(done).toBe(0);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await Promise.all(asks)).toEqual(["timeout", "timeout"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops at once when the person stops it, also before it was sent", async () => {
+    const fetch = never();
+    vi.stubGlobal("fetch", fetch);
+    const cancel = new AbortController();
+    const ask = askHelp("ideas", "x", {}, cancel.signal);
+    cancel.abort();
+    expect(await ask).toBe("error");
+    expect((fetch.mock.calls[0]![1].signal as AbortSignal).aborted).toBe(true);
+    void askHelp("ideas", "x", {}, cancel.signal);
+    expect((fetch.mock.calls[1]![1].signal as AbortSignal).aborted).toBe(true);
+  });
+
+  it("gives the key test and the voice draft the same time", async () => {
+    const limit = vi.spyOn(AbortSignal, "timeout");
+    vi.stubGlobal("fetch", reply(200, {}));
+    await testAiKey();
+    await writeVoice();
+    expect(limit.mock.calls).toEqual([[AI_WAIT_MS], [AI_WAIT_MS]]);
+    limit.mockRestore();
   });
 });
