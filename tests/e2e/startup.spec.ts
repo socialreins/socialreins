@@ -64,3 +64,40 @@ test("a page that lost a script file reloads once when the connection is back", 
   await expect(heading(page)).toBeVisible();
   await expect(note(page)).toHaveCount(0);
 });
+
+// The shell sends these on by client navigation, so the document that began as an app page lives on under another page.
+const signedOut = { status: 401, json: { error: "unauthorized" } };
+const newTerms = { json: { ...me, terms: { accepted: false, version: null, current: "2026-11-29" } } };
+for (const [who, answer, to] of [
+  ["signed-out visitor", signedOut, "/login"],
+  ["person who has not agreed to the Terms", newTerms, "/welcome/terms?next=%2Fsecurity"],
+] as const)
+  test(`a ${who} sent on from an app page is never reloaded when a script file is lost there`, async ({ page }) => {
+    await brain(page);
+    await page.route("**/auth/me", (route) => route.fulfill(answer));
+    let loads = 0;
+    page.on("domcontentloaded", () => loads++);
+    await page.goto("/security");
+    await expect(page).toHaveURL(to);
+    const email = page.locator("input[type=email]");
+    if (to === "/login") {
+      await page.locator('a[href^="/login/email"]').click();
+      await expect(page).toHaveURL(/\/login\/email/);
+      await email.fill("someone@example.com");
+    }
+    await page.route("**/_next/static/chunks/lost.js", (route) => route.abort("connectionreset"));
+    await page.evaluate(
+      () =>
+        new Promise((lost) => {
+          const script = document.createElement("script");
+          script.src = "/_next/static/chunks/lost.js";
+          script.onerror = lost;
+          document.head.append(script);
+        }),
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    // Long enough for a reload to have begun and landed.
+    await page.waitForTimeout(1500);
+    expect(loads).toBe(1);
+    if (to === "/login") await expect(email).toHaveValue("someone@example.com");
+  });
