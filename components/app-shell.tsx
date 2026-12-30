@@ -172,11 +172,19 @@ export function useCurrentSet(): [string, (id: string) => void] {
 // Marks <html> while an app shell is showing, so the dark page background stays off the landing and sign-in pages.
 // Counted, since Next can keep the app and admin shells both mounted; hiding one runs its cleanup.
 let shells = 0;
+// The start of an app page is over, so a lost script file no longer calls for a reload (lib/startup.ts).
+function endStart() {
+  const { dataset } = document.documentElement;
+  dataset.started = "";
+  delete dataset.stuck;
+}
 function useAppMark() {
   useEffect(() => {
     shells++;
     document.documentElement.dataset.app = "";
     return () => {
+      // Sent on before its page came (to sign in, to the Terms): what is typed there must not be lost to a reload.
+      endStart();
       if (--shells === 0) delete document.documentElement.dataset.app;
     };
   }, []);
@@ -499,11 +507,7 @@ function OnTeam({ team, old, fallback, children }: { team: Team; old: string | n
 
 // Next to the page under Suspense, so it runs once the page's own code is here: the start is over (lib/startup.ts).
 function Started() {
-  useEffect(() => {
-    const { dataset } = document.documentElement;
-    dataset.started = "";
-    delete dataset.stuck;
-  }, []);
+  useEffect(endStart, []);
   return null;
 }
 

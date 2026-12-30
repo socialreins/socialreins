@@ -115,6 +115,33 @@ describe("the sign-in check of an app page", () => {
   });
 });
 
+describe("the end of the start", () => {
+  const { dataset } = document.documentElement;
+  beforeEach(() => {
+    delete dataset.started;
+    dataset.stuck = "failed";
+  });
+
+  it("comes with the page", async () => {
+    brain = () => (asked === 1 ? "drop" : up());
+    render(<AppShell>the page</AppShell>);
+    await pass(0);
+    expect([dataset.started, dataset.stuck]).toEqual([undefined, "failed"]);
+    await pass(700);
+    expect([dataset.started, dataset.stuck]).toEqual(["", undefined]);
+  });
+
+  it("comes when the shell sends the person elsewhere, once it is gone", async () => {
+    brain = () => new Response(null, { status: 401 });
+    const { unmount } = render(<AppShell>the page</AppShell>);
+    await pass(0);
+    expect(replace).toHaveBeenCalledWith("/login");
+    expect(dataset.started).toBeUndefined();
+    unmount();
+    expect([dataset.started, dataset.stuck]).toEqual(["", undefined]);
+  });
+});
+
 describe("the inline start script", () => {
   // Its own document and window, so its listeners end with the test.
   function start(body = '<div class="app-root"><button data-reload></button></div>') {

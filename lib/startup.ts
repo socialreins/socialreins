@@ -27,7 +27,7 @@ export const SLOW_MS = 20_000;
 // Inline in <head> (app/layout.tsx), so it runs before any script file is asked for and carries the request's CSP nonce.
 // `data-stuck` on <html> shows the shell's hidden StartNote: "failed" when a script file was lost, "slow" while the shell has not run in time.
 // It never reloads by itself on a failure, only when the connection comes back to a page that failed to start, so it can't loop.
-// `data-started` ends it: set by the shell with the first page, or here on a page without the shell.
+// `data-started` ends it: set by the shell with the first page or when it goes away, or here on a page without the shell.
 export const startupScript = `(function(d,w){var h=d.documentElement,s=h.dataset;function stuck(v){if(!("started" in s))s.stuck=v}
 w.addEventListener("error",function(e){var t=e.target;if(t&&t.tagName==="SCRIPT"&&/\\/_next\\/|\\/config\\.js/.test(t.src))stuck("failed")},true);
 w.addEventListener("online",function(){if(s.stuck==="failed")w.location.reload()});
