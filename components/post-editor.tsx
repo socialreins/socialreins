@@ -1584,7 +1584,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
                       aria-describedby={`post-part-${i}-count`}
                     />
                     <Counts id={`post-part-${i}-count`} text={p.body} platforms={threadable} xLong={xLong} short={shortLinks} />
-                    <ImageLinks media={p.media} alts={alts} onAlts={setAlts} max={cap(threadable)} post={i + 2} onChange={(m) => setThread((list) => list.map((v, j) => (j === i ? { ...v, media: m } : v)))} onUploading={onUploading} />
+                    <ImageLinks media={p.media} alts={alts} onAlts={setAlts} max={cap(threadable)} post={i + 2} onChange={(m) => setThread((list) => list.map((v, j) => (j === i ? { ...v, media: typeof m === "function" ? m(v.media) : m } : v)))} onUploading={onUploading} />
                   </li>
                 );
               })}
@@ -1700,7 +1700,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
             <p className="hint">{mediaRule(p)}</p>
           </div>
         ) : (
-          <ImageLinks media={mediaCustom[p]!} alts={alts} onAlts={setAlts} max={limits[p].media} own={p} onChange={(m) => setMediaCustom((c) => ({ ...c, [p]: m }))} onClose={() => uncustomizeMedia(p)} onUploading={onUploading} />
+          <ImageLinks media={mediaCustom[p]!} alts={alts} onAlts={setAlts} max={limits[p].media} own={p} onChange={(m) => setMediaCustom((c) => ({ ...c, [p]: typeof m === "function" ? m(c[p] ?? []) : m }))} onClose={() => uncustomizeMedia(p)} onUploading={onUploading} />
         )}
         {issueList(issues.filter((i) => i.inline && i.platform === p))}
         {limits[p].comment === null ? (
@@ -2271,7 +2271,8 @@ function ImageLinks({
   post?: number;
   own?: Platform;
   platforms?: Platform[];
-  onChange: (media: string[]) => void;
+  // New links, or a change to the links as they are when it applies: several uploads can end before the next render.
+  onChange: (to: string[] | ((media: string[]) => string[])) => void;
   onClose?: () => void;
   // +1 as a file starts uploading, -1 as it ends, whatever the outcome.
   onUploading?: (delta: number) => void;
@@ -2293,11 +2294,6 @@ function ImageLinks({
     const all = running.current;
     return () => all.forEach((c) => c.abort());
   }, []);
-  // Uploads finish in any order, so each puts its link in the media as it is then (`place`).
-  const latest = useRef(media);
-  useEffect(() => {
-    latest.current = media;
-  }, [media]);
   const of = post ? ` of post ${post}` : own ? ` for ${platformName(own)}` : "";
   // Library picks fill the empty link boxes first, then follow the links already there.
   const filled = media.filter((m) => m.trim());
@@ -2308,7 +2304,7 @@ function ImageLinks({
   }
 
   function upload(files: File[]) {
-    const room = max - latest.current.filter((m) => m.trim()).length - sending.length;
+    const room = max - filled.length - sending.length;
     setUpErrors(files.length > room ? [{ key: -1, text: `Only ${Math.max(room, 0)} more ${room === 1 ? "file fits" : "files fit"}; the rest were left out.` }] : []);
     for (const file of files.slice(0, Math.max(room, 0))) {
       const key = Math.random();
@@ -2344,14 +2340,16 @@ function ImageLinks({
 
   // Puts an uploaded file's link after the files picked before it, else before those picked after it, else last.
   function place(key: number, url: string) {
-    const links = latest.current.filter((m) => m.trim());
     const at = picked.current.findIndex((x) => x.key === key);
     picked.current[at]!.url = url;
-    const there = (list: { url?: string }[]) => list.flatMap((x) => (x.url && links.includes(x.url) ? [links.indexOf(x.url)] : []));
-    const before = there(picked.current.slice(0, at)).at(-1);
-    const to = before !== undefined ? before + 1 : (there(picked.current.slice(at + 1))[0] ?? links.length);
-    latest.current = links.length < max ? [...links.slice(0, to), url, ...links.slice(to)] : links;
-    onChange(latest.current);
+    onChange((media) => {
+      const links = media.filter((m) => m.trim());
+      if (links.length >= max) return links;
+      const there = (list: { url?: string }[]) => list.flatMap((x) => (x.url && links.includes(x.url) ? [links.indexOf(x.url)] : []));
+      const before = there(picked.current.slice(0, at)).at(-1);
+      const to = before !== undefined ? before + 1 : (there(picked.current.slice(at + 1))[0] ?? links.length);
+      return [...links.slice(0, to), url, ...links.slice(to)];
+    });
   }
 
   function removeImage(i: number) {

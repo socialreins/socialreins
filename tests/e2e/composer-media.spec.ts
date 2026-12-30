@@ -252,6 +252,16 @@ test("ten photos at once all go up, three at a time, and stay in the order they 
   await expect(page.getByRole("button", { name: "Save draft" })).toBeEnabled();
 });
 
+test("twenty photos answered at once lose none", async ({ page }) => {
+  const input = await openComposer(page);
+  await page.route("**/v1/uploads", (route) => {
+    const name = route.request().postDataBuffer()!.toString("latin1");
+    return route.fulfill({ status: 201, json: { id: name, url: `https://brain.example/media/${name}.png`, content_type: "image/png", size: 9 } });
+  });
+  await input.setInputFiles(photos(1, 20));
+  await expect.poll(() => attached(page)).toEqual(links(...Array.from({ length: 20 }, (_, i) => i + 1)));
+});
+
 test("a photo refused because others are uploading waits and goes up by itself", async ({ page }) => {
   const input = await openComposer(page);
   const state = await threeAtOnce(page);
