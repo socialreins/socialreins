@@ -90,6 +90,7 @@ import { BestTimeSuggestions } from "@/components/best-times";
 import { WritingHelp } from "@/components/writing-help";
 import { isStorageFull, storageFullText, UPLOAD_ACCEPT, uploadFile, uploadRefusal } from "@/lib/uploads";
 import { isDriveFile } from "@/lib/drive";
+import { watchPublish } from "@/lib/publish-watch";
 import { DrivePickerButton } from "@/components/drive-picker";
 import { MediaWarningNote } from "@/components/media-warnings";
 import { accountName, ReconnectNotice } from "@/components/account-parts";
@@ -118,8 +119,6 @@ import { RepeatControl } from "@/components/repeat";
 import { LibraryPicker, SaveToLibrary, SnippetMenu } from "@/components/library";
 import { takePostText } from "@/lib/testimonials";
 
-const POLL_MS = 2000;
-const POLL_FOR_MS = 60_000;
 // In `zone`, the set's queue time zone, so the composer and the queue agree.
 const when = (iso: string, zone: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: zone });
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -443,28 +442,32 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
   const groupId = post && !isFailure(post) ? post.group_id : null;
   const pending = status === "queued" || group.some((g) => g.status === "queued");
 
-  // After Publish now brain answers "queued"; ask again every 2s, for up to a minute.
+  // After Publish now brain answers "queued": look again until every post has settled. A video is processed for minutes.
   useEffect(() => {
     if (!pending || !postId) return;
-    const started = Date.now();
-    const timer = setInterval(async () => {
-      if (Date.now() - started > POLL_FOR_MS) {
-        clearInterval(timer);
-        setPollNote("Still publishing. Reload in a minute to see how it went.");
-        return;
-      }
+    let live = true;
+    const check = async () => {
       if (!groupId) {
         const r = await getPost(postId);
-        if (!isFailure(r)) setPost(r);
+        if (live && !isFailure(r)) setPost(r);
         return;
       }
       const g = await listPosts({ group_id: groupId });
-      if (isFailure(g)) return;
+      if (!live || isFailure(g)) return;
       setGroup(g);
       const mine = g.find((p) => p.id === postId);
       if (mine) setPost(mine);
-    }, POLL_MS);
-    return () => clearInterval(timer);
+    };
+    const stop = watchPublish(
+      check,
+      () => setPollNote("A video can take several minutes."),
+      () => setPollNote("Still publishing. Reload in a minute to see how it went."),
+    );
+    return () => {
+      live = false;
+      stop();
+      setPollNote("");
+    };
   }, [pending, postId, groupId]);
 
   useEffect(() => {
