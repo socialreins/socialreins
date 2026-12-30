@@ -5,8 +5,8 @@ import { read, store, useSession, useStored } from "@/components/app-shell";
 
 // The height a part had at the last visit (this device, this team), for the time its data is out: with that room kept, what is below it does
 // not jump away from the person reading or typing there. 0 once the data is in, and at a first visit. `ref` goes on the part itself.
-export function useRoom(name: string, ready: boolean) {
-  const ref = useRef<HTMLDivElement>(null);
+export function useRoom<T extends HTMLElement = HTMLDivElement>(name: string, ready: boolean) {
+  const ref = useRef<T>(null);
   const team = useSession().user.current_team.id;
   // A phone, a tablet and a wide window of the same device wrap differently.
   const width = typeof window === "undefined" ? 0 : window.innerWidth;

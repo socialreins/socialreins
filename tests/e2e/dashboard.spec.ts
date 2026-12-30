@@ -149,6 +149,26 @@ test("Performance stays where it is when Needs attention arrives, from the secon
   expect(await visit(shows)).toBeGreaterThan(50);
   await expect.poll(() => page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("room:needs-attention:")))).toBe(true);
   expect(Math.abs(await visit(shows))).toBeLessThanOrEqual(1);
+  // The first-run checklist, over it on a phone, once dismissed is not waited for either.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit(shows);
+  const started = page.getByRole("region", { name: "Get started" });
+  await expect(started).toBeVisible();
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("room:") && k.endsWith(":s")).length)).toBe(2);
+  expect(Math.abs(await visit(shows))).toBeLessThanOrEqual(1);
+  // While it is out, its room is there.
+  late = new Promise<void>((go) => (arrive = go));
+  await page.reload();
+  await expect(page.locator("#main .skeleton[style*='height']")).toHaveCount(1);
+  arrive();
+  await started.getByRole("button", { name: "Dismiss" }).click();
+  late = new Promise<void>((go) => (arrive = go));
+  await page.reload();
+  await expect(strip(page, "Engagement")).toBeVisible();
+  await expect(page.locator("#main .skeleton[style*='height']")).toHaveCount(0);
+  arrive();
+  await shows();
+  await page.setViewportSize({ width: 1280, height: 720 });
   // Nothing to attend to any more: no room is left empty, and the next visit does not move either.
   posts.length = 0;
   const calm = () => expect(page.getByText("All clear. Nothing needs your attention.")).toBeVisible();

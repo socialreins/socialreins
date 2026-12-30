@@ -228,7 +228,7 @@ export function Dashboard() {
       <div className="grid content-start gap-10 empty:hidden xl:col-start-2 xl:row-start-2 xl:mb-10">
         <PlanNote />
 
-        {counts && <HomeChecklist counts={counts} />}
+        <HomeChecklist counts={counts} settled={!pending && recent !== null && aiSetup !== null} />
 
         <AccountNote />
       </div>
