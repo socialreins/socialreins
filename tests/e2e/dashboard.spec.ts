@@ -174,7 +174,7 @@ test("Performance stays where it is when Needs attention arrives, from the secon
   const calm = () => expect(page.getByText("All clear. Nothing needs your attention.")).toBeVisible();
   await visit(calm);
   expect((await page.getByText("All clear.").locator("..").boundingBox())!.height).toBeLessThan(40);
-  await expect.poll(() => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("room:needs-attention:")).map(([, v]) => Number(v) < 40))).toEqual([true]);
+  await expect.poll(() => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("room:needs-attention:") && k.endsWith(":l")).map(([, v]) => Number(v) < 40))).toEqual([true]);
   expect(Math.abs(await visit(calm))).toBeLessThanOrEqual(1);
 });
 
