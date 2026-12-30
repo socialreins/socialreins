@@ -51,6 +51,7 @@ import { BulkLabels, LabelChips, LabelDots, useLabels } from "@/components/label
 import { labelsOf, unionLabels } from "@/lib/labels";
 
 export const postMessages: Partial<Record<Failure, ReactNode>> = {
+  x_posting_off: "Posting is off for this X account. Turn it on in Accounts.",
   too_long:
     "The post is too long: at most 300 characters (and 3000 bytes) on Bluesky, 500 on Threads, 3000 on LinkedIn, 2200 on Instagram, 280 on X (a link counts as 23, an emoji as 2), 2200 on TikTok, 800 on Pinterest, 4096 on Telegram. On YouTube the first line is the title, at most 100 characters, and the rest the description, at most 5000 bytes.",
   too_many_images: "Too many images: at most 4 on Bluesky and X, 20 on Threads, Instagram and LinkedIn (or one PDF), 10 on Facebook, one video on YouTube, one video or 35 photos on TikTok, 5 images or one video on Pinterest, 10 photos and videos on Telegram.",

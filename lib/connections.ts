@@ -28,6 +28,8 @@ export type Connection = {
   created_at: string;
   // X: the account may post 25,000 characters instead of 280. The user's `plan` when set, else what X reported. Absent when false.
   long_posts?: boolean;
+  // X: publishing to the account is switched off. Absent when on.
+  posting_off?: boolean;
   // X: whether X itself reported a paid plan (true or false). Absent when X said nothing.
   detected_long_posts?: boolean;
   // X: the user's setting, which beats what X reported. Absent when unset.

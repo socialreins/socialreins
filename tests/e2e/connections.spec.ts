@@ -828,6 +828,8 @@ test("a member sees the X plan but cannot change it", async ({ page }) => {
 });
 
 const xInboxState = (extra = {}) => ({
+  post: false,
+  reply: false,
   enabled: false,
   read_dms: false,
   poll_minutes: 60,
@@ -848,7 +850,7 @@ const xInboxState = (extra = {}) => ({
   ...extra,
 });
 
-test("back from connecting X, the inbox is asked about first, with its cost, then the plan question", async ({ page }) => {
+test("back from connecting X, what it may do is asked first, with its cost, then the plan question", async ({ page }) => {
   // Connected a moment ago, so it is the account that just arrived.
   await signedIn(page, "owner", [{ ...xAccount, created_at: new Date().toISOString() }]);
   const saved: unknown[] = [];
@@ -860,19 +862,21 @@ test("back from connecting X, the inbox is asked about first, with its cost, the
     return route.fulfill({ json: xInboxState() });
   });
   await page.goto("/connections?connected=x");
-  const ask = page.getByRole("dialog", { name: "Read this X account's mentions and replies?" });
-  await expect(ask.getByText("it costs money")).toBeVisible();
+  const ask = page.getByRole("dialog", { name: "What should SocialReins do on this X account?" });
+  await expect(ask.getByText("X charges for each of these")).toBeVisible();
   await expect(ask.getByText(/about \$0\.015/)).toBeVisible();
   // Nothing is turned on by itself.
   expect(saved).toEqual([]);
+  await expect(ask.getByLabel("Post")).not.toBeChecked();
+  await ask.getByLabel("Read mentions and replies").check();
   await ask.getByLabel("Most to spend a month ($)").fill("5");
-  await ask.getByRole("button", { name: "Allow, with this budget" }).click();
-  await expect.poll(() => saved).toEqual([{ enabled: true, poll_minutes: 60, budget_usd: 5 }]);
+  await ask.getByRole("button", { name: "Save" }).click();
+  await expect.poll(() => saved).toEqual([{ post: false, reply: false, enabled: true, poll_minutes: 60, budget_usd: 5 }]);
   // Then the settings open on the plan question.
   await expect(page.getByRole("dialog").getByLabel("X plan")).toBeVisible();
 });
 
-test("back from connecting X, Not now leaves the inbox off", async ({ page }) => {
+test("back from connecting X, Not now leaves everything off", async ({ page }) => {
   await signedIn(page, "owner", [{ ...xAccount, long_posts: true, detected_long_posts: true, created_at: new Date().toISOString() }]);
   let put = false;
   await page.route(/\/v1\/connections\/[^/]+\/x-inbox$/, (route) => {
@@ -880,7 +884,7 @@ test("back from connecting X, Not now leaves the inbox off", async ({ page }) =>
     return route.fulfill({ json: xInboxState() });
   });
   await page.goto("/connections?connected=x");
-  const ask = page.getByRole("dialog", { name: "Read this X account's mentions and replies?" });
+  const ask = page.getByRole("dialog", { name: "What should SocialReins do on this X account?" });
   await ask.getByRole("button", { name: "Not now" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(put).toBe(false);

@@ -21,6 +21,8 @@ const account = {
   detected_long_posts: false,
 };
 const inbox = (extra = {}) => ({
+  post: false,
+  reply: false,
   enabled: false,
   read_dms: false,
   poll_minutes: 60,
@@ -63,13 +65,13 @@ async function brain(page: Page, state: ReturnType<typeof inbox>) {
   return seen;
 }
 
-test("the X inbox is off until a team turns it on, says what it costs, and saves the choices", async ({ page }) => {
+test("everything on X is off until a team turns it on, says what it costs, and saves the choices", async ({ page }) => {
   const seen = await brain(page, inbox());
   await page.goto("/connections");
   await page.getByRole("button", { name: "Settings for Ann Lee" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("tab", { name: "Inbox" }).click();
-  await expect(dialog.getByRole("group", { name: "X inbox" })).toBeVisible();
+  await dialog.getByRole("tab", { name: "Use" }).click();
+  await expect(dialog.getByRole("group", { name: "What SocialReins does on this X account" })).toBeVisible();
   await expect(dialog.getByLabel("Read this account's mentions and replies")).not.toBeChecked();
   await expect(dialog.getByText("Each new mention or reply costs about $0.015")).toBeVisible();
   await expect(dialog.getByText("Spent this month:")).toContainText("$0.000 of $2.00");
@@ -77,8 +79,10 @@ test("the X inbox is off until a team turns it on, says what it costs, and saves
   await dialog.getByLabel("Read every").selectOption("240");
   await dialog.getByLabel("Most to spend a month ($)").fill("5");
   await dialog.getByLabel("Read and send DMs").check();
-  await dialog.getByRole("button", { name: "Save inbox settings" }).click();
-  await expect.poll(() => seen.puts).toEqual([{ enabled: true, read_dms: true, poll_minutes: 240, budget_usd: 5 }]);
+  await dialog.getByLabel("Post to this account").check();
+  await dialog.getByLabel("Reply, like, repost and hide").check();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect.poll(() => seen.puts).toEqual([{ post: true, reply: true, enabled: true, read_dms: true, poll_minutes: 240, budget_usd: 5 }]);
   await expect(dialog.getByText("Saved.")).toBeVisible();
 });
 
@@ -87,7 +91,7 @@ test("an account connected before the inbox scopes is asked to reconnect for DMs
   await page.goto("/connections");
   await page.getByRole("button", { name: "Settings for Ann Lee" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("tab", { name: "Inbox" }).click();
+  await dialog.getByRole("tab", { name: "Use" }).click();
   await expect(dialog.getByText("Reconnect for DMs, likes and hiding.")).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Reconnect", exact: true })).toHaveAttribute("href", /\/connections\/x\/redirect.*inbox=1/);
   await expect(dialog.getByLabel("Read and send DMs")).toBeDisabled();
@@ -98,7 +102,7 @@ test("an account missing only the like or hide permissions asks to reconnect for
   await page.goto("/connections");
   await page.getByRole("button", { name: "Settings for Ann Lee" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("tab", { name: "Inbox" }).click();
+  await dialog.getByRole("tab", { name: "Use" }).click();
   await expect(dialog.getByText("Reconnect for likes and hiding.")).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Reconnect", exact: true })).toHaveAttribute("href", /\/connections\/x\/redirect.*inbox=1/);
   await dialog.getByLabel("Read this account's mentions and replies").check();
@@ -112,7 +116,7 @@ test("a pause for credits shows X's message and a Resume that asks brain once", 
   await page.goto("/connections");
   await page.getByRole("button", { name: "Settings for Ann Lee" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("tab", { name: "Inbox" }).click();
+  await dialog.getByRole("tab", { name: "Use" }).click();
   await expect(dialog.getByRole("alert").filter({ hasText: "Reading is paused." })).toContainText("out of API credits");
   await dialog.getByRole("button", { name: "Resume" }).click();
   await expect.poll(() => seen.resumes).toBe(1);
@@ -124,7 +128,7 @@ test("a used-up budget has no Resume: it ends with the month or a higher budget"
   await page.goto("/connections");
   await page.getByRole("button", { name: "Settings for Ann Lee" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("tab", { name: "Inbox" }).click();
+  await dialog.getByRole("tab", { name: "Use" }).click();
   await expect(dialog.getByText("Reading is paused.")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Resume" })).toHaveCount(0);
 });
@@ -180,9 +184,9 @@ test("a budget typed with a dollar sign is refused on the page, not saved as not
   await page.goto("/connections");
   await page.getByRole("button", { name: "Settings for Ann Lee" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("tab", { name: "Inbox" }).click();
+  await dialog.getByRole("tab", { name: "Use" }).click();
   await dialog.getByLabel("Most to spend a month ($)").fill("$5");
-  await dialog.getByRole("button", { name: "Save inbox settings" }).click();
+  await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog.getByRole("alert").filter({ hasText: "Write the budget as a number of dollars" })).toBeVisible();
   expect(seen.puts).toEqual([]);
 });
@@ -192,9 +196,9 @@ test("DMs left on after the permission was lost do not block saving", async ({ p
   await page.goto("/connections");
   await page.getByRole("button", { name: "Settings for Ann Lee" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("tab", { name: "Inbox" }).click();
+  await dialog.getByRole("tab", { name: "Use" }).click();
   await expect(dialog.getByLabel("Read and send DMs")).not.toBeChecked();
   await dialog.getByLabel("Most to spend a month ($)").fill("3");
-  await dialog.getByRole("button", { name: "Save inbox settings" }).click();
+  await dialog.getByRole("button", { name: "Save" }).click();
   await expect.poll(() => seen.puts).toEqual([{ enabled: true, read_dms: false, poll_minutes: 60, budget_usd: 3 }]);
 });

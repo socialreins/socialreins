@@ -22,7 +22,7 @@ export function PostTo({
   ticked: (p: Platform) => string[];
   onChange: (changes: Partial<Record<Platform, string[]>>) => void;
 }) {
-  const all = Object.fromEntries(platforms.map((p) => [p, accountsOf(p).map((a) => a.id)])) as Record<Platform, string[]>;
+  const all = Object.fromEntries(platforms.map((p) => [p, accountsOf(p).filter((a) => !a.posting_off).map((a) => a.id)])) as Record<Platform, string[]>;
   const total = platforms.reduce((n, p) => n + all[p].length, 0);
   const on = platforms.reduce((n, p) => n + ticked(p).length, 0);
   return (
@@ -53,8 +53,9 @@ const lit = "bg-ink/[0.04] ring-[var(--color-ink)]/40";
 function One({ p, account, on, onChange }: { p: Platform; account: Connection; on: boolean; onChange: (c: Partial<Record<Platform, string[]>>) => void }) {
   return (
     <label title={accountName(account)} className={`${chip} has-checked:bg-ink/[0.04] has-checked:ring-[var(--color-ink)]/40`}>
-      <input type="checkbox" className="size-3.5 accent-[var(--color-signal-deep)]" checked={on} onChange={() => onChange({ [p]: on ? [] : [account.id] })} aria-describedby={`post-to-${p}`} />
+      <input type="checkbox" className="size-3.5 accent-[var(--color-signal-deep)]" checked={on} disabled={account.posting_off && !on} onChange={() => onChange({ [p]: on ? [] : [account.id] })} aria-describedby={`post-to-${p}`} />
       <PlatformMark platform={p} className="size-4" named />
+      {account.posting_off && <span className="text-xs text-ink-soft">Posting off</span>}
       <span id={`post-to-${p}`} className="sr-only">
         1 account: {accountName(account)}
       </span>
@@ -65,7 +66,7 @@ function One({ p, account, on, onChange }: { p: Platform; account: Connection; o
 function Several({ p, accounts, ticked, onChange }: { p: Platform; accounts: Connection[]; ticked: string[]; onChange: (c: Partial<Record<Platform, string[]>>) => void }) {
   const ref = useRef<HTMLDetailsElement>(null);
   useDismiss(ref);
-  const ids = accounts.map((a) => a.id);
+  const ids = accounts.filter((a) => !a.posting_off).map((a) => a.id);
   const some = ticked.length > 0;
   return (
     <details ref={ref} className="group relative">
@@ -102,11 +103,13 @@ function Several({ p, accounts, ticked, onChange }: { p: Platform; accounts: Con
                   type="checkbox"
                   className="size-3.5 shrink-0 accent-[var(--color-signal-deep)]"
                   checked={ticked.includes(a.id)}
+                  disabled={a.posting_off && !ticked.includes(a.id)}
                   onChange={() => onChange({ [p]: ticked.includes(a.id) ? ticked.filter((x) => x !== a.id) : [...ticked, a.id] })}
                 />
                 <Avatar connection={a} size="size-6" />
                 <span className="min-w-0 flex-1 truncate">{accountName(a)}</span>
-                {a.post_by_default === false && <span className="shrink-0 whitespace-nowrap text-xs text-ink-soft">Off by default</span>}
+                {a.posting_off && <span className="shrink-0 whitespace-nowrap text-xs text-ink-soft">Posting off</span>}
+                {a.post_by_default === false && !a.posting_off && <span className="shrink-0 whitespace-nowrap text-xs text-ink-soft">Off by default</span>}
               </label>
             </li>
           ))}

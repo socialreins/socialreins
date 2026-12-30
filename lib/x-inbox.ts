@@ -4,6 +4,9 @@ import { CONNECT_TIMEOUT_MS } from "@/lib/connections";
 // An X account's inbox, as brain's GET /v1/connections/{id}/x-inbox answers. Reading X costs money (X bills each
 // post, user and DM returned), so it is off until a person turns it on, and the amounts here are in dollars.
 export type XInbox = {
+  // The switches on the account, all off for a newly connected one.
+  post: boolean;
+  reply: boolean;
   enabled: boolean;
   read_dms: boolean;
   poll_minutes: number;
@@ -24,7 +27,7 @@ export type XInbox = {
   estimate: { per_mention_usd: number; per_dm_usd: number; idle_month_usd: number; projected_month_usd: number };
   limits: { min_poll_minutes: number; max_poll_minutes: number; default_poll_minutes: number; min_budget_usd: number; max_budget_usd: number; default_budget_usd: number };
 };
-export type XInboxInput = { enabled?: boolean; read_dms?: boolean; poll_minutes?: number; budget_usd?: number };
+export type XInboxInput = { post?: boolean; reply?: boolean; enabled?: boolean; read_dms?: boolean; poll_minutes?: number; budget_usd?: number };
 // A refusal brain explains with a code (and, for a send, a message).
 export type Refusal = { code: string; message: string | null };
 export const isRefusal = (r: unknown): r is Refusal => typeof r === "object" && r !== null && "code" in r;
@@ -58,6 +61,7 @@ export const xMessages: Record<string, string> = {
   not_repliable: "That doesn't work on this item.",
   rate_limited: "Too many at once. Try again in a minute.",
   invalid_action: "That doesn't work on this item.",
+  x_reply_off: "Replying is off for this X account. Turn it on in Accounts.",
 };
 
 export const usd = (n: number) => `$${n.toFixed(n < 1 ? 3 : 2)}`;

@@ -18,6 +18,8 @@ export function XInboxSettings({ id, canManage }: { id: string; canManage: boole
   const [problem, setProblem] = useState<ReactNode>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [post, setPost] = useState(false);
+  const [reply, setReply] = useState(false);
   const [on, setOn] = useState(false);
   const [dms, setDms] = useState(false);
   const [every, setEvery] = useState(60);
@@ -25,6 +27,8 @@ export function XInboxSettings({ id, canManage }: { id: string; canManage: boole
 
   function show(s: XInbox) {
     setState(s);
+    setPost(s.post);
+    setReply(s.reply);
     setOn(s.enabled);
     setDms(s.read_dms);
     setEvery(s.poll_minutes);
@@ -52,7 +56,7 @@ export function XInboxSettings({ id, canManage }: { id: string; canManage: boole
     if (!(dollars >= low && dollars <= high)) return setProblem(`Write the budget as a number of dollars, from ${usd(low)} to ${usd(high)}, for example 5 or 2.50.`);
     setBusy(true);
     setProblem(null);
-    const r = await setXInbox(id, { enabled: on, read_dms: on && dms && state!.can_read_dms, poll_minutes: every, budget_usd: dollars });
+    const r = await setXInbox(id, { post, reply: on && reply, enabled: on, read_dms: on && dms && state!.can_read_dms, poll_minutes: every, budget_usd: dollars });
     setBusy(false);
     if (isFailure(r) || isRefusal(r)) return setProblem(said(r));
     show(r);
@@ -73,9 +77,13 @@ export function XInboxSettings({ id, canManage }: { id: string; canManage: boole
     <form onSubmit={submit} className="grid gap-3" aria-labelledby={`x-inbox-${id}`}>
       <fieldset className="grid gap-2" disabled={!canManage}>
         <legend id={`x-inbox-${id}`} className="sr-only">
-          X inbox
+          What SocialReins does on this X account
         </legend>
-        <p className="text-sm text-ink-soft">Mentions and replies arrive in your inbox. X charges for what it sends, so this is off until you turn it on.</p>
+        <p className="text-sm text-ink-soft">X charges for each of these.</p>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={post} onChange={(ev) => setPost(ev.target.checked)} />
+          Post to this account
+        </label>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={on} onChange={(ev) => setOn(ev.target.checked)} />
           Read this account&apos;s mentions and replies
@@ -83,6 +91,10 @@ export function XInboxSettings({ id, canManage }: { id: string; canManage: boole
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={dms && on && state.can_read_dms} disabled={!on || !state.can_read_dms} onChange={(ev) => setDms(ev.target.checked)} />
           Read and send DMs
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={reply && on} disabled={!on} onChange={(ev) => setReply(ev.target.checked)} />
+          Reply, like, repost and hide
         </label>
         {(() => {
           const missing = [!state.can_read_dms && "DMs", !state.can_like && "likes", !state.can_hide && "hiding"].filter(
@@ -160,25 +172,27 @@ export function XInboxSettings({ id, canManage }: { id: string; canManage: boole
       )}
       {canManage && (
         <button type="submit" className="btn btn-primary btn-sm justify-self-start" disabled={busy}>
-          {busy ? "Saving..." : "Save inbox settings"}
+          {busy ? "Saving..." : "Save"}
         </button>
       )}
     </form>
   );
 }
 
-// Asked once, when an X account has just been connected: the inbox stays off until a person says yes, after reading what X
-// charges. Yes turns on mentions and replies with the budget written here; DMs stay a choice in the account's settings.
+// Asked once, when an X account has just been connected. X charges for what it does, so everything is off until a person ticks it.
 export function XInboxAsk({ id, onClose }: { id: string; onClose: () => void }) {
   const [state, setState] = useState<XInbox | null>(null);
   const [problem, setProblem] = useState<ReactNode>(null);
   const [busy, setBusy] = useState(false);
+  const [post, setPost] = useState(false);
+  const [read, setRead] = useState(false);
+  const [reply, setReply] = useState(false);
   const [budget, setBudget] = useState("2");
   useEffect(() => {
     let live = true;
     getXInbox(id).then((r) => {
       if (!live) return;
-      if (isFailure(r) || isRefusal(r)) return setProblem(<>The inbox settings couldn&apos;t be read. {said(r)}</>);
+      if (isFailure(r) || isRefusal(r)) return setProblem(<>The settings couldn&apos;t be read. {said(r)}</>);
       setState(r);
       setBudget(String(r.budget_usd));
     });
@@ -187,42 +201,45 @@ export function XInboxAsk({ id, onClose }: { id: string; onClose: () => void }) 
     };
   }, [id]);
 
-  async function allow(e: FormEvent) {
+  async function save(e: FormEvent) {
     e.preventDefault();
     if (busy || !state) return;
     const { min_budget_usd: low, max_budget_usd: high } = state.limits;
     const dollars = /^\d+(\.\d{1,2})?$/.test(budget.trim()) ? Number(budget) : NaN;
-    if (!(dollars >= low && dollars <= high)) return setProblem(`Write the budget as a number of dollars, from ${usd(low)} to ${usd(high)}, for example 5 or 2.50.`);
+    if (read && !(dollars >= low && dollars <= high)) return setProblem(`Write the budget as a number of dollars, from ${usd(low)} to ${usd(high)}, for example 5 or 2.50.`);
     setBusy(true);
     setProblem(null);
-    const r = await setXInbox(id, { enabled: true, poll_minutes: state.poll_minutes, budget_usd: dollars });
+    const r = await setXInbox(id, { post, reply: read && reply, ...(read ? { enabled: true, poll_minutes: state.poll_minutes, budget_usd: dollars } : {}) });
     setBusy(false);
     if (isFailure(r) || isRefusal(r)) return setProblem(said(r));
     onClose();
   }
 
   return (
-    <Dialog title="Read this X account's mentions and replies?" onClose={onClose}>
-      <form onSubmit={allow} className="grid gap-3">
+    <Dialog title="What should SocialReins do on this X account?" onClose={onClose}>
+      <form onSubmit={save} className="grid gap-3">
         <p className="text-sm">
-          Connecting only lets SocialReins post for this account. Reading is separate, and <strong>it costs money</strong>: X charges for every post, user and DM it sends back. Nothing is read, and nothing is charged, until you allow it here.
+          <strong>X charges for each of these</strong>, so all are off.
         </p>
-        {state ? (
-          <>
-            <p className="text-sm text-ink-soft">
-              Each new mention or reply costs about {usd(state.estimate.per_mention_usd)}. Nothing new costs nothing. DMs cost about {usd(state.estimate.per_dm_usd)} each and are a separate choice in this account&apos;s settings.{" "}
-              {state.credits ? `On Cloud your X credits pay for it: 1 for every ${state.reads_per_credit} items read, and 1 for each reply or action.` : "X bills this to the X developer app's credits."}
-            </p>
-            <div className="grid gap-1">
-              <label htmlFor={`x-ask-budget-${id}`} className="label">
-                Most to spend a month ($)
-              </label>
-              <input id={`x-ask-budget-${id}`} className="field w-32" inputMode="decimal" value={budget} onChange={(ev) => setBudget(ev.target.value)} />
-              <p className="text-sm text-ink-soft">Reading stops at this amount until the month turns or you raise it.</p>
-            </div>
-          </>
-        ) : (
-          !problem && <p className="text-sm text-ink-soft">Loading what it costs...</p>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={post} onChange={(ev) => setPost(ev.target.checked)} />
+          Post
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={read} onChange={(ev) => setRead(ev.target.checked)} />
+          Read mentions and replies{state ? ` (about ${usd(state.estimate.per_mention_usd)} each)` : ""}
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={read && reply} disabled={!read} onChange={(ev) => setReply(ev.target.checked)} />
+          Reply
+        </label>
+        {read && (
+          <div className="grid gap-1">
+            <label htmlFor={`x-ask-budget-${id}`} className="label">
+              Most to spend a month ($)
+            </label>
+            <input id={`x-ask-budget-${id}`} className="field w-32" inputMode="decimal" value={budget} onChange={(ev) => setBudget(ev.target.value)} />
+          </div>
         )}
         {problem && (
           <p role="alert" className="waitlist-error">
@@ -230,14 +247,13 @@ export function XInboxAsk({ id, onClose }: { id: string; onClose: () => void }) 
           </p>
         )}
         <div className="flex flex-wrap gap-2">
-          <button type="submit" className="btn btn-primary" disabled={busy || !state}>
-            {busy ? "Turning on..." : "Allow, with this budget"}
+          <button type="submit" className="btn btn-primary" disabled={busy || !state || !(post || read)}>
+            {busy ? "Saving..." : "Save"}
           </button>
           <button type="button" className="btn btn-secondary" onClick={onClose}>
             Not now
           </button>
         </div>
-        <p className="text-sm text-ink-soft">You can change this any time in this account&apos;s settings.</p>
       </form>
     </Dialog>
   );

@@ -154,6 +154,7 @@ const accountsLink = (
 );
 const sendMessages: Record<string, ReactNode> = {
   meta_reconnect_required: <>{reconnectToReply("this account")}. {accountsLink}</>,
+  x_reply_off: <>Replying is off for this X account. Turn it on under {accountsLink}</>,
   no_dm_access: <>This account&apos;s app password doesn&apos;t allow DMs. Reconnect with an app password that allows DMs. {accountsLink}</>,
   dm_not_allowed: "They only accept DMs from people they follow, so Bluesky didn't take it.",
   reconnect_required: <>{reconnectToReply("this account")}. {accountsLink}</>,

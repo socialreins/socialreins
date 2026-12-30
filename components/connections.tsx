@@ -720,7 +720,7 @@ function AccountSettings({
               onClick={() => setTab(id)}
               className={`-mb-px border-b-2 px-3 py-2 text-sm font-bold ${tab === id ? "border-[var(--color-signal-deep)] text-ink" : "border-transparent text-ink-soft hover:text-ink"}`}
             >
-              {id === "general" ? "General" : "Inbox"}
+              {id === "general" ? "General" : c.provider === "x" ? "Use" : "Inbox"}
             </button>
           ))}
         </div>
@@ -1210,7 +1210,7 @@ function AddAccount({
             accounts. Connecting an account again renews its sign-in and keeps its posts and sets.
           </p>
           <p className="hint">
-            X charges for reading mentions, replies and DMs, so its inbox stays off until you allow it, with a monthly limit you set, once the account is connected.
+            X charges for posting and reading, so a new X account does nothing until you switch it on.
           </p>
         </>
       ) : step === "mastodon" ? (
