@@ -1,11 +1,11 @@
-import { linkType, pageMedia } from "@/lib/posts";
+import { linkType, pageMedia, type SmallSize } from "@/lib/posts";
 import { apiUrl } from "@/lib/waitlist";
 
 // What the composer shows for one attached file. An uploaded file comes straight from brain and any other picture through it, as on the
 // public pages; a linked video plays from its own host, since the person writing the post linked it (the CSP allows that on a team's pages
-// only). Null when a browser cannot show the file: a PDF, or a link whose name says nothing.
+// only). `small` is the copy of a picture to ask for (an older brain sends the picture itself). Null when a browser cannot show the file: a PDF, or a link whose name says nothing.
 export type MediaPreview = { kind: "image" | "video"; src: string };
-export function mediaPreview(url: string): MediaPreview | null {
+export function mediaPreview(url: string, small?: SmallSize): MediaPreview | null {
   const type = linkType(url);
   const uploaded = url.startsWith(`${apiUrl}/media/`);
   if (type === "mp4" || type === "mov") {
@@ -24,8 +24,8 @@ export function mediaPreview(url: string): MediaPreview | null {
     }
     return { kind: "video", src: u.href };
   }
-  if (uploaded) return type && type !== "pdf" ? { kind: "image", src: url } : null;
-  const m = pageMedia([url])[0];
+  if (uploaded) return type && type !== "pdf" ? { kind: "image", src: small ? `${url}?w=${small}` : url } : null;
+  const m = pageMedia([url], false, [], small)[0];
   return m?.kind === "image" ? { kind: "image", src: m.src } : null;
 }
 

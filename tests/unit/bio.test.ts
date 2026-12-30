@@ -18,7 +18,8 @@ describe("link in bio helpers", () => {
 
   it("builds the redirect and the picture address from brain's, never the destination's", () => {
     expect(goUrl("https://api.test", "acme", "id 1")).toBe("https://api.test/v1/public/bio/acme/go/id%201");
-    expect(bioImage("https://api.test", "https://img.example.com/a.png?x=1&y=2")).toBe("https://api.test/v1/public/image?url=https%3A%2F%2Fimg.example.com%2Fa.png%3Fx%3D1%26y%3D2");
+    expect(bioImage("https://api.test", "https://img.example.com/a.png?x=1&y=2")).toBe("https://api.test/v1/public/image?url=https%3A%2F%2Fimg.example.com%2Fa.png%3Fx%3D1%26y%3D2&w=160");
+    expect(bioImage("https://api.test", "https://img.example.com/a.png", 480)).toMatch(/a\.png&w=480$/);
     expect(bioAddress("acme")).toBe("https://socialreins.com/l/acme");
   });
 

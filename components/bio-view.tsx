@@ -20,7 +20,7 @@ export function BioView({ page, api, preview = false }: { page: PublicBio; api: 
       <header className="grid justify-items-center gap-3">
         {page.avatar_url && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={bioImage(api, page.avatar_url)} alt="" width={96} height={96} className="size-24 rounded-full border border-ink/10 object-cover" />
+          <img src={bioImage(api, page.avatar_url, 480)} alt="" width={96} height={96} className="size-24 rounded-full border border-ink/10 object-cover" />
         )}
         <h1 className="font-display text-2xl font-extrabold tracking-tight">{page.title}</h1>
         {page.bio && <p className="max-w-prose whitespace-pre-line text-ink-soft">{page.bio}</p>}

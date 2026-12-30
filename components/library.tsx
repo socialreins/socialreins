@@ -44,7 +44,7 @@ const kindOne: Record<SnippetKind, string> = { caption: "caption", hashtags: "ha
 // page shows them), anything else, or a picture that fails to load, as a file tile with the host.
 export function MediaThumb({ url }: { url: string }) {
   const [broken, setBroken] = useState(false);
-  const m = pageMedia([url])[0];
+  const m = pageMedia([url], false, [], 480)[0];
   if (m?.kind === "image" && !broken)
     // eslint-disable-next-line @next/next/no-img-element -- any https host, so next/image can't optimise it.
     return <img src={m.src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="aspect-square w-full rounded-md bg-ink/5 object-cover" />;

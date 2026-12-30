@@ -157,6 +157,8 @@ describe("a post's first picture", () => {
     const p = post("x", "2026-11-10T15:00:00Z", "d", { media: ["https://cdn.example.com/clip.mp4", "https://cdn.example.com/a.jpg", "https://cdn.example.com/b.png"] });
     const src = firstImage(p)!;
     expect(src).toContain("/v1/public/image?url=");
+    // The small copy, as the card draws it at 64 pixels.
+    expect(src).toMatch(/&w=160$/);
     expect(decodeURIComponent(src)).toContain("https://cdn.example.com/a.jpg");
   });
 

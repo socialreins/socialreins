@@ -119,7 +119,7 @@ test("media is added, found, renamed and deleted; a duplicate says so", async ({
   await expect(grid).toHaveCount(3);
   // An image link and a Drive share show their picture, fetched through brain; a video a file tile with the host.
   const via = (url: string) => `http://localhost:8080/v1/public/image?url=${encodeURIComponent(url)}`;
-  await expect(grid.nth(0).locator("img")).toHaveAttribute("src", via("https://cdn.example.com/photo-1.png"));
+  await expect(grid.nth(0).locator("img")).toHaveAttribute("src", `${via("https://cdn.example.com/photo-1.png")}&w=480`);
   await expect(grid.nth(1).locator("img")).toHaveAttribute("src", /\/v1\/public\/image\?url=https%3A%2F%2Fdrive\.google\.com%2Fthumbnail%3Fid%3Dabc123/);
   await expect(grid.nth(2)).toContainText("cdn.example.com");
 

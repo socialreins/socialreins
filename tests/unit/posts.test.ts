@@ -608,6 +608,8 @@ describe("public page text", () => {
     expect(src.split("?").length).toBe(2);
     expect(src).toContain("https%3A%2F%2Fcdn.example.test%2Fa%2520folder%2Fpic%2520(1).png%3Fx%3D1%26y%3D2%23frag");
     expect(decodeURIComponent(src.slice(src.indexOf("url=") + 4))).toBe(new URL(author).href);
+    // A thumbnail asks for brain's small copy; a public page and a link preview do not.
+    expect(pageMedia([author], false, [], 480)).toEqual([{ kind: "image", src: `${src}&w=480` }]);
     // The link preview points a crawler at the author, since no reader is involved.
     expect(pageMedia([author], true)).toEqual([{ kind: "image", src: new URL(author).href }]);
     expect(pageMedia(["https://drive.google.com/file/d/d1/view"], true)).toEqual([{ kind: "image", src: "https://drive.google.com/thumbnail?id=d1&sz=w1600", href: "https://drive.google.com/file/d/d1/view" }]);

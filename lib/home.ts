@@ -102,7 +102,7 @@ export function groupUpcoming(rows: Post[][], now: number, zoneOf: (p: Post) => 
 // The first picture of a post to show as its thumbnail, loaded through brain's image proxy like every picture of a post. Null for
 // a post with no media, one with only a video or a file, or a link that is not safe to load.
 export function firstImage(post: Pick<Post, "media">): string | null {
-  const found = pageMedia(post.media ?? []).find((m) => m.kind === "image");
+  const found = pageMedia(post.media ?? [], false, [], 160).find((m) => m.kind === "image");
   return found?.kind === "image" ? found.src : null;
 }
 

@@ -22,7 +22,7 @@ export const fileName = (url: string) => {
 // The picture or video itself, as TikTok's sharing guidelines ask of a composer; the file's name when a browser cannot show it.
 function Media({ url, alt, alone }: { url: string; alt: string; alone: boolean }) {
   const [broken, setBroken] = useState(false);
-  const shown = broken ? null : mediaPreview(url);
+  const shown = broken ? null : mediaPreview(url, alone ? 1200 : 480);
   const size = alone ? "max-h-[28rem] w-full object-contain" : "size-full object-cover";
   if (shown?.kind === "video")
     return <video src={shown.src} controls playsInline preload="metadata" aria-label={alt || `Video ${fileName(url)}`} onError={() => setBroken(true)} className={`${size} bg-black`} />;
