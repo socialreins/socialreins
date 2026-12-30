@@ -8,7 +8,7 @@ import { getAi } from "@/lib/ai";
 import { atHandle, listConnections, type Connection } from "@/lib/connections";
 import { createSet, deleteSet, listSets, purgeDate, renameSet, RESTORE_DAYS, restoreSet, type SocialSet } from "@/lib/sets";
 import { manages } from "@/lib/teams";
-import { accountName, NetworkAvatar } from "@/components/connections";
+import { accountName, NetworkAvatar } from "@/components/account-parts";
 import { SetReplySetup } from "@/components/reply-setup";
 import { platformName, platforms } from "@/components/platform-icons";
 import { isFailure, problemText, Status, useAction } from "@/components/team-ui";

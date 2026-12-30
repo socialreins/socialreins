@@ -1,6 +1,6 @@
 import { pageOfSegments, readDocMarkdown } from "@/lib/doc-markdown";
 import { currentEdition, currentOrigin } from "@/lib/edition-server";
-import { SITE_URL } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site-url";
 
 // /docs/<page>.md (and /docs.md): a docs page as Markdown, for AI agents and for the Copy page menu. next.config.ts rewrites
 // the ".md" address here. The page is read from this server's own port, never from a host the request names, then turned into

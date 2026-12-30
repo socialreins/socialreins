@@ -12,7 +12,8 @@ import { SourceCapture } from "@/components/source-capture";
 import { currentOrigin, isSelfHosted } from "@/lib/edition-server";
 import { brainUrl } from "@/lib/brain-url";
 import { earlyMeScript, startupScript } from "@/lib/startup";
-import { organizationSchema, SITE_URL, softwareApplicationSchema, websiteSchema } from "@/lib/seo";
+import { organizationSchema, softwareApplicationSchema, websiteSchema } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site-url";
 import { Bricolage_Grotesque, Geist } from "next/font/google";
 import "./globals.css";
 

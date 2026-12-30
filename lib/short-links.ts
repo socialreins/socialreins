@@ -1,6 +1,6 @@
 import { api, type Team } from "@/lib/auth";
 import { limits, withinLimit, type Platform } from "@/lib/counts";
-import { SITE_URL } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site-url";
 
 // Short links with click counts (brain's `short_links` of PATCH /v1/team and of a post).
 // Off by default. When a post with them on publishes, brain swaps each web link for <site>/l/<code> and counts the

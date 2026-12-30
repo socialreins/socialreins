@@ -1,5 +1,5 @@
 import { api, failure, request, type Failure } from "@/lib/auth";
-import { SITE_URL } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site-url";
 
 // A team's link in bio page: a set's brand name, picture, line of text and buttons, public at /l/<handle>.
 export type BioLink = { id: string; label: string; url: string; image_url: string | null; enabled: boolean; clicks: number };

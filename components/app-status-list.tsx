@@ -1,5 +1,5 @@
 import { appStatus, approvalStates, featureLabels, stateLabels, stateMeanings, type ApprovalState, type AppStatusEntry } from "@/lib/app-status";
-import { SITE_URL } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site-url";
 
 // The pieces of the public /app-status page (app/app-status/page.tsx), kept apart so a test can render them.
 

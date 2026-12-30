@@ -1,6 +1,7 @@
 import { docPages, markdownPath, readDocMarkdown } from "@/lib/doc-markdown";
 import { currentEdition, currentOrigin } from "@/lib/edition-server";
-import { SITE_NAME, SITE_URL } from "@/lib/seo";
+import { SITE_NAME } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site-url";
 
 // /llms-full.txt: every docs page as Markdown in one file, for an agent that wants the whole manual in one read.
 // Each page comes from the same code as its own ".md" address (lib/doc-markdown.ts), so the two never differ. A page that

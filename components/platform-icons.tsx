@@ -39,3 +39,16 @@ export function PlatformIcon({ platform, className }: { platform: Platform; clas
     </svg>
   );
 }
+
+// A platform's icon, named for screen readers, or beside its name with `named`.
+export function PlatformMark({ platform, className = "size-3.5", named }: { platform: string; className?: string; named?: boolean }) {
+  const p = platformOf(platform);
+  return (
+    <>
+      <span className="inline-flex shrink-0 align-[-0.15em]" style={{ color: p?.color }} title={named ? undefined : platformName(platform)}>
+        {p && <PlatformIcon platform={p} className={className} />}
+      </span>
+      {named ? <span className="font-bold">{platformName(platform)}</span> : <span className="sr-only">{platformName(platform)}: </span>}
+    </>
+  );
+}

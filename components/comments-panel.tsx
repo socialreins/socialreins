@@ -1,20 +1,29 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { TeamLink as Link } from "@/components/team-link";
 import type { Failure } from "@/lib/auth";
-import { accountName } from "@/components/connections";
+import { accountName } from "@/components/account-parts";
 import { platformName } from "@/components/platform-icons";
 import { isFailure, planLimit, problemText } from "@/components/team-ui";
-import { CommentRules } from "@/components/automations";
 import { SavedViews, useViews } from "@/components/saved-views";
 import { Icon, type IconName } from "@/components/ui";
 import type { Connection } from "@/lib/connections";
 import { automationHref, commentCapable, commentsHref, inboxFromFilters, listOf, narrows, notInInbox, notInRule, pickedAccounts, sameFilters, type CommentCounts, type FilterKey, type Filters } from "@/lib/comments";
 import { createInbox, inboxCapable, inboxName, type Inbox } from "@/lib/inbox";
+import type { CommentRules as RulesPanel } from "@/components/automations";
 import { useDismiss } from "@/components/menu";
 import { getPost } from "@/lib/posts";
 import { address } from "@/lib/ref";
+
+// The rules come with the whole Automations page and its editor, so they load by themselves: neither the comments nor the Inbox wait for them,
+// and a lost file costs only the rules, not the page.
+const RulesLost: typeof RulesPanel = () => <p role="alert" className="waitlist-error">The rules could not be loaded. Reload the page to try again.</p>;
+const CommentRules = dynamic(() => import("@/components/automations").then((m) => m.CommentRules, () => RulesLost), {
+  ssr: false,
+  loading: () => <p role="status" className="text-sm text-ink-soft">Loading the rules...</p>,
+});
 
 const inboxMessages: Partial<Record<Failure, ReactNode>> = {
   plan_limit_inboxes: planLimit("inboxes"),

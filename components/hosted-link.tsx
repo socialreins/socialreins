@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { SITE_URL } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site-url";
 
 // A link from a docs page to a page of the Cloud website (/app-status, /changelog, /pricing, the waitlist). On Cloud it is the ordinary link.
 // A self-hosted install does not serve those pages (lib/edition.ts), so there the same link goes to the page on socialreins.com, in a new tab:

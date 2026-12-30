@@ -3,9 +3,8 @@
 import { useState, type KeyboardEvent } from "react";
 import type { Connection } from "@/lib/connections";
 import type { SocialSet } from "@/lib/sets";
-import { accountName, Avatar } from "@/components/connections";
-import { platformName } from "@/components/platform-icons";
-import { PlatformMark } from "@/components/posts";
+import { accountName, Avatar } from "@/components/account-parts";
+import { platformName, PlatformMark } from "@/components/platform-icons";
 import { Icon } from "@/components/ui";
 
 // Which accounts an inbox or automation covers: every account, one set, or picked accounts.

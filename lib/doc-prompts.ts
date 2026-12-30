@@ -1,4 +1,4 @@
-import { SITE_URL } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site-url";
 
 // The sentence a person hands to their AI agent for one docs page: it names the page's Markdown address, which the agent
 // reads, and says what to do with it. The install guide asks the agent to do the whole install; every other page asks it

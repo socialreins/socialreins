@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "./brain";
+import { expect, test, type Page, type Route } from "./brain";
 import { queueReplies } from "./reply-queue";
 import { openGroup } from "./nav";
 
@@ -1161,6 +1161,38 @@ test("the Rules panel says there are none, and a member sees the state but no sw
   const rules = m.getByRole("region", { name: "Comment rules" });
   await expect(rules.getByRole("listitem")).toContainText("On");
   await expect(rules.getByRole("switch")).toHaveCount(0);
+});
+
+// The panel's code is a file of its own (components/comments-panel.tsx). `then` says what becomes of that file.
+async function rulesFile(page: Page, then: (route: Route) => Promise<void>) {
+  await page.route("**/_next/static/chunks/*.js*", async (route) => {
+    const res = await route.fetch();
+    return (await res.text()).includes("No rules yet. Filter the comments") ? then(route) : route.fulfill({ response: res });
+  });
+}
+
+test("the Rules panel may arrive late: the comments, the filters and the panel's other choices work meanwhile", async ({ page }) => {
+  let arrive: () => void = () => {};
+  const late = new Promise<void>((go) => (arrive = go));
+  await rulesFile(page, async (route) => (await late, route.continue()));
+  await brain(page, { automations: [rule("a1", "Price drafts")] });
+  await page.goto("/comments");
+  await page.getByRole("searchbox", { name: "Search comments" }).fill("price");
+  await open(page, "Use these comments");
+  await expect(page.getByRole("status").filter({ hasText: "Loading the rules..." })).toBeVisible();
+  arrive();
+  await expect(page.getByRole("region", { name: "Comment rules" }).getByRole("listitem")).toHaveCount(1);
+  // The panel stays open and what was typed is still there.
+  await expect(page.getByRole("searchbox", { name: "Search comments" })).toHaveValue("price");
+});
+
+test("a Rules panel whose file is lost says so, and the comments stay", async ({ page }) => {
+  await rulesFile(page, (route) => route.abort("connectionreset"));
+  await brain(page, { automations: [rule("a1", "Price drafts")] });
+  await page.goto("/comments");
+  await open(page, "Use these comments");
+  await expect(page.getByRole("alert").filter({ hasText: "The rules could not be loaded. Reload the page to try again." })).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Search comments" })).toBeVisible();
 });
 
 test("Automate comments like this is not offered for filters that reach no account", { tag: "@cross-browser" }, async ({ page }) => {

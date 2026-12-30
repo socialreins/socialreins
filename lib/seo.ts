@@ -8,6 +8,7 @@ import { org } from "@/lib/github";
 import { guides as articles } from "@/lib/guides";
 import { networks } from "@/lib/networks";
 import { plans } from "@/lib/pricing";
+import { SITE_URL } from "@/lib/site-url";
 import { networkCounters, tools } from "@/lib/tools";
 
 // The one table of public pages: their titles, descriptions, keywords, canonical path and sitemap
@@ -15,7 +16,6 @@ import { networkCounters, tools } from "@/lib/tools";
 // entries, and tests/unit/seo.test.ts holds it to the rules (unique titles, honest description length,
 // no em dashes). Add a public page here, not in the page file, so nothing can drift.
 
-export const SITE_URL = "https://socialreins.com";
 export const SITE_NAME = "SocialReins";
 export const SITE_DESCRIPTION =
   "Open-source social media manager for Facebook, Instagram, Threads, LinkedIn, Bluesky, X, TikTok, YouTube and Pinterest. Self-host it free; Cloud by invitation.";

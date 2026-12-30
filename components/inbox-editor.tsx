@@ -4,9 +4,8 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import type { Failure } from "@/lib/auth";
 import type { Connection } from "@/lib/connections";
 import { createInbox, deleteInbox, inboxCapable, KINDS, listeningSummary, updateInbox, type Inbox, type Kind } from "@/lib/inbox";
-import { accountName, Avatar } from "@/components/connections";
-import { platformName } from "@/components/platform-icons";
-import { PlatformMark } from "@/components/posts";
+import { accountName, Avatar } from "@/components/account-parts";
+import { platformName, PlatformMark } from "@/components/platform-icons";
 import { KeywordsField } from "@/components/scope-fields";
 import { planLimit, Status, useAction } from "@/components/team-ui";
 import { Icon } from "@/components/ui";
