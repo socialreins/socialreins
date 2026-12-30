@@ -24,6 +24,8 @@ test("steps whose file is lost say so in a dialog that closes, and the page stay
   await expect(lost).toHaveCount(0);
   await expect(offer(page)).toBeFocused();
   await expect(page.getByRole("heading", { name: "Posts", level: 1 })).toBeVisible();
+  // Other pages' code still loads ahead through the route above: let it go before the page closes.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 test("Install app always opens the steps for this system and browser, marked Your device, and any other can be picked", { tag: "@cross-browser" }, async ({ page, browserName }) => {
