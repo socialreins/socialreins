@@ -876,6 +876,24 @@ test("back from connecting X, what it may do is asked first, with its cost, then
   await expect(page.getByRole("dialog").getByLabel("X plan")).toBeVisible();
 });
 
+test("DMs asked for after connecting X: X is visited for the permission, then they are turned on", async ({ page }) => {
+  await signedIn(page, "owner", [{ ...xAccount, long_posts: true, detected_long_posts: true, created_at: new Date().toISOString() }]);
+  const saved: unknown[] = [];
+  await page.route(/\/v1\/connections\/[^/]+\/x-inbox$/, (route) => {
+    if (route.request().method() === "PUT") saved.push(route.request().postDataJSON());
+    return route.fulfill({ json: xInboxState() });
+  });
+  // X grants the permission and sends the browser back.
+  await page.route(/\/connections\/x\/redirect\?.*inbox=1/, (route) => route.fulfill({ contentType: "text/html", body: `<script>location.replace(new URL("/connections?connected=x", document.referrer))</script>` }));
+  await page.goto("/connections?connected=x");
+  const ask = page.getByRole("dialog", { name: "What should SocialReins do on this X account?" });
+  await expect(ask.getByLabel("Read and send DMs")).toBeDisabled();
+  await ask.getByLabel("Read mentions and replies").check();
+  await ask.getByLabel("Read and send DMs").check();
+  await ask.getByRole("button", { name: "Save" }).click();
+  await expect.poll(() => saved).toEqual([{ post: false, reply: false, enabled: true, poll_minutes: 60, budget_usd: 2 }, { read_dms: true }]);
+});
+
 test("back from connecting X, Not now leaves everything off", async ({ page }) => {
   await signedIn(page, "owner", [{ ...xAccount, long_posts: true, detected_long_posts: true, created_at: new Date().toISOString() }]);
   let put = false;

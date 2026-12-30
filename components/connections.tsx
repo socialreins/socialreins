@@ -55,7 +55,7 @@ import { PlatformIcon, platformName, platformOf, platforms } from "@/components/
 import { getPinterestBoards, setDefaultBoard, type PinterestBoard } from "@/lib/posts";
 import { isFailure, planLimit, problemText, Status, useAction } from "@/components/team-ui";
 import { EmptyState, Icon, LoadFailed, SkeletonRows } from "@/components/ui";
-import { XInboxAsk, XInboxSettings } from "@/components/x-inbox";
+import { finishXDms, XInboxAsk, XInboxSettings } from "@/components/x-inbox";
 import { TelegramInboxSettings } from "@/components/telegram-inbox";
 import { YouTubeInboxSettings } from "@/components/youtube-inbox";
 
@@ -271,6 +271,7 @@ function ConnectionsPage({ canManage, team, isAdmin }: { canManage: boolean; tea
       }
       // Back from X: its plan decides how long a post can be, so an account not on a paid plan is asked which plan it is on.
       if (back?.error === null && back.provider === "x" && Array.isArray(l)) {
+        await finishXDms();
         const ask = l.filter((c) => c.provider === "x" && xPlanAsk(c));
         // Only an account that just arrived: a reconnect keeps the plan its owner chose.
         const target = ask.find((c) => added.some((a) => a.id === c.id));

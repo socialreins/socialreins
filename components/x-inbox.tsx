@@ -179,6 +179,16 @@ export function XInboxSettings({ id, canManage }: { id: string; canManage: boole
   );
 }
 
+// DMs need a permission a plain connect does not ask for, so X is visited again. The choice waits here for the way back.
+const DMS_WANTED = "x-dms-wanted";
+export async function finishXDms() {
+  const id = sessionStorage.getItem(DMS_WANTED);
+  if (!id) return;
+  sessionStorage.removeItem(DMS_WANTED);
+  // brain refuses it if the permission was not given, and DMs stay off.
+  await setXInbox(id, { read_dms: true });
+}
+
 // Asked once, when an X account has just been connected. X charges for what it does, so everything is off until a person ticks it.
 export function XInboxAsk({ id, onClose }: { id: string; onClose: () => void }) {
   const [state, setState] = useState<XInbox | null>(null);
@@ -187,6 +197,7 @@ export function XInboxAsk({ id, onClose }: { id: string; onClose: () => void }) 
   const [post, setPost] = useState(false);
   const [read, setRead] = useState(false);
   const [reply, setReply] = useState(false);
+  const [dms, setDms] = useState(false);
   const [budget, setBudget] = useState("2");
   useEffect(() => {
     let live = true;
@@ -209,9 +220,14 @@ export function XInboxAsk({ id, onClose }: { id: string; onClose: () => void }) 
     if (read && !(dollars >= low && dollars <= high)) return setProblem(`Write the budget as a number of dollars, from ${usd(low)} to ${usd(high)}, for example 5 or 2.50.`);
     setBusy(true);
     setProblem(null);
-    const r = await setXInbox(id, { post, reply: read && reply, ...(read ? { enabled: true, poll_minutes: state.poll_minutes, budget_usd: dollars } : {}) });
+    const wantsDms = read && dms;
+    const r = await setXInbox(id, { post, reply: read && reply, ...(read ? { enabled: true, poll_minutes: state.poll_minutes, budget_usd: dollars } : {}), ...(wantsDms && state.can_read_dms ? { read_dms: true } : {}) });
     setBusy(false);
     if (isFailure(r) || isRefusal(r)) return setProblem(said(r));
+    if (wantsDms && !state.can_read_dms) {
+      sessionStorage.setItem(DMS_WANTED, id);
+      return window.location.assign(inboxConnect());
+    }
     onClose();
   }
 
@@ -233,6 +249,11 @@ export function XInboxAsk({ id, onClose }: { id: string; onClose: () => void }) 
           <input type="checkbox" checked={read && reply} disabled={!read} onChange={(ev) => setReply(ev.target.checked)} />
           Reply
         </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={read && dms} disabled={!read} onChange={(ev) => setDms(ev.target.checked)} />
+          Read and send DMs{state ? ` (about ${usd(state.estimate.per_dm_usd)} each)` : ""}
+        </label>
+        {read && dms && state && !state.can_read_dms && <p className="text-sm text-ink-soft">X asks you to allow DMs next.</p>}
         {read && (
           <div className="grid gap-1">
             <label htmlFor={`x-ask-budget-${id}`} className="label">
