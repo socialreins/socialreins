@@ -3,7 +3,7 @@ import { expect, test } from "./brain";
 test("privacy policy covers Google user data and is dated", async ({ page }) => {
   await page.goto("/privacy");
   await expect(page.getByRole("heading", { name: "Privacy Policy", level: 1 })).toBeVisible();
-  await expect(page.getByText("Last updated 29 December 2026")).toBeVisible();
+  await expect(page.getByText("Last updated 31 December 2026")).toBeVisible();
   await expect(page.getByText(/Where you came from: if you followed a link we posted/)).toBeVisible();
   // AI: off until a team turns it on, and what suggestions send.
   await expect(page.getByText(/AI is off for a team until an owner or admin turns it on/)).toBeVisible();

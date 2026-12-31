@@ -9,7 +9,7 @@ export const metadata: Metadata = pageMetadata("/privacy");
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy Policy" updated="29 December 2026">
+    <LegalPage title="Privacy Policy" updated="31 December 2026">
       <p>
         SocialReins is an open-source social media manager. The hosted service at socialreins.com is operated by Binary Labs
         LLC, a company in Wyoming, United States, and built and supported by Bytech, a company in Bangladesh, which controls
@@ -69,7 +69,9 @@ export default function Privacy() {
       <ul>
         <li>
           To run the site: a cookie that keeps you signed in, and small settings your browser keeps, such as the theme and
-          which menu groups are open. These are needed for SocialReins to work, so we do not ask first.
+          which menu groups are open. Text you have typed and not saved is also kept in your browser, only in that tab, so
+          a reload does not lose it; it goes when you close the tab or sign out. These are needed for SocialReins to work,
+          so we do not ask first.
         </li>
         <li>
           Where you came from: if you followed a link we posted that ends in <code>utm_source=</code> and a short name
