@@ -521,6 +521,31 @@ test("publish now polls until the post is published", async ({ page }) => {
   expect(polls).toBe(2);
 });
 
+test("a video that publishes for minutes still settles on the open page", async ({ page }) => {
+  await page.clock.install();
+  await brain(page);
+  let state: Post = post("p2", { status: "queued", scheduled_at: new Date().toISOString() });
+  let polls = 0;
+  await page.route("**/v1/posts/p2", (route) => {
+    polls++;
+    return route.fulfill({ json: state });
+  });
+  await page.goto("/posts/p2");
+  const line = page.getByRole("status").filter({ hasText: "Publishing. This page updates by itself." });
+  await expect(line).toBeVisible();
+  // Past the first minute the page says what takes so long, and goes on asking, less often.
+  for (let i = 0; i < 40; i++) await page.clock.runFor(2000);
+  await expect(page.getByText("A video can take several minutes.")).toBeVisible();
+  const before = polls;
+  for (let i = 0; i < 10; i++) await page.clock.runFor(10_000);
+  expect(polls - before).toBeGreaterThan(3);
+  expect(polls - before).toBeLessThanOrEqual(10);
+  state = { ...state, status: "published", published_at: new Date().toISOString(), targets: [target()] };
+  await page.clock.runFor(10_000);
+  await expect(page.getByRole("status").filter({ hasText: /^Published on / })).toBeVisible();
+  await expect(page.getByText("A video can take several minutes.")).toHaveCount(0);
+});
+
 test("publish now explains the daily quota", async ({ page }) => {
   await brain(page);
   await page.route("**/v1/posts", (route) => route.fulfill({ status: 201, json: post("p4") }));
