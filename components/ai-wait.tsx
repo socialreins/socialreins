@@ -14,7 +14,12 @@ export function useAiAsk() {
     going.current = mine;
     setState("busy");
     const r = await call(mine.signal);
-    if (mine.signal.aborted) return null;
+    if (mine.signal.aborted) {
+      // Next hides a page instead of removing it, so what leaving ended must not look busy on the way back. After Stop it stays
+      // "stopped", and an ask that ends after a new one has started leaves the new one's state alone.
+      if (going.current === mine) setState((now) => (now === "busy" ? "idle" : now));
+      return null;
+    }
     setState("idle");
     return r;
   }
