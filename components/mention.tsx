@@ -16,6 +16,7 @@ export function PostText({ text, max, render }: { text: string; max?: number; re
   // Words and numbers take turns.
   const parts = text.split(new RegExp(MENTION, "g"));
   let room = max ?? Infinity;
+  if (parts.length === 1) return render ? render(text.slice(0, max)) : text.slice(0, max);
   return parts.map((part, i) => {
     if (i % 2)
       return (
