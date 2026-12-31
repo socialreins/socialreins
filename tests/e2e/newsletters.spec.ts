@@ -77,7 +77,7 @@ async function brain(page: Page, { role = "owner", list = [draft, tested, sendin
     state.newsletters.unshift(made);
     return route.fulfill({ status: 201, json: made });
   });
-  await page.route(/\/v1\/newsletters\/[^/?]+$/, (route) => {
+  await page.route(/\/v1\/mailings\/[^/?]+$/, (route) => {
     const req = route.request();
     const found = state.newsletters.find((n) => n.id === parts(req.url()).pop());
     if (!found) return route.fulfill({ status: 404, json: { error: "not_found" } });
@@ -95,7 +95,7 @@ async function brain(page: Page, { role = "owner", list = [draft, tested, sendin
     }
     return route.fulfill({ json: found });
   });
-  await page.route(/\/v1\/newsletters\/[^/]+\/(test|send|cancel|resume)$/, (route) => {
+  await page.route(/\/v1\/mailings\/[^/]+\/(test|send|cancel|resume)$/, (route) => {
     const req = route.request();
     const [id, action] = parts(req.url()).slice(-2);
     const found = state.newsletters.find((n) => n.id === id)!;
@@ -120,6 +120,14 @@ const preview = (page: Page) => page.getByRole("region", { name: "Email preview"
 const step = (page: Page, n: number) => page.getByRole("listitem", { name: new RegExp(`^Step ${n}:`) });
 const testButton = (page: Page) => page.getByRole("button", { name: "Send a test to me@example.com" });
 const sendButton = (page: Page) => step(page, 3).getByRole("button", { name: /^Send/ });
+
+test("one newsletter opens with an ad blocker that blocks /v1/newsletters/*", async ({ page }) => {
+  await brain(page);
+  // The rule in Fanboy's Annoyance List.
+  await page.route(/\/v1\/newsletters\//, (route) => route.abort("blockedbyclient"));
+  await page.goto(`/newsletters/${draft.id}`);
+  await expect(page.getByRole("textbox", { name: "Subject" })).toHaveValue(draft.subject);
+});
 
 test("owners and admins get Newsletters in the sidebar after Broadcasts, with status, counts and dates in the list", async ({ page }) => {
   await brain(page, { role: "admin" });

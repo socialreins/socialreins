@@ -102,7 +102,7 @@ async function brain(page: Page, state: Memory = memory()) {
     if (one) return r.fulfill({ json: state.posts.find((p) => p.id === one) ?? state.posts[0] });
     if (path === "/posts") return r.fulfill({ json: searchParams.get("group_id") ? [] : state.posts });
     if (/^\/(contacts|testimonials)/.test(path)) return r.fulfill({ json: { items: [], next_cursor: null } });
-    if (/^\/newsletters\/|^\/broadcasts\//.test(path)) return r.fulfill({ status: 404, json: { error: "not_found" } });
+    if (/^\/mailings\/|^\/broadcasts\//.test(path)) return r.fulfill({ status: 404, json: { error: "not_found" } });
     return r.fulfill({ json: [] });
   });
   await queueReplies(page, /\/v1\/inbox-items\/[^/]+\/reply-jobs$/, (r) => {
