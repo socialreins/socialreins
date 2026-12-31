@@ -50,9 +50,23 @@ const opts = (init: RequestInit = {}): RequestInit => ({
 // so there the header stays. So it does on writes, and on /auth/me, where it also makes the team the current one.
 const elsewhere = () => typeof window !== "undefined" && new URL(apiUrl, location.href).origin !== location.origin;
 
-function call(path: string, method = "GET", body?: unknown, ms = TIMEOUT_MS): Promise<Response> {
-  if (body !== undefined) return fetch(`${apiUrl}${path}`, send(method, body, ms));
-  const signal = AbortSignal.timeout(ms);
+// The time limit of a call, and the caller's own way to stop it before that. By hand, since AbortSignal.any is missing in older Safari.
+function until(ms: number, cancel?: AbortSignal): AbortSignal {
+  if (!cancel) return AbortSignal.timeout(ms);
+  const both = new AbortController();
+  const timer = setTimeout(() => both.abort(new DOMException("The call took too long.", "TimeoutError")), ms);
+  const stop = () => {
+    clearTimeout(timer);
+    both.abort(cancel.reason);
+  };
+  if (cancel.aborted) stop();
+  else cancel.addEventListener("abort", stop, { once: true });
+  return both.signal;
+}
+
+function call(path: string, method = "GET", body?: unknown, ms = TIMEOUT_MS, cancel?: AbortSignal): Promise<Response> {
+  if (body !== undefined) return fetch(`${apiUrl}${path}`, send(method, body, ms, cancel));
+  const signal = until(ms, cancel);
   if (method !== "GET" || !tabTeam || !elsewhere()) return fetch(`${apiUrl}${path}`, opts({ method, signal }));
   return fetch(`${apiUrl}${path}${path.includes("?") ? "&" : "?"}team=${encodeURIComponent(tabTeam)}`, { method, credentials: "include", signal });
 }
@@ -477,12 +491,12 @@ export async function failure(res: Response): Promise<Failure> {
 const caught = (e: unknown): Failure =>
   e instanceof DOMException && e.name === "TimeoutError" ? "timeout" : "error";
 
-const send = (method: string, body: unknown, ms = TIMEOUT_MS) =>
+const send = (method: string, body: unknown, ms = TIMEOUT_MS, cancel?: AbortSignal) =>
   opts({
     method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(ms),
+    signal: until(ms, cancel),
   });
 
 export async function listPasskeys(): Promise<Passkey[] | Failure> {
@@ -552,9 +566,9 @@ export async function signInWithPasskey(): Promise<"ok" | Failure | "cancelled">
 }
 
 // One call to brain, for callers that read the raw response (e.g. an error body with extra fields).
-export async function request(path: string, method = "GET", body?: unknown, ms = TIMEOUT_MS): Promise<Response | Failure> {
+export async function request(path: string, method = "GET", body?: unknown, ms = TIMEOUT_MS, cancel?: AbortSignal): Promise<Response | Failure> {
   try {
-    const res = await call(path, method, body, ms);
+    const res = await call(path, method, body, ms, cancel);
     // What the header says is waiting may just have changed: it asks again now, not at its next minute.
     if (res.ok && movesAttention(path, method)) refreshAttention();
     return res;
@@ -587,12 +601,12 @@ export const sendMeLink = async (): Promise<"ok" | Failure> => {
 
 // One JSON call to brain: the parsed body on success ("ok" for 204), else the mapped failure.
 // `ms` raises the timeout for calls brain answers only after its own outbound requests.
-export const api = <T = "ok">(path: string, method = "GET", body?: unknown, ms = TIMEOUT_MS): Promise<T | Failure> =>
-  fresh(`${method} ${path}`, () => once<T>(path, method, body, ms));
+export const api = <T = "ok">(path: string, method = "GET", body?: unknown, ms = TIMEOUT_MS, cancel?: AbortSignal): Promise<T | Failure> =>
+  fresh(`${method} ${path}`, () => once<T>(path, method, body, ms, cancel));
 
-async function once<T>(path: string, method: string, body: unknown, ms: number): Promise<T | Failure> {
+async function once<T>(path: string, method: string, body: unknown, ms: number, cancel?: AbortSignal): Promise<T | Failure> {
   try {
-    const res = await call(path, method, body, ms);
+    const res = await call(path, method, body, ms, cancel);
     if (!res.ok) return await failure(res);
     return (res.status === 204 ? "ok" : await res.json()) as T;
   } catch (e) {

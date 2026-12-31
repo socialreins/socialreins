@@ -1971,3 +1971,31 @@ for (const grouped of [false, true]) for (const answer of ["off", "on"] as const
     });
   }
 }
+
+test("Generate replies can be stopped, and stopping a regenerate keeps the replies on the screen", async ({ page }) => {
+  const b = await brain(page);
+  await page.route(/\/v1\/team\/ai$/, (route) => route.fulfill({ json: aiOn }));
+  let asked = 0;
+  await page.route(/\/v1\/inbox-items\/[^/]+\/suggestions$/, (route) => {
+    // The first and the third ask get no answer.
+    if (++asked % 2 === 1) return;
+    return route.fulfill({ json: { suggestions: ["Thanks so much!"], model: "m", set_id: "set-1" } });
+  });
+  await page.goto("/comments?item=c2");
+  const detail = page.getByRole("region", { name: "Item" });
+  const rows = detail.getByRole("region", { name: "Reply suggestions" });
+  const generate = detail.getByRole("button", { name: "Generate replies" });
+  await generate.click();
+  await expect(rows.getByRole("status")).toHaveText("Writing...");
+  await rows.getByRole("button", { name: "Stop writing" }).click();
+  await expect(rows.getByRole("status")).toContainText("Stopped.");
+  await expect(rows.getByRole("alert")).toHaveCount(0);
+  await generate.click();
+  await expect(rows.getByText("Thanks so much!")).toBeVisible();
+  await rows.getByRole("button", { name: "Regenerate" }).click();
+  await page.getByRole("dialog", { name: "Regenerate replies" }).getByRole("button", { name: "Regenerate" }).click();
+  await rows.getByRole("button", { name: "Stop writing" }).click();
+  await expect(rows.getByRole("status")).toContainText("Stopped.");
+  await expect(rows.getByRole("button", { name: "Reply with: Thanks so much!" })).toBeEnabled();
+  expect(b.replies).toEqual([]);
+});
