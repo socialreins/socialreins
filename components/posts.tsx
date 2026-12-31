@@ -46,6 +46,7 @@ import { useCurrentSet, useSession } from "@/components/app-shell";
 import { useShortcutGroups, useShortcuts } from "@/components/shortcuts";
 import { listGroup, shortcutKeyLabel, typing as inABox } from "@/lib/shortcuts";
 import { EmptyState, Icon, LoadFailed, Skeleton, SkeletonRows } from "@/components/ui";
+import { whenOnline } from "@/lib/recover";
 import { Tip } from "@/components/tip";
 import { postTotals, statWords } from "@/lib/analytics";
 import { BulkLabels, LabelChips, LabelDots, useLabels } from "@/components/labels";
@@ -737,6 +738,8 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
       const before = shown.current;
       const r = await listPosts({ social_set_id: askSet, from: pad(from, -1), to: pad(to, 1) });
       reading = false;
+      // A lost read is no reason to wait when the connection comes back.
+      if (isFailure(r)) last = 0;
       if (!live || isFailure(r) || busy()) return;
       // Only over the posts it was asked for: a move or another read since then is newer. The same posts draw nothing.
       setPosts((old) => (old !== before || JSON.stringify(old) === JSON.stringify(r) ? old : r));
@@ -746,10 +749,12 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
       if (Date.now() - last >= JUST_READ_MS) void check();
     };
     document.addEventListener("visibilitychange", onVisible);
+    const offOnline = whenOnline(onVisible);
     return () => {
       live = false;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
+      offOnline();
     };
   }, [view, month, askSet, loadedOnce]);
 

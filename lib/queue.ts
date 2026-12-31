@@ -1,4 +1,4 @@
-import { api } from "@/lib/auth";
+import { api, readOnce } from "@/lib/auth";
 import type { SocialSet } from "@/lib/sets";
 import { browserZone, dateFormat } from "@/lib/date-format";
 
@@ -19,7 +19,8 @@ export const hasKind = (q: Queue, kind: SlotKind) => q.slots.some((s) => slotKin
 
 const enc = encodeURIComponent;
 
-export const getQueue = (setId: string) => api<Queue>(`/v1/social-sets/${enc(setId)}/queue`);
+const queuePath = (setId: string) => `/v1/social-sets/${enc(setId)}/queue`;
+export const getQueue = (setId: string) => api<Queue>(queuePath(setId));
 // Replaces the zone and every slot; brain answers 422 invalid_time_zone, invalid_slot, duplicate_slot or too_many_slots.
 // A primary slot goes without its kind, which is what brain takes it as.
 export const saveQueue = (setId: string, q: { time_zone: string; slots: Slot[] }) =>
@@ -67,12 +68,12 @@ export const sameSlots = (a: Slot[], b: Slot[]) => a.length === b.length && a.ev
 // A queue brain has never saved is UTC with no slots: start it in the browser's zone instead.
 export const startZone = (q: Queue, browser: string) => (q.time_zone === "UTC" && q.slots.length === 0 ? browser : q.time_zone);
 // The set's time zone as the composer uses it: the browser's when its queue can't be read.
-// `sets`, when the caller has them, name it already; an older brain leaves it out, so the queue is read.
+// `sets`, when the caller has them, name it already; an older brain leaves it out, so the queue is read, once: Posts waits for the zones.
 export async function zoneOf(setId: string, sets: SocialSet[] = []) {
   const browser = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const set = sets.find((s) => s.id === setId);
   // Only whether there is a slot matters here, not which.
-  const q = set?.time_zone && typeof set.slot_count === "number" ? { time_zone: set.time_zone, slots: Array<Slot>(set.slot_count), next: [] } : await getQueue(setId);
+  const q = set?.time_zone && typeof set.slot_count === "number" ? { time_zone: set.time_zone, slots: Array<Slot>(set.slot_count), next: [] } : await readOnce<Queue>(queuePath(setId));
   const zone = typeof q === "string" ? browser : startZone(q, browser);
   // A zone this browser's ICU doesn't know would throw in every date call: use the browser's.
   try {
