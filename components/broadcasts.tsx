@@ -51,6 +51,7 @@ import { useListKeys } from "@/components/shortcuts";
 import { platformOf, platformName, PlatformIcon } from "@/components/platform-icons";
 import { TeamLink as Link, useTeamRouter as useRouter } from "@/components/team-link";
 import { isFailure, linkButton, problemText } from "@/components/team-ui";
+import { KeptLine, useKeptForm } from "@/components/use-kept";
 import { useUnsavedWarning } from "@/components/use-unsaved";
 import { EmptyState, Icon, cappedLine, LoadFailed, Skeleton, SkeletonRows } from "@/components/ui";
 
@@ -268,7 +269,16 @@ export function BroadcastForm({ broadcast, onSaved }: { broadcast?: Broadcast; o
     listContactTags().then(setTags);
   }, [tries]);
 
-  useUnsavedWarning(name !== (broadcast?.name ?? "") || tag !== (broadcast?.tag ?? "") || platform !== (broadcast?.platform ?? "") || text !== (broadcast?.text ?? ""));
+  const unsaved = name !== (broadcast?.name ?? "") || tag !== (broadcast?.tag ?? "") || platform !== (broadcast?.platform ?? "") || text !== (broadcast?.text ?? "");
+  useUnsavedWarning(unsaved);
+  const fill = (to: { name: string; tag: string; platform: string; text: string }) => {
+    setName(to.name);
+    setTag(to.tag);
+    setPlatform(to.platform);
+    setText(to.text);
+  };
+  // A new one outlives a page thrown away (lib/kept-text.ts).
+  const kept = useKeptForm(broadcast ? null : "broadcast", { name, tag, platform, text }, unsaved, fill);
   // Next keeps this page after it is left: once the draft is made, the next visit starts empty.
   const made = useRef(false);
   useLayoutEffect(
@@ -301,6 +311,7 @@ export function BroadcastForm({ broadcast, onSaved }: { broadcast?: Broadcast; o
       return setProblem(r);
     }
     if (onSaved) return onSaved(r);
+    kept.drop();
     made.current = true;
     router.push(`/broadcasts/${address(r)}`);
   }
@@ -329,6 +340,17 @@ export function BroadcastForm({ broadcast, onSaved }: { broadcast?: Broadcast; o
 
   return (
     <form onSubmit={onSave} className="enter card grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-5 p-5">
+      {kept.back && (
+        <KeptLine
+          what="Your unsaved broadcast"
+          disabled={busy}
+          onDiscard={() => {
+            kept.drop();
+            flushSync(() => fill({ name: "", tag: "", platform: "", text: "" }));
+            document.getElementById("broadcast-name")?.focus();
+          }}
+        />
+      )}
       <div className="grid gap-1.5">
         <label htmlFor="broadcast-name" className="label">
           Name

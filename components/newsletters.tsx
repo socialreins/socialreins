@@ -44,6 +44,7 @@ import { useListKeys } from "@/components/shortcuts";
 import { Confirm, Progress, StatusBadge } from "@/components/broadcasts";
 import { TeamLink as Link, useTeamRouter as useRouter } from "@/components/team-link";
 import { isFailure, linkButton, problemText } from "@/components/team-ui";
+import { KeptLine, useKeptForm } from "@/components/use-kept";
 import { useUnsavedWarning } from "@/components/use-unsaved";
 import { cappedLine, EmptyState, Icon, LoadFailed, Skeleton } from "@/components/ui";
 
@@ -394,7 +395,14 @@ export function NewsletterDraft({ saved, notice, onChange, onStale, onDeleted }:
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
 
-  useUnsavedWarning(subject.trim() !== (saved?.subject ?? "") || body.trim() !== (saved?.body ?? ""));
+  const unsaved = subject.trim() !== (saved?.subject ?? "") || body.trim() !== (saved?.body ?? "");
+  useUnsavedWarning(unsaved);
+  const fill = (to: { subject: string; body: string }) => {
+    setSubject(to.subject);
+    setBody(to.body);
+  };
+  // A new one outlives a page thrown away (lib/kept-text.ts).
+  const kept = useKeptForm(saved ? null : "newsletter", { subject, body }, unsaved, fill);
   // Next keeps this page after it is left: once the draft is made, the next visit starts empty.
   const made = useRef(false);
   useLayoutEffect(
@@ -424,6 +432,7 @@ export function NewsletterDraft({ saved, notice, onChange, onStale, onDeleted }:
     setBusy(false);
     if (isProblem(r)) return setProblem(r);
     if (!saved) {
+      kept.drop();
       made.current = true;
       return router.push(`/newsletters/${address(r)}`);
     }
@@ -450,6 +459,17 @@ export function NewsletterDraft({ saved, notice, onChange, onStale, onDeleted }:
       )}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2 lg:items-start">
         <form onSubmit={onSave} aria-label="Newsletter" className="card grid grid-cols-[minmax(0,1fr)] gap-5 p-5">
+          {kept.back && (
+            <KeptLine
+              what="Your unsaved newsletter"
+              disabled={busy}
+              onDiscard={() => {
+                kept.drop();
+                flushSync(() => fill({ subject: "", body: "" }));
+                document.getElementById("newsletter-subject")?.focus();
+              }}
+            />
+          )}
           <div className="grid gap-1.5">
             <span className="flex items-baseline justify-between gap-2">
               <label htmlFor="newsletter-subject" className="label">
