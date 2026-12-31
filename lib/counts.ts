@@ -39,12 +39,17 @@ export const PUBLIC_PLATFORMS = (Object.keys(limits) as Platform[]).filter((p) =
 // With media a Telegram text is the caption, which takes this many UTF-16 code units; brain sends a longer one as its own
 // message, a reply under the media (brain's TELEGRAM_MAX_CAPTION).
 export const TELEGRAM_CAPTION_CHARS = 1024;
-export const telegramTextApart = (text: string, mediaCount: number) => mediaCount > 0 && withoutMentions(text).length > TELEGRAM_CAPTION_CHARS;
+export const telegramTextApart = (text: string, mediaCount: number) => mediaCount > 0 && withoutMentions(text).length + linkRoom("telegram", text) > TELEGRAM_CAPTION_CHARS;
 
 // A `{{post:<number>}}` token mentions one of the team's own posts. It is removed at publish on every network, so
 // it takes no room in a length. Brain's `mentions` and `without_mentions`.
 export const MENTION = /\{\{post:(\d+)\}\}/;
 export const mentions = (text: string) => [...text.matchAll(new RegExp(MENTION, "g"))].map((m) => Number(m[1]));
+// Brain's MENTION_LINK_ROOM: a Facebook Page and a Telegram channel have no share of their own, so publishing adds
+// the mentioned post's link after the text, and that room is kept for it.
+export const MENTION_LINK_ROOM = 70;
+const linkRoom = (platform: Platform, body: string) => ((platform === "facebook" || platform === "telegram") && mentions(body).length && withoutMentions(body).trim() ? MENTION_LINK_ROOM : 0);
+
 export function withoutMentions(text: string) {
   let out = text;
   for (let m = MENTION.exec(out); m; m = MENTION.exec(out)) {
@@ -159,7 +164,7 @@ export const BLUESKY_MAX_BYTES = 3000;
 // The length brain checks against limits[platform].chars.
 export const charCount = (platform: Platform, body: string): number => {
   const text = withoutMentions(body);
-  return platform === "bluesky"
+  return linkRoom(platform, body) + (platform === "bluesky"
     ? graphemes(text)
     : platform === "x"
       ? xWeight(text)
@@ -169,7 +174,7 @@ export const charCount = (platform: Platform, body: string): number => {
           ? threadsLength(text)
           : platform === "mastodon"
             ? mastodonLength(text)
-            : [...(platform === "youtube" ? youtubeText(text).title : text)].length;
+            : [...(platform === "youtube" ? youtubeText(text).title : text)].length);
 };
 
 // Whether the text is over the platform's limit; YouTube also limits its description's bytes.
