@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { DETAILS_MAX, getPostPage, savePostPage, type PostPage } from "@/lib/posts";
 import { useSession } from "@/components/app-shell";
-import { postMessages } from "@/components/posts";
+import { postMessages } from "@/components/post-parts";
 import { TeamLink as Link } from "@/components/team-link";
 import { isFailure, Status, useAction } from "@/components/team-ui";
 import { Tip } from "@/components/tip";

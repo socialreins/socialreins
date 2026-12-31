@@ -21,7 +21,7 @@ import { AccountsPanel, BestPostPanel } from "@/components/home-accounts";
 import { TrendPanel } from "@/components/home-trend";
 import { UpcomingPanel } from "@/components/home-upcoming";
 import { platformName, PlatformMark } from "@/components/platform-icons";
-import { AccountNote } from "@/components/posts";
+import { AccountNote } from "@/components/post-parts";
 import { isFailure, problemText } from "@/components/team-ui";
 import { Icon, Skeleton } from "@/components/ui";
 import { KeepRoom } from "@/components/keep-room";

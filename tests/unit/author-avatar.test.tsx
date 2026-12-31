@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { AuthorAvatar } from "@/components/inbox";
+import { AuthorAvatar } from "@/components/author";
 
 afterEach(cleanup);
 
