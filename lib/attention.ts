@@ -1,7 +1,7 @@
-import { getCommentCounts, getCommentCountsFor, NOBODY, type CommentCounts } from "@/lib/comments";
-import { countItems, listInboxes } from "@/lib/inbox";
+import type { CommentCounts } from "@/lib/comments";
 import { listSets } from "@/lib/sets";
 import { isProblem, taskCounts, taskQuery, type DueFilter } from "@/lib/tasks";
+import { listInboxes, NOBODY, openCommentCounts, openDmCount } from "@/lib/waiting";
 
 // What is waiting for a person, in one place: unanswered comments and mentions from the Comments
 // counts, open direct messages from the All inbox's own count, and open tasks due today or overdue
@@ -54,12 +54,12 @@ async function setScope(setId?: string) {
 // `setId` is the set picked in the top bar; comments and messages are counted within it.
 export async function readAttention(setId?: string): Promise<Attention | null> {
   const [scope, tasks, inboxes] = await Promise.all([setScope(setId), taskCounts(), listInboxes()]);
-  const comments = await (scope ? getCommentCountsFor(scope.ids, "open") : getCommentCounts({}, [], "open"));
+  const comments = await openCommentCounts(scope?.ids);
   if (typeof comments === "string" || isProblem(tasks)) return null;
   const all = typeof inboxes === "string" || !Array.isArray(inboxes) ? undefined : inboxes.find((i) => i.is_all);
   let messages = all?.open_dm_count ?? 0;
   if (scope && all) {
-    const n = await countItems(all.id, "open", "dm", "", { accountIds: scope.ids });
+    const n = await openDmCount(all.id, scope.ids);
     messages = typeof n === "object" && n && "count" in n ? n.count : 0;
   }
   return attentionOf(comments, tasks, messages);

@@ -272,7 +272,7 @@ export const kindName: Record<Item["kind"], string> = { comment: "Comment", ment
 
 const enc = encodeURIComponent;
 
-export const listInboxes = () => api<Inbox[]>("/v1/inboxes");
+export { listInboxes } from "@/lib/waiting";
 
 // Reads the team's Facebook and Instagram accounts now instead of at the next hourly read, so what was done on the
 // network itself (a reply sent there) shows up. Brain answers when the read is over, up to 40 seconds.

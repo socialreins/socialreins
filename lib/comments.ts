@@ -3,6 +3,7 @@ import type { Connection } from "@/lib/connections";
 import { api } from "@/lib/auth";
 import { browserZone } from "@/lib/queue";
 import { address } from "@/lib/ref";
+import { MAX_ACCOUNTS, NOBODY } from "@/lib/waiting";
 
 // The Comments page keeps every filter in its address, so a link or a saved view is the same thing: a map of short strings.
 // `set`, `network` and `account` hold comma lists; `answer` is "unanswered" or "answered"; `from` and `to` are days (YYYY-MM-DD,
@@ -55,10 +56,6 @@ export function pickedAccounts(f: Filters, accounts: Connection[]): Connection[]
     (a) => (!sets.length || a.set_ids.some((s) => sets.includes(s))) && (!networks.length || networks.includes(a.provider)) && (!named.length || named.includes(a.id)),
   );
 }
-
-// An account id no account has: a pick that matches no account lists nothing instead of everything.
-export const NOBODY = "00000000-0000-0000-0000-000000000000";
-const MAX_ACCOUNTS = 100;
 
 // The set picked in the header narrows Comments and the Inbox like it narrows Posts. Comments sends it as its
 // `set` filter; this is the Inbox's narrowing: the set's account ids, or undefined when the set holds every
@@ -130,12 +127,6 @@ export function getCommentCounts(f: Filters, accounts: Connection[], state: "ope
   const term = (search.trim() || f.q?.trim() || "").slice(0, 100);
   if (term) q.set("q", term);
   q.set("tz", browserZone());
-  return api<CommentCounts>(`/v1/comments/counts?${q}`);
-}
-
-// The same counts for the accounts of a set, given by id (the header and sidebar count within the set picked in the top bar).
-export function getCommentCountsFor(accountIds: string[], state: "open" | "done") {
-  const q = new URLSearchParams({ account_ids: accountIds.slice(0, MAX_ACCOUNTS).join(",") || NOBODY, state, tz: browserZone() });
   return api<CommentCounts>(`/v1/comments/counts?${q}`);
 }
 
