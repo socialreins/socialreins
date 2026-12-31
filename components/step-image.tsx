@@ -20,7 +20,7 @@ export function StepImage({ id, image, sending, onChange }: { id: string; image?
     setProblem(problems[0] ?? "");
     if (!accepted.length) return;
     onChange({ sending: true });
-    const r = await uploadFile(file);
+    const r = await uploadFile(file, false);
     const url = typeof r === "object" && "url" in r ? r.url : undefined;
     onChange({ image: url, sending: undefined });
     if (!url) setProblem(uploadProblem(r));

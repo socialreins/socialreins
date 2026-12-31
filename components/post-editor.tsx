@@ -2385,7 +2385,7 @@ function useMediaUploads(changeMedia: (box: Box, to: MediaChange) => void) {
   const [files, setFiles] = useState<SendingFile[]>([]);
   // Every file picked, in that order, with its link once it is up.
   const picked = useRef<{ key: number; url?: string }[]>([]);
-  // Closing the editor cancels what is still uploading.
+  // Closing the editor cancels what is still uploading, and lets go of what waits for a Retry.
   const running = useRef(new Set<AbortController>());
   useEffect(() => {
     const all = running.current;
@@ -2399,10 +2399,10 @@ function useMediaUploads(changeMedia: (box: Box, to: MediaChange) => void) {
     const change = (to: Partial<SendingFile>) => setFiles((s) => s.map((x) => (x.key === f.key ? { ...x, ...to } : x)));
     running.current.add(ctrl);
     setFiles((s) => (s.some((x) => x.key === f.key) ? s.map((x) => (x.key === f.key ? item : x)) : [...s, item]));
-    const r = await uploadFile(f.file, (sent) => change({ sent }), ctrl.signal);
-    running.current.delete(ctrl);
+    const r = await uploadFile(f.file, true, (sent) => change({ sent }), ctrl.signal);
     if (ctrl.signal.aborted) return forget(f.key);
     if (!isFailure(r) && !isStorageFull(r)) {
+      running.current.delete(ctrl);
       forget(f.key);
       return place(f, r.url);
     }

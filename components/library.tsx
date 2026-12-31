@@ -173,7 +173,7 @@ function MediaPanel() {
     const done: string[] = [];
     for (const file of files) {
       setUploading(file.name);
-      const up = await uploadFile(file);
+      const up = await uploadFile(file, false);
       if (isFailure(up) || isStorageFull(up)) {
         const why = isStorageFull(up) ? storageFullText(up) : (uploadRefusal(up) ?? problemText(up));
         setUpErrors((l) => [...l, `${file.name} was not uploaded: ${why}`]);

@@ -23,7 +23,7 @@ export function useReplyPictures() {
     const controller = new AbortController();
     aborts.current.set(key, controller);
     patch(key, { state: "uploading", error: undefined });
-    const r = await uploadFile(file, undefined, controller.signal);
+    const r = await uploadFile(file, true, undefined, controller.signal);
     if (controller.signal.aborted) return;
     aborts.current.delete(key);
     if (typeof r === "object" && "url" in r) patch(key, { state: "ready", url: r.url });
