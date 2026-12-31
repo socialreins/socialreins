@@ -616,7 +616,7 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
   const [moved, setMoved] = useState<{ ok: boolean; text: ReactNode } | null>(null);
   const [reload, setReload] = useState(0);
   // Moves still being saved, and the posts as last drawn, for the calendar's own refresh.
-  const saving = useRef(0);
+  const writes = useRef(0);
   const shown = useRef(readPosts);
   useEffect(() => {
     shown.current = readPosts;
@@ -684,7 +684,7 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
     const label = to.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone });
     const ids = new Set(group.map((p) => p.id));
     setMoved({ ok: true, text: `Moving to ${label}...` });
-    saving.current++;
+    writes.current++;
     setPosts((old) => (Array.isArray(old) ? old.map((p) => (ids.has(p.id) ? { ...p, scheduled_at: iso } : p)) : old));
     const saved: Post[] = [];
     const failed: { platform: Platform; failure: Failure | null }[] = [];
@@ -709,7 +709,7 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
         </>
       ),
     });
-    saving.current--;
+    writes.current--;
     setReload((n) => n + 1);
   }
 
@@ -725,7 +725,7 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
     let live = true;
     let reading = false;
     let last = Date.now();
-    const busy = () => held.current || saving.current > 0 || document.querySelector("dialog[open]") !== null || inABox(document.activeElement);
+    const busy = () => held.current || writes.current > 0 || document.querySelector("dialog[open]") !== null || inABox(document.activeElement);
     // The same days as the first read above.
     const { from, to } = monthRange(month.y, month.m);
     const pad = (iso: string, days: number) => new Date(new Date(iso).getTime() + days * 86_400_000).toISOString();
