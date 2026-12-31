@@ -411,7 +411,7 @@ export function McpDocs() {
         <li>&quot;Approve the posts waiting for review in the client set.&quot;</li>
       </ul>
       <h2>Tools</h2>
-      <p>Each tool calls the same code as its REST route, so the rules, limits and errors are identical.</p>
+      <p>Each tool calls the same code as its REST route, so the rules, limits and errors are identical. Only <C>list-posts</C> answers shorter pages: 20 posts, or up to 50 with <C>limit</C>, and a last line that says how to get the rest.</p>
       <div className="grid gap-3">
         {TOOLS.map(([group, names]) => (
           <div key={group} className="grid gap-1">
