@@ -97,7 +97,7 @@ import { PostTo } from "@/components/post-to";
 import { Tip } from "@/components/tip";
 import { useShortcutGroups } from "@/components/shortcuts";
 import { platformName, PlatformMark } from "@/components/platform-icons";
-import { AccountNote, ApprovalBadge, ChangesDialog, postMessages, snippet, StatusBadge } from "@/components/posts";
+import { AccountNote, ApprovalBadge, ChangesDialog, postMessages, snippet, StatusBadge } from "@/components/post-parts";
 import { Notice, noticeClass } from "@/components/notices";
 import { isFailure, linkButton, problemText, Status, useAction } from "@/components/team-ui";
 import { RefreshStats, TargetStats } from "@/components/post-analytics";

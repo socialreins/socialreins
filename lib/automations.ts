@@ -2,6 +2,7 @@ import { api } from "@/lib/auth";
 import { platformName } from "@/components/platform-icons";
 import { cleanTag } from "@/lib/contacts";
 import type { Connection } from "@/lib/connections";
+import type { Author } from "@/lib/inbox";
 import { graphemes, threadsLength } from "@/lib/posts";
 
 export type Trigger = "comment_received" | "dm_received" | "mention_received" | "new_follower" | "story_reply" | "story_mention" | "button_clicked" | "like_received" | "repost_received";
@@ -105,6 +106,8 @@ export type Run = {
   automation_id: string;
   inbox_item_id: string;
   inbox_item_number: number | null;
+  // Who wrote the item it answered, null when the item is gone. An older brain leaves it out.
+  author?: Author | null;
   status: RunStatus;
   reason: string | null;
   results: ActionResult[];
@@ -174,7 +177,7 @@ export const costText = (c: XCost) =>
 // AI steps are written for real, one call each, so brain answers after them: up to 10 steps of 20 seconds.
 export const testAutomation = (automation: AutomationInput, sample: TestSample) => api<TestOutcome>("/v1/automations/test", "POST", { automation, sample }, 120_000);
 
-export const listAutomations = () => api<Automation[]>("/v1/automations");
+export { listAutomations } from "@/lib/automation-list";
 export const getAutomation = (id: string) => api<Automation>(`/v1/automations/${enc(id)}`);
 export const createAutomation = (input: AutomationInput) => api<Automation>("/v1/automations", "POST", input);
 export const updateAutomation = (id: string, input: AutomationInput) => api<Automation>(`/v1/automations/${enc(id)}`, "PUT", input);

@@ -10,7 +10,7 @@ import { fileName, Preview } from "@/components/post-preview";
 import { PostPagePanel } from "@/components/post-page-panel";
 import { RefreshStats, TargetStats } from "@/components/post-analytics";
 import { PostShortLinks } from "@/components/short-links";
-import { TrialBadge, eventText } from "@/components/posts";
+import { eventText, TrialBadge } from "@/components/post-parts";
 import { isFailure } from "@/components/team-ui";
 import { Icon } from "@/components/ui";
 import { address } from "@/lib/ref";
