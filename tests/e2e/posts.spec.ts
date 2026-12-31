@@ -541,8 +541,11 @@ test("a video that publishes for minutes still settles on the open page", async 
   expect(polls - before).toBeGreaterThan(3);
   expect(polls - before).toBeLessThanOrEqual(10);
   state = { ...state, status: "published", published_at: new Date().toISOString(), targets: [target()] };
-  await page.clock.runFor(10_000);
-  await expect(page.getByRole("status").filter({ hasText: /^Published on / })).toBeVisible();
+  // The next look is due 10 s after the last one answered, which a busy runner can do late: tick until it has happened.
+  await expect(async () => {
+    await page.clock.runFor(10_000);
+    await expect(page.getByRole("status").filter({ hasText: /^Published on / })).toBeVisible({ timeout: 500 });
+  }).toPass();
   await expect(page.getByText("A video can take several minutes.")).toHaveCount(0);
 });
 
