@@ -47,6 +47,7 @@ import { useShortcutGroups, useShortcuts } from "@/components/shortcuts";
 import { listGroup, shortcutKeyLabel, typing as inABox } from "@/lib/shortcuts";
 import { EmptyState, Icon, LoadFailed, Skeleton, SkeletonRows } from "@/components/ui";
 import { Tip } from "@/components/tip";
+import { useComingBack } from "@/components/use-coming-back";
 import { postTotals, statWords } from "@/lib/analytics";
 import { BulkLabels, LabelChips, LabelDots, useLabels } from "@/components/labels";
 import { labelsOf, unionLabels } from "@/lib/labels";
@@ -753,10 +754,17 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
     };
   }, [view, month, askSet, loadedOnce]);
 
+  // The set the drafts on the screen are of: read again, a failure keeps them.
+  const draftsOf = useRef<string | null>(null);
   useEffect(() => {
     if (view !== "list") return;
     let live = true;
-    listPosts({ social_set_id: setId, status: "draft" }).then((r) => live && setDrafts(r));
+    listPosts({ social_set_id: setId, status: "draft" }).then((r) => {
+      if (!live) return;
+      const again = draftsOf.current === setId;
+      if (!isFailure(r)) draftsOf.current = setId;
+      setDrafts((old) => (again && isFailure(r) && Array.isArray(old) ? old : r));
+    });
     return () => {
       live = false;
     };
@@ -869,6 +877,12 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
   const labelList = Array.isArray(teamLabels) ? teamLabels : [];
   // Picking posts to label: null until "Label posts" is pressed. Only rows on screen under the filters count as picked.
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  // Back after more than a minute, the list is read again behind the rows. Not while posts are being picked, a move is saved, a dialog is open or someone types.
+  useComingBack(() => {
+    if (view !== "list" || picked || writes.current > 0 || document.querySelector("dialog[open]") || inABox(document.activeElement)) return;
+    setReload((n) => n + 1);
+    setDraftsReload((n) => n + 1);
+  });
   const shownRows = view === "list" && picked ? monthRows.filter((r) => matchesFilters(r, filters)) : [];
   const picks: Picks | undefined =
     picked && labelList.length > 0
