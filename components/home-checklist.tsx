@@ -3,6 +3,7 @@
 import { store, useSession, useStored } from "@/components/app-shell";
 import { TeamLink as Link } from "@/components/team-link";
 import { checklistDismissKey, checklistDone, checklistSteps, requiredSteps, type ChecklistCounts } from "@/lib/checklist";
+import { useRoom } from "@/components/keep-room";
 import { Icon } from "@/components/ui";
 
 // The first-run steps, at the top of Home until every step is done or the person dismisses them.
@@ -10,17 +11,22 @@ import { Icon } from "@/components/ui";
 // start yet says why, under its name. It is drawn only once its counts are in, and
 // it goes on a click (Dismiss) or is already complete at the first paint, so it never shifts the
 // page while it is being read.
-export function HomeChecklist({ counts }: { counts: ChecklistCounts }) {
+// `counts` is null until they are in, or when one could not be read; `settled` once every read it waits for has ended.
+export function HomeChecklist({ counts, settled }: { counts: ChecklistCounts | null; settled: boolean }) {
   const { user } = useSession();
   const key = checklistDismissKey(user.current_team.id, user.id);
   const dismissed = useStored(key) === "1";
+  const { ref, room } = useRoom<HTMLElement>("checklist", settled);
+  if (dismissed) return null;
+  // The card of the last visit is coming again: its room is kept, so the page under it does not jump.
+  if (!counts) return room ? <div aria-hidden="true" className="skeleton rounded-xl" style={{ height: room }} /> : null;
   const steps = checklistSteps(counts);
-  if (dismissed || checklistDone(steps)) return null;
+  if (checklistDone(steps)) return null;
   const needed = requiredSteps(steps);
   const done = needed.filter((s) => s.done).length;
 
   return (
-    <section aria-labelledby="checklist-heading" className="card enter overflow-hidden">
+    <section ref={ref} style={room ? { minHeight: room } : undefined} aria-labelledby="checklist-heading" className="card enter overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-[var(--line)] px-4 py-2.5">
         <div className="flex items-baseline gap-2">
           <h2 id="checklist-heading" className="font-semibold">

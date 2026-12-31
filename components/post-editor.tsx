@@ -93,7 +93,8 @@ import { isDriveFile } from "@/lib/drive";
 import { DrivePickerButton } from "@/components/drive-picker";
 import { MediaWarningNote } from "@/components/media-warnings";
 import { accountName, ReconnectNotice } from "@/components/account-parts";
-import { PostTo } from "@/components/post-to";
+import { KeepRoom, useRoom } from "@/components/keep-room";
+import { PostTo, PostToLoading } from "@/components/post-to";
 import { Tip } from "@/components/tip";
 import { useShortcutGroups } from "@/components/shortcuts";
 import { platformName, PlatformMark } from "@/components/platform-icons";
@@ -180,6 +181,11 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
   const [sets, setSets] = useState<SocialSet[] | Failure | null>(null);
   const [accounts, setAccounts] = useState<Connection[]>([]);
   const [accountsLoaded, setAccountsLoaded] = useState(false);
+  // Both say which networks there are, and with them how much stands above the text box: the accounts to tick and a tab for each network.
+  const networksKnown = accountsLoaded && sets !== null;
+  // Each kind of page has heights of its own: a version for one more network has no tabs, and must not empty the room of the next new post.
+  const kind = id ? "-saved" : add ? "-add" : from ? "-copy" : "";
+  const { ref: tabsRef, room: tabsRoom } = useRoom(`post-tabs${kind}`, networksKnown);
   const [setId, setSetId] = useState("");
   // Read once: the set picked in the top bar when the editor opened.
   const [currentSet] = useCurrentSet();
@@ -1838,7 +1844,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
               )}
             </p>
           )}
-          <div className="card grid gap-4 p-4 sm:p-5">
+          <KeepRoom name={`post-to${kind}`} ready={networksKnown} className="card grid content-start gap-4 p-4 sm:p-5">
             {!post && (
               <fieldset className="grid gap-2">
                 <legend className="label mb-1.5">
@@ -1849,7 +1855,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
                   </Tip>
                 </legend>
                 {available.length === 0 && !accountsLoaded ? (
-                  <p className="hint">Loading accounts...</p>
+                  <PostToLoading />
                 ) : available.length === 0 ? (
                   <p className="hint">
                     No connected account is in this set. Add one on{" "}
@@ -1926,11 +1932,13 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
               title="An account needs reconnecting"
               lead="Posts to these accounts fail while their sign-in has ended, and may fail soon if it ends within a week."
             />
-          </div>
+          </KeepRoom>
           <div className="card">
+            {/* A saved post always opens without tabs. */}
+            {!id && !tabbed && tabsRoom > 0 && <div aria-hidden="true" className="border-b border-[var(--line)]" style={{ height: tabsRoom }} />}
             {tabbed && (
               // The strip keeps its paper while the list inside fades at the edge it scrolls past.
-              <div className="sticky top-[3.0625rem] z-[4] rounded-t-lg border-b border-[var(--line)] bg-paper p-2 md:top-12">
+              <div ref={tabsRef} className="sticky top-[3.0625rem] z-[4] rounded-t-lg border-b border-[var(--line)] bg-paper p-2 md:top-12">
               <div role="tablist" aria-label="Post versions" onKeyDown={onTabKey} className="scroll-fade relative flex gap-1 overflow-x-auto">
                 {(["all", ...selected] as Tab[]).map((k) => {
                   const bad = k === "all" ? 0 : issues.filter((i) => i.platform === k).length;
