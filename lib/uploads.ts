@@ -194,7 +194,7 @@ async function sendParts(file: Blob, team: string | null, onProgress?: (sent: nu
     drop(file);
     return "error";
   }
-  // Ends the other parts on their way when one is refused.
+  // Ends the other part on its way when one is refused.
   const stop = new AbortController();
   signal?.addEventListener("abort", () => {
     stop.abort();
@@ -208,9 +208,9 @@ async function sendParts(file: Blob, team: string | null, onProgress?: (sent: nu
     onProgress?.([...sent.values()].reduce((a, b) => a + b, 0) / file.size);
   };
   let failed: Answer | undefined;
-  // Three parts at once in all: more only while no other file uploads, as they share the line and each takes longer.
-  const lane = async (extra: boolean) => {
-    while (left.length && !failed && (!extra || running === 1)) {
+  // The second part at once only while no other file uploads: they would share the line and each take longer.
+  const lane = async (second: boolean) => {
+    while (left.length && !failed && (!second || running === 1)) {
       const n = left.shift()!;
       const put = () => call("PUT", `/${id}/parts/${n}`, part(n), up.team, { signal: stop.signal, timeout: PART_TIMEOUT, onProgress: (bytes) => share(n, Math.min(bytes, part(n).size)) });
       // 400: the part broke off on its way.
@@ -224,7 +224,7 @@ async function sendParts(file: Blob, team: string | null, onProgress?: (sent: nu
       }
     }
   };
-  await Promise.all([lane(false), lane(true), lane(true)]);
+  await Promise.all([lane(false), lane(true)]);
   const end = failed ?? (await steady(() => call("POST", `/${id}/finish`, null, up.team, { signal: stop.signal }), passing, stop.signal));
   if (end.status === 201) unfinished.delete(file);
   // Still no answer, or still busy, after two minutes: a Retry goes on from here.
