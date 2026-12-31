@@ -1,4 +1,5 @@
 import { movesAttention, refreshAttention } from "@/lib/attention-signal";
+import { lostWhy, noteLost, patiently, type Lost } from "@/lib/recover";
 import { apiUrl, captchaError, type Captcha } from "@/lib/waitlist";
 import { MY_TEAM, teamPath } from "@/lib/team-path";
 import { createCredential, getCredential, type CreationOptionsJSON, type RequestOptionsJSON } from "@/lib/webauthn";
@@ -602,14 +603,24 @@ export const sendMeLink = async (): Promise<"ok" | Failure> => {
 // One JSON call to brain: the parsed body on success ("ok" for 204), else the mapped failure.
 // `ms` raises the timeout for calls brain answers only after its own outbound requests.
 export const api = <T = "ok">(path: string, method = "GET", body?: unknown, ms = TIMEOUT_MS, cancel?: AbortSignal): Promise<T | Failure> =>
-  fresh(`${method} ${path}`, () => once<T>(path, method, body, ms, cancel));
+  fresh(`${method} ${path}`, () => {
+    // A read that gets no answer is sent again (lib/recover.ts). Not one with a limit or a Stop of its own, and never a write.
+    if (method !== "GET" || ms !== TIMEOUT_MS || cancel || typeof document === "undefined") return once<T>(path, method, body, ms, cancel);
+    const team = tabTeam;
+    return patiently((stop, lost) => once<T>(path, method, body, ms, stop, lost), () => tabTeam === team);
+  });
 
-async function once<T>(path: string, method: string, body: unknown, ms: number, cancel?: AbortSignal): Promise<T | Failure> {
+async function once<T>(path: string, method: string, body: unknown, ms: number, cancel?: AbortSignal, lost?: (why: Lost) => void): Promise<T | Failure> {
   try {
     const res = await call(path, method, body, ms, cancel);
+    // A gateway's word that brain is not there.
+    if (lost && res.status >= 502 && res.status <= 504) noteLost();
     if (!res.ok) return await failure(res);
     return (res.status === 204 ? "ok" : await res.json()) as T;
   } catch (e) {
+    // Stopped by `patiently`: some browsers throw an AbortError and not the reason given.
+    const why = lost && cancel?.aborted ? "cut" : lostWhy(e);
+    if (why) lost?.(why);
     return caught(e);
   }
 }

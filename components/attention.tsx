@@ -16,6 +16,7 @@ import {
   type Attention,
 } from "@/lib/attention";
 import { onNudgeAttention, onRefreshAttention } from "@/lib/attention-signal";
+import { whenOnline } from "@/lib/recover";
 
 // How often the shell asks what is waiting while the tab is visible.
 const REFRESH_MS = 60_000;
@@ -34,14 +35,23 @@ export function AttentionProvider({ team, setId, children }: { team: string | nu
   useEffect(() => {
     if (!team) return;
     let live = true;
+    let asking = 0;
+    let answered = 0;
     const ask = () => {
       if (document.visibilityState !== "visible") return;
-      readAttention(setId).then((a) => live && setRead({ team, value: a }));
+      asking++;
+      readAttention(setId).then((a) => {
+        asking--;
+        if (a) answered = Date.now();
+        if (live) setRead({ team, value: a });
+      });
     };
     ask();
     const timer = setInterval(ask, REFRESH_MS);
     const onVisible = () => document.visibilityState === "visible" && ask();
     document.addEventListener("visibilitychange", onVisible);
+    // A connection that came back: at once, unless a read is out (it sends itself again) or was answered a moment ago.
+    const offOnline = whenOnline(() => asking === 0 && Date.now() - answered >= 10_000 && ask());
     // Something that moves the number just changed: asked again at once. Changes that come together (a bulk action, a reply
     // that sends and settles) are one read, a moment later.
     let soon: ReturnType<typeof setTimeout> | undefined;
@@ -63,6 +73,7 @@ export function AttentionProvider({ team, setId, children }: { team: string | nu
       clearTimeout(soon);
       off();
       offNudge();
+      offOnline();
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };

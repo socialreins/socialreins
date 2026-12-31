@@ -98,6 +98,7 @@ import { proxiedImage } from "@/lib/posts";
 import { listSets, type SocialSet } from "@/lib/sets";
 import { address, addressOf, isUuid, moveParam, moveToNumber } from "@/lib/ref";
 import { getBilling, type Billing } from "@/lib/billing";
+import { whenOnline } from "@/lib/recover";
 import { listMembers, manages } from "@/lib/teams";
 import { store, useCurrentSet, useSession, useStored } from "@/components/app-shell";
 import { accountName } from "@/components/account-parts";
@@ -119,7 +120,7 @@ import { ReplySuggestions, useReplySuggestions, type Suggested } from "@/compone
 import { CreateTask } from "@/components/tasks";
 import { nudgeAttention, refreshAttention } from "@/lib/attention-signal";
 import { isFailure, linkButton, planLimit, problemText, Status, useAction, useSearchInUrl } from "@/components/team-ui";
-import { Icon } from "@/components/ui";
+import { Icon, LoadFailed } from "@/components/ui";
 import { useUnsavedWarning } from "@/components/use-unsaved";
 import { ReplyImageButton, ReplyImages, useReplyPictures } from "@/components/reply-images";
 import { picturesBlock, replyImages, replyImageSupport, type Picture } from "@/lib/reply-images";
@@ -135,6 +136,8 @@ import { needsReconnectToReply, reconnectInPopup, reconnectToReply } from "@/lib
 const REFRESH_MS = 30_000;
 // The open counts of every inbox cost brain a pass over the team's open items: they refresh when 2.5 minutes have passed since the last time, and when the tab shows again.
 const COUNTS_AFTER_MS = 150_000;
+// A connection that comes back asks again, unless the list was read a moment ago.
+const JUST_READ_MS = 10_000;
 
 // The Facebook and Instagram comments already asked about this session, so opening one again does not ask Meta again.
 const checkedGone = new Set<string>();
@@ -479,15 +482,19 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   // The item a key press just went to, until the address has it: J pressed twice fast moves two rows.
   const heading = useRef<string | null>(null);
 
+  // Pressing Retry after the inboxes could not be read asks for all of these again.
+  const [starts, setStarts] = useState(0);
   useEffect(() => {
-    listInboxes().then(setInboxes);
-    listConnections().then(setAccounts);
+    // Asked again too when Next shows the page again: a lost read then keeps what is on the screen.
+    const keep = <T,>(r: T | Failure) => (old: T | Failure | null) => (isFailure(r) && old !== null && !isFailure(old) ? old : r);
+    listInboxes().then((r) => setInboxes(keep(r)));
+    listConnections().then((r) => setAccounts(keep(r)));
     getBilling().then((r) => !isFailure(r) && setBilling(r));
     listMembers().then((r) => Array.isArray(r) && setMembers(r));
     listContactTags().then((r) => Array.isArray(r) && setTagOptions(r.map((t) => t.tag)));
     // Failed sets narrow nothing rather than hold the list back.
-    listSets().then((r) => setSets(Array.isArray(r) ? r : []));
-  }, []);
+    listSets().then((r) => setSets((old) => (Array.isArray(r) ? r : (old ?? []))));
+  }, [starts]);
 
   // The set picked in the header narrows this page as it narrows Posts, once the sets say it is a live one: until
   // they load, or while the header swaps a deleted set for the Default one, nothing is fetched.
@@ -570,6 +577,10 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       return next ? { key, page: next } : l;
     });
   const items = page && !isFailure(page) ? page.items : [];
+  const failedRef = useRef(false);
+  useEffect(() => {
+    failedRef.current = page !== null && isFailure(page);
+  });
   // Group by post: on unless this person turned it off (kept per person on this device). Activity is never grouped.
   const groupPref = `comments-by-post:${user.id}`;
   const groupOff = useStored(groupPref) === "0";
@@ -803,12 +814,17 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     fetchItems(currentId).then(
       (r) =>
         live &&
-        setLoaded({
-          key,
-          // The counts come with the page: without them the header falls back to the loaded rows
-          // until the next poll, which is exactly the number this change is about.
-          page: isFailure(r) ? r : { items: r.items, next: r.next_cursor, ...(r.post_counts ? { counts: r.post_counts } : {}) },
-        }),
+        setLoaded((l) =>
+          // The same list read again: a failure keeps the rows, and what is ticked or open in them.
+          isFailure(r) && l?.key === key && !isFailure(l.page)
+            ? l
+            : {
+                key,
+                // The counts come with the page: without them the header falls back to the loaded rows
+                // until the next poll, which is exactly the number this change is about.
+                page: isFailure(r) ? r : { items: r.items, next: r.next_cursor, ...(r.post_counts ? { counts: r.post_counts } : {}) },
+              },
+        ),
     );
     return () => {
       live = false;
@@ -839,8 +855,11 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     if (!ready || !currentId) return;
     let live = true;
     if (countsAt.current === 0) countsAt.current = Date.now();
+    let reading = false;
+    let read = Date.now();
     const check = async (counts = false) => {
-      if (document.visibilityState !== "visible") return;
+      // A failed list asks for itself (`LoadFailed`), and so does a check still out.
+      if (document.visibilityState !== "visible" || reading || failedRef.current) return;
       if (counts || Date.now() - countsAt.current >= COUNTS_AFTER_MS - 1000) {
         countsAt.current = Date.now();
         listInboxes().then((l) => live && Array.isArray(l) && setInboxes(l));
@@ -848,8 +867,11 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       // The narrowed count rides the same path as the list, so the badge keeps up with the poll.
       if (current && wantsCount) fetchCount(current.id);
       if (comments && commentsKey) fetchChipCounts();
+      reading = true;
       const r = await fetchItems(currentId);
+      reading = false;
       if (!live || isFailure(r)) return;
+      read = Date.now();
       // A row whose Mark done or reply is still on its way is not put back by a page read before it landed.
       const fresh = { ...r, items: r.items.filter((x) => !patching.current.has(threadKey(x)) && !answering.current.has(threadKey(x))) };
       setLoaded((l) => (l?.key === key && !isFailure(l.page) ? { key, page: mergeFresh(l.page, fresh) } : l));
@@ -872,8 +894,10 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     const timer = setInterval(() => check(), REFRESH_MS);
     const onVisible = () => document.visibilityState === "visible" && check(true);
     document.addEventListener("visibilitychange", onVisible);
+    const offOnline = whenOnline(() => Date.now() - read >= JUST_READ_MS && void check(true));
     return () => {
       live = false;
+      offOnline();
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
@@ -896,6 +920,13 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `shown` is read only to skip a second read of the item on show
   }, [asked]);
+
+  // The open item could not be read: Retry asks for it again.
+  const readItemAgain = () => {
+    if (!asked) return;
+    setShown(null);
+    getItem(asked).then((r) => setShown((s) => s ?? { asked, item: r }));
+  };
 
   // An old address with the inbox's UUID moves to its number.
   useEffect(() => {
@@ -1897,14 +1928,18 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                 Connect an account
               </Link>
             </div>
+          ) : isFailure(inboxes) ? (
+            <LoadFailed what="items" retry={() => setStarts((n) => n + 1)}>
+              Items couldn&apos;t be loaded. {problemText(inboxes)}
+            </LoadFailed>
           ) : page === null ? (
             <div role="status" className="h-64 rounded-2xl bg-ink/5 motion-safe:animate-pulse">
               <span className="sr-only">Loading items...</span>
             </div>
           ) : isFailure(page) ? (
-            <p role="alert" className="waitlist-error">
+            <LoadFailed what="items" retry={() => setReloads((n) => n + 1)}>
               Items couldn&apos;t be loaded. {problemText(page)}
-            </p>
+            </LoadFailed>
           ) : items.length === 0 ? (
             <>
             <p className="card p-5 text-ink-soft">
@@ -1992,6 +2027,10 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
           <div role="status" className="h-80 rounded-2xl bg-ink/5 motion-safe:animate-pulse">
             <span className="sr-only">Loading the item...</span>
           </div>
+        ) : detail === "timeout" || detail === "error" ? (
+          <LoadFailed what="the item" retry={readItemAgain}>
+            This item couldn&apos;t be loaded. {problemText(detail, replyMessages)}
+          </LoadFailed>
         ) : isFailure(detail) ? (
           <p role="alert" className="waitlist-error">
             This item couldn&apos;t be loaded. {problemText(detail, replyMessages)}

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useCurrentSet } from "@/components/app-shell";
+import { useAgainAfterLoss } from "@/components/retry-by-itself";
 import { listSets } from "@/lib/sets";
 import { NOBODY } from "@/lib/waiting";
 
@@ -22,6 +23,8 @@ export function useSetScope(): SetScope {
       live = false;
     };
   }, [current]);
+  // Without the sets the page shows every account: read again until the pick narrows it.
+  useAgainAfterLoss("the set", sets?.for === current && !Array.isArray(sets.list), () => listSets().then((list) => setSets((old) => (old?.for === current ? { for: current, list } : old))));
   if (!current) return { ready: true, id: "", ids: null };
   if (sets?.for !== current) return { ready: false, id: current, ids: null };
   const set = Array.isArray(sets.list) ? sets.list.find((s) => s.id === current) : undefined;
