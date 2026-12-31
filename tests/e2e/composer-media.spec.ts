@@ -151,6 +151,40 @@ test("a file is uploaded from the device with progress, and a refused one says w
   expect(sent!.media).toEqual(["https://brain.example/media/sealed.png"]);
 });
 
+test("a larger file goes in parts: a dropped part is sent again, and Cancel lets go of it", async ({ page }) => {
+  await brain(page);
+  const calls: string[] = [];
+  const parts = new Map<string, number>();
+  let hold = false;
+  await page.route("**/v1/uploads/**", (route) => {
+    const r = route.request();
+    const path = new URL(r.url()).pathname.replace("/v1/uploads/", "");
+    calls.push(`${r.method()} ${path}`);
+    if (path === "parts") return route.fulfill({ status: 201, json: { id: "u1", part_size: 8 << 20 } });
+    if (r.method() === "DELETE") return route.fulfill({ status: 204 });
+    if (path === "u1/finish") return route.fulfill({ status: 201, json: { id: "u1", url: "https://brain.example/media/clip.mp4", content_type: "video/mp4", size: 12_000_000 } });
+    // Left hanging until the page cancels it.
+    if (hold) return;
+    if (path === "u1/parts/1" && !calls.slice(0, -1).includes("PUT u1/parts/1")) return route.abort("connectionreset");
+    parts.set(path, r.postDataBuffer()?.length ?? 0);
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("/posts/new");
+  const clip = { name: "clip.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(12_000_000) };
+  await page.getByLabel("Upload files", { exact: true }).setInputFiles([clip]);
+  await expect(page.getByLabel("Video 1 link").or(page.getByLabel("Image 1 link"))).toHaveValue("https://brain.example/media/clip.mp4");
+  expect(Object.fromEntries(parts)).toEqual({ "u1/parts/0": 8 << 20, "u1/parts/1": 12_000_000 - (8 << 20) });
+  expect(calls.filter((c) => c === "PUT u1/parts/1")).toHaveLength(2);
+  expect(calls).not.toContain("DELETE u1");
+  hold = true;
+  await page.getByLabel("Upload files", { exact: true }).setInputFiles([{ ...clip, name: "second.mp4" }]);
+  await expect(page.getByLabel("Uploading second.mp4")).toBeVisible();
+  await expect.poll(() => calls.filter((c) => c === "PUT u1/parts/0").length).toBe(2);
+  await page.getByRole("button", { name: "Cancel uploading second.mp4" }).click();
+  await expect.poll(() => calls.includes("DELETE u1")).toBe(true);
+  await expect(page.getByLabel("Uploading second.mp4")).toHaveCount(0);
+});
+
 test("a full team's upload storage is named with both numbers, and points at the Library", async ({ page }) => {
   await brain(page);
   await page.route("**/v1/uploads", (route) =>

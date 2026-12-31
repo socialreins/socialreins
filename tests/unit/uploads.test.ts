@@ -205,10 +205,11 @@ describe("a larger file, in parts", () => {
   let act: (r: Req) => number | "hang" | undefined;
   let made: Blob | undefined;
   let dropped: string[] = [];
-  const part = 8 << 20;
-  // Every byte tells its place, so a part in the wrong place shows.
-  const video = (size: number) => new Blob([Uint8Array.from({ length: size }, (_, i) => (i * 31 + (i >> 13)) & 255)]);
-  const hash = async (b: Blob) => Buffer.from(await crypto.subtle.digest("SHA-256", await b.arrayBuffer())).toString("hex");
+  const part = 5_000_001;
+  // Every four bytes tell their place, so a part in the wrong place shows.
+  const bytes = new Uint8Array(Uint32Array.from({ length: part }, (_, i) => i).buffer);
+  const video = (size: number) => new Blob([bytes.subarray(0, size)]);
+  const same = async (a: Blob, b: Blob) => Buffer.from(await a.arrayBuffer()).equals(Buffer.from(await b.arrayBuffer()));
   const up = { id: "done", url: "https://brain.test/media/1.mp4", content_type: "video/mp4", size: 1 };
 
   function brain({ method, path }: Req, body: Blob | string | null): [number, unknown] {
@@ -298,7 +299,7 @@ describe("a larger file, in parts", () => {
     expect(await after(sending)).toEqual(up);
     expect(said()).toEqual(["POST /parts", "PUT /id/parts/0", "PUT /id/parts/1", "PUT /id/parts/2", "POST /id/finish"]);
     expect(new Set(log.map((r) => r.team))).toEqual(new Set(["one"]));
-    expect(await hash(made!)).toBe(await hash(file));
+    expect(await same(made!, file)).toBe(true);
     expect(shares.at(-1)).toBe(1);
     expect(shares).toEqual([...shares].sort((a, b) => a - b));
     expect(dropped).toEqual([]);
@@ -321,7 +322,7 @@ describe("a larger file, in parts", () => {
       const file = video(part * 3);
       expect(await after(uploadFile(file))).toEqual(up);
       expect(said().filter((r) => r.startsWith("PUT")).sort()).toEqual(["PUT /id/parts/0", "PUT /id/parts/1", "PUT /id/parts/1", "PUT /id/parts/2"]);
-      expect(await hash(made!)).toBe(await hash(file));
+      expect(await same(made!, file)).toBe(true);
     }
   });
 
@@ -334,7 +335,7 @@ describe("a larger file, in parts", () => {
     act = () => undefined;
     expect(await after(uploadFile(file))).toEqual(up);
     expect(said()).toEqual(["PUT /id/parts/2", "POST /id/finish"]);
-    expect(await hash(made!)).toBe(await hash(file));
+    expect(await same(made!, file)).toBe(true);
   });
 
   it("starts once more when brain let go of it", async () => {
@@ -344,7 +345,7 @@ describe("a larger file, in parts", () => {
     open.clear();
     act = () => undefined;
     expect(await after(uploadFile(file))).toEqual(up);
-    expect(await hash(made!)).toBe(await hash(file));
+    expect(await same(made!, file)).toBe(true);
   });
 
   it("gives the room of a file that waits for Retry to the next one", async () => {
