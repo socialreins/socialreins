@@ -8,7 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { AuthorAvatar, KindBadge } from "@/components/author";
 import type { Failure } from "@/lib/auth";
 import { atHandle, connectOf, listConnections, type Connection } from "@/lib/connections";
-import { commentCapable, commentsHref, firstToAnswer, getCommentCounts, groupByPost, type PostGroup, inboxCommentsHref, inSet, listArguments, listOf, narrows, readFilters, setAccountIds, type CommentCounts, type Filters as CommentFilters } from "@/lib/comments";
+import { commentCapable, commentsHref, firstToAnswer, getCommentCounts, groupByPost, type PostGroup, inboxCommentsHref, inSet, listArguments, listOf, narrows, pickedAccounts, readFilters, setAccountIds, type CommentCounts, type Filters as CommentFilters } from "@/lib/comments";
 import { listContactTags, updateContact } from "@/lib/contacts";
 import {
   extraHandle,
@@ -532,7 +532,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   };
 
   // Comments waits for the accounts, which its set, network and account picks turn into account ids.
-  const spec = comments && accounts !== null && !setWaits && !legacySet ? listArguments(scoped, Array.isArray(accounts) ? accounts : []) : null;
+  // Without them a pick would match nobody and the page would say there are no comments: that is a failed load.
+  const accountsLost = comments && accounts !== null && isFailure(accounts) && !setWaits && pickedAccounts(scoped, []) !== null ? accounts : null;
+  const spec = comments && accounts !== null && !accountsLost && !setWaits && !legacySet ? listArguments(scoped, Array.isArray(accounts) ? accounts : []) : null;
   // The Inbox sends the set's accounts with every list and count call; it waits for the accounts to know them.
   const setIds = !comments && Array.isArray(accounts) && !setWaits ? setAccountIds(accounts, setId) : undefined;
   // "All inboxes" holds DMs only: comments and mentions are on the Comments page. A custom inbox holds what it was made to hold.
@@ -1928,9 +1930,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                 Connect an account
               </Link>
             </div>
-          ) : isFailure(inboxes) ? (
+          ) : isFailure(inboxes) || accountsLost ? (
             <LoadFailed what="items" retry={() => setStarts((n) => n + 1)}>
-              Items couldn&apos;t be loaded. {problemText(inboxes)}
+              Items couldn&apos;t be loaded. {problemText(isFailure(inboxes) ? inboxes : accountsLost!)}
             </LoadFailed>
           ) : page === null ? (
             <div role="status" className="h-64 rounded-2xl bg-ink/5 motion-safe:animate-pulse">

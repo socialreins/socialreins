@@ -11,9 +11,9 @@ const item = (n: number, kind: "comment" | "dm") => ({
 const contact = { id: "00000000-0000-7000-8000-0000000000c1", number: 1, platform: "bluesky", external_id: "p1", handle: "ann.example", display_name: "Ann Example", email: null, avatar_url: null, tags: [], notes: null, item_count: 1, last_item_at: at, created_at: at, updated_at: at };
 const post = { id: "p1", number: 1, social_set_id: "d", platform: "bluesky", body: "Post of today", media: [], thread: [], status: "scheduled", scheduled_at: new Date(Date.now() + 3_600_000).toISOString(), published_at: null, error: null, created_by: "u-me", created_at: at, updated_at: at, targets: [], lists: [], group_id: null };
 
-// `down` cuts every read of brain but the sign-in check, which has a recovery of its own; `lose` cuts the next read it names.
+// `down` cuts every read of brain but the sign-in check, which has a recovery of its own; `lose` cuts the next read it names, `gone` every one.
 async function brain(page: Page, first = false) {
-  const state = { down: false, lose: null as RegExp | null, asked: [] as string[], comments: [item(1, "comment"), item(2, "comment")] };
+  const state = { down: false, lose: null as RegExp | null, gone: null as RegExp | null, asked: [] as string[], comments: [item(1, "comment"), item(2, "comment")] };
   await page.addInitScript((first) => {
     localStorage.setItem("passkey-prompt-snoozed-at", String(Date.now()));
     // Not the device's first visit, which reads a list again once the top bar has picked the Default set.
@@ -24,7 +24,7 @@ async function brain(page: Page, first = false) {
   await page.route(/\/v1\//, (r) => {
     const { pathname, search, searchParams } = new URL(r.request().url());
     state.asked.push(pathname + search);
-    if (state.down) return r.abort("connectionreset");
+    if (state.down || state.gone?.test(pathname)) return r.abort("connectionreset");
     if (state.lose?.test(pathname + search)) {
       state.lose = null;
       return r.abort("connectionreset");
@@ -98,6 +98,19 @@ test("one lost read is made good without a message, and an answered one is never
   await expect(page.getByRole("link", { name: /Ann Example/ }).first()).toBeVisible();
   await expect(page.getByRole("alert").filter({ hasText: "couldn't be loaded" })).toHaveCount(0);
   expect(state.asked.filter((u) => list.test(u))).toHaveLength(2);
+});
+
+test("Comments without its accounts says it could not load, never that there are no comments", async ({ page }) => {
+  const state = await brain(page);
+  state.gone = /^\/v1\/connections$/;
+  await page.goto("/comments");
+  const alert = page.getByRole("alert").filter({ hasText: "Items couldn't be loaded." });
+  await expect(alert).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("No comments yet.")).toHaveCount(0);
+  state.gone = null;
+  await alert.getByRole("button", { name: /^Retry/ }).click();
+  await expect(page.getByRole("link", { name: /Person 2/ }).first()).toBeVisible();
+  await expect(alert).toHaveCount(0);
 });
 
 test("Comments that was offline reads at once when it is back, and keeps the open comment, the ticks and the typed reply", async ({ page }) => {
