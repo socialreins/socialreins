@@ -1,7 +1,8 @@
 // Text a person typed and has not saved, kept in this tab's sessionStorage, so a page the browser threw away or that Next let go
 // gets it back. A key names the person, the team and the place it was typed in. It is private: never log it or put it in an address.
 const PREFIX = "kept:";
-// Raise this when the shape of anything kept changes: what an older version left is then ignored.
+// Raise this when a kept field changes its type, its meaning or what is inside it: what an older version left is then ignored.
+// A field that is only added or removed needs none (`useKeptForm`).
 const SHAPE = 1;
 // When someone last signed out in this browser, shared by its tabs: what any of them kept before that is gone.
 const SIGNED_OUT = "signed-out-at";

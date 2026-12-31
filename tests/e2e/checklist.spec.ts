@@ -45,8 +45,8 @@ const post = (id: string, extra: Record<string, unknown> = {}) => ({
 });
 
 // A mock brain with room for the counts the checklist reads: accounts, posts, inboxes and replies.
-async function brain(page: Page, options: { role?: string; accounts?: unknown[]; posts?: unknown[]; inboxes?: unknown[]; replied?: number; members?: number; invited?: number; aiSetup?: boolean | 500 } = {}) {
-  const { role = "owner", accounts = [], posts = [], inboxes = [all], replied = 0, members = 1, invited = 0, aiSetup = false } = options;
+async function brain(page: Page, options: { role?: string; accounts?: unknown[]; posts?: unknown[]; inboxes?: unknown[]; replied?: boolean; members?: number; invited?: number; aiSetup?: boolean | 500 } = {}) {
+  const { role = "owner", accounts = [], posts = [], inboxes = [all], replied = false, members = 1, invited = 0, aiSetup = false } = options;
   await page.clock.setFixedTime(new Date("2026-11-10T12:00:00Z"));
   await page.addInitScript(() => {
     localStorage.setItem("passkey-prompt-snoozed-at", String(Date.now()));
@@ -60,8 +60,7 @@ async function brain(page: Page, options: { role?: string; accounts?: unknown[];
   await page.route(/\/v1\/social-sets$/, (r) => r.fulfill({ json: sets }));
   await page.route("**/v1/connections", (r) => r.fulfill({ json: accounts }));
   await page.route("**/v1/inboxes", (r) => r.fulfill({ json: inboxes }));
-  await page.route(/\/v1\/inboxes\/all\/items/, (r) => r.fulfill({ json: { items: [], next_cursor: null } }));
-  await page.route(/\/v1\/inboxes\/all\/count/, (r) => r.fulfill({ json: { count: replied } }));
+  await page.route(/\/v1\/inboxes\/all\/items\?unanswered=false&limit=1$/, (r) => r.fulfill({ json: { items: replied ? [{ id: "m1" }] : [], next_cursor: null } }));
   await page.route(/\/v1\/social-sets\/d\/queue$/, (r) => r.fulfill({ json: { time_zone: "Europe/Berlin", slots: [], next: [] } }));
   await page.route(/\/v1\/posts(\?.*)?$/, (r) => r.fulfill({ json: new URL(r.request().url()).searchParams.get("status") === "published" ? [] : posts }));
 }
@@ -135,7 +134,7 @@ test("a dismissal is remembered for that person after a reload", async ({ page }
 
 test("the card is gone when every step is done", async ({ page }) => {
   const inbox = { ...all, id: "i2", number: 2, name: "Brand", is_all: false, account_ids: ["c1"] };
-  await brain(page, { accounts: [alice], inboxes: [all, inbox], posts: [post("p1", { status: "scheduled", scheduled_at: "2026-11-12T09:00:00Z" })], replied: 1, members: 2, aiSetup: true });
+  await brain(page, { accounts: [alice], inboxes: [all, inbox], posts: [post("p1", { status: "scheduled", scheduled_at: "2026-11-12T09:00:00Z" })], replied: true, members: 2, aiSetup: true });
   await page.goto("/home");
   await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening)/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "Get started" })).toHaveCount(0);
@@ -210,4 +209,35 @@ test("a step whose data cannot be read is left out, not guessed", async ({ page 
   await expect(card).toContainText("1 of 3 done");
   await expect(card).not.toContainText("Set up AI replies");
   await expect(card).toContainText("Invite a teammate");
+});
+
+test("a reply given from here ticks its step", async ({ page }) => {
+  await brain(page, { accounts: [alice], replied: true });
+  await page.goto("/home");
+  await expect(step(page).filter({ hasText: "Reply to your first comment or message" }).getByText("Done", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Get started" })).toContainText("2 of 4 done");
+});
+
+test("what needs attention does not wait for the reply step, and a dismissed checklist never asks for it", async ({ page }) => {
+  await brain(page, { accounts: [alice], inboxes: [{ ...all, open_count: 3, open_dm_count: 3, open_comment_count: 0 }] });
+  await page.route(/\/v1\/tasks\/counts/, (r) => r.fulfill({ json: { open: 0, done: 0, overdue: 0, due_today: 0, mine_open: 0 } }));
+  let asked = 0;
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route(/\/v1\/inboxes\/all\/items\?unanswered=false&limit=1$/, async (r) => {
+    asked += 1;
+    await held;
+    await r.fulfill({ json: { items: [{ id: "m1" }], next_cursor: null } });
+  });
+  await page.goto("/home");
+  await expect(page.getByRole("region", { name: "Needs attention" }).getByRole("link", { name: /3 open messages/ })).toBeVisible();
+  const card = page.getByRole("region", { name: "Get started" });
+  await expect(card).toHaveCount(0);
+  expect(asked).toBe(1);
+  answer();
+  await expect(card).toContainText("2 of 4 done");
+  await card.getByRole("button", { name: "Dismiss" }).click();
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Needs attention" })).toBeVisible();
+  expect(asked).toBe(1);
 });
