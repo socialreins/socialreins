@@ -286,11 +286,11 @@ describe("the compose files", () => {
     expect(service("brain")).toMatch(/stop_grace_period: 150s/);
   });
 
-  it("checks web's health with node, since the image has no curl", () => {
+  it("checks web's health with the image's own wget: the home page, no proxy, a time limit under Compose's", () => {
     const web = service("web");
     expect(web).toContain("healthcheck:");
-    expect(web).toContain("node");
-    expect(web).toContain("fetch(");
+    expect(web).toContain('test: ["CMD", "wget", "-q", "-Y", "off", "-T", "4", "-O", "/dev/null", "http://127.0.0.1:3000/"]');
+    expect(web).toMatch(/^ +timeout: 5s$/m);
   });
 
   it("checks brain's health with its own binary, and starts web only once brain is healthy", () => {
