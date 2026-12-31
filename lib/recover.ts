@@ -3,7 +3,7 @@
 
 // How long after a loss the read is sent again. A cut read gets two more tries; one that ran out of time gets one, since its limit is long already.
 const REPEATS = { cut: [1000, 3000], slow: [1000] };
-// How long a failed load on screen waits before it presses its own Retry, longer each time. Each wait is longer than a read may take.
+// How long a failed load on screen waits before it presses its own Retry, longer each time. From the second on, a wait outlasts one read.
 const WAITS = [5_000, 15_000, 30_000, 60_000, 120_000];
 const FORGET_MS = 10 * 60_000;
 const JUST_LOST_MS = 3_000;

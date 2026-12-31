@@ -610,6 +610,9 @@ export const api = <T = "ok">(path: string, method = "GET", body?: unknown, ms =
     return patiently((stop, lost) => once<T>(path, method, body, ms, stop, lost), () => tabTeam === team);
   });
 
+// A read sent once, for one that a write or the first draw waits for and can do without: a repeat would only hold those up.
+export const readOnce = <T>(path: string): Promise<T | Failure> => fresh(`GET ${path}`, () => once<T>(path, "GET", undefined, TIMEOUT_MS));
+
 async function once<T>(path: string, method: string, body: unknown, ms: number, cancel?: AbortSignal, lost?: (why: Lost) => void): Promise<T | Failure> {
   try {
     const res = await call(path, method, body, ms, cancel);
