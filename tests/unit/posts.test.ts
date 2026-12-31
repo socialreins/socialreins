@@ -561,6 +561,39 @@ describe("public page text", () => {
     expect(linked("https://a.test https://b.test").filter((_, i) => i % 2)).toEqual(["https://a.test", "https://b.test"]);
   });
 
+  it("ends a link in the same place whatever closes it", async () => {
+    const { linked } = await import("@/lib/posts");
+    const link = (text: string) => linked(text)[1];
+    expect(link("http://a.test/x).")).toBe("http://a.test/x");
+    expect(link("http://a.test/(x).),")).toBe("http://a.test/(x)");
+    expect(link("http://a.test/((x)")).toBe("http://a.test/((x)");
+    expect(link("http://a.test/x()())")).toBe("http://a.test/x()()");
+    expect(link("http://a.test/[(x])])")).toBe("http://a.test/[(x])");
+    expect(link("http://a.test/)(")).toBe("http://a.test/)(");
+    expect(link("http://a.test/x)]!?\u3002")).toBe("http://a.test/x");
+    expect(linked("http://)))")).toEqual(["", "http://", ")))"]);
+    expect(linked("http://a.test/x) http://b.test/y]")).toEqual(["", "http://a.test/x", ") ", "http://b.test/y", "]"]);
+  });
+
+  it("offers a link too long for brain's picture route as a file, not as a picture that cannot load", async () => {
+    const { pageMedia } = await import("@/lib/posts");
+    const long = `https://drive.google.com/open?id=${"&".repeat(3_000)}`;
+    expect(pageMedia([long])).toEqual([{ kind: "link", href: long, label: "Open the file" }]);
+    const picture = `https://e.test/${"a".repeat(3_000)}.png`;
+    expect(pageMedia([picture], true)).toEqual([{ kind: "link", href: picture, label: "Open the file" }]);
+  });
+
+  // The web server runs this for every visitor of a public page. Trimming one bracket at a time took 18 s here.
+  it("splits a very long text at once, however many brackets it ends with", async () => {
+    const { linked } = await import("@/lib/posts");
+    for (const c of [")", "]", ".", ")]"]) {
+      const tail = c.repeat(63_000 / c.length);
+      const start = performance.now();
+      expect(linked(`http://a${tail}`)[1]).toBe("http://a");
+      expect(performance.now() - start).toBeLessThan(2_000);
+    }
+  }, 60_000);
+
   it("turns media links into pictures fetched through brain, or link buttons for the public page", async () => {
     const { pageMedia } = await import("@/lib/posts");
     const { apiUrl } = await import("@/lib/waitlist");

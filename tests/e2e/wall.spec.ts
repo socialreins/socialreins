@@ -122,6 +122,9 @@ test("a wall with nothing on it says so, and an address that is no team's says t
   // brain down for the server and the browser: honest, and Retry reads it again.
   await page.route("**/v1/public/testimonials/*", (route) => route.fulfill({ status: 500, json: { error: "internal_error" } }));
   await page.goto("/wall/away-team");
+  // Nothing that tells a crawler to drop a wall that is there.
+  await expect(page).toHaveTitle(/A wall on SocialReins/);
+  await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);
   await expect(page.getByRole("alert").filter({ hasText: "The wall couldn't be loaded." })).toBeVisible();
   await brain(page, { status: 200, json: wall });
   await page.getByRole("button", { name: "Retry" }).click();

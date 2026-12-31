@@ -811,18 +811,31 @@ export async function getPublicPost(code: string, base = apiUrl, timeoutMs = 10_
 
 // Text split on its links: odd entries are http(s) links, to render as anchors.
 // A link ends before closing punctuation, but keeps a ")" or "]" that closes one of its own.
-const count = (s: string, c: string) => s.split(c).length - 1;
-const trailing = (url: string) => {
-  const last = url.at(-1)!;
-  if (".,;:!?\u3002".includes(last)) return true;
-  return (last === ")" && count(url, ")") > count(url, "(")) || (last === "]" && count(url, "]") > count(url, "["));
-};
+// One pass over the link: the web server runs this for every visitor of a public page, on text of any length.
+function withoutTrailing(url: string): string {
+  // How many more brackets close than open.
+  let round = 0;
+  let square = 0;
+  for (const c of url) {
+    if (c === "(") round--;
+    else if (c === ")") round++;
+    else if (c === "[") square--;
+    else if (c === "]") square++;
+  }
+  let end = url.length;
+  for (; end > 0; end--) {
+    const last = url[end - 1]!;
+    if (last === ")" && round > 0) round--;
+    else if (last === "]" && square > 0) square--;
+    else if (!".,;:!?\u3002".includes(last)) break;
+  }
+  return url.slice(0, end);
+}
 export function linked(text: string): string[] {
   const out: string[] = [];
   let at = 0;
   for (const m of text.matchAll(/https?:\/\/[^\s<>"]+/gi)) {
-    let url = m[0];
-    while (trailing(url)) url = url.slice(0, -1);
+    const url = withoutTrailing(m[0]);
     out.push(text.slice(at, m.index), url);
     at = m.index + url.length;
   }
@@ -838,6 +851,8 @@ export function linked(text: string): string[] {
 export type PageMedia = { kind: "image"; src: string; href?: string; alt?: string } | { kind: "link"; href: string; label: string };
 const IMAGE_NAME = /\.(jpe?g|png|gif|webp)$/i;
 const VIDEO_NAME = /\.(mp4|mov|webm)$/i;
+// Brain's picture route refuses a longer address, and reading the parameters of a huge one is slow.
+const MAX_PICTURE_URL = 2048;
 const driveId = (u: URL) => {
   const id = /^\/file\/d\/([^/]+)/.exec(u.pathname)?.[1] ?? (u.pathname === "/open" || u.pathname === "/uc" ? u.searchParams.get("id") : null);
   return id && /^[\w-]+$/.test(id) ? id : null;
@@ -863,6 +878,8 @@ export function pageMedia(media: string[], original = false, alts: string[] = []
     }
     if (u.protocol !== "https:") return [];
     const href = u.href;
+    const link: PageMedia = { kind: "link", href, label: VIDEO_NAME.test(u.pathname) ? "Open the video" : "Open the file" };
+    if (href.length > MAX_PICTURE_URL) return [link];
     const drive = u.hostname === "drive.google.com";
     const dropbox = u.hostname === "www.dropbox.com" || u.hostname === "dropbox.com";
     const id = drive ? driveId(u) : null;
@@ -879,7 +896,7 @@ export function pageMedia(media: string[], original = false, alts: string[] = []
       return [image(src.href, at, href)];
     }
     if (!drive && !dropbox && IMAGE_NAME.test(u.pathname)) return [image(href, at)];
-    return [{ kind: "link", href, label: VIDEO_NAME.test(u.pathname) ? "Open the video" : "Open the file" }];
+    return [link];
   });
 }
 

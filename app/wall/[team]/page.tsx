@@ -21,17 +21,20 @@ const wallKey = (team: string) => team.trim().toLowerCase();
 // The page does not wait longer than this for brain: the visitor's own browser asks instead.
 const PAGE_WAIT_MS = 1_500;
 
-const fallback: Metadata = { title: "No wall at this address", robots: { index: false } };
+const missing: Metadata = { title: "No wall at this address", robots: { index: false } };
+// Brain could not say: nothing that tells a crawler to drop a wall that is there.
+const unknown: Metadata = { title: "A wall on SocialReins" };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   try {
     const { team } = await params;
     await connection();
     const wall = await readWall(wallKey(team));
-    return wall && wall !== "error" ? wallMeta(wall) : fallback;
+    if (wall === "error") return unknown;
+    return wall ? wallMeta(wall) : missing;
   } catch {
     // brain is away: the page still answers, and its reader offers Retry.
-    return fallback;
+    return unknown;
   }
 }
 
