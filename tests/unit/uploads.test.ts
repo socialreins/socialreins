@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setTabTeam } from "@/lib/auth";
 import { isStorageFull, storageFullText, storageText, uploadFile, type StorageFull } from "@/lib/uploads";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -64,5 +65,134 @@ describe("upload storage in words", () => {
     // A 413 with no usable numbers is still the code, never a half answer.
     answer(413, { error: "storage_limit" });
     expect(await uploadFile(new Blob(["x"]))).toBe("storage_limit");
+  });
+});
+
+describe("the upload queue", () => {
+  // Every request made, in order; a test answers each by hand.
+  type Sent = { file: Blob; team?: string; answer: (status: number, body: unknown) => void; aborted: boolean };
+  let sent: Sent[] = [];
+  beforeEach(() => {
+    sent = [];
+    vi.useFakeTimers();
+    class Fake {
+      upload = {};
+      status = 0;
+      responseText = "";
+      headers: Record<string, string> = {};
+      onload = () => {};
+      onabort = () => {};
+      mine?: Sent;
+      open() {}
+      setRequestHeader(name: string, value: string) {
+        this.headers[name] = value;
+      }
+      abort() {
+        this.mine!.aborted = true;
+        this.onabort();
+      }
+      send(file: Blob) {
+        const answer = (status: number, body: unknown) => {
+          this.status = status;
+          this.responseText = JSON.stringify(body);
+          this.onload();
+        };
+        this.mine = { file, team: this.headers["X-Team"], answer, aborted: false };
+        sent.push(this.mine);
+      }
+    }
+    vi.stubGlobal("XMLHttpRequest", Fake);
+  });
+  afterEach(() => {
+    setTabTeam(null);
+    vi.useRealTimers();
+  });
+  const settle = () => vi.advanceTimersByTimeAsync(0);
+  const files = Array.from({ length: 5 }, (_, i) => new Blob([`${i}`]));
+  const up = (n: number) => ({ id: `u${n}`, url: `https://brain.test/media/${n}.png`, content_type: "image/png", size: 1 });
+  const busy = { error: "uploads_in_progress" };
+
+  it("sends three at a time, the rest in turn, each to the team it was picked in", async () => {
+    setTabTeam("one");
+    const all = files.map((f) => uploadFile(f));
+    await settle();
+    expect(sent.map((s) => s.file)).toEqual(files.slice(0, 3));
+    setTabTeam("two");
+    sent[1]!.answer(201, up(1));
+    await settle();
+    expect(sent.map((s) => s.file)).toEqual(files.slice(0, 4));
+    // One that failed gives its place on as well.
+    sent[0]!.answer(500, { error: "internal" });
+    await settle();
+    expect(sent).toHaveLength(5);
+    [2, 3, 4].forEach((n) => sent[n]!.answer(201, up(n)));
+    expect(await Promise.all(all)).toEqual(["error", up(1), up(2), up(3), up(4)]);
+    expect(sent.map((s) => s.team)).toEqual(Array(5).fill("one"));
+  });
+
+  it("lets go of a cancelled file, waiting or running", async () => {
+    const stops = files.map(() => new AbortController());
+    const all = files.map((f, i) => uploadFile(f, undefined, stops[i]!.signal));
+    await settle();
+    stops[3]!.abort();
+    expect(await all[3]).toBe("error");
+    expect(sent).toHaveLength(3);
+    stops[0]!.abort();
+    await settle();
+    expect(sent[0]!.aborted).toBe(true);
+    // The cancelled fourth file is skipped.
+    expect(sent.map((s) => s.file)).toEqual([files[0], files[1], files[2], files[4]]);
+    // Leaving the page cancels them all at once: nothing else starts, and the places are free again.
+    const later = [new AbortController(), new AbortController()];
+    const rest = later.map((c) => uploadFile(files[0]!, undefined, c.signal));
+    [...stops, ...later].forEach((c) => c.abort());
+    await Promise.all([...all, ...rest]);
+    expect(sent).toHaveLength(4);
+    const next = files.slice(0, 3).map((f) => uploadFile(f));
+    await settle();
+    expect(sent).toHaveLength(7);
+    sent.slice(4).forEach((s, n) => s.answer(201, up(n)));
+    await Promise.all(next);
+  });
+
+  it("waits and tries again while others are uploading, and gives up after two minutes", async () => {
+    const shares: number[] = [];
+    const first = uploadFile(files[0]!, (n) => shares.push(n));
+    await settle();
+    sent[0]!.answer(429, busy);
+    await settle();
+    expect(sent).toHaveLength(1);
+    expect(shares).toEqual([0]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(sent.map((s) => s.file)).toEqual([files[0], files[0]]);
+    sent[1]!.answer(201, up(1));
+    expect(await first).toEqual(up(1));
+
+    sent = [];
+    let end: unknown;
+    void uploadFile(files[1]!).then((r) => (end = r));
+    await settle();
+    for (let n = 0; end === undefined && n < 50; n++) {
+      sent.at(-1)!.answer(429, busy);
+      await vi.advanceTimersByTimeAsync(30_000);
+    }
+    expect(end).toBe("uploads_in_progress");
+    expect(sent).toHaveLength(9);
+  });
+
+  it("does not wait by itself on any other refusal, and stops waiting when cancelled", async () => {
+    const limited = uploadFile(files[0]!);
+    await settle();
+    sent[0]!.answer(429, { error: "rate_limited" });
+    expect(await limited).toBe("rate_limited");
+    const stop = new AbortController();
+    const waiting = uploadFile(files[1]!, undefined, stop.signal);
+    await settle();
+    sent[1]!.answer(429, busy);
+    await settle();
+    stop.abort();
+    expect(await waiting).toBe("error");
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(sent).toHaveLength(2);
   });
 });
