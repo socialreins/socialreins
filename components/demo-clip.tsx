@@ -44,7 +44,7 @@ export function DemoClip({ heading }: { heading: string }) {
           </video>
         </div>
         <figcaption className="mt-3 text-sm text-ink-soft">
-          SocialReins, 35 seconds: Comments, then the Inbox. No sound.
+          SocialReins, 37 seconds: Comments, then the Inbox. No sound.
         </figcaption>
       </figure>
       <div className="grid gap-3">

@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # Encodes the raw recording from tests/demo/record.mjs into the clip the site serves.
 #
-#   tests/demo/record.mjs                 writes test-results/demo/*.webm (1280 by 800)
+#   tests/demo/record.mjs                 writes test-results/demo/*.webm (1280 by 720)
 #   tests/demo/clip.sh <that webm>        writes public/demo/comments-inbox.{mp4,webm} and the poster
 #
 # The raw recording starts on an empty frame and the app's list is drawn by 1.3 s, so the clip opens
-# there. It ends on the sent DM at 36.2 s. The page is drawn at 90% zoom in a 1280 by 720 viewport,
+# there. It ends on the sent DM at 38.2 s. The page is recorded at 1440 by 810 and scaled to 1280 by 720,
 # so the whole app, footer included, is already 16 by 9 and needs no crop or scaling.
 set -euo pipefail
 
 raw=${1:?usage: tests/demo/clip.sh <raw webm from tests/demo/record.mjs>}
 out=public/demo
 start=1.4
-end=36.2
+end=38.2
 poster_at=10.1
 
 mkdir -p "$out"

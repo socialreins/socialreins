@@ -10,6 +10,7 @@ import { chromium } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { readAsBrain } from "../e2e/brain.ts";
+import { queueReplies } from "../e2e/reply-queue.ts";
 
 const BASE = process.env.DEMO_BASE_URL ?? "http://localhost:3100";
 const RAW = path.resolve("test-results/demo");
@@ -248,7 +249,7 @@ async function brain(page) {
   await page.route(/\/v1\/inbox-items\/[^/]+\/actions$/, (route) =>
     route.fulfill({ json: { viewer: { liked: false, reposted: false, following: false, blocking: false, muted: false, thread_muted: false }, viewer_error: null, convo: null, hidden: false, log: [] } }),
   );
-  await page.route(/\/v1\/inbox-items\/[^/]+\/reply$/, (route) => {
+  await queueReplies(page, /\/v1\/inbox-items\/[^/]+\/reply-jobs$/, (route) => {
     const found = find(route.request().url());
     const body = route.request().postDataJSON();
     state.replies.push({ id: found.id, body });
@@ -335,9 +336,13 @@ await reply.pressSequentially("Hi Owen, yes, we ship to Ireland. Orders placed b
 await beat(page, 1200);
 await shot(page, "04-reply-typed");
 await reader.getByRole("button", { name: "Reply", exact: true }).click();
-await page.getByText("Reply sent.").first().waitFor();
+await page.getByText(/^Reply to .* sent\.$/).first().waitFor();
 await beat(page, 2000);
 await shot(page, "05-replied");
+// The app moves on to the next unanswered comment, so go back to the one just answered.
+await row.getByRole("link").first().click();
+await reader.getByText("Do you ship to Ireland?").first().waitFor();
+await beat(page, 1100);
 
 // A task from the comment, from the reader's Details tab: the dialog opens with the comment's own words.
 await reader.getByRole("tab", { name: /^Details/ }).click();
