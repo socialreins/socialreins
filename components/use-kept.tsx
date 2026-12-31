@@ -87,7 +87,8 @@ export function useKeptForm<T extends object>(place: string | null, value: T, un
     asked.current = true;
     const kept = place === null ? null : read<T>(place);
     if (!kept) return;
-    restore(kept.value);
+    // A copy from before a field was added opens that field as an empty form does.
+    restore({ ...value, ...kept.value });
     setBack(kept.saving ? "saving" : "unsaved");
   });
   // eslint-disable-next-line react-hooks/set-state-in-effect -- once, after hydration: the server has no such text

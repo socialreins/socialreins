@@ -487,6 +487,31 @@ test("what an older version kept is ignored, whatever it looks like", async ({ p
   expect(errors).toEqual([]);
 });
 
+test("a copy from before a field was added brings the text back, with that field as an empty form has it", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const b = await brain(page);
+  const box = places["a new post"].box(page);
+  await page.goto("/posts/new");
+  await box.fill("From an older version");
+  await keeps(page, "From an older version");
+  // Read by this page load only: leaving the page writes the whole copy again.
+  await page.addInitScript(() => {
+    const key = "kept:u-me:t1:post";
+    const kept = JSON.parse(sessionStorage.getItem(key) ?? "null");
+    if (!kept) return;
+    for (const field of ["slotPick", "repeat", "thread", "alts"]) delete kept.value[field];
+    sessionStorage.setItem(key, JSON.stringify(kept));
+  });
+  await page.reload();
+  await expect(box).toHaveValue("From an older version");
+  await expect(back(page)).toBeVisible();
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page).toHaveURL(/\/posts\/p2$/);
+  expect(b.writes).toEqual([{ call: "POST /posts", body: expect.objectContaining({ body: "From an older version" }) }]);
+  expect(errors).toEqual([]);
+});
+
 test("a copy of a post and a testimonial's quote win over kept text, which waits for the next plain new post", async ({ page }) => {
   const b = await brain(page);
   const box = places["a new post"].box(page);
