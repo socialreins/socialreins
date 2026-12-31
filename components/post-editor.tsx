@@ -183,7 +183,9 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
   const [accountsLoaded, setAccountsLoaded] = useState(false);
   // Both say which networks there are, and with them how much stands above the text box: the accounts to tick and a tab for each network.
   const networksKnown = accountsLoaded && sets !== null;
-  const { ref: tabsRef, room: tabsRoom } = useRoom(id ? "post-tabs-saved" : "post-tabs", networksKnown);
+  // Each kind of page has heights of its own: a version for one more network has no tabs, and must not empty the room of the next new post.
+  const kind = id ? "-saved" : add ? "-add" : from ? "-copy" : "";
+  const { ref: tabsRef, room: tabsRoom } = useRoom(`post-tabs${kind}`, networksKnown);
   const [setId, setSetId] = useState("");
   // Read once: the set picked in the top bar when the editor opened.
   const [currentSet] = useCurrentSet();
@@ -1842,7 +1844,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
               )}
             </p>
           )}
-          <KeepRoom name={id ? "post-to-saved" : "post-to"} ready={networksKnown} className="card grid content-start gap-4 p-4 sm:p-5">
+          <KeepRoom name={`post-to${kind}`} ready={networksKnown} className="card grid content-start gap-4 p-4 sm:p-5">
             {!post && (
               <fieldset className="grid gap-2">
                 <legend className="label mb-1.5">
@@ -1932,7 +1934,8 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
             />
           </KeepRoom>
           <div className="card">
-            {!tabbed && tabsRoom > 0 && <div aria-hidden="true" className="border-b border-[var(--line)]" style={{ height: tabsRoom }} />}
+            {/* A saved post always opens without tabs. */}
+            {!id && !tabbed && tabsRoom > 0 && <div aria-hidden="true" className="border-b border-[var(--line)]" style={{ height: tabsRoom }} />}
             {tabbed && (
               // The strip keeps its paper while the list inside fades at the edge it scrolls past.
               <div ref={tabsRef} className="sticky top-[3.0625rem] z-[4] rounded-t-lg border-b border-[var(--line)] bg-paper p-2 md:top-12">

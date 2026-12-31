@@ -271,3 +271,37 @@ test("the text box stays where it is when the accounts arrive for one network, a
   await expect(page.getByRole("tablist", { name: "Post versions" })).toHaveCount(0);
   expect(await page.getByRole("group", { name: "Post to" }).locator("..").evaluate((e) => (e as HTMLElement).style.minHeight)).toBe("");
 });
+
+test("the room above a new post's text box is not changed by a page that shows fewer tabs, nor kept for a saved post", async ({ page }) => {
+  await brain(page, { posts: [post("p1", { group_id: "g1" }), post("p2", { group_id: "g1", platform: "threads" })], providers: ["bluesky", "threads", "mastodon"] });
+  let arrive: () => void = () => {};
+  let late = Promise.resolve();
+  await page.route(/\/v1\/connections(\?.*)?$/, async (r) => (await late, r.fallback()));
+  const tabs = page.getByRole("tablist", { name: "Post versions" });
+  const rooms = (name: string) => page.evaluate((n) => Object.entries(localStorage).filter(([k]) => k.startsWith(`room:${n}:`)).map(([, v]) => Number(v)), name);
+  await page.goto("/posts/new");
+  await expect(tabs).toBeVisible();
+  await expect.poll(async () => (await rooms("post-tabs"))[0] ?? 0).toBeGreaterThan(20);
+  const kept = [await rooms("post-tabs"), await rooms("post-to")];
+  // One more version of a post is for one network: no tabs, and less to pick.
+  await page.goto("/posts/new?from=p1&add=mastodon");
+  await expect(page.getByText("Saving it changes nothing on the others.")).toBeVisible();
+  // Longer than the second after which a height is stored.
+  await page.waitForTimeout(1500);
+  expect([await rooms("post-tabs"), await rooms("post-to")]).toEqual(kept);
+  // A saved post gets tabs only when its versions are edited together, also when that is asked before the accounts are in.
+  late = new Promise<void>((go) => (arrive = go));
+  await page.goto("/posts/p1");
+  await page.getByRole("button", { name: "Change all 2 versions together" }).click();
+  await expect(tabs).toBeVisible();
+  arrive();
+  await expect.poll(async () => (await rooms("post-tabs-saved"))[0] ?? 0).toBeGreaterThan(20);
+  late = new Promise<void>((go) => (arrive = go));
+  await page.reload();
+  await expect(text(page)).toHaveValue("Body of p1");
+  const card = async () => (await text(page).boundingBox())!.y - (await text(page).locator("xpath=ancestor::*[contains(concat(' ', @class, ' '), ' card ')][1]").boundingBox())!.y;
+  const before = await card();
+  arrive();
+  await page.waitForTimeout(300);
+  expect(Math.abs((await card()) - before)).toBeLessThanOrEqual(1);
+});
