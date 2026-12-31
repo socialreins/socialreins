@@ -25,6 +25,7 @@ import { AccountNote } from "@/components/post-parts";
 import { isFailure, problemText } from "@/components/team-ui";
 import { Icon, Skeleton } from "@/components/ui";
 import { KeepRoom } from "@/components/keep-room";
+import { useComingBack } from "@/components/use-coming-back";
 import { useLoad } from "@/components/use-load";
 
 const DAY = 86_400_000;
@@ -94,7 +95,7 @@ export function Dashboard() {
   const canManage = manages(user.current_team.role);
 
   // Each post's set zone is read with the posts, so no time or day shifts once they show.
-  const [posts, retryPosts] = useLoad(async () => {
+  const [posts, retryPosts, freshPosts] = useLoad(async () => {
     // A week back is all the failures need.
     const r = await listPosts({ social_set_id: setId, from: new Date(now - 7 * DAY).toISOString(), to: new Date(now + 30 * DAY).toISOString() });
     if (Array.isArray(r)) await loadZones(r.map((p) => p.social_set_id));
@@ -103,11 +104,11 @@ export function Dashboard() {
   // Only the checklist reads this: whether the team ever published, however long ago.
   const [recent] = useLoad(() => listPosts({ social_set_id: setId, status: "published", order: "desc", limit: 1 }), `recent ${setId}`);
   // The last 7 days: the numbers and chart (the 30 days and the periods before are read by the chart) and the best post.
-  const [week, retryWeek] = useLoad(() => getAnalytics(setId, 7, now), `stats ${setId}`);
-  const [inbox, retryInbox] = useLoad(loadInbox, "inbox");
-  const [accounts, retryAccounts] = useLoad(listConnections, "accounts");
+  const [week, retryWeek, freshWeek] = useLoad(() => getAnalytics(setId, 7, now), `stats ${setId}`);
+  const [inbox, retryInbox, freshInbox] = useLoad(loadInbox, "inbox");
+  const [accounts, retryAccounts, freshAccounts] = useLoad(listConnections, "accounts");
   // Tasks are the team's, not the set's: the same counts as the header's badge.
-  const [tasks, retryTasks] = useLoad(async () => {
+  const [tasks, retryTasks, freshTasks] = useLoad(async () => {
     const r = await taskCounts();
     return isProblem(r) ? r.code : r;
   }, `tasks ${user.current_team.id}`);
@@ -136,7 +137,7 @@ export function Dashboard() {
   // the inboxes when the set holds every account, else two counts narrowed to the set's accounts, as the Inbox page asks.
   const setIds = Array.isArray(accounts) ? setAccountIds(accounts, setId) : undefined;
   const allId = open?.allId ?? null;
-  const [scoped, retryScoped] = useLoad(async () => {
+  const [scoped, retryScoped, freshScoped] = useLoad(async () => {
     if (!setIds || !allId) return false as const;
     const [dms, comments] = await Promise.all([
       countItems(allId, "open", "dm", undefined, { accountIds: setIds }),
@@ -144,6 +145,8 @@ export function Dashboard() {
     ]);
     return isFailure(dms) ? dms : isFailure(comments) ? comments : { dms: dms.count, comments: comments.count };
   }, `scoped ${allId} ${setIds?.join(",")}`);
+  // What changes while the person is away: the posts, the numbers and what waits for them.
+  useComingBack(() => [freshPosts, freshWeek, freshInbox, freshAccounts, freshTasks, freshScoped].forEach((ask) => ask()));
   // The two numbers, or null while they are unknown: a call is out or down, or brain sent no count.
   const tally =
     !open || !Array.isArray(accounts) || scoped === null || isFailure(scoped)
