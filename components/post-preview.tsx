@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Avatar, accountName } from "@/components/account-parts";
+import { PostText } from "@/components/mention";
 import { platformName, PlatformMark } from "@/components/platform-icons";
 import { Icon } from "@/components/ui";
 import { atHandle, type Connection } from "@/lib/connections";
@@ -59,7 +60,6 @@ export function Preview({ posts, platform, account, inline }: { posts: ThreadPar
 
 function PreviewPost({ body, media, alt = [], platform, account, inline }: { body: string; media: string[]; alt?: string[]; platform: Platform; account?: Connection; inline?: boolean }) {
   const video = platform === "youtube" ? youtubeText(body) : null;
-  const parts = (video ? video.description : body).split(rich);
   return (
       <div className="card flex gap-3 p-4">
         {account ? (
@@ -75,15 +75,20 @@ function PreviewPost({ body, media, alt = [], platform, account, inline }: { bod
           {video?.title && <p className="break-words text-[0.95rem] font-bold leading-snug">{video.title}</p>}
           {(video ? video.description : body.trim()) ? (
             <p className="whitespace-pre-wrap break-words text-[0.95rem] leading-snug">
-              {parts.map((part, i) =>
-                i % 2 ? (
-                  <span key={i} className="text-[#1185FE]">
-                    {part}
-                  </span>
-                ) : (
-                  part
-                ),
-              )}
+              <PostText
+                text={video ? video.description : body}
+                render={(words) =>
+                  words.split(rich).map((part, i) =>
+                    i % 2 ? (
+                      <span key={i} className="text-[#1185FE]">
+                        {part}
+                      </span>
+                    ) : (
+                      part
+                    ),
+                  )
+                }
+              />
             </p>
           ) : (
             media.length === 0 && !video?.title && <p className="text-[0.95rem] text-ink-soft">Your post shows here as you write.</p>

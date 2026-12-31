@@ -1,5 +1,7 @@
 "use client";
 
+import { PostText } from "@/components/mention";
+import { namedMentions } from "@/lib/mentions";
 import { ActionMenu, menuItem } from "@/components/menu";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
@@ -136,7 +138,7 @@ export function PostDetail({ statusRef, ...d }: DetailProps) {
   const loggedSteps = logged !== null && logged.length > 0;
   const publishedAt = members.flatMap((m) => m.targets.map((t) => t.published_at)).filter((x): x is string => !!x).sort()[0] ?? post.published_at;
   const title = (() => {
-    const text = shown.body.trim().split("\n")[0] ?? "";
+    const text = namedMentions(shown.body).trim().split("\n")[0] ?? "";
     return text ? (text.length > 90 ? `${text.slice(0, 90)}...` : text) : "Post with no text";
   })();
 
@@ -666,7 +668,11 @@ function Thread({ v }: { v: Post }) {
         {v.thread.map((p: ThreadPart, i) => (
           <li key={i} className="grid gap-2 rounded-lg border border-[var(--line)] p-3 text-sm">
             <p className="font-bold">Post {i + 2}</p>
-            {p.body.trim() && <p className="whitespace-pre-wrap break-words">{p.body}</p>}
+            {p.body.trim() && (
+              <p className="whitespace-pre-wrap break-words">
+                <PostText text={p.body} />
+              </p>
+            )}
             {p.media.length > 0 && <Gallery title={`Media of post ${i + 2}`} media={p.media} alt={p.media_alt ?? []} />}
           </li>
         ))}

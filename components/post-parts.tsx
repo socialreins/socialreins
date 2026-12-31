@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { TeamLink as Link } from "@/components/team-link";
 import type { Failure } from "@/lib/auth";
 import { listConnections } from "@/lib/connections";
+import { namedMentions } from "@/lib/mentions";
 import { approvalName, approvalState, isPlatform, isTrialReel, NOTE_MAX, repeatSummary, type Post, type PostStatus } from "@/lib/posts";
 import { PlatformIcon, platformOf } from "@/components/platform-icons";
 import { Icon } from "@/components/ui";
@@ -84,6 +85,11 @@ export const postMessages: Partial<Record<Failure, ReactNode>> = {
   outcome_unknown: "Every failure here may already have posted. Check the accounts on the networks first, and use Duplicate if a post is missing.",
   refreshed_recently: "The stats were refreshed less than a minute ago. Wait a minute, then try again.",
   too_many_repeats: "Too many repeating posts. Turn the repeat off on another post first.",
+  mention_limit: "A post can mention one post.",
+  mention_place: "Mention a post in the main text only, not in a thread part or the first comment.",
+  mention_unknown: "The mentioned post doesn't exist.",
+  mention_self: "A post can't mention itself.",
+  mention_thread_empty: "The first post of a thread needs its own text or media, not only a mention.",
 };
 
 // The words of a post's real timeline (GET /v1/posts/{id}/events), one short label per kind
@@ -144,7 +150,10 @@ export const statusName: Record<PostStatus, string> = {
   deleted: "Taken down",
 };
 
-export const snippet = (p: Post) => (p.body.trim() ? p.body.trim().slice(0, 60) + (p.body.trim().length > 60 ? "..." : "") : "(images only)");
+export const snippet = (p: Post) => {
+  const text = namedMentions(p.body).trim();
+  return text ? text.slice(0, 60) + (text.length > 60 ? "..." : "") : "(images only)";
+};
 const bluesky = platformOf("bluesky")!;
 
 export function StatusBadge({ status }: { status: PostStatus }) {

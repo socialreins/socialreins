@@ -1,5 +1,6 @@
 "use client";
 
+import { namedMentions } from "@/lib/mentions";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { TeamLink as Link } from "@/components/team-link";
@@ -51,7 +52,7 @@ export function usePosts(ids: (string | null | undefined)[]) {
     Promise.all(
       missing.map((id) =>
         getPost(id).then((r) => {
-          if (!isFailure(r)) postCache.set(id, { text: r.body, number: r.number });
+          if (!isFailure(r)) postCache.set(id, { text: namedMentions(r.body), number: r.number });
         }),
       ),
     ).then(() => live && bump((n) => n + 1));

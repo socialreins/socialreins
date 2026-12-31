@@ -39,7 +39,31 @@ export const PUBLIC_PLATFORMS = (Object.keys(limits) as Platform[]).filter((p) =
 // With media a Telegram text is the caption, which takes this many UTF-16 code units; brain sends a longer one as its own
 // message, a reply under the media (brain's TELEGRAM_MAX_CAPTION).
 export const TELEGRAM_CAPTION_CHARS = 1024;
-export const telegramTextApart = (text: string, mediaCount: number) => mediaCount > 0 && text.length > TELEGRAM_CAPTION_CHARS;
+export const telegramTextApart = (text: string, mediaCount: number) => mediaCount > 0 && withoutMentions(text).length > TELEGRAM_CAPTION_CHARS;
+
+// A `{{post:<number>}}` token mentions one of the team's own posts. It is removed at publish on every network, so
+// it takes no room in a length. Brain's `mentions` and `without_mentions`.
+export const MENTION = /\{\{post:(\d+)\}\}/;
+export const mentions = (text: string) => [...text.matchAll(new RegExp(MENTION, "g"))].map((m) => Number(m[1]));
+export function withoutMentions(text: string) {
+  let out = text;
+  for (let m = MENTION.exec(out); m; m = MENTION.exec(out)) {
+    const head = out.slice(0, m.index);
+    const before = head.replace(/[ \t]+$/, "");
+    const after = out.slice(m.index + m[0].length).replace(/^[ \t]+/, "");
+    if ((before === "" || before.endsWith("\n")) && (after === "" || /^[\r\n]/.test(after))) {
+      // The token's own line goes; a blank line on either side stays as one.
+      const lines = (gap: string) => gap.split("\n").length - 1;
+      const [top, bottom] = [before.trimEnd(), after.trimStart()];
+      const gap = Math.max(lines(before.slice(top.length)), lines(after.slice(0, after.length - bottom.length))) > 1 ? "\n\n" : "\n";
+      out = top && bottom ? `${top}${gap}${bottom}` : `${top}${bottom}`;
+    } else {
+      const joined = before === "" || before.endsWith("\n") || after === "" || /^[\r\n.,!?:;)]/.test(after);
+      out = `${before}${/[ \t]$/.test(head) && !joined ? " " : ""}${after}`;
+    }
+  }
+  return out;
+}
 
 // What Mastodon counts against its 500: every character 1, an http or https link 23 (trailing punctuation stays out of it), and a mention of
 // someone on another server (`@user@example.social`) only as `@user`. Brain's mastodon_length, word by word.
@@ -90,7 +114,7 @@ export const threadsLength = (text: string) => {
 
 // A YouTube post's title (the body's first line) and description (the rest), as brain's youtube_text splits them.
 export function youtubeText(body: string) {
-  const text = body.trim();
+  const text = withoutMentions(body).trim();
   const at = text.indexOf("\n");
   return at < 0 ? { title: text, description: "" } : { title: text.slice(0, at).trim(), description: text.slice(at + 1).trim() };
 }
@@ -133,8 +157,9 @@ export const YOUTUBE_DESCRIPTION_BYTES = 5000;
 export const BLUESKY_MAX_BYTES = 3000;
 
 // The length brain checks against limits[platform].chars.
-export const charCount = (platform: Platform, text: string) =>
-  platform === "bluesky"
+export const charCount = (platform: Platform, body: string): number => {
+  const text = withoutMentions(body);
+  return platform === "bluesky"
     ? graphemes(text)
     : platform === "x"
       ? xWeight(text)
@@ -145,6 +170,7 @@ export const charCount = (platform: Platform, text: string) =>
           : platform === "mastodon"
             ? mastodonLength(text)
             : [...(platform === "youtube" ? youtubeText(text).title : text)].length;
+};
 
 // Whether the text is over the platform's limit; YouTube also limits its description's bytes.
 export const overLimit = (platform: Platform, text: string, xLong = false) =>
@@ -155,5 +181,5 @@ export const overLimit = (platform: Platform, text: string, xLong = false) =>
 // (a Bluesky post's UTF-8 bytes, a YouTube description's). A tool that offers to check a post uses this, not charCount
 // alone, or it would say a post fits that brain refuses.
 export const withinLimit = (platform: Platform, text: string, xLong = false) =>
-  !overLimit(platform, text, xLong) && !(platform === "bluesky" && utf8Bytes(text) > BLUESKY_MAX_BYTES);
+  !overLimit(platform, text, xLong) && !(platform === "bluesky" && utf8Bytes(withoutMentions(text)) > BLUESKY_MAX_BYTES);
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { namedMentions } from "@/lib/mentions";
 import { useEffect, useRef, useState } from "react";
 import { isFailure } from "@/components/team-ui";
 import { platformName } from "@/components/platform-icons";
@@ -41,7 +42,7 @@ export function PostPicker({
         for (const t of p.targets) {
           const platform = t.social_account_id ? ours.get(t.social_account_id) : undefined;
           if (t.status === "published" && t.remote_id && platform && !out.some((o) => o.id === t.remote_id)) {
-            const text = p.body.replace(/\s+/g, " ").trim();
+            const text = namedMentions(p.body).replace(/\s+/g, " ").trim();
             out.push({ id: t.remote_id, platform, label: `${text.length > 60 ? `${text.slice(0, 60)}...` : text || "(no text)"} (${t.remote_id})` });
           }
         }

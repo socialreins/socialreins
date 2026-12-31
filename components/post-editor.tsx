@@ -120,6 +120,7 @@ import { listMembers, manages } from "@/lib/teams";
 import { Icon } from "@/components/ui";
 import { RepeatControl } from "@/components/repeat";
 import { LibraryPicker, SaveToLibrary, SnippetMenu } from "@/components/library";
+import { MentionMenu, MentionNote } from "@/components/mention";
 import { takePostText } from "@/lib/testimonials";
 
 // In `zone`, the set's queue time zone, so the composer and the queue agree.
@@ -1471,6 +1472,18 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
     : [];
   const ownRow = "flex flex-wrap items-center justify-between gap-x-3 gap-y-1";
 
+  // A post cannot mention itself or a version of its own group.
+  const self = { id: post && !isFailure(post) ? post.id : undefined, group: post && !isFailure(post) ? post.group_id : null };
+  const mentionTargets = selected.map((p) => {
+    const ids = accountIdsFor(p);
+    return {
+      platform: p,
+      text: customFor(p) ?? body,
+      bare: mediaFor(p).length === 0 && !(limits[p].thread && thread.length > 0),
+      accounts: inSet(p).filter((a) => !ids || ids.includes(a.id)),
+    };
+  });
+
   const shared = (
     <>
       <div className="grid gap-1.5">
@@ -1485,7 +1498,10 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
               </p>
             </Tip>
           </span>
-          <SnippetMenu target="post-body" label="Post" value={body} onChange={setBody} />
+          <span className="flex flex-wrap justify-end gap-1">
+            <MentionMenu target="post-body" label="Post" value={body} onChange={setBody} except={self} />
+            <SnippetMenu target="post-body" label="Post" value={body} onChange={setBody} />
+          </span>
         </div>
         <textarea
           id="post-body"
@@ -1498,6 +1514,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
           aria-describedby="post-count post-keys"
         />
         <Counts id="post-count" text={body} platforms={mainPlatforms} xLong={xLong} short={shortLinks} alerts />
+        <MentionNote targets={mentionTargets} at={at} />
         <WritingHelp
           text={body}
           platforms={mainPlatforms}
@@ -1706,6 +1723,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
                 {name} text
               </label>
               <span className="flex items-center gap-1">
+                <MentionMenu target={`post-body-${p}`} label={`${name} text`} value={custom[p]!} onChange={(v) => setCustom((c) => ({ ...c, [p]: v }))} except={self} />
                 <SnippetMenu target={`post-body-${p}`} label={`${name} text`} value={custom[p]!} onChange={(v) => setCustom((c) => ({ ...c, [p]: v }))} />
                 <button type="button" className="icon-btn" aria-label={`Use the main post on ${name}`} onClick={() => uncustomize(p)}>
                   <Icon name="close" className="size-4" />
