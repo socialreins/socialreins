@@ -1896,6 +1896,58 @@ test("a saved TikTok post shows its settings and a draft loads them", async ({ p
   await expect(page.getByLabel("Branded content")).toBeChecked();
 });
 
+test("versions saved together: every one that fails is named, publishing waits for all, and a lost answer is read again", async ({ page }) => {
+  await brain(page, { accounts: [alice, threadsAcc, instaAcc] });
+  const a = "https://example.com/a.jpg";
+  let state: Post[] = (["bluesky", "threads", "instagram"] as const).map((platform) => post(`g-${platform[0]}`, { platform, group_id: "g1", body: "Hello", media: [a] }));
+  let answer: Record<string, "refuse" | "drop" | "lost"> = {};
+  let published = 0;
+  await page.route(/\/v1\/posts\?group_id=g1$/, (route) => route.fulfill({ json: state }));
+  await page.route(/\/v1\/posts\/g-.\/publish$/, (route) => {
+    published++;
+    return route.fulfill({ status: 409, json: { error: "not_editable" } });
+  });
+  await page.route(/\/v1\/posts\/g-.$/, (route) => {
+    const id = route.request().url().split("/").at(-1)!;
+    if (route.request().method() !== "PUT") return route.fulfill({ json: state.find((p) => p.id === id) });
+    if (answer[id] === "refuse") return route.fulfill({ status: 422, json: { error: "invalid_media" } });
+    if (answer[id] === "drop") return route.abort("connectionreset");
+    state = state.map((p) => (p.id === id ? { ...p, ...route.request().postDataJSON() } : p));
+    // "lost": brain saved it, and the connection went before its answer.
+    return answer[id] === "lost" ? route.abort("connectionreset") : route.fulfill({ json: state.find((p) => p.id === id) });
+  });
+  await page.goto("/posts/g-b");
+  await page.getByRole("button", { name: "Change all 3 versions together" }).click();
+  const box = page.getByLabel("Post", { exact: true });
+  const alert = page.getByRole("alert").filter({ hasText: "Not saved on" });
+
+  // All refused: each is named, and nothing is published.
+  answer = { "g-b": "refuse", "g-t": "refuse", "g-i": "refuse" };
+  await box.fill("One");
+  await page.getByRole("button", { name: "Publish now" }).click();
+  for (const name of ["Bluesky", "Threads", "Instagram"]) await expect(alert).toContainText(`Not saved on ${name}: Images must be public https links`);
+  await expect(alert).not.toContainText("Saved ");
+  expect(published).toBe(0);
+
+  // The connection goes in the middle: one saved with its answer, one without, one not at all. What was typed stays.
+  answer = { "g-t": "lost", "g-i": "drop" };
+  await box.fill("Two");
+  const again = page.waitForRequest(/group_id=g1/);
+  await page.getByRole("button", { name: "Publish now" }).click();
+  await again;
+  await expect(alert).toContainText("Saved Bluesky.");
+  await expect(alert).toContainText("Not saved on Threads: Something went wrong.");
+  await expect(alert).toContainText("Not saved on Instagram: Something went wrong.");
+  await expect(alert).toContainText("Save again, so every version is saved the same way.");
+  await expect(box).toHaveValue("Two");
+  expect(published).toBe(0);
+
+  answer = {};
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByText("Saved 3 drafts, one per platform.")).toBeVisible();
+  expect(state.map((p) => p.body)).toEqual(["Two", "Two", "Two"]);
+});
+
 test("the versions of a saved post that can still change open on one form and are saved together", async ({ page }) => {
   await brain(page, { accounts: [alice, threadsAcc, instaAcc] });
   const a = "https://example.com/a.jpg";
@@ -1932,7 +1984,8 @@ test("the versions of a saved post that can still change open on one form and ar
 
   await page.getByLabel("Post", { exact: true }).fill("Too long");
   await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Saved Bluesky. Threads takes at most 500 characters, where an emoji counts as its UTF-8 bytes (4 for most). Fix it and save again" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Saved Bluesky and Instagram. Not saved on Threads: Threads takes at most 500 characters, where an emoji counts as its UTF-8 bytes (4 for most). Fix it and save again" })).toBeVisible();
+  expect(state.map((p) => p.body)).toEqual(["Too long", "Hello", "Insta words"]);
 
   await page.getByLabel("Post", { exact: true }).fill("Hello again");
   await page.getByRole("button", { name: "Save draft" }).click();
