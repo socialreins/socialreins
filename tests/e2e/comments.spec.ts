@@ -1164,12 +1164,15 @@ test("the Rules panel says there are none, and a member sees the state but no sw
 });
 
 // The panel's code is a file of its own (components/comments-panel.tsx). `then` says what becomes of that file.
+// Every other page's code still loads ahead through here: a test ends with `letGo`, or a file on its way fails it as the page closes.
 async function rulesFile(page: Page, then: (route: Route) => Promise<void>) {
   await page.route("**/_next/static/chunks/*.js*", async (route) => {
     const res = await route.fetch();
     return (await res.text()).includes("No rules yet. Filter the comments") ? then(route) : route.fulfill({ response: res });
   });
 }
+
+const letGo = (page: Page) => page.unrouteAll({ behavior: "ignoreErrors" });
 
 test("the Rules panel may arrive late: the comments, the filters and the panel's other choices work meanwhile", async ({ page }) => {
   let arrive: () => void = () => {};
@@ -1184,6 +1187,7 @@ test("the Rules panel may arrive late: the comments, the filters and the panel's
   await expect(page.getByRole("region", { name: "Comment rules" }).getByRole("listitem")).toHaveCount(1);
   // The panel stays open and what was typed is still there.
   await expect(page.getByRole("searchbox", { name: "Search comments" })).toHaveValue("price");
+  await letGo(page);
 });
 
 test("a Rules panel whose file is lost says so, and the comments stay", async ({ page }) => {
@@ -1193,6 +1197,7 @@ test("a Rules panel whose file is lost says so, and the comments stay", async ({
   await open(page, "Use these comments");
   await expect(page.getByRole("alert").filter({ hasText: "The rules could not be loaded. Reload the page to try again." })).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "Search comments" })).toBeVisible();
+  await letGo(page);
 });
 
 test("Automate comments like this is not offered for filters that reach no account", { tag: "@cross-browser" }, async ({ page }) => {
