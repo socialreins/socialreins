@@ -7,7 +7,7 @@ import type { Failure } from "@/lib/auth";
 import { firstImage, groupUpcoming } from "@/lib/home";
 import { approvalState, postRef, type Post } from "@/lib/posts";
 import { zoneFor, zoneTag } from "@/lib/queue";
-import { ApprovalBadge, RepeatBadge, StatusBadge } from "@/components/posts";
+import { ApprovalBadge, RepeatBadge, StatusBadge } from "@/components/post-parts";
 import { isFailure, problemText } from "@/components/team-ui";
 import { Skeleton } from "@/components/ui";
 

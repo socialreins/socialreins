@@ -23,6 +23,20 @@ describe("the code a page loads up front", () => {
     for (const file of ["components/connections.tsx", "components/automations.tsx", "components/automation-form.tsx", "components/posts.tsx"]) expect([...files]).not.toContain(file);
   });
 
+  it("is not another page's, nor what few people open, for the frame around every page", () => {
+    const files = reach("components/app-shell.tsx");
+    // The search box stays in it: it opens at once, also with no connection.
+    expect(files).toContain("components/command-palette.tsx");
+    for (const file of ["lib/automations.ts", "lib/inbox.ts", "lib/comments.ts", "lib/posts.ts", "components/admin-setup.tsx", "components/install-steps.tsx"]) expect([...files]).not.toContain(file);
+  });
+
+  it("is not the Inbox, the Posts page or the automations for the other pages", () => {
+    for (const page of ["contacts", "tasks", "lists", "post-analytics", "dashboard", "post-editor"]) {
+      const files = reach(`components/${page}.tsx`);
+      for (const file of ["components/inbox.tsx", "components/posts.tsx", "lib/automations.ts"]) expect([page, file, files.has(file)]).toEqual([page, file, false]);
+    }
+  });
+
   it("is not the public pages' texts for anything in the app", () => {
     for (const page of ["post-editor", "bio-editor", "inbox", "posts", "dashboard", "connections"]) {
       const files = reach(`components/${page}.tsx`);

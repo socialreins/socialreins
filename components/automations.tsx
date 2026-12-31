@@ -654,7 +654,7 @@ export function AutomationDetail({ id }: { id: string }) {
   const [filter, setFilter] = useState<RunFilter>(RUN_FILTERS.find((f) => f === params.get("runs")) ?? "all");
   const [confirming, setConfirming] = useState(false);
   const [saved, setSaved] = useState<{ text: string; n: number } | null>(null);
-  // Who each run answered: the author of its inbox item, null when the item can't be read.
+  // From an older brain, whose runs do not say who they answered: the author of the run's inbox item, null when it can't be read.
   const [people, setPeople] = useState<Record<string, Author | null>>({});
   const asked = useRef(new Set<string>());
   const { accounts, ready, sets } = useScopeData();
@@ -675,11 +675,11 @@ export function AutomationDetail({ id }: { id: string }) {
     listMisses(id).then((m) => setMisses(isFailure(m) ? m : m.misses));
   }, [id]);
 
-  // shortcut: one request per run's item (50 a page), 4 at a time, since brain's runs carry no author; ask brain for it in the run if this gets slow.
+  // Only for an older brain: one request per run's item (50 a page), 4 at a time.
   // A lookup that failed is forgotten, so the next Load more (or opening the page again) tries it once more.
   useEffect(() => {
     if (!runs || isFailure(runs)) return;
-    const queue = [...new Set(runs.runs.map((r) => r.inbox_item_id))].filter((x) => !asked.current.has(x));
+    const queue = [...new Set(runs.runs.filter((r) => r.author === undefined).map((r) => r.inbox_item_id))].filter((x) => !asked.current.has(x));
     for (const x of queue) asked.current.add(x);
     const worker = async () => {
       for (let x = queue.shift(); x; x = queue.shift()) {
@@ -861,7 +861,7 @@ export function AutomationDetail({ id }: { id: string }) {
                 </thead>
                 <tbody className="divide-y divide-ink/10 border-t border-ink/10">
                   {shown.map((r) => {
-                    const who = people[r.inbox_item_id];
+                    const who = r.author === undefined ? people[r.inbox_item_id] : r.author;
                     return (
                       <tr key={r.id} className="align-top">
                         <td className="px-4 py-3">

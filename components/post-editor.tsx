@@ -99,7 +99,7 @@ import { useShortcutGroups } from "@/components/shortcuts";
 import { platformName, PlatformMark } from "@/components/platform-icons";
 import { whyNot } from "@/components/not-done";
 import { sendTogether, unsure } from "@/lib/send-together";
-import { AccountNote, ApprovalBadge, ChangesDialog, postMessages, snippet, StatusBadge } from "@/components/posts";
+import { AccountNote, ApprovalBadge, ChangesDialog, postMessages, snippet, StatusBadge } from "@/components/post-parts";
 import { Notice, noticeClass } from "@/components/notices";
 import { isFailure, linkButton, problemText, Status, useAction } from "@/components/team-ui";
 import { RefreshStats, TargetStats } from "@/components/post-analytics";
