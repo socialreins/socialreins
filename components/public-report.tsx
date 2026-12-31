@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { getProviders } from "@/lib/auth";
 import { REPORT_REASONS, reportBio, reportWall, type ReportReason, type ReportResult } from "@/lib/page-report";
 import { captchaMessages, useTurnstile } from "@/components/turnstile";
@@ -25,6 +25,11 @@ const problems: Record<Exclude<ReportResult, "ok" | "gone">, string> = {
 export function PublicReport({ kind, target }: { kind: keyof typeof kinds; target: string }) {
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
+  // Opened before the script ran: its toggle event is gone, so read the box itself.
+  const details = useRef<HTMLDetailsElement>(null);
+  useLayoutEffect(() => {
+    if (details.current?.open) setOpen(true);
+  }, []);
   if (sent)
     return (
       <p role="status" tabIndex={-1} ref={(el) => el?.focus()} className="text-sm outline-none">
@@ -32,7 +37,7 @@ export function PublicReport({ kind, target }: { kind: keyof typeof kinds; targe
       </p>
     );
   return (
-    <details className="text-sm text-ink-soft" onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details ref={details} className="text-sm text-ink-soft" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="cursor-pointer font-bold text-ink">Report this {kinds[kind].noun}</summary>
       {open && <ReportForm kind={kind} target={target} onSent={() => setSent(true)} />}
     </details>

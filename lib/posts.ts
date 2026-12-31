@@ -845,12 +845,12 @@ const driveId = (u: URL) => {
 // The small copies brain makes of an uploaded picture: one of size 480 covers a square of 480 pixels. Ask for twice the drawn size or
 // more, for sharp screens. Brain sends the picture itself when it has no copy (another host's picture, a GIF, an older brain).
 export type SmallSize = 160 | 480 | 1200;
-export const proxiedImage = (url: string, small?: SmallSize) => `${apiUrl}/v1/public/image?url=${encodeURIComponent(url)}${small ? `&w=${small}` : ""}`;
-export function pageMedia(media: string[], original = false, alts: string[] = [], small?: SmallSize): PageMedia[] {
+export const proxiedImage = (url: string, small?: SmallSize, base = apiUrl) => `${base}/v1/public/image?url=${encodeURIComponent(url)}${small ? `&w=${small}` : ""}`;
+export function pageMedia(media: string[], original = false, alts: string[] = [], small?: SmallSize, base = apiUrl): PageMedia[] {
   // A picture a visitor's browser loads: fetched by brain, unless this is the crawler's preview.
   const image = (src: string, at: number, href?: string): PageMedia => ({
     kind: "image",
-    src: original ? src : proxiedImage(src, small),
+    src: original ? src : proxiedImage(src, small, base),
     ...(href ? { href } : {}),
     ...(alts[at]?.trim() ? { alt: alts[at]!.trim() } : {}),
   });

@@ -102,7 +102,7 @@ test("the public page shows the post, its details and where it is live, without 
   await expect(page.getByText("Part two")).toBeVisible();
   // The plain image shows as it is, a Drive share link as its thumbnail linked to the share, and a video as a link.
   await expect(page.locator("article img")).toHaveCount(2);
-  const via = (url: string) => `http://localhost:8080/v1/public/image?url=${encodeURIComponent(url)}`;
+  const via = (url: string) => `http://localhost:8080/v1/public/image?url=${encodeURIComponent(url)}&w=1200`;
   await expect(page.locator("article img").first()).toHaveAttribute("src", via("https://example.com/a.jpg"));
   await expect(page.getByRole("link", { name: "Open the picture" }).locator("img")).toHaveAttribute("src", via("https://drive.google.com/thumbnail?id=1&sz=w1600"));
   await expect(page.getByRole("link", { name: "Open the picture" })).toHaveAttribute("href", "https://drive.google.com/file/d/1/view");

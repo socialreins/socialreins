@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { brainUrl } from "@/lib/brain-url";
 import { getPublicPost, pageMeta, publicPageCode } from "@/lib/posts";
+import { sharedRead } from "@/lib/public-read";
 import { PublicPostView } from "@/components/public-post";
 import { LogoMark } from "@/components/logo";
 
@@ -11,19 +12,10 @@ const fallback: Metadata = { title: "A post on SocialReins", robots: { index: fa
 
 type Params = { params: Promise<{ code: string }> };
 
-// The post for link previews, read on the server; the page body still reads it in the browser.
-// shortcut: brain limits its public route to 120 requests a minute per IP and every server fetch comes from
-// the web server's IP, so this 1 minute cache per code is what keeps previews under it; add a shared cache
-// (or exempt the web server in brain) if many different pages get shared at once. A post taken back leaves its
-// preview within 5 minutes.
-async function previewPost(code: string) {
-  "use cache";
-  cacheLife({ stale: 60, revalidate: 60, expire: 300 });
-  const post = await getPublicPost(code, brainUrl(), 5000);
-  // A timeout, rate limit or outage throws past the cache, so it is not kept.
-  if (post === "error") throw new Error("brain unavailable");
-  return post;
-}
+// The post, read once for the link preview, the page and every visitor of the next half minute.
+const readPost = sharedRead((code) => getPublicPost(code, brainUrl(), 5000));
+// The page does not wait longer than this for brain: the visitor's own browser asks instead.
+const PAGE_WAIT_MS = 1_500;
 
 // Page codes are 10 characters of the team code alphabet; anything else is not asked for.
 const pageCode = /^[2-9a-hjkmnp-z]{10}$/;
@@ -32,8 +24,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   try {
     const code = publicPageCode((await params).code);
     if (!pageCode.test(code)) return fallback;
-    const post = await previewPost(code);
-    return post ? pageMeta(post) : fallback;
+    await connection();
+    const post = await readPost(code);
+    return post && post !== "error" ? pageMeta(post) : fallback;
   } catch {
     return fallback;
   }
@@ -58,5 +51,9 @@ export default function PublicPostPage({ params }: Params) {
 }
 
 async function Code({ params }: Params) {
-  return <PublicPostView code={publicPageCode((await params).code)} />;
+  const code = publicPageCode((await params).code);
+  await connection();
+  const post = pageCode.test(code) ? await readPost(code, PAGE_WAIT_MS) : null;
+  // No post yet is asked again by the browser, so a page switched on a moment ago shows at once.
+  return <PublicPostView code={code} first={post && post !== "error" ? post : undefined} api={brainUrl()} />;
 }

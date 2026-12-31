@@ -1,10 +1,28 @@
 import { createServer, type Server } from "node:http";
 import { expect, test, type Page } from "./brain";
 
-// The public wall at /wall/<team>, read in the browser from brain's public route: no sign-in. The
-// page itself answers a team that is none with a 404, so it asks brain from the server as well;
-// page.route cannot answer that, so this stands in for brain's public route on the server's port.
-const wallAnswer = { team: "Acme Co.", items: [] };
+// The public wall at /wall/<team> and a public post page at /p/<code>, read on the server from brain's public routes: no
+// sign-in. page.route cannot answer the server, so this stands in for brain on the server's port. The browser asks only
+// when the server could not (`away-team`). The addresses are this file's own: the web server remembers an answer for a while,
+// and other files open /wall/acme, which gets a wall here too.
+const wall = {
+  team: "Acme Co.",
+  items: [
+    { text: "Best shop I know", author_name: "Fan Test", author_handle: "fan.test", platform: "bluesky", published_at: "2026-11-29T09:00:00Z" },
+    { text: "They answered in minutes", author_name: null, author_handle: "quick.fan", platform: "x", published_at: "2026-11-28T09:00:00Z" },
+  ],
+};
+const post = {
+  team: "Acme",
+  body: "The shop is open",
+  media: [],
+  thread: [],
+  details: "",
+  newsletter: true,
+  published_at: "2026-11-03T08:00:00Z",
+  links: [],
+};
+const answers: Record<string, unknown> = { "wall-team": wall, acme: wall, "empty-team": { team: "Acme Co.", items: [] }, srvpage234: post };
 let standIn: Server | null = null;
 
 // The stand-in server holds port 8080: keep this file's tests in one worker, in order.
@@ -12,10 +30,10 @@ test.describe.configure({ mode: "default" });
 
 test.beforeAll(async () => {
   standIn = createServer((req, res) => {
-    const team = decodeURIComponent((req.url ?? "").split("/").pop() ?? "");
-    const found = team === "acme";
-    res.writeHead(found ? 200 : 404, { "content-type": "application/json" });
-    res.end(JSON.stringify(found ? wallAnswer : { error: "not_found" }));
+    const name = decodeURIComponent((req.url ?? "").split("/").pop() ?? "");
+    const found = answers[name];
+    res.writeHead(found ? 200 : name === "away-team" ? 500 : 404, { "content-type": "application/json" });
+    res.end(JSON.stringify(found ?? { error: "not_found" }));
   });
   // The slug-redirect spec binds the same port for its own server, so wait for it to be free.
   for (let tries = 0; ; tries++) {
@@ -41,14 +59,6 @@ test.afterAll(async () => {
   if (standIn?.listening) await new Promise((done) => standIn!.close(done));
 });
 
-const wall = {
-  team: "Acme Co.",
-  items: [
-    { text: "Best shop I know", author_name: "Fan Test", author_handle: "fan.test", platform: "bluesky", published_at: "2026-11-29T09:00:00Z" },
-    { text: "They answered in minutes", author_name: null, author_handle: "quick.fan", platform: "x", published_at: "2026-11-28T09:00:00Z" },
-  ],
-};
-
 async function brain(page: Page, answer: { status: number; json: unknown }, asked: string[] = []) {
   await page.route("**/v1/public/testimonials/*", (route) => {
     asked.push(route.request().url());
@@ -58,10 +68,11 @@ async function brain(page: Page, answer: { status: number; json: unknown }, aske
 }
 
 test("a team's wall shows the quotes it published, with each author and network", async ({ page }) => {
-  const asked = await brain(page, { status: 200, json: wall });
-  await page.goto("/wall/acme");
+  const asked = await brain(page, { status: 500, json: {} });
+  await page.goto("/wall/wall-team");
   await expect(page.getByRole("heading", { name: "Acme Co.", level: 1 })).toBeVisible();
-  expect(asked[0]).toMatch(/\/v1\/public\/testimonials\/acme$/);
+  // The server has read it, so the browser does not ask again.
+  expect(asked).toEqual([]);
   await expect(page.getByText("2 quotes. Each is shown with its author's name and network because they agreed to it.")).toBeVisible();
   const quotes = page.locator('ul[aria-label="What people say about Acme Co."] > li');
   await expect(quotes).toHaveCount(2);
@@ -79,16 +90,14 @@ test("a team's wall shows the quotes it published, with each author and network"
 });
 
 test("a visitor reports a wall with a reason and an optional email", async ({ page }) => {
-  const asked = await brain(page, { status: 200, json: wall });
   await page.route("**/auth/providers", (route) => route.fulfill({ json: { google: false, turnstile_site_key: null } }));
   const sent: unknown[] = [];
-  await page.route("**/v1/public/testimonials/acme/report", (route) => {
+  await page.route("**/v1/public/testimonials/wall-team/report", (route) => {
     sent.push(route.request().postDataJSON());
     return route.fulfill({ status: 202, json: {} });
   });
-  await page.goto("/wall/acme");
+  await page.goto("/wall/wall-team");
   await expect(page.getByRole("heading", { name: "Acme Co.", level: 1 })).toBeVisible();
-  expect(asked[0]).toMatch(/\/v1\/public\/testimonials\/acme$/);
   await page.getByText("Report this wall").click();
   await page.getByLabel("What is wrong with it?").selectOption("spam");
   await page.getByLabel("Email for an answer (optional)").fill("me@example.com");
@@ -98,8 +107,7 @@ test("a visitor reports a wall with a reason and an optional email", async ({ pa
 });
 
 test("a wall with nothing on it says so, and an address that is no team's says that instead", async ({ page }) => {
-  await brain(page, { status: 200, json: { team: "Acme Co.", items: [] } });
-  await page.goto("/wall/acme");
+  await page.goto("/wall/empty-team");
   await expect(page.getByText("Nothing is on this wall yet.")).toBeVisible();
   await expect(page.getByText("The team has not put any testimonial on its wall.")).toBeVisible();
   await expect(page.locator('ul[aria-label^="What people say about"]')).toHaveCount(0);
@@ -111,11 +119,63 @@ test("a wall with nothing on it says so, and an address that is no team's says t
   await expect(page.getByRole("heading", { name: "No wall at this address", level: 1 })).toBeVisible();
   await expect(page.getByText("Either the address is not a team's, or the team does not have a wall.")).toBeVisible();
 
-  // brain down: honest, and Retry reads it again.
+  // brain down for the server and the browser: honest, and Retry reads it again.
   await page.route("**/v1/public/testimonials/*", (route) => route.fulfill({ status: 500, json: { error: "internal_error" } }));
-  await page.goto("/wall/acme");
+  await page.goto("/wall/away-team");
   await expect(page.getByRole("alert").filter({ hasText: "The wall couldn't be loaded." })).toBeVisible();
   await brain(page, { status: 200, json: wall });
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByRole("heading", { name: "Acme Co.", level: 1 })).toBeVisible();
+});
+
+test("a post page and a wall arrive with their words, before any script", async ({ request }) => {
+  const post = await (await request.get("/p/srvpage234")).text();
+  expect(post).toMatch(/<p[^>]*>The shop is open<\/p>/);
+  // English and UTC in the HTML; the visitor's own language and time zone once the page runs.
+  expect(post).toContain("November 3, 2026");
+  expect(await (await request.get("/wall/wall-team")).text()).toMatch(/<blockquote[^>]*>Best shop I know<\/blockquote>/);
+});
+
+test("what a visitor types or opens before the scripts run is kept and works", async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.route("**/auth/providers", (route) => route.fulfill({ json: { google: false, turnstile_site_key: null } }));
+  const sent: unknown[] = [];
+  await page.route("**/v1/public/pages/srvpage234/*", (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ status: 202, json: {} });
+  });
+  await page.goto("/p/srvpage234", { waitUntil: "commit" });
+  const email = page.getByLabel("Your email, to get the newsletter of Acme");
+  await email.fill("me@example.com");
+  // Enter must not send the form by itself: that would load another page with the address in it.
+  await email.press("Enter");
+  await page.getByText("Report this page").click();
+  await page.getByLabel("What is wrong with it?").selectOption("spam");
+  await page.getByLabel("More detail (optional)").fill("It is spam");
+  release();
+  await page.getByRole("button", { name: "Send the report" }).click();
+  await expect(page.getByText("Thank you. We read every report.")).toBeVisible();
+  await expect(email).toHaveValue("me@example.com");
+  await page.getByRole("button", { name: "Subscribe" }).click();
+  await expect(page.getByText("Check your email: we sent a link to confirm your subscription.")).toBeVisible();
+  expect(sent).toEqual([{ reason: "spam", message: "It is spam" }, { email: "me@example.com" }]);
+  expect(new URL(page.url()).search).toBe("");
+});
+
+test("a wall's report opened before the scripts run still gets its form", async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/wall/wall-team", { waitUntil: "commit" });
+  await page.getByText("Report this wall").click();
+  release();
+  await expect(page.getByLabel("What is wrong with it?")).toBeVisible();
 });
