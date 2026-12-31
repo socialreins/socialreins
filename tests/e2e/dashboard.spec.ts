@@ -54,10 +54,10 @@ test("home greets, and shows what failed, what waits in the inbox, what is next 
     });
   });
   await page.route("**/v1/inboxes", (r) => r.fulfill({ json: [{ id: "all", name: "All", is_all: true, open_count: 9, open_dm_count: 2, open_comment_count: 7, filters: { account_ids: [], kinds: [], platforms: [], keywords: [], unanswered: false }, created_at: "", updated_at: "" }] }));
-  // Home reads the counts only: it never asks for a page of inbox items.
-  let itemCalls = 0;
+  // Home reads the counts only: it never asks for a page of inbox items, just for one that was replied to (the checklist's step).
+  const itemCalls: string[] = [];
   await page.route(/\/v1\/inboxes\/all\/items/, (r) => {
-    itemCalls += 1;
+    itemCalls.push(new URL(r.request().url()).search);
     return r.fulfill({ json: { items: [], next_cursor: null } });
   });
   await page.route("**/v1/automations", (r) => r.fulfill({ json: [{ id: "a1", name: "Guide", active: true, runs: { count: 3, last_at: null } }, { id: "a2", name: "Off", active: false, runs: { count: 9, last_at: null } }] }));
@@ -89,7 +89,7 @@ test("home greets, and shows what failed, what waits in the inbox, what is next 
   // What waits for an answer is one line each, from the counts of "All inboxes".
   await expect(attention.getByRole("link", { name: /2 open messages/ })).toHaveAttribute("href", "/t/acme22/inbox");
   await expect(attention.getByRole("link", { name: /7 open comments/ })).toHaveAttribute("href", "/t/acme22/comments");
-  expect(itemCalls).toBe(0);
+  await expect.poll(() => itemCalls).toEqual(["?unanswered=false&limit=1"]);
   // The lists that live on their own pages are not on Home.
   for (const name of ["Recently published", "Inbox", "Comments", "Top post this week", "Automations"]) await expect(page.getByRole("region", { name })).toHaveCount(0);
   // The sections of the page, each its own region.
