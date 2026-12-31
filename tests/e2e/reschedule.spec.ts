@@ -137,6 +137,44 @@ test("a move brain refuses goes back to its day and says why", async ({ page }) 
   await expect(cell(20).getByRole("link")).toHaveCount(0);
 });
 
+test("a group moved while the connection drops shows each version where brain has it", async ({ page }) => {
+  const group = [post("g-b", { group_id: "g1", body: "Launch day" }), post("g-t", { group_id: "g1", body: "Launch day", platform: "threads" })];
+  const { table, cell } = await calendar(page, group);
+  await page.route(/\/v1\/posts\/g-t$/, (route) => route.abort("connectionreset"));
+  await table.locator("li[data-movable]").dragTo(cell(20));
+  const alert = page.getByRole("alert").filter({ hasText: "Not moved on Threads: Something went wrong" });
+  await expect(alert).toContainText("Moved Bluesky to Fri, Nov 20, 10:30 AM.");
+  await expect(cell(20).getByRole("link", { name: /Launch day$/ })).toHaveCount(1);
+  await expect(cell(12).getByRole("link", { name: /Launch day$/ })).toHaveCount(1);
+});
+
+test("a post moved again while the first move is being saved waits for it, and stays on the last day", async ({ page }) => {
+  const { puts, table, cell } = await calendar(page, [post("p1", { body: "Launch day" })]);
+  let let1: () => void = () => {};
+  const held = new Promise<void>((done) => (let1 = done));
+  let first = true;
+  await page.route(/\/v1\/posts\/p1$/, async (route) => {
+    if (first) {
+      first = false;
+      await held;
+    }
+    return route.fallback();
+  });
+  await table.locator("li[data-movable]").dragTo(cell(20));
+  await expect(cell(20).getByRole("link", { name: /Launch day$/ })).toBeVisible();
+  await table.getByRole("button", { name: "Move to... Launch day" }).click();
+  const picker = page.getByRole("dialog", { name: "Move Launch day" });
+  await picker.getByLabel("New date").fill("2026-11-24");
+  await picker.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(cell(24).getByRole("link", { name: /Launch day$/ })).toBeVisible();
+  expect(puts).toHaveLength(0);
+  let1();
+  await expect(page.getByRole("status").filter({ hasText: "Moved to Tue, Nov 24" })).toBeVisible();
+  expect(puts.map((p) => p.body.scheduled_at)).toEqual(["2026-11-20T09:30:00.000Z", "2026-11-24T09:30:00.000Z"]);
+  await expect(cell(24).getByRole("link", { name: /Launch day$/ })).toBeVisible();
+  await expect(cell(20).getByRole("link")).toHaveCount(0);
+});
+
 test("a chip can't go to a past day, and only scheduled chips drag", async ({ page }) => {
   const { puts, table, cell } = await calendar(page, [
     post("p1", { body: "Launch day" }),

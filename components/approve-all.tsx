@@ -2,11 +2,13 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { closeDialog, Dialog } from "@/components/dialog";
+import { NotDoneList, postTitle as title, type NotDone } from "@/components/not-done";
 import { platformName } from "@/components/platform-icons";
 import { TeamLink as Link } from "@/components/team-link";
 import { isFailure, Status, useAction } from "@/components/team-ui";
 import type { Failure } from "@/lib/auth";
 import { approvalState, decidePost, listPosts, postRef, type Post } from "@/lib/posts";
+import { sendTogether } from "@/lib/send-together";
 
 // Every post of the set that waits for approval, in any month, one entry for the versions of one post.
 function waitingPosts(posts: Post[]): Post[][] {
@@ -19,12 +21,12 @@ function waitingPosts(posts: Post[]): Post[][] {
 }
 
 const many = (n: number) => (n === 1 ? "1 post" : `${n} posts`);
-const title = (p: Post) => p.body.trim().split("\n")[0]!.slice(0, 80) || "(images only)";
 
 // Owners and admins approve all the waiting posts at once, after seeing each of them. Shown while two or more wait.
 export function ApproveAll({ setId, version, messages, onDone }: { setId: string | undefined; version: number; messages: Partial<Record<Failure, ReactNode>>; onDone: () => void }) {
   const [waiting, setWaiting] = useState<Post[][]>([]);
   const [open, setOpen] = useState(false);
+  const [missed, setMissed] = useState<{ said: string; items: NotDone[] } | null>(null);
   const { busy, problem, done, run } = useAction();
 
   useEffect(() => {
@@ -36,16 +38,21 @@ export function ApproveAll({ setId, version, messages, onDone }: { setId: string
   }, [setId, version]);
 
   async function approve() {
+    setMissed(null);
     await run(
       "approve",
       async () => {
-        for (const group of waiting) {
-          const r = await decidePost(group[0]!, "approve");
-          if (isFailure(r)) return r;
-        }
-        return { count: waiting.length };
+        // One call covers a post's whole group, so no two of these touch the same post.
+        const answers = await sendTogether(waiting, (group) => decidePost(group[0]!, "approve"));
+        return waiting.flatMap((group, i): NotDone[] => {
+          const r = answers[i]!;
+          return r === null || isFailure(r) ? [{ post: group[0]!, why: r }] : [];
+        });
       },
-      ({ count }) => `Approved ${many(count)}. Each goes out at its scheduled time.`,
+      (items) => {
+        if (items.length === 0) return `Approved ${many(waiting.length)}. Each goes out at its scheduled time.`;
+        setMissed({ said: `Approved ${waiting.length - items.length} of ${many(waiting.length)}. Not approved:`, items });
+      },
     );
     // Also after a refusal: some are approved and the list is stale.
     setOpen(false);
@@ -59,6 +66,7 @@ export function ApproveAll({ setId, version, messages, onDone }: { setId: string
           Approve all {waiting.length}
         </button>
       )}
+      {missed && <NotDoneList {...missed} overrides={messages} />}
       <Status problem={problem} done={done} overrides={messages} />
       {open && (
         <Dialog title={`Approve ${many(waiting.length)}?`} onClose={() => setOpen(false)}>
