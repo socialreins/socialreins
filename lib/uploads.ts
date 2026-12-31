@@ -84,7 +84,7 @@ export async function uploadFile(file: Blob, onProgress?: (sent: number) => void
   if (signal?.aborted || !(await turn(signal))) return "error";
   try {
     for (let tries = 0; ; tries++) {
-      const r = await send(file, team, onProgress, signal);
+      const r = (file.size > ONE_REQUEST ? await sendParts(file, team, onProgress, signal) : null) ?? (await send(file, team, onProgress, signal));
       const wait = RETRY_AFTER[tries];
       if (r !== "uploads_in_progress" || wait === undefined) return r;
       onProgress?.(0);
@@ -98,33 +98,143 @@ export async function uploadFile(file: Blob, onProgress?: (sent: number) => void
   }
 }
 
-// Sends `file` raw to POST /v1/uploads. XMLHttpRequest, since fetch reports no upload progress. No timeout: a large video
-// takes as long as it takes.
-function send(file: Blob, team: string | null, onProgress?: (sent: number) => void, signal?: AbortSignal): Promise<Upload | Failure | StorageFull> {
+type Answer = { status: number; body: { [key: string]: unknown } | null };
+type Call = { type?: string; onProgress?: (bytes: number, of: number) => void; signal?: AbortSignal; timeout?: number };
+
+// One request to brain's uploads; status 0 when it got no answer. XMLHttpRequest, since fetch reports no upload progress.
+function call(method: string, path: string, data: Blob | string | null, team: string | null, { type, onProgress, signal, timeout }: Call = {}): Promise<Answer> {
   return new Promise((resolve) => {
+    const none = () => resolve({ status: 0, body: null });
     const xhr = new XMLHttpRequest();
-    if (signal?.aborted) return resolve("error");
+    if (signal?.aborted) return none();
     signal?.addEventListener("abort", () => xhr.abort());
-    xhr.onabort = () => resolve("error");
-    xhr.open("POST", `${apiUrl}/v1/uploads`);
+    xhr.onabort = xhr.onerror = xhr.ontimeout = none;
+    xhr.open(method, `${apiUrl}/v1/uploads${path}`);
     xhr.withCredentials = true;
+    if (timeout) xhr.timeout = timeout;
     if (team) xhr.setRequestHeader("X-Team", team);
-    xhr.setRequestHeader("Content-Type", "application/octet-stream");
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
+    xhr.setRequestHeader("Content-Type", type ?? "application/octet-stream");
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded, e.total);
     xhr.onload = () => {
-      let body: { url?: unknown; error?: unknown; used?: unknown; budget?: unknown } | null = null;
+      let body: Answer["body"] = null;
       try {
         body = JSON.parse(xhr.responseText);
       } catch {}
-      if (xhr.status === 201 && typeof body?.url === "string") return resolve(body as Upload);
-      // A full team carries the numbers, which a bare code cannot.
-      if (xhr.status === 413 && body?.error === "storage_limit" && typeof body.used === "number" && typeof body.budget === "number") {
-        return resolve({ error: "storage_limit", used: body.used, budget: body.budget });
-      }
-      const known = codes.find((c) => c === body?.error);
-      resolve(known ?? (xhr.status === 401 ? "signed_out" : xhr.status === 429 ? "rate_limited" : "error"));
+      resolve({ status: xhr.status, body });
     };
-    xhr.onerror = () => resolve("error");
-    xhr.send(file);
+    xhr.send(data);
   });
+}
+
+// brain's answer to a whole file: the upload, or why not.
+function outcome({ status, body }: Answer): Upload | Failure | StorageFull {
+  if (status === 201 && typeof body?.url === "string") return body as Upload;
+  // A full team carries the numbers, which a bare code cannot.
+  if (status === 413 && body?.error === "storage_limit" && typeof body.used === "number" && typeof body.budget === "number") {
+    return { error: "storage_limit", used: body.used, budget: body.budget };
+  }
+  const known = codes.find((c) => c === body?.error);
+  return known ?? (status === 401 ? "signed_out" : status === 429 ? "rate_limited" : "error");
+}
+
+// Sends `file` raw to POST /v1/uploads. No timeout: it takes as long as it takes.
+const send = async (file: Blob, team: string | null, onProgress?: (sent: number) => void, signal?: AbortSignal) =>
+  outcome(await call("POST", "", file, team, { signal, onProgress: (sent, of) => onProgress?.(sent / of) }));
+
+// A larger file goes in parts: hosting platforms cut a request after some minutes (often 5), which a large file on a slow line
+// passes. Three files of this size at once still take 4 minutes at 1 Mbit/s.
+const ONE_REQUEST = 10_000_000;
+// Just under those 5 minutes: a part that takes longer is sent again.
+const PART_TIMEOUT = 290_000;
+
+// The uploads in parts that are not finished, by their file, so a Retry goes on where the last try ended.
+type Parts = { id: string; size: number; team: string | null; done: Set<number>; idle?: boolean };
+const unfinished = new Map<Blob, Parts>();
+
+// Lets go of an unfinished upload, so its room is free at once; brain does it by itself after 15 minutes. `keepalive` outlives the page.
+function drop(file: Blob) {
+  const up = unfinished.get(file);
+  if (!up) return;
+  unfinished.delete(file);
+  void fetch(`${apiUrl}/v1/uploads/${up.id}`, { method: "DELETE", credentials: "include", keepalive: true, headers: up.team ? { "X-Team": up.team } : {} }).catch(() => {});
+}
+if (typeof window !== "undefined") window.addEventListener("pagehide", (e) => !e.persisted && [...unfinished.keys()].forEach(drop));
+
+// Tries again while there is no answer, brain is busy or restarting; two minutes in all, as for a whole file.
+async function steady(go: () => Promise<Answer>, again: (status: number) => boolean, signal: AbortSignal): Promise<Answer> {
+  for (let tries = 0; ; tries++) {
+    const r = await go();
+    const wait = RETRY_AFTER[tries];
+    if (signal.aborted || wait === undefined || !again(r.status)) return r;
+    await pause(wait, signal);
+  }
+}
+const passing = (status: number) => status === 0 || status === 429 || status >= 500;
+
+// Sends `file` in parts and has brain put them together. Null when this brain is older and takes whole files only.
+async function sendParts(file: Blob, team: string | null, onProgress?: (sent: number) => void, signal?: AbortSignal, fresh = false): Promise<Upload | Failure | StorageFull | null> {
+  let up = unfinished.get(file);
+  if (!up) {
+    // Not cancelled on the way: the answer names what to let go of.
+    const r = await call("POST", "/parts", JSON.stringify({ size: file.size }), team, { type: "application/json" });
+    if (r.status === 404 || r.status === 405) return null;
+    // The room and places of files that wait for a Retry go first: those start again then.
+    const idle = [...unfinished].filter(([, u]) => u.idle && u.team === team);
+    if (idle.length && (r.status === 413 || r.status === 429)) {
+      idle.forEach(([f]) => drop(f));
+      return "uploads_in_progress";
+    }
+    if (r.status !== 201 || typeof r.body?.id !== "string" || typeof r.body.part_size !== "number") return outcome(r);
+    up = { id: r.body.id, size: r.body.part_size, team, done: new Set() };
+    unfinished.set(file, up);
+  }
+  const { id, size, done } = up;
+  up.idle = false;
+  if (signal?.aborted) {
+    drop(file);
+    return "error";
+  }
+  // Ends the other part on its way when one is refused.
+  const stop = new AbortController();
+  signal?.addEventListener("abort", () => {
+    stop.abort();
+    drop(file);
+  });
+  const part = (n: number) => file.slice(n * size, (n + 1) * size);
+  const left = Array.from({ length: Math.ceil(file.size / size) }, (_, n) => n).filter((n) => !done.has(n));
+  const sent = new Map([...done].map((n) => [n, part(n).size]));
+  const share = (n: number, bytes: number) => {
+    sent.set(n, bytes);
+    onProgress?.([...sent.values()].reduce((a, b) => a + b, 0) / file.size);
+  };
+  let failed: Answer | undefined;
+  // The second part at once only while no other file uploads: they would share the line and each take longer.
+  const lane = async (second: boolean) => {
+    while (left.length && !failed && (!second || running === 1)) {
+      const n = left.shift()!;
+      const put = () => call("PUT", `/${id}/parts/${n}`, part(n), up.team, { signal: stop.signal, timeout: PART_TIMEOUT, onProgress: (bytes) => share(n, Math.min(bytes, part(n).size)) });
+      // 400: the part broke off on its way.
+      const r = await steady(put, (status) => passing(status) || status === 400, stop.signal);
+      if (r.status === 204) {
+        done.add(n);
+        share(n, part(n).size);
+      } else {
+        failed ??= r;
+        stop.abort();
+      }
+    }
+  };
+  await Promise.all([lane(false), lane(true)]);
+  const end = failed ?? (await steady(() => call("POST", `/${id}/finish`, null, up.team, { signal: stop.signal }), passing, stop.signal));
+  if (end.status === 201) unfinished.delete(file);
+  // Still no answer, or still busy, after two minutes: a Retry goes on from here.
+  else if (passing(end.status)) {
+    up.idle = true;
+    return "error";
+  }
+  // An answer that will not change: nothing to go on with.
+  else drop(file);
+  // brain let go of it (the computer slept, say): once more from the start.
+  if (end.status === 404 && !fresh && !signal?.aborted) return sendParts(file, team, onProgress, signal, true);
+  return outcome(end);
 }
