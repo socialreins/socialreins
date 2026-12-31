@@ -180,6 +180,16 @@ describe("the upload queue", () => {
     expect(sent).toHaveLength(9);
   });
 
+  it("waits for the next brain when this one is about to stop", async () => {
+    const first = uploadFile(files[0]!);
+    await settle();
+    sent[0]!.answer(503, { error: "restarting" });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(sent).toHaveLength(2);
+    sent[1]!.answer(201, up(1));
+    expect(await first).toEqual(up(1));
+  });
+
   it("does not wait by itself on any other refusal, and stops waiting when cancelled", async () => {
     const limited = uploadFile(files[0]!);
     await settle();

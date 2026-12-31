@@ -133,6 +133,8 @@ function outcome({ status, body }: Answer): Upload | Failure | StorageFull {
   if (status === 413 && body?.error === "storage_limit" && typeof body.used === "number" && typeof body.budget === "number") {
     return { error: "storage_limit", used: body.used, budget: body.budget };
   }
+  // A brain about to stop takes no new file; the next one is up soon, so it waits like a busy one.
+  if (status === 503 && body?.error === "restarting") return "uploads_in_progress";
   const known = codes.find((c) => c === body?.error);
   return known ?? (status === 401 ? "signed_out" : status === 429 ? "rate_limited" : "error");
 }
