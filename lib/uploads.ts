@@ -92,6 +92,7 @@ export async function uploadFile(file: Blob, canRetry: boolean, onProgress?: (se
       await pause(wait, signal);
     }
   } finally {
+    if (!canRetry) drop(file);
     // The place goes straight to the next file.
     const next = waiting.shift();
     if (next) next();
@@ -141,8 +142,10 @@ function outcome({ status, body }: Answer): Upload | Failure | StorageFull {
 }
 
 // Sends `file` raw to POST /v1/uploads. No timeout: it takes as long as it takes.
-const send = async (file: Blob, team: string | null, onProgress?: (sent: number) => void, signal?: AbortSignal) =>
-  outcome(await call("POST", "", file, team, { signal, onProgress: (sent, of) => onProgress?.(sent / of) }));
+async function send(file: Blob, team: string | null, onProgress?: (sent: number) => void, signal?: AbortSignal) {
+  const r = await call("POST", "", file, team, { signal, onProgress: (sent, of) => onProgress?.(sent / of) });
+  return (await freedRoom(r, team)) ? "uploads_in_progress" : outcome(r);
+}
 
 // A larger file goes in parts: hosting platforms cut a request after some minutes (often 5), which a large file on a slow line
 // passes. Three files of this size at once still take 4 minutes at 1 Mbit/s.
@@ -153,13 +156,27 @@ const PART_TIMEOUT = 290_000;
 // The uploads in parts that are not finished, by their file, so a Retry goes on where the last try ended.
 type Parts = { id: string; size: number; team: string | null; done: Set<number>; idle?: boolean };
 const unfinished = new Map<Blob, Parts>();
+// The ones brain is being told to let go of.
+const leaving = new Set<Promise<unknown>>();
 
 // Lets go of an unfinished upload, so its room is free at once; brain does it by itself after 15 minutes. `keepalive` outlives the page.
 function drop(file: Blob) {
   const up = unfinished.get(file);
   if (!up) return;
   unfinished.delete(file);
-  void fetch(`${apiUrl}/v1/uploads/${up.id}`, { method: "DELETE", credentials: "include", keepalive: true, headers: up.team ? { "X-Team": up.team } : {} }).catch(() => {});
+  const gone = fetch(`${apiUrl}/v1/uploads/${up.id}`, { method: "DELETE", credentials: "include", keepalive: true, headers: up.team ? { "X-Team": up.team } : {} })
+    .catch(() => {})
+    .finally(() => leaving.delete(gone));
+  leaving.add(gone);
+}
+// When brain has no room or place for a file, the team's files that wait for a Retry give up theirs; they start again then.
+// True when some was given up, by this file or another one: worth another try.
+async function freedRoom({ body }: Answer, team: string | null) {
+  if (body?.error !== "storage_limit" && body?.error !== "uploads_in_progress") return false;
+  unfinished.forEach((up, file) => up.idle && up.team === team && drop(file));
+  const any = leaving.size > 0;
+  await Promise.all(leaving);
+  return any;
 }
 if (typeof window !== "undefined") window.addEventListener("pagehide", (e) => !e.persisted && [...unfinished.keys()].forEach(drop));
 
@@ -181,12 +198,7 @@ async function sendParts(file: Blob, team: string | null, onProgress?: (sent: nu
     // Not cancelled on the way: the answer names what to let go of.
     const r = await call("POST", "/parts", JSON.stringify({ size: file.size }), team, { type: "application/json" });
     if (r.status === 404 || r.status === 405) return null;
-    // The room and places of files that wait for a Retry go first: those start again then.
-    const idle = [...unfinished].filter(([, u]) => u.idle && u.team === team);
-    if (idle.length && (r.status === 413 || r.status === 429)) {
-      idle.forEach(([f]) => drop(f));
-      return "uploads_in_progress";
-    }
+    if (await freedRoom(r, team)) return "uploads_in_progress";
     if (r.status !== 201 || typeof r.body?.id !== "string" || typeof r.body.part_size !== "number") return outcome(r);
     up = { id: r.body.id, size: r.body.part_size, team, done: new Set() };
     unfinished.set(file, up);
