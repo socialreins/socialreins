@@ -9,13 +9,13 @@ import { listConnections, needingReconnect } from "@/lib/connections";
 import { listInvitations, listMembers, manages } from "@/lib/teams";
 import { getReplySetup } from "@/lib/reply-setup";
 import { isLive, loadBilling } from "@/lib/billing";
-import { countItems, inboxCapable, listInboxes } from "@/lib/inbox";
+import { countItems, hasReplied, inboxCapable, listInboxes } from "@/lib/inbox";
 import { needsMe, type NeedRow } from "@/lib/home";
 import { approvalState, listPosts, postRef, rows, type Post } from "@/lib/posts";
 import { loadZones } from "@/lib/queue";
 import { isProblem, taskCounts } from "@/lib/tasks";
-import type { ChecklistCounts } from "@/lib/checklist";
-import { useCurrentSet, useSession } from "@/components/app-shell";
+import { checklistDismissKey, type ChecklistCounts } from "@/lib/checklist";
+import { useCurrentSet, useSession, useStored } from "@/components/app-shell";
 import { HomeChecklist } from "@/components/home-checklist";
 import { AccountsPanel, BestPostPanel } from "@/components/home-accounts";
 import { TrendPanel } from "@/components/home-trend";
@@ -29,10 +29,9 @@ import { useLoad } from "@/components/use-load";
 
 const DAY = 86_400_000;
 // The open DMs and the open comments and mentions of "All inboxes", as brain counts them (null from a brain that sends no count).
-// `inboxes` counts the custom ones ("All" is brain's); `replies` counts the items answered from here,
-// open or done, which the first-run checklist ticks on.
-// `allId` is that inbox, for the counts of one set.
-type InboxSummary = { allId: string | null; dms: number | null; comments: number | null; inboxes: number; replies: number };
+// `inboxes` counts the custom ones ("All" is brain's).
+// `allId` is that inbox, for the counts of one set and the first-run checklist.
+type InboxSummary = { allId: string | null; dms: number | null; comments: number | null; inboxes: number };
 
 const postTime = (p: Post) => p.published_at ?? p.scheduled_at ?? p.created_at;
 // Map.groupBy, which Safari has only since 17.4.
@@ -75,17 +74,13 @@ async function loadInbox(): Promise<InboxSummary | Failure> {
   if (isFailure(r)) return r;
   const all = r.find((i) => i.is_all) ?? r[0];
   const inboxes = r.filter((i) => !i.is_all).length;
-  if (!all) return { allId: null, dms: 0, comments: 0, inboxes, replies: 0 };
-  // One count for the checklist's last step, over open and done items alike.
-  const replied = await countItems(all.id, "all", null, undefined, { unanswered: false });
+  if (!all) return { allId: null, dms: 0, comments: 0, inboxes };
   return {
     allId: all.id,
     // Never `open_count`: it holds the comments too, which have their own row.
     dms: all.open_dm_count ?? null,
     comments: all.open_comment_count ?? null,
     inboxes,
-    // A brain that cannot answer leaves the step unticked rather than half the card missing.
-    replies: isFailure(replied) || typeof replied.count !== "number" ? 0 : replied.count,
   };
 }
 
@@ -167,6 +162,10 @@ export function Dashboard() {
         ? invitations
         : { count: Math.max(0, members.length - 1) + invitations.length, pending: invitations.filter((i) => Date.parse(i.expires_at) > now).length };
   }, `teammates ${user.current_team.id}`);
+  // Only the checklist reads this, so nothing else waits for it, and nobody asks once the checklist is dismissed.
+  const dismissed = useStored(checklistDismissKey(user.current_team.id, user.id)) === "1";
+  const asksReplied = allId !== null && !dismissed;
+  const [replied] = useLoad(() => hasReplied(allId!), `replied ${allId}`, asksReplied);
   const [aiSetup] = useLoad(async () => (admin ? getReplySetup() : ({ setup: false } as const)), `ai-setup ${user.current_team.id}`);
 
   const pending = posts === null || accounts === null || inbox === null || scoped === null || tasks === null || teammates === null;
@@ -193,13 +192,13 @@ export function Dashboard() {
   // The first-run checklist, when every count it reads is in (a failed one hides the card, never
   // guesses). "Posts" is any scheduled, queued or published post: a draft is not a step done.
   const ready =
-    Array.isArray(posts) && Array.isArray(recent) && Array.isArray(accounts) && inbox !== null && !isFailure(inbox) && !isFailure(recent);
+    Array.isArray(posts) && Array.isArray(recent) && Array.isArray(accounts) && open !== null && !isFailure(recent) && !(asksReplied && replied === null);
   const counts: ChecklistCounts | null = ready
     ? {
         accounts: accounts.length,
         inboxAccounts: inboxCapable(accounts).length,
         posts: list.some((p) => p.status === "scheduled" || p.status === "queued" || p.status === "published") || recent.length > 0 ? 1 : 0,
-        replies: inbox.replies,
+        replies: replied === true ? 1 : 0,
         role: user.current_team.role,
         teammates: typeof teammates === "object" && teammates !== null && !isFailure(teammates) && teammates.count >= 0 ? teammates.count : undefined,
         aiSetup: admin && aiSetup && !isFailure(aiSetup) ? aiSetup.setup : undefined,
@@ -228,7 +227,7 @@ export function Dashboard() {
       <div className="grid content-start gap-10 empty:hidden xl:col-start-2 xl:row-start-2 xl:mb-10">
         <PlanNote />
 
-        <HomeChecklist counts={counts} settled={!pending && recent !== null && aiSetup !== null} />
+        <HomeChecklist counts={counts} settled={!pending && recent !== null && aiSetup !== null && !(asksReplied && replied === null)} />
 
         <AccountNote />
       </div>

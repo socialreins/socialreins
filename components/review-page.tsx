@@ -1,5 +1,6 @@
 "use client";
 
+import { PostText } from "@/components/mention";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { platformName, PlatformMark } from "@/components/platform-icons";
@@ -15,7 +16,11 @@ import { answerReview, commentReview, MAX_COMMENT, readReview, unlockReview, typ
 function Part({ body, media, alt }: { body: string; media: string[]; alt?: string[] }) {
   return (
     <div className="grid gap-3">
-      {body.trim() && <p className="whitespace-pre-wrap break-words text-lg">{body}</p>}
+      {body.trim() && (
+        <p className="whitespace-pre-wrap break-words text-lg">
+          <PostText text={body} />
+        </p>
+      )}
       {pageMedia(media, false, alt).map((m, i) => {
         if (m.kind === "link")
           return (

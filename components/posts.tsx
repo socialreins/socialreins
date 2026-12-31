@@ -7,6 +7,7 @@ import { ApproveAll } from "@/components/approve-all";
 import { whyNot } from "@/components/not-done";
 import { TeamLink as Link, useTeamPath } from "@/components/team-link";
 import { MediaWarningBadge } from "@/components/media-warnings";
+import { PostSnippet, PostText } from "@/components/mention";
 import { AccountNote, ApprovalBadge, ChangesDialog, postMessages, RepeatBadge, snippet, StatusBadge, statusName, TrialBadge } from "@/components/post-parts";
 import type { Failure } from "@/lib/auth";
 import { dateText } from "@/lib/date-format";
@@ -168,7 +169,7 @@ function GridChip({ posts, onDrag, onMove }: { posts: Post[]; onDrag: (posts: Po
           {p.lists.length > 0 && <span className="min-w-0 truncate font-bold text-ink">{p.lists.map(partLabel).join(", ")}</span>}
           <LabelDots labels={unionLabels(posts)} />
         </span>
-        <span className="truncate">{p.body.trim().slice(0, 200) || "(images only)"}</span>
+        <span className="truncate">{p.body.trim() ? <PostText text={p.body.trim()} max={200} /> : "(images only)"}</span>
       </Link>
     </li>
   );
@@ -424,7 +425,7 @@ function PostRow({ posts, onMove, review, picks }: { posts: Post[]; onMove?: (po
         </span>
         <span className="min-w-0 basis-full truncate sm:flex-1 sm:basis-auto">
           {p.lists.length > 0 && <span className="font-bold">{p.lists.map(partLabel).join(", ")}: </span>}
-          {p.body.trim().slice(0, 200) || "(images only)"}
+          {p.body.trim() ? <PostText text={p.body.trim()} max={200} /> : "(images only)"}
         </span>
       </Link>
       <LabelChips labels={unionLabels(posts)} />
@@ -1167,7 +1168,7 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
                   {v.map((v) => (
                     <PlatformMark key={v.id} platform={v.platform} className="size-4" />
                   ))}{" "}
-                  {snippet(p)}
+                  <PostSnippet body={p.body} />
                 </Link>
                 {p.lists.length > 0 && <p className="text-sm font-bold">{p.lists.map(partLabel).join(", ")}</p>}
                 <LabelChips labels={unionLabels(v)} />

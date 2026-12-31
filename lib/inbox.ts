@@ -382,14 +382,20 @@ export type Page = { items: Item[]; next: string | null; counts?: Record<string,
 
 // The count of what the list would show under the same filters, one number instead of a page:
 // the badge of the inbox being viewed. "All" keeps its own `open_count` total, so it never asks.
-// `state` "all" leaves it out, so brain counts open and done items alike (Home's reply step).
-export function countItems(inboxId: string, state: ItemState | "all", kind?: ListKind | null, search?: string, more: Narrowing = {}) {
+export function countItems(inboxId: string, state: ItemState, kind?: ListKind | null, search?: string, more: Narrowing = {}) {
   const q = new URLSearchParams();
   // Activity is stored done and never open work: it is counted whatever the Open / Done choice is.
-  if (kind !== "activity" && state !== "all") q.set("state", state);
+  if (kind !== "activity") q.set("state", state);
   narrow(q, kind, search, more);
   const query = q.toString();
   return api<{ count: number }>(`/v1/inboxes/${enc(inboxId)}/count${query ? `?${query}` : ""}`);
+}
+
+// Whether anything in the inbox, open or done, was ever replied to from here. It asks for one such item and not for their
+// count, which reads the whole inbox. A brain that cannot answer counts as no.
+export async function hasReplied(inboxId: string): Promise<boolean> {
+  const r = await api<ItemPage>(`/v1/inboxes/${enc(inboxId)}/items?unanswered=false&limit=1`);
+  return typeof r === "object" && (r.items?.length ?? 0) > 0;
 }
 
 // What the sidebar badge for `i` shows: `own` when `i` is the inbox being viewed and its

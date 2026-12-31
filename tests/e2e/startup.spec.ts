@@ -57,12 +57,18 @@ test("a page that lost a script file reloads once when the connection is back", 
   await brain(page);
   let down = true;
   await page.route("**/config.js", (route) => (down ? route.abort("internetdisconnected") : route.continue()));
+  // Without config.js the page asks brain at its default address, which is the stand-in's here: it must be away too, or the page starts.
+  await page.route("**/auth/me", (route) => (down ? route.abort("internetdisconnected") : route.fulfill({ json: me })));
+  let loads = 0;
+  page.on("domcontentloaded", () => loads++);
   await page.goto("/security");
   await expect(note(page).or(page.getByRole("button", { name: "Try again" })).first()).toBeVisible();
   down = false;
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(heading(page)).toBeVisible();
   await expect(note(page)).toHaveCount(0);
+  // Not the shell's own next try, which would leave the page without config.js.
+  expect(loads).toBe(2);
 });
 
 // The shell sends these on by client navigation, so the document that began as an app page lives on under another page.

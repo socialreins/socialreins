@@ -9,6 +9,7 @@ import { flushSync } from "react-dom";
 import { TeamLink as Link } from "@/components/team-link";
 import { usePagePath, useTeamPath, useTeamRouter as useRouter } from "@/components/team-link";
 import { ConfirmDialog } from "@/components/dialog";
+import { KeptLine, useKeptForm } from "@/components/use-kept";
 import { useUnsavedWarning } from "@/components/use-unsaved";
 import type { Failure } from "@/lib/auth";
 import { listConnections, needingReconnect, xLongPosts, type Connection } from "@/lib/connections";
@@ -120,6 +121,7 @@ import { listMembers, manages } from "@/lib/teams";
 import { Icon } from "@/components/ui";
 import { RepeatControl } from "@/components/repeat";
 import { LibraryPicker, SaveToLibrary, SnippetMenu } from "@/components/library";
+import { MentionMenu, MentionNote } from "@/components/mention";
 import { takePostText } from "@/lib/testimonials";
 
 // In `zone`, the set's queue time zone, so the composer and the queue agree.
@@ -164,8 +166,8 @@ function platformProblem(platform: Platform, failure: Failure, xLong = false): R
 // `id` opens a saved post; `from` starts a new one as a copy of that post (Duplicate), or with `add` as that
 // post's version for one more platform;
 // `testimonial` starts a new one from a quote kept on Testimonials (Post it).
-// `onSaved`: a new post was saved and its address is about to become /posts/<ref>.
-export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: string; from?: string; add?: string; testimonial?: string; onSaved?: (ref: string) => void }) {
+// `onSaved`: a new post was saved and its address is about to become /posts/<ref>. `onDiscard`: a new post was thrown away, start over.
+export function PostEditor({ id, from, add, testimonial, onSaved, onDiscard }: { id?: string; from?: string; add?: string; testimonial?: string; onSaved?: (ref: string) => void; onDiscard?: () => void }) {
   useShortcutGroups("composer", [
     {
       title: "Writing a post",
@@ -298,6 +300,45 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
     dirtyRef.current = dirty;
   });
   useUnsavedWarning(dirty);
+  // The set a post that was put back is in, until the sets say it is still there.
+  const keptSet = useRef("");
+  // The form holds given text (a copy of a post, a testimonial's quote). Next can show this same form again at the plain address.
+  const [given, setGiven] = useState(!!(from || testimonial));
+  // A new post outlives a page thrown away. Given text is not kept, and never takes the place of the person's own.
+  const kept = useKeptForm(
+    id || given ? null : "post",
+    { setId, body, media, alts, thread, comment, commentCustom, cover, utm, shortLinks, labelIds, labelsTouched, tiktok, ytPrivacy, trial, pin, custom, mediaCustom, at, picked, chosen, listId, slotPick, repeat },
+    dirty && !post,
+    (k) => {
+      keptSet.current = k.setId;
+      setSetId(k.setId);
+      setBody(k.body);
+      setMedia(k.media);
+      setAlts(k.alts);
+      setThread(k.thread);
+      setComment(k.comment);
+      setCommentCustom(k.commentCustom);
+      setCover(k.cover);
+      setUtm(k.utm);
+      setShortLinks(k.shortLinks);
+      setLabelIds(k.labelIds);
+      setLabelsTouched(k.labelsTouched);
+      setTikTok(k.tiktok);
+      setYtPrivacy(k.ytPrivacy);
+      setTrial(k.trial);
+      setPin(k.pin);
+      setCustom(k.custom);
+      setMediaCustom(k.mediaCustom);
+      // brain reads a past time as now: a time gone by meanwhile must be picked again.
+      setAt(Date.parse(k.at) > Date.now() ? k.at : "");
+      setPicked(k.picked);
+      setChosen(k.chosen);
+      setListId(k.listId);
+      setSlotPick(k.slotPick);
+      setRepeat(k.repeat);
+    },
+    busy !== null || unsure(problem),
+  );
   // The post `from` was copied from, so showing this page again does not copy it over the form.
   const copiedFrom = useRef<string | undefined>(undefined);
   // A new post follows the set picked in the top bar while it is empty; a saved or started one stays in its set.
@@ -383,6 +424,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
   // Duplicate: a new post with the content and platforms of `mine` and its group, but no time, and TikTok's
   // privacy left unset, since TikTok has it chosen anew for every post.
   function copy(mine: Post, all: Post[]) {
+    setGiven(true);
     load(mine);
     fillGroup(mine, all);
     setPost(null);
@@ -407,6 +449,13 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
   useEffect(() => {
     listSets().then((r) => {
       setSets(r);
+      if (keptSet.current && Array.isArray(r) && !r.some((s) => s.id === keptSet.current)) {
+        // Its set is gone: nothing is ticked in another one until the person does it.
+        setSetId("");
+        setChosen([]);
+        setPicked({});
+      }
+      if (Array.isArray(r)) keptSet.current = "";
       // A new post starts in the set picked in the top bar.
       if (Array.isArray(r) && r[0]) setSetId((v) => v || (r.some((s) => s.id === startSet.current) ? startSet.current : (r.find((s) => s.is_default) ?? r[0]!).id));
     });
@@ -586,6 +635,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
     const asIs = (p: Post) => mode === "publish" && !dirty && p.approval !== "rejected";
     const time = (p: Post) => (mode === "publish" && p.status === "scheduled" ? { scheduled_at: p.scheduled_at } : {});
     const address = (p: Post) => {
+      kept.drop();
       onSaved?.(postRef(p));
       window.history.replaceState(null, "", to(`/posts/${postRef(p)}`));
     };
@@ -1471,6 +1521,18 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
     : [];
   const ownRow = "flex flex-wrap items-center justify-between gap-x-3 gap-y-1";
 
+  // A post cannot mention itself or a version of its own group.
+  const self = { id: post && !isFailure(post) ? post.id : undefined, group: post && !isFailure(post) ? post.group_id : null };
+  const mentionTargets = selected.map((p) => {
+    const ids = accountIdsFor(p);
+    return {
+      platform: p,
+      text: customFor(p) ?? body,
+      bare: mediaFor(p).length === 0 && !(limits[p].thread && thread.length > 0),
+      accounts: inSet(p).filter((a) => !ids || ids.includes(a.id)),
+    };
+  });
+
   const shared = (
     <>
       <div className="grid gap-1.5">
@@ -1485,7 +1547,10 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
               </p>
             </Tip>
           </span>
-          <SnippetMenu target="post-body" label="Post" value={body} onChange={setBody} />
+          <span className="flex flex-wrap justify-end gap-1">
+            <MentionMenu target="post-body" label="Post" value={body} onChange={setBody} except={self} />
+            <SnippetMenu target="post-body" label="Post" value={body} onChange={setBody} />
+          </span>
         </div>
         <textarea
           id="post-body"
@@ -1498,6 +1563,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
           aria-describedby="post-count post-keys"
         />
         <Counts id="post-count" text={body} platforms={mainPlatforms} xLong={xLong} short={shortLinks} alerts />
+        <MentionNote targets={mentionTargets} at={at} />
         <WritingHelp
           text={body}
           platforms={mainPlatforms}
@@ -1706,6 +1772,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
                 {name} text
               </label>
               <span className="flex items-center gap-1">
+                <MentionMenu target={`post-body-${p}`} label={`${name} text`} value={custom[p]!} onChange={(v) => setCustom((c) => ({ ...c, [p]: v }))} except={self} />
                 <SnippetMenu target={`post-body-${p}`} label={`${name} text`} value={custom[p]!} onChange={(v) => setCustom((c) => ({ ...c, [p]: v }))} />
                 <button type="button" className="icon-btn" aria-label={`Use the main post on ${name}`} onClick={() => uncustomize(p)}>
                   <Icon name="close" className="size-4" />
@@ -1852,6 +1919,18 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
         )}
         {/* Save draft is the first submit button, so Enter in a field saves rather than publishes. */}
         <form onSubmit={onSubmit} onKeyDown={onKeys} className="grid grid-cols-[minmax(0,1fr)] gap-4">
+          {kept.back && (
+            <KeptLine
+              what="Your unsaved post"
+              note={kept.back === "saving" ? "It may have been saved already: look in Posts first, so it is not made twice." : undefined}
+              disabled={busy !== null}
+              onDiscard={() => {
+                kept.drop();
+                flushSync(() => onDiscard?.());
+                document.getElementById("post-body")?.focus();
+              }}
+            />
+          )}
           {setNow && itsSet && (
             <p className="hint flex flex-wrap items-center gap-x-2">
               This post is still in {itsSet}.
@@ -2704,6 +2783,7 @@ export function NewPost({ from, add, testimonial }: { from?: string; add?: strin
           onSaved={(ref) => {
             saved.current = ref;
           }}
+          onDiscard={() => setFresh((n) => n + 1)}
         />
       </Activity>
     </>

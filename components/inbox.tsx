@@ -121,6 +121,7 @@ import { CreateTask } from "@/components/tasks";
 import { nudgeAttention, refreshAttention } from "@/lib/attention-signal";
 import { isFailure, linkButton, planLimit, problemText, Status, useAction, useSearchInUrl } from "@/components/team-ui";
 import { Icon, LoadFailed } from "@/components/ui";
+import { KeptLine, useKept, useReadKept } from "@/components/use-kept";
 import { useUnsavedWarning } from "@/components/use-unsaved";
 import { ReplyImageButton, ReplyImages, useReplyPictures } from "@/components/reply-images";
 import { picturesBlock, replyImages, replyImageSupport, type Picture } from "@/lib/reply-images";
@@ -2260,7 +2261,20 @@ function Detail({
   // A draft per target, so switching between the comment and a reply never mixes two answers.
   const draftOf = useCallback((t: Item | null) => (t && t.id !== item.id ? `${threadKey(item)}>${t.id}` : threadKey(item)), [item]);
   const draftKey = draftOf(picked);
-  const [text, setText] = useState(() => drafts.get(draftKey) ?? "");
+  // The tab keeps each one too, for a page thrown away (lib/kept-text.ts): this page's own text first, else that one (`back`).
+  const readKept = useReadKept();
+  const draftFor = useCallback(
+    (key: string) => {
+      const own = drafts.get(key);
+      const before = own === undefined ? readKept<{ text: string }>(`reply:${key}`)?.value.text : undefined;
+      return { text: own ?? before ?? "", back: !!before };
+    },
+    [drafts, readKept],
+  );
+  const [opened] = useState(() => draftFor(draftKey));
+  const [text, setText] = useState(opened.text);
+  const [textBack, setTextBack] = useState(opened.back);
+  const dropKeptReply = useKept(`reply:${draftKey}`, { text }, !!text);
   useEffect(() => {
     if (text) drafts.set(draftKey, text);
     else drafts.delete(draftKey);
@@ -2318,10 +2332,12 @@ function Detail({
     (t: Item | null) => {
       const next = t?.id === item.id ? null : t;
       setPicked(next);
-      setText(drafts.get(draftOf(next)) ?? "");
+      const draft = draftFor(draftOf(next));
+      setText(draft.text);
+      setTextBack(draft.back);
       boxRef.current?.focus();
     },
-    [item.id, drafts, draftOf, setPicked, setText],
+    [item.id, draftFor, draftOf, setPicked, setText, setTextBack],
   );
   // What the team's automations did here: the count in the metadata line, the reasons behind Why? under the thread.
   const automations = useItemAutomations(item.id);
@@ -2668,7 +2684,9 @@ function Detail({
     // The last open item closes this reader before its effect can forget the draft, and the sent text would be back in
     // the box when the item is opened again.
     drafts.delete(draftKey);
+    dropKeptReply();
     setText("");
+    setTextBack(false);
     attached.clear();
     sendNow(p);
   }
@@ -3052,6 +3070,17 @@ function Detail({
             )}
             {target.note && <span>{target.note}</span>}
           </p>
+        )}
+        {textBack && text && (
+          <KeptLine
+            what="Your unsent reply"
+            onDiscard={() => {
+              dropKeptReply();
+              setText("");
+              setTextBack(false);
+              boxRef.current?.focus();
+            }}
+          />
         )}
         <label htmlFor="reply-text" className="sr-only">
           {dm ? "Send DM" : "Reply publicly"}

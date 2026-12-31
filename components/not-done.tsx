@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
+import { namedMentions } from "@/lib/mentions";
 import { platformName } from "@/components/platform-icons";
 import { problemText } from "@/components/team-ui";
 import type { Failure } from "@/lib/auth";
 import type { Platform, Post } from "@/lib/posts";
 import { unsure } from "@/lib/send-together";
 
-export const postTitle = (p: Post) => p.body.trim().split("\n")[0]!.slice(0, 80) || "(images only)";
+export const postTitle = (p: Post) => namedMentions(p.body).trim().split("\n")[0]!.slice(0, 80) || "(images only)";
 
 // One post a change to several did not reach. `why` is null when it was never sent; `on` names the versions meant, of a post on several networks.
 export type NotDone = { post: Post; on?: Platform[]; why: Failure | null };

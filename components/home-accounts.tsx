@@ -1,5 +1,6 @@
 "use client";
 
+import { namedMentions } from "@/lib/mentions";
 import { TeamLink as Link } from "@/components/team-link";
 import type { Failure } from "@/lib/auth";
 import { compact, postTotals, statWords, type Analytics } from "@/lib/analytics";
@@ -113,7 +114,7 @@ export function BestPostPanel({ week, retry }: { week: Load<Analytics>; retry: (
             <PlatformMark platform={best.post.platform} className="size-4" />
             {platformName(best.post.platform)}
           </span>
-          <span className="line-clamp-3 break-words">{best.post.body.trim().slice(0, 200) || "(images only)"}</span>
+          <span className="line-clamp-3 break-words">{namedMentions(best.post.body).trim().slice(0, 200) || "(images only)"}</span>
           <span className="flex flex-wrap items-baseline gap-x-2 text-sm">
             <strong className="text-lg tabular-nums">{compact(best.engagement)}</strong>
             <span className="text-ink-soft">engagement{numbers && statWords(numbers, ["likes", "comments", "shares"]) ? `: ${statWords(numbers, ["likes", "comments", "shares"])}` : ""}</span>

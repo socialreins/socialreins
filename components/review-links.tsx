@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { closeDialog, ConfirmDialog, Dialog, SecretOnce } from "@/components/dialog";
+import { PostSnippet } from "@/components/mention";
 import { platformName } from "@/components/platform-icons";
 import { hasTalk, Talk } from "@/components/review-talk";
 import { TeamLink } from "@/components/team-link";
@@ -46,8 +47,6 @@ const replyOverrides = {
 };
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 const statusName = { open: "Open", expired: "Expired", revoked: "Revoked" } as const;
-const snippet = (text: string, n = 80) => (text.length > n ? `${[...text].slice(0, n).join("")}...` : text) || "(no text)";
-
 // Client review: a link a client without an account opens to see some posts and approve them or ask for changes. What the client says
 // shows on the post as advice. It never approves for the team, edits or publishes.
 export function ReviewLinks() {
@@ -183,7 +182,7 @@ function Answers({ id, live: linkOpen }: { id: string; live: boolean }) {
             <TeamLink href={`/posts/${p.number}`} className="font-bold underline">
               #{p.number} {platformName(p.platform)}
             </TeamLink>
-            <span className="text-ink-soft">{snippet(p.body)}</span>
+            <span className="text-ink-soft"><PostSnippet body={p.body} /></span>
           </span>
           <span>
             {p.decision ? (
@@ -382,7 +381,7 @@ function CreateDialog({ onClose, onMade }: { onClose: () => void; onMade: (l: Re
                         #{postRef(p)} {platformName(p.platform)}
                       </strong>{" "}
                       <span className="text-ink-soft">{p.status === "draft" ? "Draft" : p.scheduled_at ? when(p.scheduled_at) : "Scheduled"}</span>
-                      <span className="block truncate">{snippet(p.body)}</span>
+                      <span className="block truncate"><PostSnippet body={p.body} /></span>
                     </span>
                   </label>
                 </li>

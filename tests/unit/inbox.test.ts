@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { alsoReads, accountGroups, actionButtons, belowPost, isTopComment, repliesUnder, reactNote, replyTarget, replyTree, assignItem, bulkChange, bulkModerate, bulkModerationWords, bulkWords, moderatePlan, chatRows, countItems, dayLabel, getConversation, getThread, hasThread, inboxBadge, initialColour, isActivity, itemSummary, limitNote, listItems, missingContent, maxFor, mergeConversation, mergeFresh, messageCount, moderateItem, readByThem, relativeTime, replyLength, replyToItem, runAction, sentAlready, setItemState, threadKey, type Inbox, type Item, windowNote } from "@/lib/inbox";
+import { alsoReads, accountGroups, actionButtons, belowPost, isTopComment, repliesUnder, reactNote, replyTarget, replyTree, assignItem, bulkChange, bulkModerate, bulkModerationWords, bulkWords, moderatePlan, chatRows, countItems, dayLabel, getConversation, getThread, hasReplied, hasThread, inboxBadge, initialColour, isActivity, itemSummary, limitNote, listItems, missingContent, maxFor, mergeConversation, mergeFresh, messageCount, moderateItem, readByThem, relativeTime, replyLength, replyToItem, runAction, sentAlready, setItemState, threadKey, type Inbox, type Item, windowNote } from "@/lib/inbox";
 import { apiUrl } from "@/lib/waitlist";
 
 const call = (fetch: ReturnType<typeof vi.fn>) => fetch.mock.calls[0] as unknown as [string, RequestInit];
@@ -135,9 +135,18 @@ describe("inbox requests", () => {
     expect((fetch.mock.calls[1] as unknown as [string])[0]).toBe(`${apiUrl}/v1/inboxes/all/count?kind=activity`);
     await countItems("i2", "open");
     expect((fetch.mock.calls[2] as unknown as [string])[0]).toBe(`${apiUrl}/v1/inboxes/i2/count?state=open`);
-    // "all" counts open and done together, which is what Home's reply step asks.
-    await countItems("all", "all", null, undefined, { unanswered: false });
-    expect((fetch.mock.calls[3] as unknown as [string])[0]).toBe(`${apiUrl}/v1/inboxes/all/count?unanswered=false`);
+  });
+
+  it("tells whether anything was ever replied to from one item, open or done", async () => {
+    const answers = [Response.json({ items: [{ id: "i1" }], next_cursor: "i1" }), Response.json({ items: [], next_cursor: null }), Response.json({ error: "internal" }, { status: 500 }), Response.json([])];
+    const fetch = vi.fn(async () => answers.shift()!);
+    vi.stubGlobal("fetch", fetch);
+    expect(await hasReplied("i 1")).toBe(true);
+    expect(call(fetch)[0]).toBe(`${apiUrl}/v1/inboxes/i%201/items?unanswered=false&limit=1`);
+    expect(await hasReplied("all")).toBe(false);
+    // A brain that cannot answer leaves the step unticked.
+    expect(await hasReplied("all")).toBe(false);
+    expect(await hasReplied("all")).toBe(false);
   });
 
   it("patches the state", async () => {
