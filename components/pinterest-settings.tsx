@@ -5,7 +5,7 @@ import type { Failure } from "@/lib/auth";
 import type { Connection } from "@/lib/connections";
 import { getPinterestBoards, PIN_LINK_MAX, PIN_TITLE_MAX, type PinterestBoard, type PinterestSettings } from "@/lib/posts";
 import { isFailure, problemText } from "@/components/team-ui";
-import { postMessages } from "@/components/posts";
+import { postMessages } from "@/components/post-parts";
 
 // What the user types for a pin: the board's id ("" for the account's default board), the title and the link.
 export type PinForm = { board: string; title: string; link: string };

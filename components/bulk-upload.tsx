@@ -5,7 +5,7 @@ import type { Failure } from "@/lib/auth";
 import { useCurrentSet } from "@/components/app-shell";
 import { TeamLink as Link } from "@/components/team-link";
 import { platformName, PlatformMark } from "@/components/platform-icons";
-import { postMessages } from "@/components/posts";
+import { postMessages } from "@/components/post-parts";
 import { isFailure, linkButton, problemText } from "@/components/team-ui";
 import { Icon } from "@/components/ui";
 import { failuresCsv, MAX_FILE_BYTES, MAX_ROWS, readCsv, rowInput, templateCsv, validateRow, type BulkRow, type Problem, type Validation } from "@/lib/bulk";

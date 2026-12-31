@@ -5,8 +5,9 @@ import { Notice, noticeButton, noticeClass } from "@/components/notices";
 import { flushSync } from "react-dom";
 import { QueryLink, TeamLink as Link, useQueryRouter as useRouter } from "@/components/team-link";
 import { useSearchParams } from "next/navigation";
+import { AuthorAvatar, KindBadge } from "@/components/author";
 import type { Failure } from "@/lib/auth";
-import { atHandle, connectOf, listConnections, safeAvatar, type Connection } from "@/lib/connections";
+import { atHandle, connectOf, listConnections, type Connection } from "@/lib/connections";
 import { commentCapable, commentsHref, firstToAnswer, getCommentCounts, groupByPost, type PostGroup, inboxCommentsHref, inSet, listArguments, listOf, narrows, readFilters, setAccountIds, type CommentCounts, type Filters as CommentFilters } from "@/lib/comments";
 import { listContactTags, updateContact } from "@/lib/contacts";
 import {
@@ -81,8 +82,6 @@ import {
   windowNote,
   type AccountGroup,
   type Attachment,
-  type Author,
-  initialColour,
   type ConversationPage,
   type Inbox as InboxT,
   type Item,
@@ -369,41 +368,6 @@ const metaMessages: Partial<Record<Failure, ReactNode>> = {
   not_found: "This is no longer there. Reload to see the latest.",
 };
 type Person = { id: string; name: string };
-
-export function AuthorAvatar({ author, size = "size-10" }: { author: Author; size?: string }) {
-  // Meta's signed CDN links expire (403): the initial then, as when there is no picture.
-  const [broken, setBroken] = useState(false);
-  const src = broken ? null : safeAvatar(author.avatar_url);
-  return src ? (
-    // eslint-disable-next-line @next/next/no-img-element -- a remote avatar, no Next image loader configured
-    <img
-      src={src}
-      alt=""
-      width={40}
-      height={40}
-      // A list can hold hundreds of authors: only the ones on screen are fetched.
-      loading="lazy"
-      decoding="async"
-      referrerPolicy="no-referrer"
-      onError={() => setBroken(true)}
-      className={`${size} shrink-0 rounded-full`}
-    />
-  ) : (
-    // No picture: Facebook and Instagram give none for most commenters. The initial sits on a colour taken from the person, so
-    // rows of different people are told apart at a glance and the same person always has the same one.
-    <span aria-hidden="true" className={`grid ${size} shrink-0 place-items-center rounded-full font-bold text-white`} style={{ background: initialColour(author) }}>
-      {authorName(author).replace(/^@/, "").charAt(0).toUpperCase()}
-    </span>
-  );
-}
-
-export function KindBadge({ kind }: { kind: Item["kind"] }) {
-  return (
-    <span className="badge tone" data-kind={kind}>
-      {kindName[kind]}
-    </span>
-  );
-}
 
 // The post a comment or mention answers is `PostCard` in `components/post-card.tsx`: drawn like its network and
 // above the thread, so the thread reads as the comments under it.

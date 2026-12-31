@@ -8,7 +8,7 @@ import { manages } from "@/lib/teams";
 import { Icon } from "@/components/ui";
 import { entityCommands, matchCommands, opensPalette, searchRows, siteCommands, type Command } from "@/lib/palette";
 import { useShortcuts } from "@/components/shortcuts";
-import { listAutomations } from "@/lib/automations";
+import { listAutomations } from "@/lib/automation-list";
 import { listConnections } from "@/lib/connections";
 import { listLists } from "@/lib/lists";
 import { listSets } from "@/lib/sets";
