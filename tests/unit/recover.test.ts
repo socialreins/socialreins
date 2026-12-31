@@ -39,14 +39,24 @@ describe("a read that gets no answer", () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
-  it("is sent again after 1 and 3 seconds when the network cut it", async () => {
-    const fetch = asks(cut, cut, () => json({ a: 1 }));
+  it("is sent once more, a second later, when the network cut it", async () => {
+    const fetch = asks(cut, () => json({ a: 1 }));
     const r = auth.api("/v1/x");
     await vi.advanceTimersByTimeAsync(999);
     expect(fetch).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(3_001);
+    await vi.advanceTimersByTimeAsync(1);
     expect(await r).toEqual({ a: 1 });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+  it("is not repeated when the repeat of another read was just lost", async () => {
+    const fetch = asks(cut);
+    const first = auth.api("/v1/x");
+    await vi.advanceTimersByTimeAsync(100);
+    const second = auth.api("/v1/y");
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect([await first, await second]).toEqual(["error", "error"]);
     expect(fetch).toHaveBeenCalledTimes(3);
+    expect(recover.justLost()).toBe(true);
   });
   it("is sent once more when it ran out of time", async () => {
     const fetch = asks(slow);
@@ -83,7 +93,7 @@ describe("a read that gets no answer", () => {
     expect(await r).toEqual({ a: 1 });
     expect(fetch).toHaveBeenCalledTimes(2);
   });
-  it("is sent once each while brain stays away, and with its repeats again after the tab comes back", async () => {
+  it("is sent once each while brain stays away, and with its repeat again after the tab comes back", async () => {
     const fetch = asks(cut);
     const all = async () => {
       fetch.mockClear();
@@ -92,11 +102,11 @@ describe("a read that gets no answer", () => {
       await r;
       return fetch.mock.calls.length;
     };
-    expect(await all()).toBe(3);
+    expect(await all()).toBe(2);
     expect(await all()).toBe(1);
     show("hidden");
     show("visible");
-    expect(await all()).toBe(3);
+    expect(await all()).toBe(2);
   });
   it("is not repeated for a team the tab has left", async () => {
     auth.setTabTeam("one");

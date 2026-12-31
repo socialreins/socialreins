@@ -1,8 +1,8 @@
 // What a signed-in page does about a read that got no answer: the network cut it off, or it ran out of time. The start of a page has its own
 // way (lib/startup.ts). An answer from brain, whatever it says, is final here, and only reads come this way: a write is never sent twice.
 
-// How long after a loss the read is sent again. A cut read gets two more tries; one that ran out of time gets one, since its limit is long already.
-const REPEATS = { cut: [1000, 3000], slow: [1000] };
+// How long after a loss the read is sent again, once: pages wait for some reads they can do without, so a longer hope would hold them up.
+const REPEAT_MS = 1000;
 // How long a failed load on screen waits before it presses its own Retry, longer each time. From the second on, a wait outlasts one read.
 const WAITS = [5_000, 15_000, 30_000, 60_000, 120_000];
 const FORGET_MS = 10 * 60_000;
@@ -29,12 +29,12 @@ const gone = () => {
 export const noteLost = () => void (lostAt = Date.now());
 export const justLost = () => Date.now() - lostAt < JUST_LOST_MS;
 
-export type Lost = keyof typeof REPEATS;
-export const lostWhy = (e: unknown): Lost | null => (e instanceof DOMException && e.name === "TimeoutError" ? "slow" : e instanceof TypeError ? "cut" : null);
+// No answer came: the network cut it (a TypeError from fetch) or it ran out of time.
+export const noAnswer = (e: unknown) => e instanceof TypeError || (e instanceof DOMException && e.name === "TimeoutError");
 
-// Sends `read` until it is answered or its tries are over. When the browser says the connection is back, a read still out is dropped and sent
+// Sends `read` until it is answered or its repeat is lost too. When the browser says the connection is back, a read still out is dropped and sent
 // again at once: it may sit in the dead connection until its limit. `wanted` is false once the answer is no use to anyone.
-export async function patiently<T>(read: (cancel: AbortSignal, lost: (why: Lost) => void) => Promise<T>, wanted: () => boolean): Promise<T> {
+export async function patiently<T>(read: (cancel: AbortSignal, lost: () => void) => Promise<T>, wanted: () => boolean): Promise<T> {
   for (let n = 0; ; n++) {
     const stop = new AbortController();
     let wake: (() => void) | undefined;
@@ -46,23 +46,27 @@ export async function patiently<T>(read: (cancel: AbortSignal, lost: (why: Lost)
     };
     window.addEventListener("online", onOnline);
     try {
-      let why = null as Lost | null;
-      const r = await read(stop.signal, (w) => (why = w));
-      if (why === null) {
+      let lost = false as boolean;
+      const r = await read(stop.signal, () => (lost = true));
+      if (!lost) {
         away = false;
         return r;
       }
       noteLost();
-      const pause = REPEATS[why][n];
-      if (!online && (pause === undefined || away || document.visibilityState !== "visible")) {
+      if (!online && (n > 0 || away || document.visibilityState !== "visible")) {
         gone();
         return r;
       }
       if (!online)
         await new Promise<void>((done) => {
           wake = done;
-          setTimeout(done, about(pause!));
+          setTimeout(done, about(REPEAT_MS));
         });
+      // The repeat of another read was lost meanwhile: one is enough to know that brain is still away.
+      if (away && !online) {
+        noteLost();
+        return r;
+      }
       if (!wanted()) return r;
     } finally {
       window.removeEventListener("online", onOnline);

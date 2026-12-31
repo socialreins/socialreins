@@ -1,5 +1,5 @@
 import { movesAttention, refreshAttention } from "@/lib/attention-signal";
-import { lostWhy, noteLost, patiently, type Lost } from "@/lib/recover";
+import { noAnswer, noteLost, patiently } from "@/lib/recover";
 import { apiUrl, captchaError, type Captcha } from "@/lib/waitlist";
 import { MY_TEAM, teamPath } from "@/lib/team-path";
 import { createCredential, getCredential, type CreationOptionsJSON, type RequestOptionsJSON } from "@/lib/webauthn";
@@ -618,7 +618,7 @@ export const api = <T = "ok">(path: string, method = "GET", body?: unknown, ms =
 // A read sent once, for one that a write or the first draw waits for and can do without: a repeat would only hold those up.
 export const readOnce = <T>(path: string): Promise<T | Failure> => fresh(`GET ${path}`, () => once<T>(path, "GET", undefined, TIMEOUT_MS));
 
-async function once<T>(path: string, method: string, body: unknown, ms: number, cancel?: AbortSignal, lost?: (why: Lost) => void): Promise<T | Failure> {
+async function once<T>(path: string, method: string, body: unknown, ms: number, cancel?: AbortSignal, lost?: () => void): Promise<T | Failure> {
   try {
     const res = await call(path, method, body, ms, cancel);
     // A gateway's word that brain is not there.
@@ -627,8 +627,7 @@ async function once<T>(path: string, method: string, body: unknown, ms: number, 
     return (res.status === 204 ? "ok" : await res.json()) as T;
   } catch (e) {
     // Stopped by `patiently`: some browsers throw an AbortError and not the reason given.
-    const why = lost && cancel?.aborted ? "cut" : lostWhy(e);
-    if (why) lost?.(why);
+    if (cancel?.aborted || noAnswer(e)) lost?.();
     return caught(e);
   }
 }
