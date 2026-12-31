@@ -9,7 +9,7 @@ import { relativeTime } from "@/lib/inbox";
 import { postRef, publishing, type Metrics, type Post, type Target } from "@/lib/posts";
 import { useCurrentSet } from "@/components/app-shell";
 import { platformName, PlatformMark } from "@/components/platform-icons";
-import { postMessages, snippet } from "@/components/posts";
+import { postMessages, snippet } from "@/components/post-parts";
 import { isFailure, problemText } from "@/components/team-ui";
 import { EmptyState, LoadFailed, Skeleton, SkeletonRows } from "@/components/ui";
 import { BestTimesGrid } from "@/components/best-times-grid";

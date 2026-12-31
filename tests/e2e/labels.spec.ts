@@ -196,3 +196,102 @@ test("several posts are picked in the list and labelled at once, and a full post
   await bar.getByRole("button", { name: "Done" }).click();
   await expect(list.getByRole("checkbox")).toHaveCount(0);
 });
+
+// 20 posts to label. `answer` says what each PUT does: true saves, false refuses, "drop" cuts the connection, "lost" saves and cuts it.
+async function twenty(page: Page, answer: (id: string) => true | false | "drop" | "lost") {
+  await brain(page, "member", [evergreen]);
+  const month = Array.from({ length: 20 }, (_, i) => post(`p${i + 1}`, `Post number ${i + 1}.`, 12, []));
+  const seen = { most: 0, sent: [] as string[], reads: 0, down: false };
+  let going = 0;
+  await page.route(/\/v1\/posts(\?.*)?$/, (r) => {
+    if (new URL(r.request().url()).searchParams.get("status") === "draft") return r.fulfill({ json: [] });
+    seen.reads++;
+    return seen.down ? r.abort("connectionreset") : r.fulfill({ json: month });
+  });
+  await page.route(/\/v1\/posts\/p\d+\/labels$/, async (r) => {
+    const id = /posts\/(p\d+)/.exec(r.request().url())![1]!;
+    seen.sent.push(id);
+    seen.most = Math.max(seen.most, ++going);
+    await new Promise((done) => setTimeout(done, 40));
+    going--;
+    const what = answer(id);
+    if (what === false) return r.fulfill({ status: 404, json: { error: "not_found" } });
+    if (what === "drop") return r.abort("connectionreset");
+    const p = month.find((x) => x.id === id)!;
+    p.labels = [evergreen];
+    return what === "lost" ? r.abort("connectionreset") : r.fulfill({ json: p });
+  });
+  await page.goto("/t/acme22/posts");
+  await page.getByRole("button", { name: "Label posts" }).click();
+  const bar = page.getByRole("region", { name: "Label posts" });
+  await bar.getByRole("button", { name: "Pick all 20" }).click();
+  const add = () => bar.getByRole("button", { name: "Add" }).click();
+  return { seen, bar, add };
+}
+
+test("20 posts are labelled at most 6 at a time", async ({ page }) => {
+  const { seen, bar, add } = await twenty(page, () => true);
+  await add();
+  await expect(bar.getByRole("status")).toContainText('Put "Evergreen" on 20 posts.');
+  expect(seen.sent).toHaveLength(20);
+  expect(seen.most).toBeGreaterThan(1);
+  expect(seen.most).toBeLessThanOrEqual(6);
+});
+
+test("a post that can't be labelled is named, the others are done, and Add again sends only that one", async ({ page }) => {
+  let gone = true;
+  const { seen, bar, add } = await twenty(page, (id) => id !== "p3" || !gone);
+  await add();
+  const alert = bar.getByRole("alert");
+  await expect(alert).toContainText('Put "Evergreen" on 19 posts. Not changed, 1 post:');
+  await expect(alert.getByRole("listitem")).toHaveText(["Post number 3.: This post is no longer there."]);
+  gone = false;
+  seen.sent.length = 0;
+  await add();
+  await expect(bar.getByRole("status")).toContainText('Put "Evergreen" on 1 post.');
+  await expect(alert).toHaveCount(0);
+  expect(seen.sent).toEqual(["p3"]);
+});
+
+test("when no post can be labelled each one is named and none is called done", async ({ page }) => {
+  const { bar, add } = await twenty(page, () => false);
+  await add();
+  const alert = bar.getByRole("alert");
+  await expect(alert.getByRole("listitem")).toHaveCount(20);
+  await expect(alert).toContainText("Not changed, 20 posts:");
+  await expect(alert).not.toContainText("Put ");
+  await expect(bar.getByRole("status")).toHaveCount(0);
+});
+
+test("a connection that drops in the middle stops, names every post left, and the list shows what brain has", async ({ page }) => {
+  let sent = 0;
+  const { seen, bar, add } = await twenty(page, () => (++sent <= 8 ? true : sent === 9 ? "lost" : "drop"));
+  const reads = seen.reads;
+  await add();
+  const alert = bar.getByRole("alert");
+  await expect(alert).toContainText('Put "Evergreen" on 8 posts. Not changed, 12 posts:');
+  await expect(alert.getByRole("listitem")).toHaveCount(12);
+  await expect(alert).toContainText("Post number 9.: Something went wrong. Try again in a moment. It may still have gone through.");
+  await expect(alert).toContainText("Not sent, because an earlier one failed.");
+  expect(seen.sent.length).toBeLessThanOrEqual(14);
+  // Read again: the ninth was saved although its answer never came, so only 11 are left to label.
+  await expect.poll(() => seen.reads).toBeGreaterThan(reads);
+  await expect(page.getByRole("listitem").filter({ has: page.getByRole("checkbox") }).filter({ hasText: "Evergreen" }).filter({ hasNot: page.getByRole("list") })).toHaveCount(9);
+  sent = -100;
+  seen.sent.length = 0;
+  await add();
+  await expect(bar.getByRole("status")).toContainText('Put "Evergreen" on 11 posts.');
+  expect(seen.sent).toHaveLength(11);
+});
+
+test("with the connection still down after the drop the list and the names stay on the screen", async ({ page }) => {
+  let sent = 0;
+  const { seen, bar, add } = await twenty(page, () => (++sent <= 3 ? true : "drop"));
+  seen.down = true;
+  const reads = seen.reads;
+  await add();
+  await expect.poll(() => seen.reads).toBeGreaterThan(reads);
+  await expect(bar.getByRole("alert").getByRole("listitem")).toHaveCount(17);
+  await expect(page.getByText("Posts couldn't be loaded.")).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: /Post number 20/ })).toBeVisible();
+});

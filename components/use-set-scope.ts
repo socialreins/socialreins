@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useCurrentSet } from "@/components/app-shell";
-import { NOBODY } from "@/lib/comments";
 import { listSets } from "@/lib/sets";
+import { NOBODY } from "@/lib/waiting";
 
 // What the set picked in the top bar narrows a page to. `ids` is null when nothing is narrowed (no pick, or the default
 // set, which holds every account); otherwise the set's account ids, or one id no account has when the set is empty, so it

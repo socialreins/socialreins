@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { Avatar, accountName } from "@/components/account-parts";
 import { useDismiss } from "@/components/menu";
 import { platformName, PlatformMark } from "@/components/platform-icons";
+import { Skeleton } from "@/components/ui";
 import type { Connection } from "@/lib/connections";
 import type { Platform } from "@/lib/posts";
 
@@ -45,6 +46,18 @@ export function PostTo({
     </div>
   );
 }
+
+// In the place of the networks while they are read: one row and the line below it, the least they take for anybody with an account.
+export const PostToLoading = () => (
+  <div role="status" className="grid gap-2">
+    <span className="sr-only">Loading accounts...</span>
+    <div className="flex flex-wrap gap-1.5">
+      <Skeleton className="h-[1.9rem] w-28" />
+      <Skeleton className="h-[1.9rem] w-28" />
+    </div>
+    <Skeleton className="h-5 w-52 max-md:h-11" />
+  </div>
+);
 
 const chip = "flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm ring-1 ring-[var(--line)] hover:ring-[var(--edge)]";
 const lit = "bg-ink/[0.04] ring-[var(--color-ink)]/40";
