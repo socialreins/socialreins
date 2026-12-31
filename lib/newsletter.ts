@@ -122,7 +122,8 @@ async function call<T>(path: string, method: string, body: unknown): Promise<T |
   return { code, field: typeof extra?.field === "string" ? extra.field : undefined, total: typeof extra?.total === "number" ? extra.total : undefined };
 }
 
-const one = (id: string) => `/v1/newsletters/${enc(id)}`;
+// One newsletter is under `/v1/mailings`: ad blockers carry a rule for `/v1/newsletters/*` (Fanboy's Annoyance List).
+const one = (id: string) => `/v1/mailings/${enc(id)}`;
 export const setSender = (sender: Sender) => call<Team>("/v1/team", "PATCH", { newsletter_sender: sender });
 // Newest first, the latest 200. `total` is every newsletter of the team, from the
 // `x-total-count` header; an older brain sends no header and the rows shown stand in for it.

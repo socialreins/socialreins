@@ -76,7 +76,7 @@ test("a broadcast and a newsletter have numbers in their addresses too", async (
   await page.route(/\/v1\/newsletters$/, (route) => route.fulfill({ json: [n] }));
   await page.route("**/v1/subscribers", (route) => route.fulfill({ json: { subscribers: [] } }));
   await serve(page, "broadcasts", b);
-  await serve(page, "newsletters", n);
+  await serve(page, "mailings", n);
   await page.goto("/broadcasts");
   await expect(page.getByRole("link", { name: /Spring offer/ })).toHaveAttribute("href", "/t/acme22/broadcasts/5");
   await page.goto(`/t/acme22/broadcasts/${b.id}?edit=1`);
