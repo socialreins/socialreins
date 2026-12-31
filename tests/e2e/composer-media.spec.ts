@@ -196,10 +196,13 @@ async function noParts(page: Page) {
   });
   const giveUp = async (failed: () => Promise<boolean>) => {
     await expect
-      .poll(async () => {
-        await page.clock.runFor(31_000);
-        return failed();
-      })
+      .poll(
+        async () => {
+          await page.clock.runFor(31_000);
+          return failed();
+        },
+        { intervals: [100], timeout: 20_000 },
+      )
       .toBe(true);
   };
   return { calls, giveUp };
