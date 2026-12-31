@@ -195,7 +195,8 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
   const [media, setMedia] = useState<string[]>([]);
   // The alt text of each image, by its link: the same link has the same description wherever it is used.
   const [alts, setAlts] = useState<Record<string, string>>({});
-  const [thread, setThread] = useState<ThreadPart[]>([]);
+  // `key` tells the posts apart while one is removed; it never leaves the form (`bare`).
+  const [thread, setThread] = useState<Part[]>([]);
   // The first comment, and per-platform text that replaces it on that platform.
   const [comment, setComment] = useState("");
   // Link tags: the team's switch to start with; a post that differs saves its own.
@@ -237,13 +238,18 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
   const [chosen, setChosen] = useState<Platform[] | null>(null);
   // The accounts picked per platform; a platform not in it goes to every one of its accounts in the set.
   const [picked, setPicked] = useState<Partial<Record<Platform, string[]>>>({});
-  // Files still uploading in any media box; nothing saves until they are in or cancelled.
-  const [uploading, setUploading] = useState(0);
-  const onUploading = (delta: number) => setUploading((n) => n + delta);
   // Per-platform text that replaces the main post on that platform.
   const [custom, setCustom] = useState<Partial<Record<Platform, string>>>({});
   // A platform's own files in place of the shared ones; an empty list posts it without any.
   const [mediaCustom, setMediaCustom] = useState<Partial<Record<Platform, string[]>>>({});
+  // The links of one media box, wherever it shows. A box that is gone (its post removed, its platform back on the shared files) takes none.
+  function changeMedia(box: Box, to: MediaChange) {
+    const next = (links: string[]) => (typeof to === "function" ? to(links) : to);
+    if (box === "shared") setMedia(next);
+    else if (typeof box === "number") setThread((list) => list.map((v) => (v.key === box ? { ...v, media: next(v.media) } : v)));
+    else setMediaCustom((c) => (c[box] ? { ...c, [box]: next(c[box]) } : c));
+  }
+  const uploads = useMediaUploads(changeMedia);
   // Every post of this post's group, this one included; empty for a single post.
   const [group, setGroup] = useState<Post[]>([]);
   // The form holds every version of the group that can still change, not only this page's post.
@@ -282,7 +288,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
   const [dropping, setDropping] = useState<{ go: () => void } | null>(null);
   // The form as text, against what it was when it was last filled (null: just filled), to tell whether something is unsaved.
   // A saved post's repeat saves by itself, and its labels count only once touched.
-  const form = JSON.stringify([body, media, alts, thread, comment, commentCustom, cover, utm, shortLinks, labelsTouched && labelIds, tiktok, ytPrivacy, trial, pin, custom, mediaCustom, at, picked, chosen, listId, !post && repeat]);
+  const form = JSON.stringify([body, media, alts, thread.map(bare), comment, commentCustom, cover, utm, shortLinks, labelsTouched && labelIds, tiktok, ytPrivacy, trial, pin, custom, mediaCustom, at, picked, chosen, listId, !post && repeat]);
   const [filled, setFilled] = useState<string | null>(null);
   if (filled === null) setFilled(form);
   const dirty = filled !== null && filled !== form && (post === null || (!isFailure(post) && canEdit(post)));
@@ -316,7 +322,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
     setBody(p.body);
     setMedia(p.media);
     setAlts(altMap([p]));
-    setThread(p.thread ?? []);
+    setThread((list) => keyed(p.thread ?? [], list));
     setComment(p.first_comment ?? "");
     setCommentCustom({});
     setUtm({ on: p.utm?.on ?? !!teamUtm(user.current_team).on, campaign: p.utm?.campaign ?? "" });
@@ -360,7 +366,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
     const base = commented[0]?.first_comment ?? "";
     setComment(base);
     setCommentCustom(Object.fromEntries(commented.filter((g) => (g.first_comment ?? "") !== base).map((g) => [g.platform, g.first_comment ?? ""])));
-    setThread(all.find((g) => limits[g.platform].thread)?.thread ?? []);
+    setThread((list) => keyed(all.find((g) => limits[g.platform].thread)?.thread ?? [], list));
     setCover(all.find((g) => g.cover)?.cover ?? "");
     const tk = all.find((g) => g.platform === "tiktok");
     if (tk) setTikTok(tk.tiktok ?? noTikTok);
@@ -902,7 +908,12 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
   // Telegram: the text is too long for a caption, so it follows the media as a reply.
   const tgApart = selected.includes("telegram") && telegramTextApart(customFor("telegram") ?? body, mediaFor("telegram").length);
   const mediaMain = selected.filter((p) => mediaCustomFor(p) === undefined);
-  const parts = thread.map((p) => ({ ...p, media: links(p.media), media_alt: altOut(links(p.media), alts, !!postId) }));
+  // Files on their way in a box that is part of this post; nothing saves until they are in or cancelled.
+  const boxShows = (box: Box) => (box === "shared" ? true : typeof box === "number" ? threadable.length > 0 && thread.some((v) => v.key === box) : mediaCustomFor(box) !== undefined);
+  const uploading = uploads.files.filter((f) => !f.why && boxShows(f.box)).length;
+  // Files that failed on a tab, for its mark: the shared form holds the thread's too.
+  const failedOn = (k: Tab) => uploads.files.filter((f) => f.why && boxShows(f.box) && (k === "all" ? f.box === "shared" || typeof f.box === "number" : f.box === k)).length;
+  const parts = thread.map((p) => ({ ...bare(p), media: links(p.media), media_alt: altOut(links(p.media), alts, !!postId) }));
   // The accounts `p` goes to when some are unticked; null for every one, which an edit must send to clear a pick.
   const accountIdsFor = (p: Platform) => {
     // Until the accounts are read, the pick stands as loaded, so an early save keeps it.
@@ -1355,11 +1366,12 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
   }
 
   function addPart() {
-    flushSync(() => setThread((list) => [...list, { body: "", media: [] }]));
+    flushSync(() => setThread((list) => [...list, { key: Math.random(), body: "", media: [] }]));
     partRefs.current[thread.length]?.focus();
   }
 
   function removePart(i: number) {
+    uploads.close(thread[i]!.key);
     flushSync(() => setThread((list) => list.filter((_, j) => j !== i)));
     addPartRef.current?.focus();
   }
@@ -1375,6 +1387,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
   }
 
   function uncustomizeMedia(p: Platform) {
+    uploads.close(p);
     flushSync(() => setMediaCustom((c) => Object.fromEntries(Object.entries(c).filter(([k]) => k !== p))));
     document.getElementById(`media-customize-${p}`)?.focus();
   }
@@ -1490,7 +1503,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
         )}
       </div>
       <MediaWarningNote posts={group.length ? group : post && !isFailure(post) ? [post] : []} />
-      <ImageLinks media={media} alts={alts} onAlts={setAlts} max={cap(mediaMain)} platforms={mediaMain} onChange={setMedia} onUploading={onUploading} />
+      <ImageLinks media={media} alts={alts} onAlts={setAlts} max={cap(mediaMain)} platforms={mediaMain} box="shared" uploads={uploads} onChange={setMedia} />
       {issueList(issues.filter((i) => i.inline && i.tab === "all"))}
       {coverShown && (
         <fieldset className="grid gap-2">
@@ -1568,7 +1581,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
               {thread.map((p, i) => {
                 const partOver = threadable.some((x) => charCount(x, textMeasured(x, p.body, shortLinks, xLong)) > charLimit(x, xLong));
                 return (
-                  <li key={i} className="grid gap-1 border-l-2 border-[var(--line)] pl-3">
+                  <li key={p.key} className="grid gap-1 border-l-2 border-[var(--line)] pl-3">
                     <div className="flex items-center justify-between gap-2">
                       <label htmlFor={`post-part-${i}`} className="text-sm font-bold">
                         Post {i + 2}
@@ -1590,7 +1603,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
                       aria-describedby={`post-part-${i}-count`}
                     />
                     <Counts id={`post-part-${i}-count`} text={p.body} platforms={threadable} xLong={xLong} short={shortLinks} />
-                    <ImageLinks media={p.media} alts={alts} onAlts={setAlts} max={cap(threadable)} post={i + 2} onChange={(m) => setThread((list) => list.map((v, j) => (j === i ? { ...v, media: typeof m === "function" ? m(v.media) : m } : v)))} onUploading={onUploading} />
+                    <ImageLinks media={p.media} alts={alts} onAlts={setAlts} max={cap(threadable)} post={i + 2} box={p.key} uploads={uploads} onChange={(m) => changeMedia(p.key, m)} />
                   </li>
                 );
               })}
@@ -1706,7 +1719,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
             <p className="hint">{mediaRule(p)}</p>
           </div>
         ) : (
-          <ImageLinks media={mediaCustom[p]!} alts={alts} onAlts={setAlts} max={limits[p].media} own={p} onChange={(m) => setMediaCustom((c) => ({ ...c, [p]: typeof m === "function" ? m(c[p] ?? []) : m }))} onClose={() => uncustomizeMedia(p)} onUploading={onUploading} />
+          <ImageLinks key={p} media={mediaCustom[p]!} alts={alts} onAlts={setAlts} max={limits[p].media} own={p} box={p} uploads={uploads} onChange={(m) => changeMedia(p, m)} onClose={() => uncustomizeMedia(p)} />
         )}
         {issueList(issues.filter((i) => i.inline && i.platform === p))}
         {limits[p].comment === null ? (
@@ -1941,7 +1954,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
               <div ref={tabsRef} className="sticky top-[3.0625rem] z-[4] rounded-t-lg border-b border-[var(--line)] bg-paper p-2 md:top-12">
               <div role="tablist" aria-label="Post versions" onKeyDown={onTabKey} className="scroll-fade relative flex gap-1 overflow-x-auto">
                 {(["all", ...selected] as Tab[]).map((k) => {
-                  const bad = k === "all" ? 0 : issues.filter((i) => i.platform === k).length;
+                  const bad = (k === "all" ? 0 : issues.filter((i) => i.platform === k).length) + failedOn(k);
                   return (
                     <button
                       key={k}
@@ -2256,6 +2269,90 @@ const mediaRules: Partial<Record<Platform, string>> = {
 };
 const mediaRule = (p: Platform) => `${mediaRules[p] ?? `${platformName(p)} takes ${mediaTypes[p].text}.`} ${sizeHint([p])}`;
 
+// A post of the thread as the form holds it.
+type Part = ThreadPart & { key: number };
+const bare = ({ body, media, media_alt }: Part): ThreadPart => ({ body, media, ...(media_alt && { media_alt }) });
+// The posts of a loaded thread; one saved from this form keeps its keys, and so its files that failed.
+const keyed = (parts: ThreadPart[], before: Part[]): Part[] => parts.map((p, i) => ({ ...p, key: before[i]?.key ?? Math.random() }));
+
+// Where a file was dropped: the shared media, a platform's own, or a thread post by its key.
+type Box = "shared" | Platform | number;
+type MediaChange = string[] | ((media: string[]) => string[]);
+// `why`: it failed, and keeps its place until it is sent again or removed. `never`: brain will not take it, so it only says why.
+type SendingFile = { key: number; box: Box; file: File; sent: number; ctrl: AbortController; why?: ReactNode; never?: boolean };
+
+// The files of every media box on their way to brain. They live here, not in a box, since a box goes away with its tab and its files must not.
+function useMediaUploads(changeMedia: (box: Box, to: MediaChange) => void) {
+  const [files, setFiles] = useState<SendingFile[]>([]);
+  // Every file picked, in that order, with its link once it is up.
+  const picked = useRef<{ key: number; url?: string }[]>([]);
+  // Closing the editor cancels what is still uploading.
+  const running = useRef(new Set<AbortController>());
+  useEffect(() => {
+    const all = running.current;
+    return () => all.forEach((c) => c.abort());
+  }, []);
+  const forget = (key: number) => setFiles((s) => s.filter((x) => x.key !== key));
+
+  async function send(f: Pick<SendingFile, "key" | "box" | "file">) {
+    const ctrl = new AbortController();
+    const item: SendingFile = { key: f.key, box: f.box, file: f.file, sent: 0, ctrl };
+    const change = (to: Partial<SendingFile>) => setFiles((s) => s.map((x) => (x.key === f.key ? { ...x, ...to } : x)));
+    running.current.add(ctrl);
+    setFiles((s) => (s.some((x) => x.key === f.key) ? s.map((x) => (x.key === f.key ? item : x)) : [...s, item]));
+    const r = await uploadFile(f.file, (sent) => change({ sent }), ctrl.signal);
+    running.current.delete(ctrl);
+    if (ctrl.signal.aborted) return forget(f.key);
+    if (!isFailure(r) && !isStorageFull(r)) {
+      forget(f.key);
+      return place(f, r.url);
+    }
+    change({
+      why: isStorageFull(r) ? storageFullText(r) : (uploadRefusal(r) ?? problemText(r, postMessages)),
+      never: r === "media_too_large" || r === "media_type_not_supported",
+    });
+  }
+
+  // Puts an uploaded file's link after the files picked before it, else before those picked after it, else last. Never left out:
+  // a post that filled up meanwhile says it has too many.
+  function place({ key, box }: Pick<SendingFile, "key" | "box">, url: string) {
+    const at = picked.current.findIndex((x) => x.key === key);
+    picked.current[at]!.url = url;
+    // Uploads finish in any order and several before the next render, so this changes the links as they are then.
+    changeMedia(box, (media) => {
+      const links = media.filter((m) => m.trim());
+      const there = (list: { url?: string }[]) => list.flatMap((x) => (x.url && links.includes(x.url) ? [links.indexOf(x.url)] : []));
+      const before = there(picked.current.slice(0, at)).at(-1);
+      const to = before !== undefined ? before + 1 : (there(picked.current.slice(at + 1))[0] ?? links.length);
+      return [...links.slice(0, to), url, ...links.slice(to)];
+    });
+  }
+
+  return {
+    files,
+    add(box: Box, list: File[]) {
+      // A new pick clears what was said about files brain would not take.
+      setFiles((s) => s.filter((x) => x.box !== box || !x.never));
+      for (const file of list) {
+        const key = Math.random();
+        picked.current.push({ key });
+        void send({ key, box, file });
+      }
+    },
+    retry: (f: SendingFile) => void send(f),
+    // Cancels a file that waits or runs, and lets go of one that failed.
+    remove(f: SendingFile) {
+      f.ctrl.abort();
+      forget(f.key);
+    },
+    // The box itself goes, with its files.
+    close(box: Box) {
+      files.forEach((f) => f.box === box && f.ctrl.abort());
+      setFiles((s) => s.filter((x) => x.box !== box));
+    },
+  };
+}
+
 // The image links of one post. `post` is its number in a thread; the first post leaves it out.
 // `post` is a thread part's number; `own` is the one platform these files go to in place of the shared ones.
 // `rule` is the one platform of a post for one platform, whose media rule the shared hint then says.
@@ -2269,7 +2366,8 @@ function ImageLinks({
   platforms,
   onChange,
   onClose,
-  onUploading,
+  box,
+  uploads,
 }: {
   media: string[];
   // The alt texts by link, and how to change them.
@@ -2279,29 +2377,20 @@ function ImageLinks({
   post?: number;
   own?: Platform;
   platforms?: Platform[];
-  // New links, or a change to the links as they are when it applies: several uploads can end before the next render.
-  onChange: (to: string[] | ((media: string[]) => string[])) => void;
+  onChange: (media: string[]) => void;
   onClose?: () => void;
-  // +1 as a file starts uploading, -1 as it ends, whatever the outcome.
-  onUploading?: (delta: number) => void;
+  // Which box this is, and every box's files on their way (`useMediaUploads`).
+  box: Box;
+  uploads: ReturnType<typeof useMediaUploads>;
 }) {
   const addRef = useRef<HTMLButtonElement>(null);
   const imageRefs = useRef<(HTMLInputElement | null)[]>([]);
   const [saved, setSaved] = useState<{ text: string; ok: boolean } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  // Files waiting for their turn or on their way to brain, each with the share sent so far and its cancel, and those that
-  // failed (`why`), which keep their place until they are sent again or removed.
-  const [sending, setSending] = useState<{ key: number; file: File; sent: number; ctrl: AbortController; why?: ReactNode }[]>([]);
-  // Every file picked here, in that order, with its link once it is up.
-  const picked = useRef<{ key: number; url?: string }[]>([]);
-  // One line per file brain will never take, and one for files left out.
-  const [upErrors, setUpErrors] = useState<{ key: number; text: ReactNode }[]>([]);
-  // Closing the editor (or this box) cancels what is still uploading.
-  const running = useRef(new Set<AbortController>());
-  useEffect(() => {
-    const all = running.current;
-    return () => all.forEach((c) => c.abort());
-  }, []);
+  const [leftOut, setLeftOut] = useState("");
+  const sending = uploads.files.filter((f) => f.box === box && !f.never);
+  const refused = uploads.files.filter((f) => f.box === box && f.never);
+  const failed = sending.filter((f) => f.why);
   const of = post ? ` of post ${post}` : own ? ` for ${platformName(own)}` : "";
   // Library picks fill the empty link boxes first, then follow the links already there.
   const filled = media.filter((m) => m.trim());
@@ -2313,51 +2402,8 @@ function ImageLinks({
 
   function upload(files: File[]) {
     const room = max - filled.length - sending.length;
-    setUpErrors(files.length > room ? [{ key: -1, text: `Only ${Math.max(room, 0)} more ${room === 1 ? "file fits" : "files fit"}; the rest were left out.` }] : []);
-    for (const file of files.slice(0, Math.max(room, 0))) {
-      const key = Math.random();
-      picked.current.push({ key });
-      void send(key, file);
-    }
-  }
-
-  async function send(key: number, file: File) {
-    const ctrl = new AbortController();
-    const item = { key, file, sent: 0, ctrl };
-    const change = (to: { sent?: number; why?: ReactNode }) => setSending((s) => s.map((x) => (x.key === key ? { ...x, ...to } : x)));
-    running.current.add(ctrl);
-    onUploading?.(1);
-    setSending((s) => (s.some((x) => x.key === key) ? s.map((x) => (x.key === key ? item : x)) : [...s, item]));
-    const r = await uploadFile(file, (sent) => change({ sent }), ctrl.signal);
-    running.current.delete(ctrl);
-    onUploading?.(-1);
-    if (ctrl.signal.aborted) return forget(key);
-    if (!isFailure(r) && !isStorageFull(r)) {
-      forget(key);
-      return place(key, r.url);
-    }
-    const why = isStorageFull(r) ? storageFullText(r) : (uploadRefusal(r) ?? problemText(r, postMessages));
-    if (r !== "media_too_large" && r !== "media_type_not_supported") return change({ why });
-    // Sending this file again cannot help.
-    forget(key);
-    setUpErrors((list) => [...list, { key, text: <>{file.name} was not uploaded: {why}</> }]);
-  }
-
-  const failed = sending.filter((f) => f.why);
-  const forget = (key: number) => setSending((s) => s.filter((x) => x.key !== key));
-
-  // Puts an uploaded file's link after the files picked before it, else before those picked after it, else last.
-  function place(key: number, url: string) {
-    const at = picked.current.findIndex((x) => x.key === key);
-    picked.current[at]!.url = url;
-    onChange((media) => {
-      const links = media.filter((m) => m.trim());
-      if (links.length >= max) return links;
-      const there = (list: { url?: string }[]) => list.flatMap((x) => (x.url && links.includes(x.url) ? [links.indexOf(x.url)] : []));
-      const before = there(picked.current.slice(0, at)).at(-1);
-      const to = before !== undefined ? before + 1 : (there(picked.current.slice(at + 1))[0] ?? links.length);
-      return [...links.slice(0, to), url, ...links.slice(to)];
-    });
+    setLeftOut(files.length > room ? `Only ${Math.max(room, 0)} more ${room === 1 ? "file fits" : "files fit"}; the rest were left out.` : "");
+    uploads.add(box, files.slice(0, Math.max(room, 0)));
   }
 
   function removeImage(i: number) {
@@ -2482,7 +2528,7 @@ function ImageLinks({
                     onClick={(e) => {
                       // Retry goes away; the button beside it stays, as Cancel.
                       (e.currentTarget.nextElementSibling as HTMLElement).focus();
-                      void send(f.key, f.file);
+                      uploads.retry(f);
                     }}
                   >
                     Retry<span className="sr-only"> uploading {f.file.name}</span>
@@ -2500,9 +2546,8 @@ function ImageLinks({
                 type="button"
                 className="btn btn-quiet btn-sm"
                 onClick={() => {
-                  if (!f.why) return f.ctrl.abort();
-                  flushSync(() => forget(f.key));
-                  addRef.current?.focus();
+                  flushSync(() => uploads.remove(f));
+                  if (f.why) addRef.current?.focus();
                 }}
               >
                 {f.why ? "Remove" : "Cancel"}
@@ -2518,18 +2563,19 @@ function ImageLinks({
           className="btn btn-secondary btn-sm justify-self-start"
           onClick={() => {
             addRef.current?.focus();
-            failed.forEach((f) => void send(f.key, f.file));
+            failed.forEach(uploads.retry);
           }}
         >
           Retry all {failed.length}
           <span className="sr-only"> failed uploads{of}</span>
         </button>
       )}
-      {upErrors.length > 0 && (
+      {(leftOut || refused.length > 0) && (
         <ul role="alert" className="grid gap-1">
-          {upErrors.map((e) => (
-            <li key={e.key} className="waitlist-error">
-              {e.text}
+          {leftOut && <li className="waitlist-error">{leftOut}</li>}
+          {refused.map((f) => (
+            <li key={f.key} className="waitlist-error">
+              {f.file.name} was not uploaded: {f.why}
             </li>
           ))}
         </ul>

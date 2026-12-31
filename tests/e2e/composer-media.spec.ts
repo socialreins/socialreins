@@ -338,3 +338,153 @@ test("leaving the composer stops the uploads, waiting ones too", async ({ page }
   await page.waitForTimeout(500);
   expect(state.tries).toHaveLength(3);
 });
+
+const lost = (page: Page, name: string) => page.getByRole("alert").filter({ hasText: `${name} was not uploaded` });
+// Two platforms that each have their own media.
+async function openOwnMedia(page: Page) {
+  await brain(page);
+  await page.route("**/v1/connections", (route) => route.fulfill({ json: [account("c1", "linkedin", "alice"), account("c2", "threads", "carol")] }));
+  await page.goto("/posts/new");
+  await page.getByLabel("Post", { exact: true }).fill("Photos");
+  for (const name of ["LinkedIn", "Threads"]) {
+    await page.getByRole("tab", { name }).click();
+    await page.getByRole("button", { name: `Different media for ${name}` }).click();
+  }
+}
+
+test("a photo stays with the platform it was dropped on, whatever tab is open", async ({ page }) => {
+  await openOwnMedia(page);
+  const state = await threeAtOnce(page);
+  let sent: { overrides?: Record<string, { media?: string[] }> } | undefined;
+  await page.route("**/v1/post-groups", (route) => {
+    sent = route.request().postDataJSON();
+    return route.fulfill({ status: 201, json: { group_id: "g1", posts: [post("p1", { group_id: "g1", platform: "linkedin" })], skipped: [], expected_targets: 2 } });
+  });
+  state.cut = new Set(["p1"]);
+  await page.getByRole("tab", { name: "LinkedIn" }).click();
+  await page.getByLabel("Upload files for LinkedIn").setInputFiles(photos(1, 1));
+  await expect(lost(page, "p1.png")).toBeVisible();
+  // One that failed is not on another platform, nor lost with the tab, and its own tab is marked.
+  await page.getByRole("tab", { name: "Threads" }).click();
+  await expect(page.getByLabel("Upload files for Threads")).toBeAttached();
+  await expect(lost(page, "p1.png")).toHaveCount(0);
+  await page.getByRole("tab", { name: "All networks" }).click();
+  await expect(page.getByRole("tab", { name: "LinkedIn (1 issue)" })).toBeVisible();
+  await page.getByRole("tab", { name: "LinkedIn" }).click();
+  await expect(lost(page, "p1.png")).toBeVisible();
+  state.cut.clear();
+  // One on its way goes on while the shared form shows, and saving waits for it.
+  const held = (state.held = new Map<string, () => void>());
+  await page.getByRole("button", { name: "Retry uploading p1.png" }).click();
+  await page.getByRole("tab", { name: "Threads" }).click();
+  await page.getByLabel("Upload files for Threads").setInputFiles(photos(2, 2));
+  await expect.poll(() => held.size).toBe(2);
+  await page.getByRole("tab", { name: "All networks" }).click();
+  await expect(page.getByText("Saving waits for 2 uploads to finish.")).toBeVisible();
+  held.forEach((go) => go());
+  await expect(page.getByRole("button", { name: "Save draft" })).toBeEnabled();
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect.poll(() => sent?.overrides?.linkedin?.media).toEqual(links(1));
+  expect(sent!.overrides!.threads!.media).toEqual(links(2));
+});
+
+test("closing a platform's own media stops its uploads", async ({ page }) => {
+  await openOwnMedia(page);
+  const state = await threeAtOnce(page);
+  const held = (state.held = new Map<string, () => void>());
+  await page.getByLabel("Upload files for Threads").setInputFiles(photos(1, 1));
+  await expect.poll(() => held.size).toBe(1);
+  await expect(page.getByRole("button", { name: "Save draft" })).toBeDisabled();
+  await page.getByRole("button", { name: "Use the main images on Threads" }).click();
+  await expect(page.getByRole("button", { name: "Save draft" })).toBeEnabled();
+  held.forEach((go) => go());
+  await page.getByRole("button", { name: "Different media for Threads" }).click();
+  await expect(page.getByLabel("Upload files for Threads")).toBeAttached();
+  expect(await attached(page)).toEqual([]);
+});
+
+test("removing a thread post takes its photos with it, and the next post keeps its own", async ({ page }) => {
+  await brain(page);
+  await page.route("**/v1/connections", (route) => route.fulfill({ json: [account("c2", "threads", "carol")] }));
+  const state = await threeAtOnce(page);
+  let sent: Record<string, unknown> | undefined;
+  await page.route(/\/v1\/(posts|post-groups)$/, (route) => {
+    if (route.request().method() !== "POST") return route.fulfill({ json: [] });
+    sent = route.request().postDataJSON();
+    return route.fulfill({ status: 201, json: { group_id: "g1", posts: [post("p1", { platform: "threads" })], skipped: [], expected_targets: 1 } });
+  });
+  await page.goto("/posts/new");
+  await page.getByLabel("Post", { exact: true }).fill("First");
+  for (const n of [2, 3, 4]) {
+    await page.getByRole("button", { name: "Add to thread" }).click();
+    await page.getByRole("textbox", { name: `Post ${n}`, exact: true }).fill(`Part ${n}`);
+  }
+  state.cut = new Set(["p1"]);
+  await page.getByLabel("Upload files of post 2").setInputFiles(photos(1, 1));
+  await expect(lost(page, "p1.png")).toBeVisible();
+  const held = (state.held = new Map<string, () => void>());
+  await page.getByLabel("Upload files of post 2").setInputFiles(photos(2, 2));
+  await page.getByLabel("Upload files of post 3").setInputFiles(photos(3, 3));
+  await expect.poll(() => held.size).toBe(2);
+  await page.getByRole("button", { name: "Remove post 2", exact: true }).click();
+  await expect(lost(page, "p1.png")).toHaveCount(0);
+  await expect(page.getByLabel("Uploading p2.png")).toHaveCount(0);
+  await expect(page.getByLabel("Uploading p3.png")).toBeVisible();
+  held.forEach((go) => go());
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect.poll(() => sent).toBeDefined();
+  // Only what brain takes: no key of the form's own.
+  const thread = sent!.thread as Record<string, unknown>[];
+  expect(thread.map((p) => [p.body, p.media])).toEqual([["Part 3", links(3)], ["Part 4", []]]);
+  for (const p of thread) expect(Object.keys(p).filter((k) => !["body", "media", "media_alt"].includes(k))).toEqual([]);
+});
+
+test("a saved thread opens unchanged, and a photo that failed in it can be sent again after a save", async ({ page }) => {
+  await brain(page);
+  await page.route("**/v1/connections", (route) => route.fulfill({ json: [account("c2", "threads", "carol")] }));
+  const state = await threeAtOnce(page);
+  let saved = post("p1", { platform: "threads", thread: [{ body: "Two", media: [] }, { body: "Three", media: links(9) }] });
+  const puts: Record<string, unknown>[] = [];
+  await page.route("**/v1/posts/p1", (route) => {
+    if (route.request().method() === "PUT") {
+      puts.push(route.request().postDataJSON());
+      saved = { ...saved, ...(route.request().postDataJSON() as object) } as typeof saved;
+    }
+    return route.fulfill({ json: saved });
+  });
+  await page.goto("/posts/p1");
+  await expect(page.getByRole("textbox", { name: "Post 3", exact: true })).toHaveValue("Three");
+  // Nothing is unsaved, so the browser may leave.
+  expect(await page.evaluate(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true })))).toBe(true);
+  state.cut = new Set(["p1"]);
+  await page.getByLabel("Upload files of post 3").setInputFiles(photos(1, 1));
+  await expect(lost(page, "p1.png")).toBeVisible();
+  await page.getByRole("textbox", { name: "Post 2", exact: true }).fill("Two again");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByText("Draft saved.")).toBeVisible();
+  state.cut.clear();
+  await page.getByRole("button", { name: "Retry uploading p1.png" }).click();
+  await expect(page.getByLabel("Image 2 link of post 3")).toHaveValue(links(1)[0]!);
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect.poll(() => puts.length).toBe(2);
+  expect((puts[1]!.thread as { media: string[] }[]).map((p) => p.media)).toEqual([[], links(9, 1)]);
+  expect(JSON.stringify(puts)).not.toContain('"key"');
+});
+
+test("a photo that ends after the post filled up is kept, and the post says it has too many", async ({ page }) => {
+  await brain(page);
+  await page.route("**/v1/connections", (route) => route.fulfill({ json: [accounts[0]] }));
+  const state = await threeAtOnce(page);
+  const held = (state.held = new Map<string, () => void>());
+  await page.goto("/posts/new");
+  await page.getByLabel("Post", { exact: true }).fill("Photos");
+  await page.getByLabel("Upload files", { exact: true }).setInputFiles(photos(1, 1));
+  await expect.poll(() => held.size).toBe(1);
+  for (let n = 1; n <= 4; n++) {
+    await page.getByRole("button", { name: "Add image" }).click();
+    await page.getByLabel(`Image ${n} link`).fill(`https://example.com/${n}.png`);
+  }
+  held.get("p1")!();
+  await expect(page.getByLabel("Image 5 link")).toHaveValue(links(1)[0]!);
+  await expect(page.getByText(/at most 4|up to 4 images|4 images/).last()).toBeVisible();
+});
