@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, Suspense, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import { flushSync } from "react-dom";
 import { TeamCode, TeamLink as Link, usePagePath } from "@/components/team-link";
 import { usePathname, useRouter } from "next/navigation";
@@ -22,8 +23,10 @@ import { ShortcutsProvider } from "@/components/shortcuts";
 import { AttentionProvider, useAttention } from "@/components/attention";
 import { commentsWaiting, messagesWaiting } from "@/lib/attention";
 import { Icon, type IconName } from "@/components/ui";
-import { SetupBanner } from "@/components/admin-setup";
 import { AdminBar } from "@/components/admin-bar";
+
+// Only a site admin has it, so only their pages load it. It is a nudge: a lost file shows nothing.
+const SetupBanner = dynamic(() => import("@/components/admin-setup").then((m) => m.SetupBanner, () => () => null), { ssr: false });
 
 type Session = { user: User; setUser: (u: User) => void; setTeam: (t: Team) => void; refresh: () => Promise<void> };
 const SessionContext = createContext<Session | null>(null);
