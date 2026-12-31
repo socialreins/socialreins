@@ -20,6 +20,8 @@ const readWall = sharedRead((team) => getWall(team, brainUrl(), 5000));
 const wallKey = (team: string) => team.trim().toLowerCase();
 // The page does not wait longer than this for brain: the visitor's own browser asks instead.
 const PAGE_WAIT_MS = 1_500;
+// 200 quotes of 5,000 characters make a page of up to 10 MB, built for every visitor. Past this the browser reads the wall itself.
+const MAX_CHARS = 100_000;
 
 const missing: Metadata = { title: "No wall at this address", robots: { index: false } };
 // Brain could not say: nothing that tells a crawler to drop a wall that is there.
@@ -46,9 +48,10 @@ export default async function WallPage({ params }: Params) {
   await connection();
   const found = await readWall(wallKey(team), PAGE_WAIT_MS);
   if (found === null) notFound();
+  const first = found !== "error" && found.items.reduce((sum, q) => sum + q.text.length, 0) <= MAX_CHARS ? found : undefined;
   return (
     <main className="mx-auto grid min-h-dvh max-w-2xl content-start gap-8 px-4 py-10">
-      <PublicWallView team={team} first={found === "error" ? undefined : found} />
+      <PublicWallView team={team} first={first} />
       <footer className="grid gap-3 border-t border-ink/10 pt-6 text-sm text-ink-soft">
         {/* A full page load, so the next page gets its own stricter image policy (proxy.ts). */}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}

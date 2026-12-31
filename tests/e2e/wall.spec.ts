@@ -22,7 +22,9 @@ const post = {
   published_at: "2026-11-03T08:00:00Z",
   links: [],
 };
-const answers: Record<string, unknown> = { "wall-team": wall, acme: wall, "empty-team": { team: "Acme Co.", items: [] }, srvpage234: post };
+// Too much for the server to put in every visitor's page: the browser asks for it.
+const long = { team: "Acme Co.", items: Array.from({ length: 41 }, () => ({ ...wall.items[0]!, text: "word ".repeat(500) })) };
+const answers: Record<string, unknown> = { "long-team": long, "wall-team": wall, acme: wall, "empty-team": { team: "Acme Co.", items: [] }, srvpage234: post };
 let standIn: Server | null = null;
 
 // The stand-in server holds port 8080: keep this file's tests in one worker, in order.
@@ -137,6 +139,13 @@ test("a post page and a wall arrive with their words, before any script", async 
   // English and UTC in the HTML; the visitor's own language and time zone once the page runs.
   expect(post).toContain("November 3, 2026");
   expect(await (await request.get("/wall/wall-team")).text()).toMatch(/<blockquote[^>]*>Best shop I know<\/blockquote>/);
+});
+
+test("a very long wall is read by the browser", async ({ page, request }) => {
+  expect((await (await request.get("/wall/long-team")).text()).length).toBeLessThan(100_000);
+  await brain(page, { status: 200, json: long });
+  await page.goto("/wall/long-team");
+  await expect(page.locator("blockquote")).toHaveCount(41);
 });
 
 test("what a visitor types or opens before the scripts run is kept and works", async ({ page }) => {
