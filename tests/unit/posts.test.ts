@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { eventText, postEventMessages } from "@/components/posts";
+import { eventText, postEventMessages } from "@/components/post-parts";
 import {
   canRetry,
   failureAdvice,

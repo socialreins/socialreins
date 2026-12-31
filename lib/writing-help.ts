@@ -1,3 +1,4 @@
+import { AI_WAIT_MS } from "@/lib/ai-wait";
 import { api, type Failure } from "@/lib/auth";
 import type { Platform } from "@/lib/posts";
 
@@ -10,12 +11,12 @@ export type Composed = { suggestions: Suggestion[]; dropped: Platform[]; provide
 export const HELP_MAX_CHARS = 5000;
 
 // `limits` is the most characters each network takes; brain keeps a rewrite (and ideas, to the smallest) within it.
-export const askHelp = (task: HelpTask, text: string, limits: Partial<Record<Platform, number>>) =>
+export const askHelp = (task: HelpTask, text: string, limits: Partial<Record<Platform, number>>, cancel?: AbortSignal) =>
   api<Composed>("/v1/ai/compose", "POST", {
     task,
     text,
     platforms: Object.entries(limits).map(([platform, limit]) => ({ platform, limit: Math.min(limit, HELP_MAX_CHARS) })),
-  });
+  }, AI_WAIT_MS, cancel);
 
 // The refusals that AI settings can fix: the composer links there.
 export const fixedInAiSettings = (f: Failure) => f === "ai_off" || f === "no_ai_key" || f === "no_ai_credits" || f === "ai_daily_cap";
@@ -35,6 +36,8 @@ export function helpProblem(f: Failure): string {
       return "That is 10 asks in 10 minutes. Wait a few minutes, then ask again.";
     case "ai_failed":
       return "The AI gave nothing usable this time. Try again, or change the draft a little.";
+    case "timeout":
+      return "The AI took too long to answer. Try again in a moment.";
     case "invalid_text":
       return `Writing help works from a draft of 1 to ${HELP_MAX_CHARS.toLocaleString("en")} characters. Shorten it, then ask again.`;
     case "invalid_platforms":

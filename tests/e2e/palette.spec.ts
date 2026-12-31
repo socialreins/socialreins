@@ -22,6 +22,16 @@ const openKey = async (page: Page) => {
   }).toPass();
 };
 
+test("the palette opens and filters with no connection, once the page is there", async ({ page, context }) => {
+  await brain(page);
+  await page.goto("/t/acme22/home");
+  await expect(tools(page).getByRole("button", { name: "Search" })).toBeVisible();
+  await context.setOffline(true);
+  await openKey(page);
+  await box(page).fill("cal");
+  await expect(palette(page).getByRole("option", { name: "Calendar" })).toBeVisible();
+});
+
 test("Cmd+K or Ctrl+K opens the palette: type to filter, arrows and Enter to go, Escape to close", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page);
   await page.goto("/t/acme22/home");

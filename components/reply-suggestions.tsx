@@ -5,6 +5,7 @@ import type { Failure } from "@/lib/auth";
 import { getAi, MAX_FEEDBACK, suggestReplies, type SetupNeeded } from "@/lib/ai";
 import { getReplySetup, setupPath } from "@/lib/reply-setup";
 import { manages } from "@/lib/teams";
+import { AiStopped, AiWait, useAiAsk } from "@/components/ai-wait";
 import { useSession } from "@/components/app-shell";
 import type { PickedSuggestion } from "@/lib/inbox";
 import { closeDialog, Dialog } from "@/components/dialog";
@@ -15,6 +16,7 @@ const messages: Partial<Record<Failure, string>> = {
   ai_daily_cap: "The team's AI allowance for the last 24 hours is used up. Try again later.",
   no_ai_credits: "This month's AI replies and the team's AI credits are used up.",
   no_ai_key: "The team's own AI key is missing. An owner or admin can save one on the AI page.",
+  timeout: "The AI took too long to answer. Try again in a moment.",
   ai_failed: "The AI gave no reply that could be sent. Try again.",
   ai_off: "AI is off for this team.",
   feature_off: "Comment replies are off for this team or set.",
@@ -37,7 +39,7 @@ export function useReplySuggestions(item: string) {
   const [list, setList] = useState<string[]>([]);
   // The set brain kept these as, sent back with a reply that uses one; null while the team's learning is off.
   const [setId, setSetId] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy, stopped, ask: askAi, stop } = useAiAsk();
   const [problem, setProblem] = useState<Failure | null>(null);
   // brain's setup_needed: the team, or the comment's set, has not saved its instructions and rules yet.
   const [setup, setSetup] = useState<SetupNeeded["setup_needed"] | null>(null);
@@ -60,11 +62,10 @@ export function useReplySuggestions(item: string) {
   // Asks for 3 to 5; once there are some, brain is asked for different ones and leaves these out, with the member's
   // note on what to change when there is one. Nothing is sent from here.
   async function ask(feedback = "") {
-    setBusy(true);
     setProblem(null);
     setSetup(null);
-    const r = await suggestReplies(item, list, feedback);
-    setBusy(false);
+    const r = await askAi((cancel) => suggestReplies(item, list, feedback, cancel));
+    if (r === null) return;
     if (isFailure(r)) setProblem(r);
     else if ("setup_needed" in r) setSetup(r.setup_needed);
     else {
@@ -74,7 +75,7 @@ export function useReplySuggestions(item: string) {
   }
   // Which one of the list a text is, for the reply that sends or starts from it.
   const pick = (text: string): PickedSuggestion => ({ index: list.indexOf(text), ...(setId ? { set_id: setId } : {}) });
-  return { on, list, busy, problem, setup, ask, pick };
+  return { on, list, busy, stopped, stop, problem, setup, ask, pick };
 }
 
 export type Suggestions = ReturnType<typeof useReplySuggestions>;
@@ -95,12 +96,12 @@ export function ReplySuggestions({
   onReply: (text: string, picked: PickedSuggestion) => Promise<Suggested>;
   onUse: (text: string, picked: PickedSuggestion) => void;
 }) {
-  const { list, busy, problem, setup, ask, pick } = suggestions;
+  const { list, busy, stopped, stop, problem, setup, ask, pick } = suggestions;
   const owner = manages(useSession().user.current_team.role);
   // Keyed by the text, so a new list never shows an old sent or failed line under a reply it was not about.
   const [rows, setRows] = useState<Record<string, Row>>({});
   const box = useRef<HTMLElement>(null);
-  if (!busy && list.length === 0 && !problem && !setup) return null;
+  if (!busy && !stopped && list.length === 0 && !problem && !setup) return null;
   const sending = Object.values(rows).some((r) => r.busy);
 
   async function go(text: string) {
@@ -130,11 +131,8 @@ export function ReplySuggestions({
       ) : (
         <p className="text-ink-soft">AI writes them. Reply sends one; Use puts it in the box to edit.</p>
       )}
-      {busy && (
-        <p role="status" className="text-ink-soft">
-          Writing...
-        </p>
-      )}
+      {busy && <AiWait onStop={stop} />}
+      {stopped && <AiStopped />}
       {list.length > 0 && (
         <ul className="grid gap-2" aria-live="polite">
           {list.map((s, n) => {

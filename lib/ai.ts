@@ -1,4 +1,5 @@
 import { api, failure, request, type Failure } from "@/lib/auth";
+import { AI_WAIT_MS } from "@/lib/ai-wait";
 import type { LearningSummary } from "@/lib/reply-learning";
 
 // Where a team's AI calls go: "off" until the team turns it on, "ours" (SocialReins AI, our key, a daily allowance) or "own" (the team's key).
@@ -46,7 +47,7 @@ export const saveAi = (s: SettingsInput) => api<AiSettings>("/v1/team/ai", "PUT"
 // Saving a key makes it the team's source. Needs a sign-in from the last 10 minutes (reauth_required).
 export const setAiKey = (k: KeyInput) => api<AiKey>("/v1/team/ai-key", "PUT", k);
 export const removeAiKey = () => api("/v1/team/ai-key", "DELETE");
-export const testAiKey = () => api<KeyTest>("/v1/team/ai-key/test", "POST", {});
+export const testAiKey = () => api<KeyTest>("/v1/team/ai-key/test", "POST", {}, AI_WAIT_MS);
 // 1 to 5 reply suggestions for a comment, a mention or a DM; `previous` asks for different ones (Regenerate), and
 // `feedback` is what a member wants changed this time (sent only when given). Nothing is sent to the network.
 // `set_id` names the set brain kept (null while the team's learning is off): a reply that uses one sends it back.
@@ -54,8 +55,8 @@ export type Suggestions = { suggestions: string[]; model: string | null; set_id?
 // brain's 409 setup_needed: the level in effect (the team, or a set that switched replies on for itself) has not
 // saved its instructions and rules yet, so nothing was written.
 export type SetupNeeded = { setup_needed: { level: "team" | "set"; set_id: string | null } };
-export async function suggestReplies(item: string, previous: string[] = [], feedback = ""): Promise<Suggestions | SetupNeeded | Failure> {
-  const res = await request(`/v1/inbox-items/${encodeURIComponent(item)}/suggestions`, "POST", feedback.trim() ? { previous, feedback: feedback.trim() } : { previous });
+export async function suggestReplies(item: string, previous: string[] = [], feedback = "", cancel?: AbortSignal): Promise<Suggestions | SetupNeeded | Failure> {
+  const res = await request(`/v1/inbox-items/${encodeURIComponent(item)}/suggestions`, "POST", feedback.trim() ? { previous, feedback: feedback.trim() } : { previous }, AI_WAIT_MS, cancel);
   if (typeof res === "string") return res;
   try {
     if (res.ok) return (await res.json()) as Suggestions;
@@ -69,7 +70,7 @@ export async function suggestReplies(item: string, previous: string[] = [], feed
   }
 }
 // A draft of the team's voice written from its kept replies (owners and admins); saved only by saveAi.
-export const writeVoice = () => api<{ voice: string }>("/v1/team/ai/voice", "POST", {});
+export const writeVoice = () => api<{ voice: string }>("/v1/team/ai/voice", "POST", {}, AI_WAIT_MS);
 
 // The key fields a form sends: a compatible endpoint names its base URL and model, the provider's own sends neither.
 export function keyInput(provider: Provider, key: string, baseUrl: string, model: string): KeyInput {

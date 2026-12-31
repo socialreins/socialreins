@@ -286,6 +286,41 @@ test("an owner approves every waiting post at once, after seeing each", async ({
   await expect(page.getByRole("button", { name: /^Approve all/ })).toHaveCount(0);
 });
 
+test("Approve all names every post it could not approve, and the ones approved stay approved", async ({ page }) => {
+  const posts = fixture();
+  await brain(page, me("owner"), posts);
+  const answer: Record<string, number | "drop"> = { p1: 409 };
+  await page.route(/\/v1\/(posts|post-groups)\/[\w-]+\/approve$/, (r) => {
+    const id = r.request().url().split("/").at(-2)!;
+    const how = answer[id];
+    if (how === "drop") return r.abort("connectionreset");
+    if (how) return r.fulfill({ status: how, json: { error: "not_awaiting_approval" } });
+    const mine = posts.filter((p) => p.id === id || p.group_id === id);
+    for (const p of mine) p.approval = "approved";
+    return r.fulfill({ json: id === "g1" ? { posts: mine } : mine[0] });
+  });
+  await page.goto("/t/acme22/posts");
+  const all = async () => {
+    await page.getByRole("button", { name: "Approve all 2" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Approve 2 posts" }).click();
+  };
+  const alert = page.getByRole("alert").filter({ hasText: "Not approved:" });
+
+  // Both fail, one refused and one with the connection gone: both are named and both still wait.
+  answer.g1 = "drop";
+  await all();
+  await expect(alert).toContainText("Approved 0 of 2 posts.");
+  await expect(alert.getByRole("listitem")).toHaveText([/^Launch day: This post is no longer waiting/, /^Hiring: Something went wrong/]);
+
+  // One fails: the other is approved, and the list shows it so.
+  delete answer.g1;
+  await all();
+  await expect(alert).toContainText("Approved 1 of 2 posts.");
+  await expect(alert.getByRole("listitem")).toHaveText([/^Launch day: /]);
+  await expect(page.getByRole("button", { name: /^Approve all/ })).toHaveCount(0);
+  await expect(page.locator('[data-approval="pending"].badge')).toHaveCount(1);
+});
+
 test("a member sees no Approve all", async ({ page }) => {
   await brain(page, me("member"));
   await page.goto("/t/acme22/posts");
