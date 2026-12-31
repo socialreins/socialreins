@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { TeamLink as Link } from "@/components/team-link";
-import { compact, getAnalytics, type Analytics } from "@/lib/analytics";
+import { compact, getAnalytics, rangeDates, type Analytics } from "@/lib/analytics";
 import { changeWords, periodChange, trendOf, trendSummary, type Change, type Trend } from "@/lib/home";
 import { isFailure, problemText } from "@/components/team-ui";
 import { LoadFailed, Skeleton } from "@/components/ui";
@@ -20,8 +20,10 @@ const choiceButton = "inline-flex rounded-full border px-3 py-1 text-sm font-bol
 // already read; the 30 days and the periods before are read here, each with their own call.
 export function TrendPanel({ setId, now, week, retryWeek, scheduled }: { setId: string; now: number; week: Load<Analytics>; retryWeek: () => void; scheduled: string | null }) {
   const [range, setRange] = useState<Choice>(7);
-  const [thirty, retryThirty] = useLoad(() => getAnalytics(setId, 30, now), `trend-30 ${setId}`, range === 30);
-  const [before, retryBefore] = useLoad(() => getAnalytics(setId, range, now - range * DAY), `trend-before ${setId} ${range}`);
+  // The day is part of each key: numbers read for other dates never sit under these.
+  const { to } = rangeDates(range, now);
+  const [thirty, retryThirty] = useLoad(() => getAnalytics(setId, 30, now), `trend-30 ${setId} ${to}`, range === 30);
+  const [before, retryBefore] = useLoad(() => getAnalytics(setId, range, now - range * DAY), `trend-before ${setId} ${range} ${to}`);
   const current = range === 7 ? week : thirty;
   const retry = range === 7 ? retryWeek : retryThirty;
 

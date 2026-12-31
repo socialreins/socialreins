@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { TeamLink as Link } from "@/components/team-link";
 import type { Failure } from "@/lib/auth";
-import { getAnalytics } from "@/lib/analytics";
+import { getAnalytics, rangeDates } from "@/lib/analytics";
 import { setAccountIds } from "@/lib/comments";
 import { listConnections, needingReconnect } from "@/lib/connections";
 import { listInvitations, listMembers, manages } from "@/lib/teams";
@@ -90,8 +90,8 @@ async function loadInbox(): Promise<InboxSummary | Failure> {
 export function Dashboard() {
   const [setId] = useCurrentSet();
   const { user } = useSession();
-  // Fixed per visit, so the windows below don't shift while the page is open.
-  const [now] = useState(() => Date.now());
+  // Fixed per visit, so the windows below don't shift under the eyes. Coming back after a while is a new visit (below).
+  const [now, setNow] = useState(() => Date.now());
   const canManage = manages(user.current_team.role);
 
   // Each post's set zone is read with the posts, so no time or day shifts once they show.
@@ -104,7 +104,7 @@ export function Dashboard() {
   // Only the checklist reads this: whether the team ever published, however long ago.
   const [recent] = useLoad(() => listPosts({ social_set_id: setId, status: "published", order: "desc", limit: 1 }), `recent ${setId}`);
   // The last 7 days: the numbers and chart (the 30 days and the periods before are read by the chart) and the best post.
-  const [week, retryWeek, freshWeek] = useLoad(() => getAnalytics(setId, 7, now), `stats ${setId}`);
+  const [week, retryWeek, freshWeek] = useLoad(() => getAnalytics(setId, 7, now), `stats ${setId} ${rangeDates(7, now).to}`);
   const [inbox, retryInbox, freshInbox] = useLoad(loadInbox, "inbox");
   const [accounts, retryAccounts, freshAccounts] = useLoad(listConnections, "accounts");
   // Tasks are the team's, not the set's: the same counts as the header's badge.
@@ -145,8 +145,11 @@ export function Dashboard() {
     ]);
     return isFailure(dms) ? dms : isFailure(comments) ? comments : { dms: dms.count, comments: comments.count };
   }, `scoped ${allId} ${setIds?.join(",")}`);
-  // What changes while the person is away: the posts, the numbers and what waits for them.
-  useComingBack(() => [freshPosts, freshWeek, freshInbox, freshAccounts, freshTasks, freshScoped].forEach((ask) => ask()));
+  // What changes while the person is away: the time, the posts, the numbers and what waits for them. On a new day the numbers load anew.
+  useComingBack(() => {
+    setNow(Date.now());
+    [freshPosts, freshWeek, freshInbox, freshAccounts, freshTasks, freshScoped].forEach((ask) => ask());
+  });
   // The two numbers, or null while they are unknown: a call is out or down, or brain sent no count.
   const tally =
     !open || !Array.isArray(accounts) || scoped === null || isFailure(scoped)
