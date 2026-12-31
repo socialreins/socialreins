@@ -61,6 +61,20 @@ for (const path of ["/home", "/posts"]) {
   });
 }
 
+test("Home left open overnight shows the new day, and its numbers are for the new week", async ({ page }) => {
+  const { away } = await open(page, "/home");
+  const main = page.getByRole("main");
+  await expect(main.getByText("Tuesday, November 10")).toBeVisible();
+  const asked: string[] = [];
+  page.on("request", (r) => {
+    const url = new URL(r.url());
+    if (url.pathname === "/v1/analytics") asked.push(`${url.searchParams.get("from")} ${url.searchParams.get("to")}`);
+  });
+  await away(24 * 3600);
+  await expect(main.getByText("Wednesday, November 11")).toBeVisible();
+  await expect.poll(() => asked.sort()).toEqual(["2026-10-29 2026-11-04", "2026-11-05 2026-11-11"]);
+});
+
 test("Posts keeps the search being typed, the picked posts and the place on the page", async ({ page }) => {
   const { brain, away } = await open(page, "/posts");
   await expect(page.getByText("Body of p10")).toBeVisible();
