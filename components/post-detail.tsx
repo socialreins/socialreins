@@ -710,7 +710,7 @@ function Tile({ url, alt }: { url: string; alt: string }) {
     <a href={url} target="_blank" rel="noopener noreferrer" className="group relative grid aspect-square place-items-center overflow-hidden rounded-lg bg-ink/[0.06] text-center text-xs text-ink-soft" aria-label={`Open ${fileName(url)} in a new tab`}>
       {image && !broken ? (
         // eslint-disable-next-line @next/next/no-img-element -- links of any host; the CSP allows https images on team pages
-        <img src={proxiedImage(url)} alt={alt} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="size-full object-cover" />
+        <img src={proxiedImage(url, 480)} alt={alt} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="size-full object-cover" />
       ) : video ? (
         // A still, as a picture has: the link opens the file. Safari paints no frame of an unplayed video without a start time.
         <>

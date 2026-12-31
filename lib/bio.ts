@@ -1,4 +1,5 @@
 import { api, failure, request, type Failure } from "@/lib/auth";
+import type { SmallSize } from "@/lib/posts";
 import { SITE_URL } from "@/lib/site-url";
 
 // A team's link in bio page: a set's brand name, picture, line of text and buttons, public at /l/<handle>.
@@ -82,7 +83,7 @@ export async function getPublicBio(handle: string, base: string, timeoutMs = 500
 export const goUrl = (base: string, handle: string, id: string) => `${base}/v1/public/bio/${enc(handle)}/go/${enc(id)}`;
 
 // A picture a visitor's browser loads comes from brain, never from the author's host (proxy.ts).
-export const bioImage = (base: string, url: string) => `${base}/v1/public/image?url=${enc(url)}`;
+export const bioImage = (base: string, url: string, small: SmallSize = 160) => `${base}/v1/public/image?url=${enc(url)}&w=${small}`;
 
 export const bioAddress = (handle: string) => `${SITE_URL}/l/${handle}`;
 

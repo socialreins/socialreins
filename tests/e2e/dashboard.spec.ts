@@ -435,7 +435,7 @@ test("an upcoming card shows the first picture of the post, the time, the text a
   const withPic = next.getByRole("link", { name: /A post with a picture/ });
   const thumb = withPic.locator("img[data-thumb]");
   await expect(thumb).toHaveCount(1);
-  await expect(thumb).toHaveAttribute("src", /\/v1\/public\/image\?url=https%3A%2F%2Fcdn\.example\.com%2Ffirst\.png$/);
+  await expect(thumb).toHaveAttribute("src", /\/v1\/public\/image\?url=https%3A%2F%2Fcdn\.example\.com%2Ffirst\.png&w=160$/);
   await expect(thumb).toHaveAttribute("alt", "");
   await expect(withPic).toContainText("4:00 PM");
   await expect(withPic).toHaveAttribute("href", "/t/acme22/posts/with-pic");

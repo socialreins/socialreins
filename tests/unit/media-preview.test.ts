@@ -17,6 +17,12 @@ describe("mediaPreview", () => {
     expect(mediaPreview("https://example.com/a.png")).toEqual({ kind: "image", src: proxiedImage("https://example.com/a.png") });
   });
 
+  it("asks for the small copy of a picture, from the same places, and never of a video", () => {
+    expect(mediaPreview(`${apiUrl}/media/abc.jpg`, 480)).toEqual({ kind: "image", src: `${apiUrl}/media/abc.jpg?w=480` });
+    expect(mediaPreview("https://example.com/a.png", 1200)).toEqual({ kind: "image", src: proxiedImage("https://example.com/a.png", 1200) });
+    expect(mediaPreview(`${apiUrl}/media/abc.mp4`, 480)).toEqual({ kind: "video", src: `${apiUrl}/media/abc.mp4` });
+  });
+
   it("shows nothing for a link that is not https, is no address yet, or names no file type", () => {
     for (const url of ["http://example.com/clip.mp4", "clip.mp4", "https://example.com/clip", "https://example.com/a.pdf", ""]) expect(mediaPreview(url), url).toBeNull();
   });

@@ -828,7 +828,7 @@ export function linked(text: string): string[] {
 // A picture's src goes through brain (GET /v1/public/image), so the author's host never sees the visitor;
 // `original` keeps the author's own address, for a link preview a crawler fetches itself. A href is always the
 // author's link. `alts` is the post's alt text for its media, in the same order, so a picture on the page
-// carries the words the author wrote for it.
+// carries the words the author wrote for it. `small` asks for the small copy of an uploaded picture, for a thumbnail.
 export type PageMedia = { kind: "image"; src: string; href?: string; alt?: string } | { kind: "link"; href: string; label: string };
 const IMAGE_NAME = /\.(jpe?g|png|gif|webp)$/i;
 const VIDEO_NAME = /\.(mp4|mov|webm)$/i;
@@ -836,12 +836,15 @@ const driveId = (u: URL) => {
   const id = /^\/file\/d\/([^/]+)/.exec(u.pathname)?.[1] ?? (u.pathname === "/open" || u.pathname === "/uc" ? u.searchParams.get("id") : null);
   return id && /^[\w-]+$/.test(id) ? id : null;
 };
-export const proxiedImage = (url: string) => `${apiUrl}/v1/public/image?url=${encodeURIComponent(url)}`;
-export function pageMedia(media: string[], original = false, alts: string[] = []): PageMedia[] {
+// The small copies brain makes of an uploaded picture: one of size 480 covers a square of 480 pixels. Ask for twice the drawn size or
+// more, for sharp screens. Brain sends the picture itself when it has no copy (another host's picture, a GIF, an older brain).
+export type SmallSize = 160 | 480 | 1200;
+export const proxiedImage = (url: string, small?: SmallSize) => `${apiUrl}/v1/public/image?url=${encodeURIComponent(url)}${small ? `&w=${small}` : ""}`;
+export function pageMedia(media: string[], original = false, alts: string[] = [], small?: SmallSize): PageMedia[] {
   // A picture a visitor's browser loads: fetched by brain, unless this is the crawler's preview.
   const image = (src: string, at: number, href?: string): PageMedia => ({
     kind: "image",
-    src: original ? src : proxiedImage(src),
+    src: original ? src : proxiedImage(src, small),
     ...(href ? { href } : {}),
     ...(alts[at]?.trim() ? { alt: alts[at]!.trim() } : {}),
   });
