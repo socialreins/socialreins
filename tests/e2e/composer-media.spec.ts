@@ -198,7 +198,8 @@ async function noParts(page: Page) {
     await expect
       .poll(
         async () => {
-          await page.clock.runFor(31_000);
+          // fastForward fires what is due once; runFor replays every frame of the 31 s, which a loaded runner cannot do in time.
+          await page.clock.fastForward(31_000);
           return failed();
         },
         { intervals: [100], timeout: 20_000 },
