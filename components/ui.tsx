@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { TeamLink as Link } from "@/components/team-link";
 import { PageTitle } from "@/components/page-title";
+import { RetryButton } from "@/components/retry-by-itself";
 
 // Line icons on a 24x24 grid, drawn for the app. Decorative: every icon sits next to text or an aria-label.
 const paths = {
@@ -109,14 +110,13 @@ export function SkeletonRows({ label, rows = 4, tall, className = "card" }: { la
   );
 }
 
-// A load that failed: what failed in plain words (the children) and Retry, named by `what` for screen readers ("Retry posts").
+// A load that failed: what failed in plain words (the children) and Retry, named by `what` for screen readers ("Retry posts"). When no answer
+// came at all it also tries again by itself.
 export function LoadFailed({ what, retry, children, className = "card px-4 py-3" }: { what: string; retry: () => void; children: ReactNode; className?: string }) {
   return (
     <div role="alert" className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 ${className}`}>
       <p className="waitlist-error">{children}</p>
-      <button type="button" className="btn btn-secondary btn-sm" onClick={retry}>
-        Retry<span className="sr-only"> {what}</span>
-      </button>
+      <RetryButton what={what} retry={retry} />
     </div>
   );
 }

@@ -23,6 +23,14 @@ describe("the token", () => {
     ["  keep  my  spaces  ", "  keep  my  spaces  "],
   ])("removes it from %j", (from, to) => expect(withoutMentions(from)).toBe(to));
 
+  // The web server does this for a public page's title. A pattern that tried from every space took seconds.
+  it("removes it at once from a text with a very long run of spaces", () => {
+    const gap = " ".repeat(200_000);
+    const start = performance.now();
+    expect(withoutMentions(`a${gap}b \t{{post:1}} c`)).toBe(`a${gap}b c`);
+    expect(performance.now() - start).toBeLessThan(2_000);
+  }, 60_000);
+
   it("is read only in its exact shape", () => {
     expect(mentions("see {{post:12}} and {{post:3}}")).toEqual([12, 3]);
     for (const not of ["{{post:}}", "{{post:a}}", "{{post: 1}}", "{post:1}", "{{title}}"]) expect(mentions(not)).toEqual([]);

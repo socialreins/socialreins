@@ -1,4 +1,4 @@
-import { api, failure, request, type Failure } from "@/lib/auth";
+import { api, failure, readOnce, request, type Failure } from "@/lib/auth";
 import { refreshAttention } from "@/lib/attention-signal";
 import { atHandle, CONNECT_TIMEOUT_MS, type Connection } from "@/lib/connections";
 import { relativeFormat } from "@/lib/date-format";
@@ -631,7 +631,8 @@ export function getConversation(id: string, before?: string) {
 }
 
 // The replies under a comment that are items of their own, at any depth, open or done, oldest first.
-export const getReplyItems = (id: string) => api<{ items: Item[] }>(`/v1/inbox-items/${enc(id)}/replies`);
+// Mark done waits for it, so it is sent once.
+export const getReplyItems = (id: string) => readOnce<{ items: Item[] }>(`/v1/inbox-items/${enc(id)}/replies`);
 
 // A comment, not a reply under one: it answers the post itself, or nothing known. Only a comment's Mark done takes its replies along.
 export const isTopComment = (i: Pick<Item, "kind" | "platform" | "remote_id" | "parent_remote_id" | "root_remote_id" | "post">) =>

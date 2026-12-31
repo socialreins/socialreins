@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
+import { useAgainAfterLoss } from "@/components/retry-by-itself";
 import { TeamLink as Link, usePagePath } from "@/components/team-link";
 import type { Failure, Team } from "@/lib/auth";
 import { listSets, type SocialSet } from "@/lib/sets";
@@ -348,6 +349,8 @@ function SetMenu({ path }: { path: string }) {
       live = false;
     };
   }, [path]);
+  // Comments and the Inbox wait for the Default set picked below, so a lost read must not be the last.
+  useAgainAfterLoss("the sets", isFailure(sets), () => listSets().then(setSets));
   // No pick yet, or a set deleted elsewhere: the Default set.
   useEffect(() => {
     const fallback = Array.isArray(sets) && !sets.some((s) => s.id === current) && sets.find((s) => s.is_default);
