@@ -1,5 +1,6 @@
 "use client";
 
+import { namedMentions } from "@/lib/mentions";
 import { useState } from "react";
 import { PlatformMark } from "@/components/platform-icons";
 import { TeamLink as Link } from "@/components/team-link";
@@ -81,7 +82,7 @@ export function UpcomingPanel({ posts, rows, now, retry }: { posts: Post[] | Fai
               <ul className="grid gap-2">
                 {group.map((r) => {
                   const p = r[0]!;
-                  const text = p.body.trim().slice(0, 240) || "(images only)";
+                  const text = namedMentions(p.body).trim().slice(0, 240) || "(images only)";
                   return (
                     <li key={p.id}>
                       <Link href={`/posts/${postRef(p)}`} className="card flex items-center gap-3 p-3 hover:bg-ink/[0.025]">

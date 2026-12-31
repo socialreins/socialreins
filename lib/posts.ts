@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { api, failure, request, type Failure } from "@/lib/auth";
 import { CONNECT_TIMEOUT_MS } from "@/lib/connections";
-import { BLUESKY_MAX_BYTES, limits, overLimit, utf8Bytes, withinLimit, youtubeText, type Platform } from "@/lib/counts";
+import { BLUESKY_MAX_BYTES, limits, overLimit, mentions, utf8Bytes, withinLimit, withoutMentions, youtubeText, type Platform } from "@/lib/counts";
 import type { Label } from "@/lib/labels";
 import type { ClientReview } from "@/lib/review";
 import type { UtmTemplate } from "@/lib/utm";
@@ -25,6 +25,8 @@ export {
   YOUTUBE_DESCRIPTION_BYTES,
   TELEGRAM_CAPTION_CHARS,
   telegramTextApart,
+  mentions,
+  withoutMentions,
 } from "@/lib/counts";
 export type { Platform } from "@/lib/counts";
 
@@ -39,6 +41,8 @@ export type Target = {
   stats_error?: "denied" | "reconnect" | null;
   social_account_id: string | null;
   status: "pending" | "publishing" | "published" | "failed" | "deleted";
+  // How the post a `{{post:<number>}}` token mentions was shared; absent from a brain before mentions.
+  share?: "quote" | "repost" | null;
   remote_id: string | null;
   remote_url: string | null;
   error: string | null;
@@ -523,9 +527,11 @@ export const takeDownGroup = (groupId: string) =>
 export function checkPost(body: string, media: string[], platform: Platform = "bluesky", xLong = false): Failure | null {
   const max = limits[platform];
   // A YouTube video needs a title, so it needs a body even with its video.
-  if (!body.trim() && (media.length === 0 || platform === "youtube")) return "empty_post";
+  // A mention stands for a text, since the picked post may be reposted; never for YouTube's title.
+  const text = withoutMentions(body);
+  if (!text.trim() && ((media.length === 0 && !mentions(body).length) || platform === "youtube")) return "empty_post";
   if ((platform === "instagram" || platform === "youtube" || platform === "tiktok" || platform === "pinterest") && media.length === 0) return "media_required";
-  if (platform === "youtube" && /[<>]/.test(body)) return "invalid_text";
+  if (platform === "youtube" && /[<>]/.test(text)) return "invalid_text";
   if (!withinLimit(platform, body, xLong)) return "too_long";
   if (media.length > max.media) return "too_many_images";
   if (media.some((m) => !/^https:\/\/[^\s/]+\/?\S*$/.test(m))) return "invalid_media";

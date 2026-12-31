@@ -330,6 +330,7 @@ const howTos: [string, string][] = [
   ["mastodon", "Mastodon"],
   ["queue", "Queue"],
   ["csv", "CSV upload"],
+  ["mention", "Mention a post"],
   ["recurring", "Recurring posts"],
   ["feeds", "Feeds"],
   ["approvals", "Approvals"],
@@ -466,6 +467,11 @@ function Use({ mode, own = false }: { mode: Mode; own?: boolean }) {
       <Code>{`text,networks,media,time,first_comment\n"Our new guide is out",bluesky linkedin,https://example.com/cover.jpg,queue,"The link is in this comment"`}</Code>
       <p>
         Every row is checked before anything is created, and a row with a problem says what is wrong. The Schedule button then creates the rows that are ready, and the rows with problems download as a CSV with an <C>error</C> column. TikTok is not taken from a file, because every TikTok post needs its own privacy and disclosure choices: post to TikTok from the composer.
+      </p>
+
+      <h2 id="mention">Mention one of your posts</h2>
+      <p>
+        In the composer, choose Mention a post and pick a published post. When the new post goes out, Bluesky, Mastodon (server 4.5 or later) and Threads quote it on the same account. A post that is only the mention is a repost on Bluesky, Mastodon, Threads and X. LinkedIn, Facebook, Telegram and the other networks leave it out. The composer says what will happen on each network.
       </p>
 
       <h2 id="recurring">Repeat a post</h2>

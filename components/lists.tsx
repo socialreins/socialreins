@@ -26,6 +26,7 @@ import { platformName, platformOf, PlatformIcon } from "@/components/platform-ic
 import { listPosts, postRef, type Post } from "@/lib/posts";
 import { address, moveToNumber } from "@/lib/ref";
 import { listSets, type SocialSet } from "@/lib/sets";
+import { PostSnippet } from "@/components/mention";
 import { snippet, StatusBadge } from "@/components/post-parts";
 import { isFailure, linkButton, problemText, Status, useAction } from "@/components/team-ui";
 import { useCurrentSet } from "@/components/app-shell";
@@ -617,7 +618,7 @@ export function ListView({ id }: { id: string }) {
                       <strong className="w-16 shrink-0">Part {part}</strong>
                       <div className="grid min-w-0 flex-1 basis-48 gap-1">
                         <Link href={`/posts/${postRef(p)}`} className="truncate hover:underline">
-                          {snippet(p)}
+                          <PostSnippet body={p.body} />
                         </Link>
                         <p className="flex flex-wrap items-center gap-2 text-sm text-ink-soft">
                           <StatusBadge status={p.status} />
