@@ -41,10 +41,66 @@ export function uploadRefusal(r: Failure): string | null {
 export const isStorageFull = (r: Upload | Failure | StorageFull): r is StorageFull =>
   typeof r === "object" && "error" in r && r.error === "storage_limit";
 
-// Sends `file` raw to POST /v1/uploads, reporting the share sent so far (0 to 1). XMLHttpRequest,
-// since fetch reports no upload progress. No timeout: a large video takes as long as it takes.
-// `signal` cancels it; the caller tells a cancel by the signal, as it answers "error".
-export function uploadFile(file: Blob, onProgress?: (sent: number) => void, signal?: AbortSignal): Promise<Upload | Failure | StorageFull> {
+// brain takes this many uploads of a team at once and refuses the next, so the tab's other files wait here, first come first served.
+const AT_ONCE = 3;
+let running = 0;
+const waiting: (() => void)[] = [];
+// A teammate or another tab can still fill brain's places: seconds before each new try, two minutes in all. That also outlasts
+// the 30 seconds brain holds the place of an upload whose connection died.
+const RETRY_AFTER = [1, 2, 4, 8, 15, 30, 30, 30];
+
+// True once it is this file's turn, false when it was cancelled first.
+function turn(signal?: AbortSignal): Promise<boolean> {
+  if (running < AT_ONCE) {
+    running++;
+    return Promise.resolve(true);
+  }
+  return new Promise((resolve) => {
+    const go = () => resolve(true);
+    waiting.push(go);
+    signal?.addEventListener("abort", () => {
+      const at = waiting.indexOf(go);
+      if (at < 0) return;
+      waiting.splice(at, 1);
+      resolve(false);
+    });
+  });
+}
+
+const pause = (seconds: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, seconds * 1000);
+    signal?.addEventListener("abort", () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+
+// Uploads `file` when its turn comes, reporting the share sent so far (0 to 1; 0 while it waits). `signal` cancels it,
+// waiting or running; the caller tells a cancel by the signal, as it answers "error".
+export async function uploadFile(file: Blob, onProgress?: (sent: number) => void, signal?: AbortSignal): Promise<Upload | Failure | StorageFull> {
+  // The team the file was picked in, whatever team the tab is on when its turn comes.
+  const team = getTabTeam();
+  if (signal?.aborted || !(await turn(signal))) return "error";
+  try {
+    for (let tries = 0; ; tries++) {
+      const r = await send(file, team, onProgress, signal);
+      const wait = RETRY_AFTER[tries];
+      if (r !== "uploads_in_progress" || wait === undefined) return r;
+      onProgress?.(0);
+      await pause(wait, signal);
+    }
+  } finally {
+    // The place goes straight to the next file.
+    const next = waiting.shift();
+    if (next) next();
+    else running--;
+  }
+}
+
+// Sends `file` raw to POST /v1/uploads. XMLHttpRequest, since fetch reports no upload progress. No timeout: a large video
+// takes as long as it takes.
+function send(file: Blob, team: string | null, onProgress?: (sent: number) => void, signal?: AbortSignal): Promise<Upload | Failure | StorageFull> {
   return new Promise((resolve) => {
     const xhr = new XMLHttpRequest();
     if (signal?.aborted) return resolve("error");
@@ -52,7 +108,6 @@ export function uploadFile(file: Blob, onProgress?: (sent: number) => void, sign
     xhr.onabort = () => resolve("error");
     xhr.open("POST", `${apiUrl}/v1/uploads`);
     xhr.withCredentials = true;
-    const team = getTabTeam();
     if (team) xhr.setRequestHeader("X-Team", team);
     xhr.setRequestHeader("Content-Type", "application/octet-stream");
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
