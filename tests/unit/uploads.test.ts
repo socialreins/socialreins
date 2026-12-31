@@ -388,7 +388,7 @@ describe("a larger file, in parts", () => {
     expect(open.size).toBe(0);
   });
 
-  it("sends one part at a time for each of several files, two for one alone", async () => {
+  it("sends one part at a time for each of several files, three for one alone", async () => {
     let now = 0;
     let most = 0;
     act = (r) => {
@@ -397,7 +397,7 @@ describe("a larger file, in parts", () => {
       return undefined;
     };
     await after(uploadFile(video(part * 4)));
-    expect(most).toBe(2);
+    expect(most).toBe(3);
     most = 0;
     await after(Promise.all([1, 2, 3, 4].map(() => uploadFile(video(part * 3)))));
     expect(most).toBe(3);
