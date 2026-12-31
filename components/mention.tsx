@@ -147,7 +147,7 @@ export function MentionMenu({ target, label, value, onChange, except }: { target
   );
 }
 
-export type MentionTarget = { platform: Platform; text: string; bare: boolean; accounts: Connection[] };
+export type MentionTarget = { platform: Platform; text: string; bare: boolean; media: boolean; accounts: Connection[] };
 
 type Picked = Post[] | "missing";
 
@@ -197,7 +197,7 @@ export function MentionNote({ targets, at }: { targets: MentionTarget[]; at: str
       n,
       rows
         .filter((r) => r.number === n)
-        .map((r) => ({ name: platformName(r.platform), platform: r.platform, outcome: mentionOutcome(r.platform, r.bare, r.accounts.some((a) => mentionThere(members, a, r.platform, time))) })),
+        .map((r) => ({ name: platformName(r.platform), platform: r.platform, media: r.media, outcome: mentionOutcome(r.platform, r.bare, r.accounts.some((a) => mentionThere(members, a, r.platform, time)), r.media) })),
     );
     const warning = mentionWarning(n, members, time);
     return (

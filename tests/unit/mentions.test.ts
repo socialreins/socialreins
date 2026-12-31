@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { charCount, mentions, telegramTextApart, withinLimit, withoutMentions, youtubeText } from "@/lib/counts";
+import { charCount, limits, mentions, telegramTextApart, withinLimit, withoutMentions, youtubeText } from "@/lib/counts";
 import { mentionLine, mentionOutcome, mentionThere, mentionWarning, namedMentions, withMention } from "@/lib/mentions";
 import { checkPost, type Post } from "@/lib/posts";
 
@@ -42,7 +42,20 @@ describe("the token", () => {
     expect(withinLimit("bluesky", body)).toBe(true);
     expect(charCount("x", "hi {{post:1}}")).toBe(2);
     expect(youtubeText("{{post:1}}\nTitle").title).toBe("Title");
-    expect(telegramTextApart(`${"a".repeat(1024)} {{post:1}}`, 1)).toBe(false);
+    // Telegram is the exception: room for the link (below).
+    expect(charCount("threads", "hi {{post:1}}")).toBe(2);
+  });
+
+  it("keeps room for the link Facebook and Telegram add", () => {
+    for (const p of ["facebook", "telegram"] as const) {
+      expect(charCount(p, "hi {{post:1}}")).toBe(72);
+      expect(charCount(p, "{{post:1}}")).toBe(0);
+      expect(charCount(p, "hi")).toBe(2);
+      expect(withinLimit(p, `${"a".repeat(limits[p].chars - 70)} {{post:1}}`)).toBe(true);
+      expect(withinLimit(p, `${"a".repeat(limits[p].chars - 69)} {{post:1}}`)).toBe(false);
+    }
+    expect(charCount("linkedin", "hi {{post:1}}")).toBe(2);
+    expect(telegramTextApart(`${"a".repeat(1000)} {{post:1}}`, 1)).toBe(true);
   });
 
   it("stands for a text, but not for a YouTube title", () => {
@@ -62,12 +75,41 @@ describe("what a network does with it", () => {
     expect(mentionOutcome("bluesky", false, true)).toBe("quote");
     expect(mentionOutcome("x", false, true)).toBe("removed");
     expect(mentionOutcome("x", true, true)).toBe("repost");
-    for (const p of ["linkedin", "facebook", "telegram"] as const) {
-      expect(mentionOutcome(p, false, true)).toBe("removed");
-      expect(mentionOutcome(p, true, true)).toBe("nothing");
-    }
+    expect(mentionOutcome("instagram", false, true)).toBe("removed");
+    expect(mentionOutcome("instagram", true, true)).toBe("nothing");
     expect(mentionOutcome("bluesky", false, false)).toBe("removed");
     expect(mentionOutcome("bluesky", true, false)).toBe("nothing");
+  });
+
+  it("reshares on LinkedIn unless there is media, and links on Facebook and Telegram", () => {
+    expect(mentionOutcome("linkedin", false, true)).toBe("reshare");
+    expect(mentionOutcome("linkedin", true, true)).toBe("reshare");
+    expect(mentionOutcome("linkedin", false, true, true)).toBe("removed");
+    for (const p of ["facebook", "telegram"] as const) {
+      expect(mentionOutcome(p, false, true, true)).toBe("link");
+      expect(mentionOutcome(p, true, true)).toBe("link");
+      expect(mentionOutcome(p, false, false)).toBe("removed");
+      expect(mentionOutcome(p, true, false)).toBe("nothing");
+    }
+  });
+
+  it("finds no link on a private Telegram channel", () => {
+    const there = [post({ targets: [target("a")] })];
+    expect(mentionThere(there, { id: "a", set_ids: ["d"], handle: null }, "telegram", at)).toBe(false);
+    expect(mentionThere(there, { id: "a", set_ids: ["d"], handle: "@acme_news" }, "telegram", at)).toBe(true);
+  });
+
+  it("says reshared and linked, and what the link costs", () => {
+    expect(
+      mentionLine(7, [
+        { name: "LinkedIn", platform: "linkedin", outcome: "reshare" },
+        { name: "Facebook", platform: "facebook", outcome: "link" },
+        { name: "Telegram", platform: "telegram", outcome: "link" },
+      ]),
+    ).toBe("Post #7: reshared on LinkedIn, linked on Facebook and Telegram. The link keeps 70 characters of the limit.");
+    expect(mentionLine(7, [{ name: "LinkedIn", platform: "linkedin", outcome: "removed", media: true }])).toBe(
+      "Post #7: removed on LinkedIn. LinkedIn can't reshare beside media.",
+    );
   });
 
   it("counts an account the post is on, or will be on before this one", () => {

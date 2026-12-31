@@ -471,7 +471,7 @@ function Use({ mode, own = false }: { mode: Mode; own?: boolean }) {
 
       <h2 id="mention">Mention one of your posts</h2>
       <p>
-        In the composer, choose Mention a post and pick a published post. When the new post goes out, Bluesky, Mastodon (server 4.5 or later) and Threads quote it on the same account. A post that is only the mention is a repost on Bluesky, Mastodon, Threads and X. LinkedIn, Facebook, Telegram and the other networks leave it out. The composer says what will happen on each network.
+        In the composer, choose Mention a post and pick a published post. When the new post goes out, Bluesky, Mastodon (server 4.5 or later) and Threads quote it on the same account. A post that is only the mention is a repost on Bluesky, Mastodon, Threads and X. LinkedIn reshares it, with your words or without, unless the post has images or a video. A Facebook Page and a public Telegram channel add the post&apos;s link after your text, which keeps 70 characters of the length limit; a private channel leaves it out. The other networks leave it out. The composer says what will happen on each network.
       </p>
 
       <h2 id="recurring">Repeat a post</h2>

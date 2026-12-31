@@ -1529,6 +1529,7 @@ export function PostEditor({ id, from, add, testimonial, onSaved, onDiscard }: {
       platform: p,
       text: customFor(p) ?? body,
       bare: mediaFor(p).length === 0 && !(limits[p].thread && thread.length > 0),
+      media: mediaFor(p).length > 0,
       accounts: inSet(p).filter((a) => !ids || ids.includes(a.id)),
     };
   });
