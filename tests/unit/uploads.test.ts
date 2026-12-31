@@ -180,6 +180,16 @@ describe("the upload queue", () => {
     expect(sent).toHaveLength(9);
   });
 
+  it("waits for the next brain when this one is about to stop", async () => {
+    const first = uploadFile(files[0]!);
+    await settle();
+    sent[0]!.answer(503, { error: "restarting" });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(sent).toHaveLength(2);
+    sent[1]!.answer(201, up(1));
+    expect(await first).toEqual(up(1));
+  });
+
   it("does not wait by itself on any other refusal, and stops waiting when cancelled", async () => {
     const limited = uploadFile(files[0]!);
     await settle();
@@ -194,5 +204,212 @@ describe("the upload queue", () => {
     expect(await waiting).toBe("error");
     await vi.advanceTimersByTimeAsync(300_000);
     expect(sent).toHaveLength(2);
+  });
+});
+
+describe("a larger file, in parts", () => {
+  // A small brain: takes the parts, puts them together, and does what a test tells it to first.
+  type Req = { method: string; path: string; team?: string };
+  let log: Req[] = [];
+  let open: Map<string, { size: number; parts: Map<number, Blob> }>;
+  let act: (r: Req) => number | "hang" | undefined;
+  let made: Blob | undefined;
+  let dropped: string[] = [];
+  const part = 5_000_001;
+  // Every four bytes tell their place, so a part in the wrong place shows.
+  const bytes = new Uint8Array(Uint32Array.from({ length: part }, (_, i) => i).buffer);
+  const video = (size: number) => new Blob([bytes.subarray(0, size)]);
+  const same = async (a: Blob, b: Blob) => Buffer.from(await a.arrayBuffer()).equals(Buffer.from(await b.arrayBuffer()));
+  const up = { id: "done", url: "https://brain.test/media/1.mp4", content_type: "video/mp4", size: 1 };
+
+  function brain({ method, path }: Req, body: Blob | string | null): [number, unknown] {
+    if (path === "") return [201, up];
+    if (path === "/parts") {
+      const id = `u${log.length}`;
+      open.set(id, { size: JSON.parse(body as string).size, parts: new Map() });
+      return [201, { id, part_size: part }];
+    }
+    const [, id, , n] = path.split("/");
+    const u = open.get(id!);
+    if (!u) return [404, { error: "not_found" }];
+    if (method === "PUT") {
+      u.parts.set(Number(n), body as Blob);
+      return [204, null];
+    }
+    made = new Blob([...u.parts].sort(([a], [b]) => a - b).map(([, b]) => b));
+    return [201, up];
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    log = [];
+    dropped = [];
+    open = new Map();
+    made = undefined;
+    act = () => undefined;
+    class Fake {
+      upload: { onprogress?: (e: unknown) => void } = {};
+      status = 0;
+      responseText = "";
+      req: Req = { method: "", path: "" };
+      onload = () => {};
+      onabort = () => {};
+      onerror = () => {};
+      open(method: string, url: string) {
+        this.req = { method, path: url.split("/v1/uploads")[1]! };
+      }
+      setRequestHeader(name: string, value: string) {
+        if (name === "X-Team") this.req.team = value;
+      }
+      abort() {
+        this.onabort();
+      }
+      send(body: Blob | string | null) {
+        log.push(this.req);
+        const does = act(this.req);
+        if (does === "hang") return;
+        setTimeout(() => {
+          if (does === 0) return this.onerror();
+          const [status, json] = does ? [does, { error: does === 429 ? "uploads_in_progress" : "x" }] : brain(this.req, body);
+          if (body instanceof Blob) this.upload.onprogress?.({ lengthComputable: true, loaded: body.size, total: body.size });
+          this.status = status;
+          this.responseText = JSON.stringify(json);
+          this.onload();
+        }, 10);
+      }
+    }
+    vi.stubGlobal("XMLHttpRequest", Fake);
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      expect(init).toMatchObject({ method: "DELETE", keepalive: true });
+      dropped.push(url.split("/").at(-1)!);
+      open.delete(dropped.at(-1)!);
+    });
+  });
+  afterEach(() => {
+    setTabTeam(null);
+    vi.useRealTimers();
+  });
+  const said = () => log.map((r) => `${r.method} ${r.path.replace(/u\d+/, "id")}`);
+  const after = async <T,>(p: Promise<T>) => {
+    await vi.runAllTimersAsync();
+    return p;
+  };
+
+  it("sends a small file in one request, as ever", async () => {
+    expect(await after(uploadFile(video(10_000_000)))).toEqual(up);
+    expect(said()).toEqual(["POST "]);
+  });
+
+  it("puts a larger one together byte for byte, for the team it was picked in", async () => {
+    setTabTeam("one");
+    const file = video(part * 2 + 5);
+    const shares: number[] = [];
+    const sending = uploadFile(file, (n) => shares.push(n));
+    setTabTeam("two");
+    expect(await after(sending)).toEqual(up);
+    expect(said()).toEqual(["POST /parts", "PUT /id/parts/0", "PUT /id/parts/1", "PUT /id/parts/2", "POST /id/finish"]);
+    expect(new Set(log.map((r) => r.team))).toEqual(new Set(["one"]));
+    expect(await same(made!, file)).toBe(true);
+    expect(shares.at(-1)).toBe(1);
+    expect(shares).toEqual([...shares].sort((a, b) => a - b));
+    expect(dropped).toEqual([]);
+  });
+
+  it("goes back to one request with a brain that has no parts", async () => {
+    for (const status of [404, 405]) {
+      log = [];
+      act = (r) => (r.path === "/parts" ? status : undefined);
+      expect(await after(uploadFile(video(part * 2)))).toEqual(up);
+      expect(said()).toEqual(["POST /parts", "POST "]);
+    }
+  });
+
+  it("sends only the part again whose line dropped, or that brain could not take", async () => {
+    for (const status of [0, 400, 429, 502]) {
+      log = [];
+      let fail = true;
+      act = (r) => (r.path.endsWith("/parts/1") && fail ? ((fail = false), status) : undefined);
+      const file = video(part * 3);
+      expect(await after(uploadFile(file))).toEqual(up);
+      expect(said().filter((r) => r.startsWith("PUT")).sort()).toEqual(["PUT /id/parts/0", "PUT /id/parts/1", "PUT /id/parts/1", "PUT /id/parts/2"]);
+      expect(await same(made!, file)).toBe(true);
+    }
+  });
+
+  it("gives up after two minutes offline, and Retry goes on where it was", async () => {
+    const file = video(part * 3);
+    act = (r) => (r.path.endsWith("/parts/2") ? 0 : undefined);
+    expect(await after(uploadFile(file))).toBe("error");
+    expect(dropped).toEqual([]);
+    log = [];
+    act = () => undefined;
+    expect(await after(uploadFile(file))).toEqual(up);
+    expect(said()).toEqual(["PUT /id/parts/2", "POST /id/finish"]);
+    expect(await same(made!, file)).toBe(true);
+  });
+
+  it("starts once more when brain let go of it", async () => {
+    const file = video(part * 2);
+    act = (r) => (r.path.endsWith("/finish") ? 0 : undefined);
+    expect(await after(uploadFile(file))).toBe("error");
+    open.clear();
+    act = () => undefined;
+    expect(await after(uploadFile(file))).toEqual(up);
+    expect(await same(made!, file)).toBe(true);
+  });
+
+  it("gives the room of a file that waits for Retry to the next one", async () => {
+    act = (r) => (r.path.endsWith("/parts/0") ? 0 : undefined);
+    expect(await after(uploadFile(video(part * 2)))).toBe("error");
+    const [held] = [...open.keys()];
+    act = (r) => (r.path === "/parts" && open.has(held!) ? 429 : undefined);
+    expect(await after(uploadFile(video(part * 2)))).toEqual(up);
+    expect(dropped).toEqual([held]);
+  });
+
+  it("stops at a refusal, and lets go", async () => {
+    act = (r) => (r.path.endsWith("/parts/0") ? 422 : undefined);
+    expect(await after(uploadFile(video(part * 4)))).toBe("error");
+    expect(said().some((r) => r.endsWith("/finish") || r.endsWith("/parts/3"))).toBe(false);
+    expect(dropped).toHaveLength(1);
+  });
+
+  it("lets go when cancelled, while it runs or after it failed", async () => {
+    const stop = new AbortController();
+    act = (r) => (r.method === "PUT" ? "hang" : undefined);
+    const running = uploadFile(video(part * 2), undefined, stop.signal);
+    await vi.advanceTimersByTimeAsync(20);
+    stop.abort();
+    expect(await after(running)).toBe("error");
+    expect(dropped).toHaveLength(1);
+    const later = new AbortController();
+    act = (r) => (r.method === "PUT" ? 0 : undefined);
+    expect(await after(uploadFile(video(part * 2), undefined, later.signal))).toBe("error");
+    expect(dropped).toHaveLength(1);
+    later.abort();
+    expect(dropped).toHaveLength(2);
+    // Cancelled before brain answered the start: it still lets go of it.
+    const early = new AbortController();
+    act = () => undefined;
+    const starting = uploadFile(video(part * 2), undefined, early.signal);
+    early.abort();
+    await after(starting);
+    expect(dropped).toHaveLength(3);
+    expect(open.size).toBe(0);
+  });
+
+  it("sends one part at a time for each of several files, two for one alone", async () => {
+    let now = 0;
+    let most = 0;
+    act = (r) => {
+      if (r.method === "PUT") most = Math.max(most, ++now);
+      setTimeout(() => r.method === "PUT" && now--, 9);
+      return undefined;
+    };
+    await after(uploadFile(video(part * 4)));
+    expect(most).toBe(2);
+    most = 0;
+    await after(Promise.all([1, 2, 3, 4].map(() => uploadFile(video(part * 3)))));
+    expect(most).toBe(3);
   });
 });
