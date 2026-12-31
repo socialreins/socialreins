@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { getProviders } from "@/lib/auth";
 import { subscribe, type SubscribeResult } from "@/lib/newsletter";
 import { reportPage, REPORT_REASONS, type ReportReason, type ReportResult } from "@/lib/page-report";
 import { captchaMessages, useTurnstile } from "@/components/turnstile";
 import { getPublicPost, linked, pageMedia, type PublicPost } from "@/lib/posts";
+import { LocalDate } from "@/components/local-date";
 import { platformName, PlatformMark } from "@/components/platform-icons";
 import { Icon } from "@/components/ui";
+import { apiUrl } from "@/lib/waitlist";
 
 // The author's text with its links made clickable. They are someone else's links: no referrer, not endorsed.
 function Text({ text, className = "" }: { text: string; className?: string }) {
@@ -27,11 +29,17 @@ function Text({ text, className = "" }: { text: string; className?: string }) {
   );
 }
 
-function Part({ body, media, alt }: { body: string; media: string[]; alt?: string[] }) {
+// `api` is brain's URL as the server knows it, so the HTML has the address the browser will use.
+function Part({ body, media, alt, api, top }: { body: string; media: string[]; alt?: string[]; api?: string; top?: boolean }) {
+  // An uploaded picture shows as brain's small copy and opens in full.
+  const uploads = `${api ?? apiUrl}/media/`;
+  const pictures = media.flatMap((url, at) =>
+    pageMedia([url], false, [alt?.[at] ?? ""], 1200, api).map((m) => ({ ...m, full: m.kind === "image" && url.startsWith(uploads) ? url : undefined })),
+  );
   return (
     <div className="grid gap-3">
       {body.trim() && <Text text={body} className="text-lg" />}
-      {pageMedia(media, false, alt).map((m, i) => {
+      {pictures.map((m, i) => {
         if (m.kind === "link")
           return (
             <a key={i} href={m.href} target="_blank" rel="nofollow ugc noopener noreferrer" className="btn btn-secondary btn-sm justify-self-start">
@@ -41,9 +49,13 @@ function Part({ body, media, alt }: { body: string; media: string[]; alt?: strin
           );
         // The author's alt text, when brain sends it; an image without one stays out of a screen reader's way.
         // eslint-disable-next-line @next/next/no-img-element -- fetched by brain, never from the author's host
-        const img = <img src={m.src} alt={m.alt ?? ""} loading="lazy" referrerPolicy="no-referrer" className="max-h-[32rem] w-full rounded-2xl object-contain" />;
+        const img = <img src={m.src} alt={m.alt ?? ""} loading={top && i === 0 ? "eager" : "lazy"} referrerPolicy="no-referrer" className="max-h-[32rem] w-full rounded-2xl object-contain" />;
         return m.href ? (
           <a key={i} href={m.href} target="_blank" rel="nofollow ugc noopener noreferrer" aria-label={m.alt ? `Open the picture: ${m.alt}` : "Open the picture"}>
+            {img}
+          </a>
+        ) : m.full ? (
+          <a key={i} href={m.full} target="_blank" rel="noopener noreferrer" aria-label={m.alt ? `Open the full picture: ${m.alt}` : "Open the full picture"}>
             {img}
           </a>
         ) : (
@@ -53,6 +65,18 @@ function Part({ body, media, alt }: { body: string; media: string[]; alt?: strin
     </div>
   );
 }
+
+// The form is in the page before its script runs. What a visitor typed by then is in the box but not in the state, and
+// the next render would empty the box, so the state takes it over first.
+function useTyped(take: (form: HTMLFormElement) => void) {
+  const form = useRef<HTMLFormElement>(null);
+  const latest = useRef(take);
+  useLayoutEffect(() => {
+    if (form.current) latest.current(form.current);
+  }, []);
+  return form;
+}
+const typed = (form: HTMLFormElement, id: string) => (form.elements.namedItem(id) as HTMLInputElement).value;
 
 const subscribeProblems: Record<Exclude<SubscribeResult, "ok">, string> = {
   ...captchaMessages,
@@ -69,6 +93,7 @@ function Newsletter({ code, team }: { code: string; team: string }) {
   const [status, setStatus] = useState<SubscribeResult | "idle" | "sending">("idle");
   const [siteKey, setSiteKey] = useState<string | null>();
   const turnstile = useTurnstile(siteKey, "subscribe");
+  const form = useTyped((f) => setEmail(typed(f, "newsletter-email")));
   useEffect(() => {
     getProviders().then((p) => setSiteKey(p.turnstileSiteKey));
   }, []);
@@ -93,7 +118,7 @@ function Newsletter({ code, team }: { code: string; team: string }) {
       <h2 id="newsletter-heading" className="font-display text-lg font-extrabold tracking-tight">
         Get the newsletter
       </h2>
-      <form onSubmit={onSubmit} className="waitlist">
+      <form ref={form} onSubmit={onSubmit} className="waitlist">
         <label htmlFor="newsletter-email">Your email, to get the newsletter of {team}</label>
         <div className="waitlist-row">
           <input id="newsletter-email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={status === "invalid" || undefined} />
@@ -127,6 +152,11 @@ function Report({ code }: { code: string }) {
   const [status, setStatus] = useState<ReportResult | "idle" | "sending">("idle");
   const [siteKey, setSiteKey] = useState<string | null>();
   const turnstile = useTurnstile(siteKey, "report");
+  const form = useTyped((f) => {
+    setReason(typed(f, "report-reason") as ReportReason);
+    setMessage(typed(f, "report-message"));
+    setEmail(typed(f, "report-email"));
+  });
   useEffect(() => {
     getProviders().then((p) => setSiteKey(p.turnstileSiteKey));
   }, []);
@@ -148,7 +178,7 @@ function Report({ code }: { code: string }) {
   return (
     <details className="text-sm text-ink-soft">
       <summary className="cursor-pointer font-bold text-ink">Report this page</summary>
-      <form onSubmit={onSubmit} className="waitlist mt-3">
+      <form ref={form} onSubmit={onSubmit} className="waitlist mt-3">
         <label htmlFor="report-reason">What is wrong with it?</label>
         <select id="report-reason" value={reason} onChange={(e) => setReason(e.target.value as ReportReason)}>
           {REPORT_REASONS.map((r) => (
@@ -173,17 +203,19 @@ function Report({ code }: { code: string }) {
   );
 }
 
-export function PublicPostView({ code }: { code: string }) {
-  const [post, setPost] = useState<PublicPost | null | "error" | "loading">("loading");
+// `first` is the post the server has read for this page; without one (none there, or brain slow or down) the browser asks.
+export function PublicPostView({ code, first, api }: { code: string; first?: PublicPost; api?: string }) {
+  const [post, setPost] = useState<PublicPost | null | "error" | "loading">(first ?? "loading");
   // A failed read used to be a dead end: the only way on was reloading the whole page.
   const [tries, setTries] = useState(0);
   useEffect(() => {
+    if (first) return;
     let live = true;
     getPublicPost(code).then((p) => live && setPost(p));
     return () => {
       live = false;
     };
-  }, [code, tries]);
+  }, [code, tries, first]);
   const retry = () => {
     setPost("loading");
     setTries((n) => n + 1);
@@ -205,11 +237,11 @@ export function PublicPostView({ code }: { code: string }) {
   return (
     <article className="grid gap-6">
       <p className="text-sm text-ink-soft">
-        Posted by <strong className="text-ink">{post.team}</strong> on {new Date(post.published_at).toLocaleDateString(undefined, { dateStyle: "long" })}
+        Posted by <strong className="text-ink">{post.team}</strong> on <LocalDate at={post.published_at} />
       </p>
-      <Part body={post.body} media={post.media} alt={post.media_alt} />
+      <Part body={post.body} media={post.media} alt={post.media_alt} api={api} top />
       {post.thread.map((t, i) => (
-        <Part key={i} body={t.body} media={t.media} alt={t.media_alt} />
+        <Part key={i} body={t.body} media={t.media} alt={t.media_alt} api={api} />
       ))}
       {post.details.trim() && (
         <section aria-labelledby="details-heading" className="card grid gap-2 p-5">

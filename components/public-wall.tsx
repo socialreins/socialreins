@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { LocalDate } from "@/components/local-date";
 import { getWall, wallAttribution, type Wall } from "@/lib/testimonials";
 
 // What a wall's address says when it is no team's, or when its wall was taken down: the page has
@@ -17,18 +18,19 @@ export function WallMissing() {
   );
 }
 
-// The wall's quotes, read in the browser like a public post page: brain limits its public route
-// per IP and the page itself is one answer for any visitor.
-export function PublicWallView({ team }: { team: string }) {
-  const [wall, setWall] = useState<Wall | null | "error" | "loading">("loading");
+// The wall's quotes. `first` is the wall the server has read for this page; without one (brain slow or down) the
+// browser asks, as on a public post page.
+export function PublicWallView({ team, first }: { team: string; first?: Wall }) {
+  const [wall, setWall] = useState<Wall | null | "error" | "loading">(first ?? "loading");
   const [tries, setTries] = useState(0);
   useEffect(() => {
+    if (first) return;
     let live = true;
     getWall(team).then((w) => live && setWall(w));
     return () => {
       live = false;
     };
-  }, [team, tries]);
+  }, [team, tries, first]);
 
   if (wall === "loading") return <p className="text-ink-soft">Loading the wall...</p>;
   if (wall === "error")
@@ -78,7 +80,7 @@ export function PublicWallView({ team }: { team: string }) {
               <p className="flex flex-wrap items-center gap-x-2 text-sm text-ink-soft">
                 <span className="font-bold text-ink">{wallAttribution(q) || "Someone"}</span>
                 <span>
-                  added <time dateTime={q.published_at}>{new Date(q.published_at).toLocaleDateString(undefined, { dateStyle: "long" })}</time>
+                  added <time dateTime={q.published_at}><LocalDate at={q.published_at} /></time>
                 </span>
               </p>
             </li>

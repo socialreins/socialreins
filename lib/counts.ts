@@ -45,11 +45,17 @@ export const telegramTextApart = (text: string, mediaCount: number) => mediaCoun
 // it takes no room in a length. Brain's `mentions` and `without_mentions`.
 export const MENTION = /\{\{post:(\d+)\}\}/;
 export const mentions = (text: string) => [...text.matchAll(new RegExp(MENTION, "g"))].map((m) => Number(m[1]));
+// Not `/[ \t]+$/`: that tries again from every space of a long run, and the web server does this for a public page's title.
+const withoutEndSpaces = (text: string) => {
+  let end = text.length;
+  while (end > 0 && (text[end - 1] === " " || text[end - 1] === "\t")) end--;
+  return text.slice(0, end);
+};
 export function withoutMentions(text: string) {
   let out = text;
   for (let m = MENTION.exec(out); m; m = MENTION.exec(out)) {
     const head = out.slice(0, m.index);
-    const before = head.replace(/[ \t]+$/, "");
+    const before = withoutEndSpaces(head);
     const after = out.slice(m.index + m[0].length).replace(/^[ \t]+/, "");
     if ((before === "" || before.endsWith("\n")) && (after === "" || /^[\r\n]/.test(after))) {
       // The token's own line goes; a blank line on either side stays as one.
