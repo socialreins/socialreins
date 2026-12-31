@@ -185,6 +185,51 @@ test("a larger file goes in parts: a dropped part is sent again, and Cancel lets
   await expect(page.getByLabel("Uploading second.mp4")).toHaveCount(0);
 });
 
+// A brain that takes no part, and the page's clock run past the two minutes in which it tries again.
+async function noParts(page: Page) {
+  const calls: string[] = [];
+  await page.route("**/v1/uploads/**", (route) => {
+    const r = route.request();
+    calls.push(`${r.method()} ${new URL(r.url()).pathname.replace("/v1/uploads/", "")}`);
+    if (r.method() === "POST") return route.fulfill({ status: 201, json: { id: "u1", part_size: 8 << 20 } });
+    return route.fulfill({ status: r.method() === "DELETE" ? 204 : 503, json: {} });
+  });
+  const giveUp = async (failed: () => Promise<boolean>) => {
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(31_000);
+        return failed();
+      })
+      .toBe(true);
+  };
+  return { calls, giveUp };
+}
+
+test("a failed large file is kept for its Retry, and let go when the composer closes", async ({ page }) => {
+  await page.clock.install();
+  await brain(page);
+  const { calls, giveUp } = await noParts(page);
+  await page.goto("/posts/new");
+  await page.getByLabel("Upload files", { exact: true }).setInputFiles([{ name: "clip.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(12_000_000) }]);
+  const retry = page.getByRole("button", { name: /^Retry/ }).first();
+  await giveUp(() => retry.isVisible());
+  expect(calls).not.toContain("DELETE u1");
+  page.on("dialog", (d) => void d.accept());
+  await page.getByRole("navigation").getByRole("link", { name: "Library" }).first().click();
+  await expect.poll(() => calls).toContain("DELETE u1");
+});
+
+test("the Library, which has no Retry, lets go of a failed large file at once", async ({ page }) => {
+  await page.clock.install();
+  await brain(page);
+  const { calls, giveUp } = await noParts(page);
+  await page.goto("/library");
+  await page.getByLabel("Upload files to the library").setInputFiles([{ name: "clip.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(12_000_000) }]);
+  const said = page.getByRole("alert").filter({ hasText: "clip.mp4 was not uploaded" });
+  await giveUp(() => said.isVisible());
+  await expect.poll(() => calls).toContain("DELETE u1");
+});
+
 test("a full team's upload storage is named with both numbers, and points at the Library", async ({ page }) => {
   await brain(page);
   await page.route("**/v1/uploads", (route) =>

@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setTabTeam } from "@/lib/auth";
-import { isStorageFull, storageFullText, storageText, uploadFile, type StorageFull } from "@/lib/uploads";
+import { isStorageFull, storageFullText, storageText, uploadFile as upload, type StorageFull } from "@/lib/uploads";
+
+// As the composer sends a file: with a Retry.
+const uploadFile = (file: Blob, onProgress?: (sent: number) => void, signal?: AbortSignal) => upload(file, true, onProgress, signal);
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -213,6 +216,8 @@ describe("a larger file, in parts", () => {
   let log: Req[] = [];
   let open: Map<string, { size: number; parts: Map<number, Blob> }>;
   let act: (r: Req) => number | "hang" | undefined;
+  // Why brain takes no whole file now, if it does not.
+  let refuse: () => { error: string } | undefined;
   let made: Blob | undefined;
   let dropped: string[] = [];
   const part = 5_000_001;
@@ -223,7 +228,7 @@ describe("a larger file, in parts", () => {
   const up = { id: "done", url: "https://brain.test/media/1.mp4", content_type: "video/mp4", size: 1 };
 
   function brain({ method, path }: Req, body: Blob | string | null): [number, unknown] {
-    if (path === "") return [201, up];
+    if (path === "") return refuse() ? [refuse()!.error === "storage_limit" || refuse()!.error === "media_too_large" ? 413 : 429, refuse()] : [201, up];
     if (path === "/parts") {
       const id = `u${log.length}`;
       open.set(id, { size: JSON.parse(body as string).size, parts: new Map() });
@@ -247,6 +252,7 @@ describe("a larger file, in parts", () => {
     open = new Map();
     made = undefined;
     act = () => undefined;
+    refuse = () => undefined;
     class Fake {
       upload: { onprogress?: (e: unknown) => void } = {};
       status = 0;
@@ -365,6 +371,62 @@ describe("a larger file, in parts", () => {
     act = (r) => (r.path === "/parts" && open.has(held!) ? 429 : undefined);
     expect(await after(uploadFile(video(part * 2)))).toEqual(up);
     expect(dropped).toEqual([held]);
+  });
+
+  it("gives it to small files too, several at once, and leaves one that still runs", async () => {
+    for (const error of ["uploads_in_progress", "storage_limit"]) {
+      log = [];
+      dropped = [];
+      open.clear();
+      act = (r) => (r.path.endsWith("/parts/0") ? 0 : undefined);
+      expect(await after(uploadFile(video(part * 2)))).toBe("error");
+      const [held] = [...open.keys()];
+      // One more large file on its way, and a full brain until the failed one is gone.
+      const stop = new AbortController();
+      act = (r) => (r.method === "PUT" ? "hang" : undefined);
+      const running = uploadFile(video(part * 2), undefined, stop.signal);
+      await vi.advanceTimersByTimeAsync(20);
+      refuse = () => (open.has(held!) ? { error, used: 1, budget: 2 } : undefined);
+      const got: unknown[] = [];
+      const small = [1, 2].map((n) => uploadFile(video(n)).then((r) => got.push(r)));
+      await vi.advanceTimersByTimeAsync(5000);
+      const gone = [...dropped];
+      stop.abort();
+      refuse = () => undefined;
+      await after(Promise.all([running, ...small]));
+      expect(gone).toEqual([held]);
+      expect(got).toEqual([up, up]);
+    }
+  });
+
+  it("keeps it for its Retry when a small file is refused for something else", async () => {
+    const file = video(part * 2);
+    act = (r) => (r.path.endsWith("/parts/1") ? 0 : undefined);
+    expect(await after(uploadFile(file))).toBe("error");
+    act = () => undefined;
+    for (const error of ["media_too_large", "rate_limited"]) {
+      refuse = () => ({ error });
+      expect(await after(uploadFile(video(1)))).toBe(error);
+    }
+    refuse = () => undefined;
+    // Another team's is not this team's room.
+    setTabTeam("two");
+    refuse = () => ({ error: "storage_limit", used: 1, budget: 2 });
+    expect(await after(uploadFile(video(1)))).toMatchObject({ error: "storage_limit" });
+    refuse = () => undefined;
+    expect(dropped).toEqual([]);
+    log = [];
+    expect(await after(uploadFile(file))).toEqual(up);
+    expect(said()).toEqual(["PUT /id/parts/1", "POST /id/finish"]);
+  });
+
+  it("lets go at once where there is no Retry", async () => {
+    act = (r) => (r.path.endsWith("/parts/1") ? 0 : undefined);
+    expect(await after(upload(video(part * 2), false))).toBe("error");
+    expect(dropped).toHaveLength(1);
+    act = () => undefined;
+    expect(await after(upload(video(part * 2), false))).toEqual(up);
+    expect(dropped).toHaveLength(1);
   });
 
   it("stops at a refusal, and lets go", async () => {

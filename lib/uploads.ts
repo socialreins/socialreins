@@ -77,8 +77,9 @@ const pause = (seconds: number, signal?: AbortSignal) =>
   });
 
 // Uploads `file` when its turn comes, reporting the share sent so far (0 to 1; 0 while it waits). `signal` cancels it,
-// waiting or running; the caller tells a cancel by the signal, as it answers "error".
-export async function uploadFile(file: Blob, onProgress?: (sent: number) => void, signal?: AbortSignal): Promise<Upload | Failure | StorageFull> {
+// waiting or running; the caller tells a cancel by the signal, as it answers "error". `canRetry`: the person can send the same
+// file again when it fails, so what brain has of it is kept for that; without a Retry it is let go at once.
+export async function uploadFile(file: Blob, canRetry: boolean, onProgress?: (sent: number) => void, signal?: AbortSignal): Promise<Upload | Failure | StorageFull> {
   // The team the file was picked in, whatever team the tab is on when its turn comes.
   const team = getTabTeam();
   if (signal?.aborted || !(await turn(signal))) return "error";

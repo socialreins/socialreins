@@ -2399,7 +2399,7 @@ function useMediaUploads(changeMedia: (box: Box, to: MediaChange) => void) {
     const change = (to: Partial<SendingFile>) => setFiles((s) => s.map((x) => (x.key === f.key ? { ...x, ...to } : x)));
     running.current.add(ctrl);
     setFiles((s) => (s.some((x) => x.key === f.key) ? s.map((x) => (x.key === f.key ? item : x)) : [...s, item]));
-    const r = await uploadFile(f.file, (sent) => change({ sent }), ctrl.signal);
+    const r = await uploadFile(f.file, true, (sent) => change({ sent }), ctrl.signal);
     running.current.delete(ctrl);
     if (ctrl.signal.aborted) return forget(f.key);
     if (!isFailure(r) && !isStorageFull(r)) {
