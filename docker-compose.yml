@@ -69,8 +69,9 @@ services:
       brain:
         condition: service_healthy
     healthcheck:
-      # The image is node:alpine: no curl or wget, so node asks for the home page.
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      # node:alpine has BusyBox wget. Starting a whole Node for this took five times the CPU, every 15 seconds.
+      # -Y off: never through a proxy set in the environment.
+      test: ["CMD", "wget", "-q", "-Y", "off", "-T", "4", "-O", "/dev/null", "http://127.0.0.1:3000/"]
       interval: 15s
       timeout: 5s
       retries: 5
