@@ -391,9 +391,10 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
         </Link>
       </div>
     ) : session ? (
-      // A new current team remounts the page, so it loads that team's data.
+      // A new current team remounts the page, so it loads that team's data. So does another person: Next can show a page from before a
+      // sign-out again, with what was typed there.
       <Suspense fallback={starting}>
-        <OnTeam key={session.user.current_team.id} team={session.user.current_team} old={oldSegment} fallback={waiting}>
+        <OnTeam key={`${session.user.id}:${session.user.current_team.id}`} team={session.user.current_team} old={oldSegment} fallback={waiting}>
           <Started />
           {children}
         </OnTeam>

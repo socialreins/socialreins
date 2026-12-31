@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 import { TeamLink as Link } from "@/components/team-link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "@/lib/auth";
+import { dropAllKept } from "@/lib/kept-text";
 import { useSession, useTeamBilling } from "@/components/app-shell";
 import { planLabel } from "@/lib/billing";
 import { teamRole } from "@/lib/teams";
@@ -164,7 +165,10 @@ export function Account({ collapsed }: { collapsed: boolean }) {
           onClick={async () => {
             setSigningOut(true);
             setSignOutFailed(false);
-            if (await signOut()) return router.push("/");
+            if (await signOut()) {
+              dropAllKept();
+              return router.push("/");
+            }
             setSignOutFailed(true);
             setSigningOut(false);
           }}

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/components/app-shell";
+import { dropAllKept } from "@/lib/kept-text";
 import { Status, useAction } from "@/components/team-ui";
 import { deleteAccount, exportData } from "@/lib/account";
 import { setTabTeam } from "@/lib/auth";
@@ -98,6 +99,7 @@ function ConfirmDelete({ onClose }: { onClose: () => void }) {
     await run("delete", () => deleteAccount(typed), (r) => {
       if (r === "ok") {
         setTabTeam(null);
+        dropAllKept();
         router.push("/");
         return;
       }

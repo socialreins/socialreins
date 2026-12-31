@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { acceptTerms, getMe, safeNext, signOut, type Failure, type MeResult } from "@/lib/auth";
+import { dropAllKept } from "@/lib/kept-text";
 import { LegalLink, useLegalAddresses } from "@/components/legal-links";
 import { linkButton } from "@/components/team-ui";
 
@@ -55,6 +56,7 @@ export function TermsAccept() {
 
   async function onSignOut() {
     await signOut();
+    dropAllKept();
     router.replace("/");
   }
 
