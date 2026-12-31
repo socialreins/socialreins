@@ -285,8 +285,13 @@ test("a photo whose connection dropped keeps its place, and Retry sends the same
   expect(await attached(page)).toEqual(links(1, 3, 5));
   // The rest can be saved without them.
   await expect(page.getByRole("button", { name: "Save draft" })).toBeEnabled();
+  // Held, so it is still on its way when the focus is checked.
+  const held = (state.held = new Map<string, () => void>());
   await page.getByRole("button", { name: "Retry uploading p2.png" }).click();
   await expect(page.getByRole("button", { name: "Cancel uploading p2.png" })).toBeFocused();
+  await expect.poll(() => held.has("p2")).toBe(true);
+  state.held = null;
+  held.get("p2")!();
   // Still cut off: it is offered again.
   await expect(page.getByRole("button", { name: "Retry uploading p2.png" })).toBeVisible();
   state.cut.clear();
