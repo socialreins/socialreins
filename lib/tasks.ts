@@ -141,6 +141,12 @@ export function taskTitle(text: string, max = 200): string {
   return points.length > max ? `${points.slice(0, max - 3).join("").trimEnd()}...` : line;
 }
 
+// The first title of a task made from an inbox item. A YouTube comment's words are not copied: they
+// are deleted after 30 days, and API tokens read tasks.
+export function itemTaskTitle(platform: string, summary: string): string {
+  return platform === "youtube" ? "Reply to a YouTube comment" : taskTitle(summary);
+}
+
 // The date box's value (`YYYY-MM-DD`) for a due time, in the reader's own zone.
 export const dateOf = (dueAt: string | null, zone = browserZone()) => (dueAt ? dayKey(new Date(dueAt), zone) : "");
 

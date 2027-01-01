@@ -9,6 +9,7 @@ import {
   taskCounts,
   taskQuery,
   taskTitle,
+  itemTaskTitle,
   TASK_VIEWS,
   viewOf,
 } from "@/lib/tasks";
@@ -116,6 +117,12 @@ describe("a task's own words", () => {
     expect(taskTitle("  Where\n is   my order?  ")).toBe("Where is my order?");
     expect([...taskTitle("word ".repeat(100))].length).toBeLessThanOrEqual(200);
     expect(taskTitle("x".repeat(300))).toMatch(/\.\.\.$/);
+  });
+
+  // YouTube's words stay out of tasks: they are deleted after 30 days, and API tokens read tasks.
+  it("never copies a YouTube comment into the title", () => {
+    expect(itemTaskTitle("youtube", "Where is part two?")).toBe("Reply to a YouTube comment");
+    expect(itemTaskTitle("bluesky", " Where is\n part two? ")).toBe("Where is part two?");
   });
 
   it("reads a due date back into the date box and out as the end of its day", () => {

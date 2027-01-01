@@ -92,7 +92,7 @@ import {
   type ThreadContext,
 } from "@/lib/inbox";
 import { dateText } from "@/lib/date-format";
-import { taskTitle } from "@/lib/tasks";
+import { itemTaskTitle } from "@/lib/tasks";
 import { createSnippet, isProblem, libraryText, type Problem } from "@/lib/library";
 import { proxiedImage } from "@/lib/posts";
 import { listSets, type SocialSet } from "@/lib/sets";
@@ -3240,7 +3240,7 @@ function Detail({
             <p className="text-sm text-ink-soft">A quote is reused only when its person said yes. Its permission is on its card in Testimonials.</p>
             <div className="flex flex-wrap items-center gap-2">
               <AddAsTestimonial itemId={item.id} kind={item.kind} permission />
-              <CreateTask itemId={item.id} summary={taskTitle(itemSummary(item))} />
+              <CreateTask itemId={item.id} summary={itemTaskTitle(item.platform, itemSummary(item))} />
             </div>
           </div>
         )}
