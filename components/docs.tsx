@@ -908,7 +908,7 @@ function Ai({ mode }: { mode: Mode }) {
   return (
     <>
       <p>
-        SocialReins has a built-in MCP server, so an AI assistant such as Claude can read your accounts and posts and create, schedule and delete posts for you. MCP is the open standard assistants use to call tools.
+        SocialReins has a built-in MCP server, so an AI assistant such as Claude can read your accounts and posts and create, schedule and delete posts for you. MCP is the open standard assistants use to call tools. YouTube is not part of it, or of the API: use it in the web app.
         {mode === "self-hosted" ? " On your own install it is part of brain, with nothing more to run." : ""}
       </p>
       <CopyPrompt

@@ -191,9 +191,10 @@ export default function Privacy() {
         on (see AI replies and AI steps). We never sell it or use it for ads.
       </p>
       <p>
-        A person approves each YouTube action. What an AI assistant or API token schedules for YouTube waits until an owner
-        or admin approves it in SocialReins. It cannot reply, take a video down or read YouTube comments and counts, and an
-        automation&apos;s YouTube reply waits until a team member sends it.
+        YouTube is not part of our API or our AI agent connector (MCP). An API token or AI assistant cannot see your
+        YouTube channel, videos, comments or counts, cannot post, reply or delete on YouTube, and webhooks send nothing
+        about YouTube. You use YouTube in the SocialReins web app, and an automation&apos;s YouTube reply waits until a
+        team member sends it.
       </p>
       <p>
         Comments and video titles are deleted after 30 days. We check counts and channel details with YouTube again at least
