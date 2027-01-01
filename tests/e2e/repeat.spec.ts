@@ -89,12 +89,12 @@ test("a queued post for several platforms sends one repeat call, on its first po
   await page.getByLabel("Post", { exact: true }).fill("Hello all");
   await page.getByLabel("Repeat", { exact: true }).selectOption("Every month");
   await page.getByLabel("Ends").selectOption("On a date");
-  await page.getByLabel("Repeat until").fill("2026-12-31");
+  await page.getByLabel("Repeat until").fill("2099-12-31");
   await page.getByRole("button", { name: "Add to queue" }).click();
-  await expect(page.getByText("Repeats every month until Dec 31, 2026.")).toBeVisible();
+  await expect(page.getByText("Repeats every month until Dec 31, 2099.")).toBeVisible();
   expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(["POST /v1/post-groups", "PUT /v1/posts/g-b/repeat"]);
   expect(calls[0]!.body).toMatchObject({ queue: true, platforms: ["bluesky", "threads"] });
-  expect(calls[1]!.body).toEqual({ every: "month", interval: 1, until: "2026-12-31", remaining: null });
+  expect(calls[1]!.body).toEqual({ every: "month", interval: 1, until: "2099-12-31", remaining: null });
 });
 
 test("a draft or Publish now sends no repeat", async ({ page }) => {
@@ -117,14 +117,14 @@ test("a saved scheduled post saves each change of the repeat, and clears it", as
   await expect(page.getByRole("status").filter({ hasText: "Repeats every week." })).toBeVisible();
   // "On a date" waits for the date.
   await page.getByLabel("Ends").selectOption("On a date");
-  await page.getByLabel("Repeat until").fill("2027-01-31");
+  await page.getByLabel("Repeat until").fill("2099-01-31");
   await page.getByLabel("Repeat until").blur();
-  await expect(page.getByRole("status").filter({ hasText: "Repeats every week until Jan 31, 2027." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Repeats every week until Jan 31, 2099." })).toBeVisible();
   await repeat.selectOption("Does not repeat");
   await expect(page.getByRole("status").filter({ hasText: "This post no longer repeats." })).toBeVisible();
   expect(calls).toEqual([
     { method: "PUT", path: "/v1/posts/p7/repeat", body: weekly },
-    { method: "PUT", path: "/v1/posts/p7/repeat", body: { ...weekly, until: "2027-01-31" } },
+    { method: "PUT", path: "/v1/posts/p7/repeat", body: { ...weekly, until: "2099-01-31" } },
     { method: "DELETE", path: "/v1/posts/p7/repeat", body: null },
   ]);
 });
