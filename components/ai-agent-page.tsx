@@ -73,7 +73,7 @@ export function AiAgentPage({ slug }: { slug: string }) {
                 <li>Create threads, attach media, update or delete a post, and use approvals and repeating posts.</li>
                 <li>Check the queue, lists, media library, snippets, feeds, labels and analytics.</li>
                 <li>
-                  Publish to the nine networks SocialReins supports: Facebook, Instagram, Threads, LinkedIn, Bluesky, X, TikTok, YouTube and Pinterest. See what each network allows on{" "}
+                  Publish to Facebook, Instagram, Threads, LinkedIn, Bluesky, X, TikTok and Pinterest. YouTube is used in the web app only. See what each network allows on{" "}
                   <Link href="/post-types" className={link}>
                     Post types
                   </Link>

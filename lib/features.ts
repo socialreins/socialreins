@@ -312,7 +312,7 @@ export const groups: Group[] = [
   {
     id: "build",
     name: "Build on it",
-    summary: "Open source and self-hostable, with a REST API, an MCP server and signed webhooks for your own tools and AI agents.",
+    summary: "Open source and self-hostable, with a REST API, an MCP server and signed webhooks for your own tools and AI agents. YouTube is used in the web app only.",
     href: "/docs/self-hosted/ai",
     items: [
       { name: "Open source", text: "The code is open under the AGPL-3.0 license." },
