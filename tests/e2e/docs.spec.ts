@@ -218,7 +218,7 @@ test("the Inbox guide covers DMs, Meta windows, the X cap and the reconnects", a
     }
     await expect(article).toContainText("The Inbox holds DMs only");
     await expect(article).toContainText("24 hours after the person's last message");
-    await expect(article).toContainText("Human Agent permission");
+    await expect(article).toContainText("Human Agent feature");
     await expect(article).toContainText("from $0.10 to $100, $2 by default");
     await expect(article).toContainText("Reconnect to enable replies");
     await expect(article).toContainText("Opens Comments");

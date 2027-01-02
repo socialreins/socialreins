@@ -1001,7 +1001,7 @@ export function windowNote(w: ReplyWindow, now = Date.now()): { text: string; bl
   return {
     text: w.human_agent_until
       ? "Meta takes no reply now: it is more than 7 days since their last message."
-      : "Meta takes no message more than 24 hours after the person's last one. Answering later, up to 7 days, needs Meta's Human Agent permission, which SocialReins has not been granted yet.",
+      : "Meta takes no message more than 24 hours after the person's last one. Answering later, up to 7 days, needs Meta's Human Agent feature, which this app does not have switched on.",
     blocked: true,
   };
 }

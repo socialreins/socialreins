@@ -625,7 +625,7 @@ describe("windowNote", () => {
     expect(windowNote(w(0.25), now).text).toContain("15 minutes more");
     const closed = windowNote(w(-1), now);
     expect(closed.blocked).toBe(true);
-    expect(closed.text).toContain("Human Agent permission");
+    expect(closed.text).toContain("Human Agent feature");
   });
 
   it("lets a person reply after 24 hours only while the Human Agent window runs", () => {
