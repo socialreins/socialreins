@@ -824,7 +824,7 @@ function Inbox({ mode }: { mode: Mode }) {
       <p>On Facebook and Instagram, the reply box says how long Meta still takes a message:</p>
       <ul>
         <li>A reply goes out for 24 hours after the person&apos;s last message, and the box counts the time down.</li>
-        <li>After that Meta refuses it. Answering later, up to 7 days, needs Meta&apos;s Human Agent permission, which SocialReins has not been granted, so the box says no reply goes out.</li>
+        <li>After that Meta refuses it. Answering later, up to 7 days, needs Meta&apos;s Human Agent feature. SocialReins Cloud has it, so a person can still answer then; an automation never does. On your own install, request it in Meta&apos;s App Review and switch it on under Admin.</li>
         <li>A private reply to a comment goes within 7 days of the comment and only once. That is what a comment automation uses; on Comments your reply is public.</li>
         <li>Instagram takes a DM of at most 1000 bytes, and a Facebook message of 2000 characters. The box counts characters, so the network has the last word.</li>
       </ul>

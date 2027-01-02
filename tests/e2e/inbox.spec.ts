@@ -2104,7 +2104,7 @@ test("a Meta DM says how long it can be answered, and blocks a send Meta would r
   const dm = (id: string, window: object) => item(id, "dm", "Hi there", { platform: "facebook", social_account_id: "f1", reply_window: window });
   for (const [id, window, note, blocked] of [
     ["p3", win(3, null), /Meta takes a reply for [23] hours?( \d+ min)? more/, false],
-    ["p4", win(-2, null), /Human Agent permission, which SocialReins has not been granted yet/, true],
+    ["p4", win(-2, null), /Human Agent feature, which this app does not have switched on/, true],
     ["p5", win(-2, 72), /still goes out as a person's reply for 2 days|for 3 days/, false],
   ] as const) {
     await brain(page, "owner", { accounts: [alice, fbPage], items: [dm(id, window)] });
