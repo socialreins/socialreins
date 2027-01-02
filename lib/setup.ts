@@ -1,4 +1,4 @@
-import { ADMINS_PATH, AI_PATH, DIAGNOSTICS_PATH, EMAIL_PATH, MONITORING_PATH, SERVER_PATH, SIGNUP_PATH, SITE_PATH, SOCIAL_APPS_PATH, STORAGE_PATH, groupOf, type AdminList, type ServerSettings, type SignupSettings, type SocialApp } from "@/lib/admin";
+import { ADMINS_PATH, AI_PATH, DIAGNOSTICS_PATH, EMAIL_PATH, MODULES_PATH, MONITORING_PATH, SERVER_PATH, SIGNUP_PATH, SITE_PATH, SOCIAL_APPS_PATH, STORAGE_PATH, groupOf, type AdminList, type ServerSettings, type SignupSettings, type SocialApp } from "@/lib/admin";
 
 // The guide the backup step opens: this server serves its own docs.
 export const OPERATE_PATH = "/docs/self-hosted/operate";
@@ -72,6 +72,24 @@ function signupStep(signup: SignupSettings, skip: Pick<SetupStep, "skippable" | 
   };
 }
 
+// Left out for a brain older than modules. Done once any module was decided, here or by the server's MODULES.
+function modulesStep(settings: ServerSettings, skip: Pick<SetupStep, "skippable" | "skipLabel" | "skipped">): SetupStep[] {
+  const group = groupOf(settings, "modules");
+  if (!group) return [];
+  const switches = [...group.settings, ...(groupOf(settings, "billing")?.settings.filter((s) => s.key === "billing.enabled") ?? [])];
+  return [
+    {
+      id: "modules",
+      title: "Choose your modules",
+      text: "Billing and the documentation are optional parts, off until you turn them on. Turn on only what you need; you can change this at any time.",
+      done: switches.some((s) => s.source !== "none"),
+      href: MODULES_PATH,
+      required: false,
+      ...skip,
+    },
+  ];
+}
+
 export function setupSteps(admins: AdminList, apps: SocialApp[], settings: ServerSettings, skipped: string[] = [], facts: SetupFacts = {}): SetupStep[] {
   // The fields every skippable step carries.
   const skip = (id: string, skipLabel?: string) => ({ skippable: true, skipLabel, skipped: skipped.includes(id) });
@@ -86,6 +104,7 @@ export function setupSteps(admins: AdminList, apps: SocialApp[], settings: Serve
     },
     // Left out when brain would not say what the rules are: this is a nudge, never a blocker.
     ...(facts.signup ? [signupStep(facts.signup, skip("signup", "My .env already decides this"))] : []),
+    ...modulesStep(settings, skip("modules", "I need none")),
     {
       id: "email",
       title: "Set up email",

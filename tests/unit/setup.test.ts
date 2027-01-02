@@ -224,3 +224,23 @@ describe("back up your server", () => {
     expect(setupLeft(setupSteps(named, [app(true)], mail("resend"))).map((s) => s.id)).not.toContain("diagnostics");
   });
 });
+
+describe("choose your modules", () => {
+  const withModules = (source: "env" | "saved" | "none"): ServerSettings => {
+    const base = mail("log");
+    const docs = { key: "module.docs", label: "Documentation", help: "", secret: false, env: "MODULES", restart: false, source, has_value: source !== "none", value: source === "none" ? null : "false" };
+    return { groups: [...base.groups, { group: "modules", label: "Modules", help: "", settings: [docs] }] };
+  };
+  const step = (settings: ServerSettings, skipped: string[] = []) => setupSteps(named, [app(true)], settings, skipped).find((s) => s.id === "modules");
+
+  it("asks until a module is decided, and never holds the banner up", () => {
+    expect(step(withModules("none"))).toMatchObject({ done: false, required: false, href: "/admin/settings/modules" });
+    expect(step(withModules("saved"))!.done).toBe(true);
+    expect(step(withModules("env"))!.done).toBe(true);
+    expect(step(withModules("none"), ["modules"])!.skipped).toBe(true);
+  });
+
+  it("is left out for a brain older than modules", () => {
+    expect(step(mail("log"))).toBeUndefined();
+  });
+});
