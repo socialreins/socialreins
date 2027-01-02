@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { getMe, getProviders, googleStartUrl, safeNext, signInWithPasskey, type Failure, type SignupMode } from "@/lib/auth";
+import { getMe, getProviders, googleStartUrl, safeNext, signInWithPasskey, signInWithPassword, type Failure, type SignupMode } from "@/lib/auth";
 import { isSelfHostedPage } from "@/lib/edition-client";
 
 const rateLimited = "Too many attempts from this connection. Wait a minute, then try again.";
@@ -34,6 +34,53 @@ const noSubscribe = () => () => {};
 const hasWebAuthn = () => typeof window.PublicKeyCredential === "function";
 
 type Mode = "login" | "signup";
+
+const passwordFailures = { invalid: "That email and password don't match.", rate_limited: rateLimited, error: unreachable };
+
+// Only for a server whose demo account is open to an app store's reviewer: everyone else signs in without a password.
+function PasswordSignIn({ onDone }: { onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<keyof typeof passwordFailures | null>(null);
+  if (!open) {
+    return (
+      <button type="button" className="btn btn-secondary h-11 w-full" onClick={() => setOpen(true)}>
+        Login with a password
+      </button>
+    );
+  }
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setFailed(null);
+    const r = await signInWithPassword(email, password);
+    if (r === "ok") return onDone();
+    setFailed(r);
+    setBusy(false);
+  }
+  return (
+    <form onSubmit={submit} className="grid gap-3">
+      <label className="grid gap-1.5">
+        <span className="label">Email</span>
+        <input type="email" required autoComplete="username" className="field" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
+      </label>
+      <label className="grid gap-1.5">
+        <span className="label">Password</span>
+        <input type="password" required autoComplete="current-password" className="field" value={password} onChange={(e) => setPassword(e.target.value)} />
+      </label>
+      {failed && (
+        <p role="alert" className="waitlist-error">
+          {passwordFailures[failed]}
+        </p>
+      )}
+      <button type="submit" className="btn btn-primary h-11 w-full" disabled={busy}>
+        {busy ? "Logging in..." : "Login"}
+      </button>
+    </form>
+  );
+}
 
 // Google's own mark, in its four colors, as its sign-in button guidelines require.
 function GoogleMark() {
@@ -102,6 +149,7 @@ export function LoginForm({
   const [google, setGoogle] = useState(false);
   const [signup, setSignup] = useState<SignupMode | null>(null);
   const [mail, setMail] = useState<boolean | null>(null);
+  const [review, setReview] = useState(false);
   const [passkey, setPasskey] = useState<"idle" | "pending" | Failure | "cancelled">("idle");
   // Only known after hydration, so the server HTML never shows a button the browser can't use.
   const passkeys = useSyncExternalStore(noSubscribe, hasWebAuthn, () => false);
@@ -112,6 +160,7 @@ export function LoginForm({
       setGoogle(p.google);
       setSignup(p.signup);
       setMail(p.mail);
+      setReview(p.review === true);
     });
   }, []);
 
@@ -186,6 +235,7 @@ export function LoginForm({
         <Link href={`${login ? "/login/email" : "/signup/email"}${query}`} className="btn btn-secondary flex h-11 w-full items-center justify-center">
           {login ? "Login with Email" : "Sign up with Email"}
         </Link>
+        {login && review && <PasswordSignIn onDone={() => router.push(safeNext(next))} />}
       </div>
       <p className="text-ink-soft">
         {login ? "New here? " : "Already have an account? "}

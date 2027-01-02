@@ -661,6 +661,8 @@ export type Providers = {
   // when brain is older: the sign-up page, the accept screen and the footer then link to this site's own /terms and /privacy.
   termsUrl: string | null;
   privacyUrl: string | null;
+  // The server has a demo account with a password, on only while an app store reviews it (brain's REVIEW_LOGIN_PASSWORD).
+  review?: boolean;
 };
 
 // Sign-in methods this brain offers besides email links and passkeys; self-hosters may skip Google.
@@ -685,7 +687,16 @@ export async function getProviders(retryMs = 2000): Promise<Providers> {
     mail: typeof body?.mail === "boolean" ? body.mail : null,
     termsUrl: legalUrl(body?.terms_url),
     privacyUrl: legalUrl(body?.privacy_url),
+    ...(body?.review === true && { review: true }),
   };
+}
+
+// The demo account's sign-in (POST /auth/review-login). "invalid" for a wrong address or password.
+export async function signInWithPassword(email: string, password: string): Promise<"ok" | "invalid" | "rate_limited" | "error"> {
+  const res = await request("/auth/review-login", "POST", { email, password });
+  if (typeof res === "string") return "error";
+  if (res.ok) return "ok";
+  return res.status === 401 ? "invalid" : res.status === 429 ? "rate_limited" : "error";
 }
 
 // An operator's legal address as brain sends it: only an http or https address is ever linked to, whatever else arrives.
