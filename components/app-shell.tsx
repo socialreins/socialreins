@@ -129,6 +129,7 @@ export const adminNav: NavGroup[] = [
       { href: "/admin/settings/storage", label: "Media storage", icon: "database" },
       { href: "/admin/settings/ai", label: "AI", icon: "sparkle" },
       { href: "/admin/settings/billing", label: "Billing", icon: "card" },
+      { href: "/admin/settings/modules", label: "Modules", icon: "sets", keywords: "modules optional docs documentation" },
       { href: "/admin/settings/site", label: "Spam protection", icon: "admin" },
       { href: "/admin/settings/server", label: "Server", icon: "sliders", keywords: "terms privacy policy tos legal retention inbox keep delete storage upload size video limit" },
       { href: "/admin/settings/monitoring", label: "Error tracking and updates", icon: "warning", keywords: "sentry dsn errors crashes monitoring updates release version" },

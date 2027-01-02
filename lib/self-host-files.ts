@@ -18,12 +18,12 @@ export function selfHostRobots(origin: string): string {
   return [...lines, `Sitemap: ${robots.sitemap}`, ""].join("\n");
 }
 
-export function selfHostSitemap(origin: string): string {
-  const urls = sitemapEntries(origin, listedOnSelfHost).map((e) => {
+export function selfHostSitemap(origin: string, listed: (path: string) => boolean = listedOnSelfHost): string {
+  const urls = sitemapEntries(origin, listed).map((e) => {
     const modified = e.lastModified ? `<lastmod>${new Date(e.lastModified).toISOString().slice(0, 10)}</lastmod>` : "";
     return `<url><loc>${escape(e.url)}</loc>${modified}<changefreq>${e.changeFrequency}</changefreq><priority>${e.priority}</priority></url>`;
   });
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
 }
 
-export const selfHostLlms = (origin: string) => llmsTxt(origin, listedOnSelfHost);
+export const selfHostLlms = (origin: string, listed: (path: string) => boolean = listedOnSelfHost) => llmsTxt(origin, listed);

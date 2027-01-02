@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/docs/self-hosted/apps", useSearchParams: () => new URLSearchParams() }));
 
-import { DocBody } from "@/components/docs";
+import { DocBody } from "@/modules/docs/docs";
 import { appStatus, stateCounts, stateLabels, summaryLine } from "@/lib/app-status";
 import { addressOf, networkApps } from "@/lib/network-apps";
 import { setupSteps } from "@/lib/setup";

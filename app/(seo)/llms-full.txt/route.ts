@@ -1,10 +1,10 @@
-import { docPages, markdownPath, readDocMarkdown } from "@/lib/doc-markdown";
+import { docPages, markdownPath, readDocMarkdown } from "@/modules/docs/markdown";
 import { currentEdition, currentOrigin } from "@/lib/edition-server";
 import { SITE_NAME } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site-url";
 
 // /llms-full.txt: every docs page as Markdown in one file, for an agent that wants the whole manual in one read.
-// Each page comes from the same code as its own ".md" address (lib/doc-markdown.ts), so the two never differ. A page that
+// Each page comes from the same code as its own ".md" address (modules/docs/markdown.ts), so the two never differ. A page that
 // cannot be read right now is left out and listed at the top, so a partial file says so.
 export async function GET() {
   // A self-hosted install names its own address, and its pages are read as its own visitors see them (lib/edition.ts).

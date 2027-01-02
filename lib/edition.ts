@@ -12,7 +12,7 @@ export type Edition = "cloud" | "self-hosted";
 
 export const EDITION_ENV = "SOCIALREINS_EDITION";
 
-// A request header the server sets on its own calls to itself (lib/doc-markdown.ts reads each docs page from this server's own port), so
+// A request header the server sets on its own calls to itself (modules/docs/markdown.ts reads each docs page from this server's own port), so
 // the page it reads is the same edition as the visitor's. It counts only when the request came to a loopback address, which no outside
 // visitor can reach a server on.
 export const EDITION_HEADER = "x-edition";

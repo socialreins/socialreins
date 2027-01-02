@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { docModes, docPath, docTitle } from "@/components/docs";
+import { docModes, docPath, docTitle } from "@/modules/docs/docs";
 import { DocActions } from "@/components/doc-actions";
 import { JsonLd } from "@/components/json-ld";
 import { isSelfHosted } from "@/lib/edition-server";

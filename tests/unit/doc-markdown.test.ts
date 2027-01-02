@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { htmlToMarkdown, markdownPath, pageOfSegments } from "@/lib/doc-markdown";
+import { htmlToMarkdown, markdownPath, pageOfSegments } from "@/modules/docs/markdown";
 import { agentPrompt } from "@/lib/doc-prompts";
 
 const page = `<html><body><header><a href="/">Home</a> menu</header><main>

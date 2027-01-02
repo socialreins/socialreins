@@ -3,11 +3,13 @@ import { aiAgent } from "@/lib/ai-agents";
 import { brainProxyTarget, PROXY_PREFIX } from "@/lib/brain-proxy";
 import { brainUrl } from "@/lib/brain-url";
 import { brainOffersDrive } from "@/lib/drive-runtime";
-import { EDITION_ENV, EDITION_HEADER, editionOf, FRONT_DOOR, hiddenOnSelfHost, isHealthcheckHost, originOf } from "@/lib/edition";
+import { EDITION_ENV, EDITION_HEADER, editionOf, FRONT_DOOR, hiddenOnSelfHost, isHealthcheckHost, listedOnSelfHost, originOf } from "@/lib/edition";
 import { ingestOrigin } from "@/lib/error-tracking";
+import { docsModuleOff, isDocsPath } from "@/modules/docs/gate";
 import { runtimeBrowserDsn } from "@/lib/error-tracking-runtime";
 import { gaId } from "@/lib/ga";
 import { permissionsPolicy } from "@/lib/security";
+import { SITE_URL } from "@/lib/site-url";
 import { isShortCode, isVisit, resolveShortLink, shortLinkPage } from "@/lib/short-link-redirect";
 import { selfHostLlms, selfHostRobots, selfHostSitemap } from "@/lib/self-host-files";
 import { retiredAddress, retiredRedirect } from "@/lib/slug-redirect";
@@ -94,10 +96,18 @@ export async function proxy(req: NextRequest) {
       res.headers.set("Cache-Control", "no-store");
       return harden(res, policy());
     }
+    // The docs module (modules/docs) is off by default: its addresses then go to the same page on socialreins.com, and the files below leave them out.
+    const noDocs = (isDocsPath(path) || path === "/sitemap.xml" || path === "/llms.txt") && (await docsModuleOff());
+    if (noDocs && isDocsPath(path)) {
+      const res = NextResponse.redirect(new URL(`${path}${req.nextUrl.search}`, SITE_URL), 307);
+      res.headers.set("Cache-Control", "no-store");
+      return harden(res, policy());
+    }
+    const listed = (p: string) => listedOnSelfHost(p) && !(noDocs && isDocsPath(p));
     const file = path === "/robots.txt" ? selfHostRobots : path === "/sitemap.xml" ? selfHostSitemap : path === "/llms.txt" ? selfHostLlms : null;
     if (file) {
       const type = path === "/sitemap.xml" ? "application/xml" : "text/plain";
-      return harden(new NextResponse(file(originOf(req.headers, req.nextUrl.origin)), { headers: { "Content-Type": `${type}; charset=utf-8`, "Cache-Control": "public, max-age=3600" } }), policy());
+      return harden(new NextResponse(file(originOf(req.headers, req.nextUrl.origin), listed), { headers: { "Content-Type": `${type}; charset=utf-8`, "Cache-Control": "public, max-age=3600" } }), policy());
     }
   }
 

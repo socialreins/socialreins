@@ -1,5 +1,5 @@
 // The public /guides pages: practical articles for the people who run social accounts, not feature lists.
-// Facts about SocialReins follow lib/features.ts, lib/compare.ts and components/docs.tsx; change them together.
+// Facts about SocialReins follow lib/features.ts, lib/compare.ts and modules/docs/docs.tsx; change them together.
 // No statistics, customer counts or quotes: a number here comes from the product's own code or docs.
 export type Faq = { question: string; answer: string };
 

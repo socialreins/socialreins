@@ -1,4 +1,4 @@
-import { DocPage, docMetadata } from "@/components/docs";
+import { DocPage, docMetadata } from "@/modules/docs/docs";
 
 export const metadata = docMetadata("self-hosted", "operate");
 

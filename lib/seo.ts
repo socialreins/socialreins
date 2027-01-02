@@ -400,7 +400,7 @@ export function pageMetadata(path: string): Metadata {
     title: page.title,
     description: page.description,
     keywords: page.keywords,
-    // A docs page has a Markdown twin for AI agents (lib/doc-markdown.ts).
+    // A docs page has a Markdown twin for AI agents (modules/docs/markdown.ts).
     alternates: { canonical: path, ...(path === "/docs" || path.startsWith("/docs/") ? { types: { "text/markdown": path === "/docs" ? "/docs.md" : `${path}.md` } } : {}) },
     openGraph: {
       type: "website",
@@ -520,7 +520,7 @@ export function llmsTxt(origin: string = SITE_URL, listed: (path: string) => boo
   const line = (p: SeoPage) => `- [${p.title}](${origin}${p.path === "/" ? "/" : p.path})`;
   const served = seoPages.filter((p) => listed(p.path));
   const pages = served.filter((p) => group(p.path) === null).map(line);
-  // A docs page is listed by its Markdown address, the form an agent reads best (lib/doc-markdown.ts).
+  // A docs page is listed by its Markdown address, the form an agent reads best (modules/docs/markdown.ts).
   const docs = served.filter((p) => group(p.path) === "Docs").map((p) => `- [${p.title}](${origin}${p.path === "/docs" ? "/docs.md" : `${p.path}.md`})`);
   const compare = served.filter((p) => group(p.path) === "Compare").map(line);
   // The pages an assistant should read first to answer a question about the product, in the order that answers one.

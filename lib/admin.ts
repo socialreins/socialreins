@@ -425,7 +425,7 @@ export function newVerifyToken(): string {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-// The part of /docs/self-hosted/apps that covers a network (the ids are set in components/docs.tsx).
+// The part of /docs/self-hosted/apps that covers a network (the ids are set in modules/docs/docs.tsx).
 const docsAnchor: Record<string, string> = {
   meta: "facebook-and-instagram",
   threads: "threads",

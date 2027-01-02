@@ -360,13 +360,13 @@ describe("the scripts on Windows", () => {
     expect(read(`scripts/${name}`)).not.toContain("\r");
   });
   it("says in the README, CONTRIBUTING and the install guide to use WSL 2 on Windows", () => {
-    for (const file of ["README.md", "CONTRIBUTING.md", "components/docs.tsx"]) expect(read(file), `${file} does not mention WSL 2`).toContain("WSL 2");
-    for (const file of ["CONTRIBUTING.md", "components/docs.tsx"]) expect(read(file), `${file} does not say where not to clone`).toContain("/mnt/c");
+    for (const file of ["README.md", "CONTRIBUTING.md", "modules/docs/docs.tsx"]) expect(read(file), `${file} does not mention WSL 2`).toContain("WSL 2");
+    for (const file of ["CONTRIBUTING.md", "modules/docs/docs.tsx"]) expect(read(file), `${file} does not say where not to clone`).toContain("/mnt/c");
     const contributing = read("CONTRIBUTING.md");
     expect(contributing).toContain("wsl --install");
     expect(contributing).toContain("WSL Integration");
     expect(contributing).toContain("core.autocrlf");
     expect(read("README.md")).toContain("CONTRIBUTING.md#on-windows");
-    expect(read("components/docs.tsx")).toContain("core.autocrlf false");
+    expect(read("modules/docs/docs.tsx")).toContain("core.autocrlf false");
   });
 });

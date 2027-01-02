@@ -13,7 +13,7 @@ vi.mock("@/lib/edition-server", () => ({ isSelfHosted: async () => edition.self,
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-nonce": "n" }) }));
 vi.mock("@/components/github-link", () => ({ GitHubStars: () => null, GitHubLink: () => null }));
 
-import { DocBody } from "@/components/docs";
+import { DocBody } from "@/modules/docs/docs";
 import { HostedLink } from "@/components/hosted-link";
 import { JsonLd } from "@/components/json-ld";
 import { LoginFormWithError } from "@/components/login-form";

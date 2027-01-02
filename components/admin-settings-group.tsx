@@ -69,10 +69,13 @@ type Props = {
   restartNote?: { pending: ReactNode; saved: string };
 };
 
+const MODULE_SWITCHES = ["billing.enabled", "module.docs"];
+
 const shared: Partial<Record<Failure, ReactNode>> = {
   forbidden: "You don't have access to the admin panel.",
   not_found: "That setting doesn't exist.",
   invalid_value: "Check what you typed. Each box takes one line.",
+  set_by_environment: "The server sets MODULES, so that list decides which modules are on. Nothing was saved.",
 };
 
 export function AdminSettingsGroup({ group: name, intro, steps, badge, placeholders = {}, toggles = [], units = {}, overrides, test, confirmSave, before, after, restartNote }: Props) {
@@ -132,6 +135,8 @@ export function AdminSettingsGroup({ group: name, intro, steps, badge, placehold
       return value && toUnit(value, units[k]) === v.trim() ? value : fromUnit(v, units[k]);
     };
     const scaled = settingsBody(group as ServerSettingGroup, Object.fromEntries(Object.entries(typed).map(([k, v]) => [k, units[k] ? kept(k, v) : v])));
+    // A module's switch nobody moved is not sent: with MODULES set, brain refuses the whole save over it.
+    for (const s of (group as ServerSettingGroup).settings) if (MODULE_SWITCHES.includes(s.key) && scaled[s.key] === (inUse(s) ?? "")) delete scaled[s.key];
     const question = confirmSave?.(group as ServerSettingGroup, scaled) ?? null;
     if (question) setAsking({ question, values: scaled });
     else send(scaled);

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ApiDocs } from "@/components/dev-docs";
+import { ApiDocs } from "@/modules/docs/dev-docs";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata("/docs/api");

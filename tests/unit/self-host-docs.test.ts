@@ -7,8 +7,8 @@ import { networkApps } from "@/lib/network-apps";
 
 const root = resolve(import.meta.dirname, "../..");
 const read = (file: string) => readFileSync(join(root, file), "utf8");
-const docs = read("components/docs.tsx");
-// The Network apps guide is written in lib/network-apps.ts and drawn by components/docs.tsx.
+const docs = read("modules/docs/docs.tsx");
+// The Network apps guide is written in lib/network-apps.ts and drawn by modules/docs/docs.tsx.
 const app = (key: string) => JSON.stringify(networkApps.find((n) => n.key === key));
 const guide = read("components/guide-articles.tsx");
 const readme = read("README.md");
@@ -91,7 +91,7 @@ describe("the Network apps guide", () => {
 // undocumented fallback: nothing a self-hoster reads may name them.
 describe("the Sentry variables are not in the normal env", () => {
   const names = ["SENTRY_DSN", "NEXT_PUBLIC_SENTRY_DSN"];
-  const files = [".env.example", "README.md", "Dockerfile", "docker-compose.yml", "docker-compose.build.yml", "components/docs.tsx", "components/guide-articles.tsx", "lib/guides.ts", "app/privacy/page.tsx", "railway.json"];
+  const files = [".env.example", "README.md", "Dockerfile", "docker-compose.yml", "docker-compose.build.yml", "modules/docs/docs.tsx", "components/guide-articles.tsx", "lib/guides.ts", "app/privacy/page.tsx", "railway.json"];
 
   it.each(files)("%s names neither", (file) => {
     const text = read(file);

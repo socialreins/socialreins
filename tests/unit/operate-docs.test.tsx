@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/docs/self-hosted/operate", useSearchParams: () => new URLSearchParams() }));
 
-import { DocBody, guides } from "@/components/docs";
-import { pageOfSegments } from "@/lib/doc-markdown";
+import { DocBody, guides } from "@/modules/docs/docs";
+import { pageOfSegments } from "@/modules/docs/markdown";
 import { RELEASE } from "@/lib/release";
 import { docGuides, docPath, llmsTxt, seoPage, seoPages, sitemapEntries } from "@/lib/seo";
 
@@ -302,7 +302,7 @@ describe("Postgres versions and major upgrades", () => {
 describe("where the page is linked from", () => {
   const link = "/docs/self-hosted/operate";
   it("is linked from the install guide, the README and the self-hosting guide's backup paragraph", () => {
-    expect(read("components/docs.tsx")).toContain(`href="${link}"`);
+    expect(read("modules/docs/docs.tsx")).toContain(`href="${link}"`);
     expect(read("README.md")).toContain(`https://socialreins.com${link}`);
     const guide = read("components/guide-articles.tsx");
     expect(guide.slice(guide.indexOf("Backups, updates and the undo button"), guide.indexOf("What you are taking on"))).toContain(`href="${link}"`);
