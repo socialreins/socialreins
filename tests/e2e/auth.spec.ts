@@ -113,3 +113,24 @@ test("old /app links redirect and keep their query", async ({ request }) => {
   expect(await to("/app")).toBe("/home");
   expect(await to("/app/connections?connected=x")).toBe("/connections?connected=x");
 });
+
+test("the demo account logs in with a password, and only where the server offers it", async ({ page }) => {
+  await page.route("**/auth/providers", (route) => route.fulfill({ json: { google: false } }));
+  await page.goto("/login");
+  await expect(page.getByRole("link", { name: "Login with Email" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Login with a password" })).toHaveCount(0);
+
+  await page.route("**/auth/providers", (route) => route.fulfill({ json: { google: false, review: true } }));
+  let sent: unknown;
+  await page.route("**/auth/review-login", (route) => {
+    sent = route.request().postDataJSON();
+    return route.fulfill({ status: 401, json: { error: "invalid_credentials" } });
+  });
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Login with a password" }).click();
+  await page.getByLabel("Email").fill("review@socialreins.com");
+  await page.getByLabel("Password").fill("not-the-password");
+  await page.getByRole("button", { name: "Login", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "don't match" })).toBeVisible();
+  expect(sent).toEqual({ email: "review@socialreins.com", password: "not-the-password" });
+});
