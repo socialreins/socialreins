@@ -1846,3 +1846,95 @@ export function UtmAndShortLinks() {
     </>
   );
 }
+
+export function WhichAiModel() {
+  const out = (href: string, text: string) => (
+    <a href={href} className={link} rel="noopener">
+      {text}
+    </a>
+  );
+  return (
+    <>
+      <p>
+        AI tools differ most in two ways: what they can make, and what they will let you do with a real person. Both
+        change often, so this page is a snapshot of January 2027, read from each company&apos;s own pages on 2 January.
+      </p>
+
+      <h2>What each one makes</h2>
+      <ul>
+        <li>
+          <strong>Captions, threads, scripts and replies:</strong> ChatGPT, Claude, Gemini and Grok all write. Try your
+          own brief on two and compare.
+        </li>
+        <li>
+          <strong>Images and image edits:</strong> OpenAI (GPT-Image 2.6), Google (Nano Banana 3) and xAI (Image 2.0).
+        </li>
+        <li>
+          <strong>Video:</strong> Google (Gemini Omni Flash) and xAI (Video 1.5).
+        </li>
+        <li>
+          <strong>Voice:</strong> Google, xAI and OpenAI each have voice models.
+        </li>
+      </ul>
+      <p>
+        Claude (Opus 5.6) reads images but writes text only. Grok 5 is in beta for selected business teams, and xAI points
+        everyone else to Grok 4.7 for writing. The model lists: {out("https://developers.openai.com/api/docs/models", "OpenAI")},{" "}
+        {out("https://platform.claude.com/docs/en/about-claude/models/overview", "Anthropic")},{" "}
+        {out("https://ai.google.dev/gemini-api/docs/models", "Google")} and {out("https://docs.x.ai/docs/models", "xAI")}.
+      </p>
+
+      <h2>Rules about real people</h2>
+      <ul>
+        <li>
+          <strong>OpenAI</strong> does not allow using someone&apos;s likeness, including a photorealistic image or voice,
+          without their consent ({out("https://openai.com/policies/usage-policies/", "usage policies")}).
+        </li>
+        <li>
+          <strong>Google</strong> does not allow using personal data or biometrics without legally required consent, or
+          impersonating a person to deceive ({out("https://policies.google.com/terms/generative-ai/use-policy", "use policy")}
+          , with a new version from 5 January 2027).
+        </li>
+        <li>
+          <strong>xAI</strong> does not allow deceptively impersonating a real person, violating their privacy or right of
+          publicity, or putting a real person in an intimate or sexual context (
+          {out("https://x.ai/legal/acceptable-use-policy", "acceptable use")}).
+        </li>
+        <li>
+          <strong>Anthropic</strong> does not allow impersonating real people. Clearly disclosed parody, satire and fiction
+          are allowed ({out("https://www.anthropic.com/legal/aup", "usage policy")}).
+        </li>
+      </ul>
+      <p>
+        A chart that calls one model more permissive does not make a celebrity&apos;s face yours to use. These are short
+        summaries, not legal advice.
+      </p>
+
+      <h2>Before you post</h2>
+      <ol>
+        <li>
+          Made or edited a realistic person, voice or scene? Say it is AI. TikTok and YouTube have a setting for it.
+        </li>
+        <li>Using a real face or voice? Get permission in writing.</li>
+        <li>Politics, health or money? Check every fact yourself.</li>
+        <li>If the draft sounds like everyone else&apos;s post, rewrite the first line.</li>
+      </ol>
+
+      <h2>From draft to post</h2>
+      <p>
+        Whichever model writes the draft, have a person read it before it goes out. In SocialReins, a team can{" "}
+        <Link href="/guides/social-media-approval-workflow" className={link}>
+          hold posts for approval
+        </Link>
+        , check what each network accepts under{" "}
+        <Link href="/post-types" className={link}>
+          post types
+        </Link>
+        , and connect an assistant through the{" "}
+        <Link href="/docs/mcp" className={link}>
+          MCP server
+        </Link>
+        . YouTube is used in the web app only.
+      </p>
+    </>
+  );
+}
