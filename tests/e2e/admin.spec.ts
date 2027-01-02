@@ -691,11 +691,11 @@ test("the admin console sends a non-admin to the app", async ({ page }) => {
   }
 });
 
-test("the sidebar lists the fifteen admin pages and marks the current one", async ({ page }) => {
+test("the sidebar lists every admin page and marks the current one", async ({ page }) => {
   await brain(page);
   await page.goto("/admin");
   const nav = page.getByRole("navigation", { name: "App" });
-  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Failed posts", "Waitlist", "Page reports", "Sign-up settings", "Social apps", "Email", "Media storage", "AI", "Billing", "Spam protection", "Server", "Error tracking and updates", "Check my setup", "Admins"]);
+  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Failed posts", "Waitlist", "Page reports", "Sign-up settings", "Social apps", "Email", "Media storage", "AI", "Billing", "Modules", "Spam protection", "Server", "Error tracking and updates", "Check my setup", "Admins"]);
   await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
   await nav.getByRole("link", { name: "Users" }).click();
   await expect(page).toHaveURL("/admin/users");

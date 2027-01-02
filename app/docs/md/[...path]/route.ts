@@ -1,10 +1,10 @@
-import { pageOfSegments, readDocMarkdown } from "@/lib/doc-markdown";
+import { pageOfSegments, readDocMarkdown } from "@/modules/docs/markdown";
 import { currentEdition, currentOrigin } from "@/lib/edition-server";
 import { SITE_URL } from "@/lib/site-url";
 
 // /docs/<page>.md (and /docs.md): a docs page as Markdown, for AI agents and for the Copy page menu. next.config.ts rewrites
 // the ".md" address here. The page is read from this server's own port, never from a host the request names, then turned into
-// Markdown by lib/doc-markdown.ts, so the Markdown is always what the page says.
+// Markdown by modules/docs/markdown.ts, so the Markdown is always what the page says.
 export async function GET(_req: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const page = pageOfSegments((await params).path);
   if (!page) return new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });

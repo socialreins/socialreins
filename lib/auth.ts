@@ -192,6 +192,7 @@ export const codes = [
   "invalid_client_secret",
   "invalid_extra",
   "set_by_server",
+  "set_by_environment",
   "invalid_value",
   "mail_from_required",
   "mail_not_configured",

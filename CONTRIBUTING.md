@@ -14,7 +14,7 @@ brain's own [CONTRIBUTING.md](https://github.com/socialreins/brain/blob/main/CON
 - **Fix something small** (a typo, a clear bug, a missing test): open a pull request straight away.
 - **Pick up an issue.** [`good first issue`](https://github.com/socialreins/socialreins/labels/good%20first%20issue) means small, well described and with file pointers; [`help wanted`](https://github.com/socialreins/socialreins/labels/help%20wanted) is anything we would like help with. Comment on the issue to say you are taking it, so two people do not do the same work.
 - **Report a bug, or ask a question**: [open an issue](https://github.com/socialreins/socialreins/issues/new/choose) (bug, feature or question). A good bug report says what you did, what you expected, what happened, and the version (the image tag, or the commit). Issues go in socialreins unless you know the problem is in the API, then brain.
-- **Improve the docs.** The user docs are pages of this repo (`components/docs.tsx`, `/docs`); a page that confused you is a bug. A gap in this guide counts too.
+- **Improve the docs.** The user docs are pages of this repo (`modules/docs/docs.tsx`, `/docs`); a page that confused you is a bug. A gap in this guide counts too.
 - **Anything bigger** (a feature, a new network, a change to how something works): open an issue first and wait for a maintainer to agree on the approach. It saves you from writing code we cannot merge.
 
 Where to ask: in an issue with the `question` label. There is no chat to join.

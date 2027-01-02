@@ -8,7 +8,7 @@ import { Icon } from "@/components/ui";
 //   Copy the page, or open its Markdown.
 //   Open the page in ChatGPT, Claude or Gemini (each with its own mark) with a ready sentence in the box (it names the page's
 //   Markdown address), or copy that sentence to hand to any other agent.
-// The Markdown itself is served at the page's address plus ".md" (lib/doc-markdown.ts), so a bot can read it with no menu.
+// The Markdown itself is served at the page's address plus ".md" (modules/docs/markdown.ts), so a bot can read it with no menu.
 export function DocActions({ path, prompt }: { path: string; prompt: string }) {
   const [open, setOpen] = useState(false);
   const [said, setSaid] = useState("");

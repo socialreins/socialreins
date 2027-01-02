@@ -3,7 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { CopyPrompt } from "@/components/copy-prompt";
 import { DocActions } from "@/components/doc-actions";
-import { C, Code, link } from "@/components/docs";
+import { C, Code, link } from "@/modules/docs/docs";
 import { JsonLd } from "@/components/json-ld";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";

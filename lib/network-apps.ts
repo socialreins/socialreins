@@ -1,7 +1,7 @@
 // The Network apps guide (/docs/self-hosted/apps): what a person does at each network to get the keys SocialReins needs.
 //
 // It is plain data with no JSX, so a test can hold it to brain's own list (brain/app/src/services/provider_apps.rs: the
-// redirect and webhook paths, the scopes) and to .env.example (the variable names). components/docs.tsx draws it.
+// redirect and webhook paths, the scopes) and to .env.example (the variable names). modules/docs/docs.tsx draws it.
 //
 // Every statement here was read in the network's own developer pages, found in brain's code, or learned from our own
 // reviews. Where a page did not say, the text says "we could not confirm" in plain words. Do not add a number or a step
