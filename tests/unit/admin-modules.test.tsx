@@ -47,4 +47,14 @@ describe("the modules page", () => {
     save();
     expect(await screen.findByText(/The server sets MODULES/)).toBeTruthy();
   });
+
+  it("shows a switch MODULES decides as read only and does not send it", async () => {
+    api.getServerSettings.mockResolvedValue({ groups: [{ ...settings.groups[0], settings: [{ ...docs, locked: true }] }] });
+    api.saveServerSettings.mockResolvedValue(settings);
+    render(<AdminModules />);
+    const box = await screen.findByRole("checkbox", { name: "Documentation" });
+    expect((box as HTMLInputElement).disabled).toBe(true);
+    save();
+    await waitFor(() => expect(api.saveServerSettings).toHaveBeenCalledWith({}));
+  });
 });

@@ -10,7 +10,7 @@ export function AdminModules() {
       group="modules"
       intro={
         <>
-          Optional parts of SocialReins, off until you turn one on. Billing is switched on{" "}
+          Optional parts of SocialReins, off until you turn one on. Billing needs your Stripe keys, so it is switched on{" "}
           <Link href={BILLING_PATH} className="underline decoration-2 underline-offset-4">
             its own page
           </Link>

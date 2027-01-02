@@ -136,7 +136,7 @@ export function AdminSettingsGroup({ group: name, intro, steps, badge, placehold
     };
     const scaled = settingsBody(group as ServerSettingGroup, Object.fromEntries(Object.entries(typed).map(([k, v]) => [k, units[k] ? kept(k, v) : v])));
     // A module's switch nobody moved is not sent: with MODULES set, brain refuses the whole save over it.
-    for (const s of (group as ServerSettingGroup).settings) if (MODULE_SWITCHES.includes(s.key) && scaled[s.key] === (inUse(s) ?? "")) delete scaled[s.key];
+    for (const s of (group as ServerSettingGroup).settings) if (MODULE_SWITCHES.includes(s.key) && (s.locked || scaled[s.key] === (inUse(s) ?? ""))) delete scaled[s.key];
     const question = confirmSave?.(group as ServerSettingGroup, scaled) ?? null;
     if (question) setAsking({ question, values: scaled });
     else send(scaled);
@@ -197,6 +197,7 @@ export function AdminSettingsGroup({ group: name, intro, steps, badge, placehold
                   <input
                     type="checkbox"
                     checked={typed[s.key] === "true"}
+                    disabled={s.locked}
                     aria-describedby={`${id}-${s.key}-hint`}
                     onChange={(e) => setTyped({ ...typed, [s.key]: e.target.checked ? "true" : "false" })}
                   />
@@ -204,6 +205,7 @@ export function AdminSettingsGroup({ group: name, intro, steps, badge, placehold
                 </label>
                 <p id={`${id}-${s.key}-hint`} className="hint">
                   {s.help}
+                  {s.locked && " The server's MODULES setting decides this."}
                   {s.restart && " Takes effect after the server restarts."}
                 </p>
               </div>

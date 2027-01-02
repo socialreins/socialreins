@@ -288,6 +288,9 @@ function Start({ mode, own = false }: { mode: Mode; own?: boolean }) {
           <strong>AI</strong> (<C>ANTHROPIC_API_KEY</C>, <C>AI_DAILY_CAP</C>): the server&apos;s own key for reply suggestions, and how many calls a team may use each day. Teams can also bring their own key. It works straight away.
         </li>
         <li>
+          <strong>Modules</strong> (<C>MODULES</C>): the optional parts, all off until you turn one on. <C>docs</C> serves this documentation from your own server (while it is off, documentation links open socialreins.com), and <C>billing</C> charges for plans. Turn them on under Modules and Billing, or name them in <C>.env</C>, for example <C>MODULES=docs,billing</C>. When <C>MODULES</C> is set it decides every module and the console shows the switches read only.
+        </li>
+        <li>
           <strong>Billing</strong> (<C>BILLING_ENABLED</C> and the <C>STRIPE_*</C> keys and prices): off by default, so a self-hosted server is free with no plan limits or charges. If you want to charge teams on your own server, connect your own Stripe account in the admin console&apos;s Billing page, paste the keys and price IDs, and tick Charge for plans. It works at once, asks you first, and can be turned off again on the same page (version 0.6.0 and older need a restart after saving). While it is off, every feature is unlimited, nobody is charged and teams see no Plans page.
         </li>
         <li>

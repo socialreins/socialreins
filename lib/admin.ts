@@ -489,6 +489,8 @@ export type ServerSetting = {
   source: "saved" | "env" | "none";
   has_value: boolean;
   value: string | null;
+  // A module switch the server's MODULES decides, so it cannot be changed here. An older brain sends none.
+  locked?: boolean;
   // What applies while nothing is saved and the server's own setting names nothing (a number in its own unit: days, bytes). An older brain sends none.
   default?: string | null;
   // What applies once nothing is saved here: the server's own setting, else the default. null for a secret. An older brain sends none.
@@ -545,6 +547,7 @@ export function emailBody(from: string, resendKey: string, smtpUrl: string): Rec
 export const STORAGE_PATH = "/admin/settings/storage";
 export const AI_PATH = "/admin/settings/ai";
 export const BILLING_PATH = "/admin/settings/billing";
+export const MODULES_PATH = "/admin/settings/modules";
 export const SITE_PATH = "/admin/settings/site";
 export const MONITORING_PATH = "/admin/settings/monitoring";
 export const SERVER_PATH = "/admin/settings/server";
