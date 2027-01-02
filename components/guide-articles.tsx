@@ -1861,21 +1861,58 @@ export function WhichAiModel() {
       </p>
 
       <h2>What each one makes</h2>
-      <ul>
-        <li>
-          <strong>Captions, threads, scripts and replies:</strong> ChatGPT, Claude, Gemini and Grok all write. Try your
-          own brief on two and compare.
-        </li>
-        <li>
-          <strong>Images and image edits:</strong> OpenAI (GPT-Image 2.6), Google (Nano Banana 3) and xAI (Image 2.0).
-        </li>
-        <li>
-          <strong>Video:</strong> Google (Gemini Omni Flash) and xAI (Video 1.5).
-        </li>
-        <li>
-          <strong>Voice:</strong> Google, xAI and OpenAI each have voice models.
-        </li>
-      </ul>
+      <div
+        // `relative` keeps the screen-reader text inside the scrolling box, or it widens the page on a phone.
+        className="relative min-w-0 overflow-x-auto rounded-2xl border border-ink/10 bg-paper shadow-sm"
+        tabIndex={0}
+        role="region"
+        aria-label="What each company's models make"
+      >
+        <table className="w-full min-w-[38rem] border-collapse text-left text-[0.95rem] leading-snug">
+          <caption className="sr-only">Text, images, video and voice models by company, January 2027</caption>
+          <thead className="bg-ink text-paper">
+            <tr>
+              {["You need", "OpenAI", "Google", "xAI", "Anthropic"].map((c) => (
+                <th key={c} scope="col" className="px-4 py-3 font-display font-extrabold">
+                  {c}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {(
+              [
+                ["Writing", "GPT-6.3 Astra", "Gemini 4", "Grok 4.7", "Claude Opus 5.6"],
+                ["Images", "GPT-Image 2.6", "Nano Banana 3", "Image 2.0", null],
+                ["Video", null, "Gemini Omni Flash", "Video 1.5", null],
+                ["Voice", "Voice models", "Text-to-speech", "Voice API", null],
+              ] as const
+            ).map(([need, ...models]) => (
+              <tr key={need} className="border-t border-ink/10 even:bg-ink/[0.03]">
+                <th scope="row" className="px-4 py-3.5 font-bold">
+                  {need}
+                </th>
+                {models.map((m, n) => (
+                  <td key={n} className="px-4 py-3.5">
+                    {m ?? (
+                      <>
+                        <span aria-hidden="true" className="text-ink-soft">
+                          &ndash;
+                        </span>
+                        <span className="sr-only">None listed</span>
+                      </>
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-sm text-ink-soft">
+        A dash means we found no such model on that company&apos;s model list. For writing, try your own brief on two of
+        them and compare.
+      </p>
       <p>
         Claude (Opus 5.6) reads images but writes text only. Grok 5 is in beta for selected business teams, and xAI points
         everyone else to Grok 4.7 for writing. The model lists: {out("https://developers.openai.com/api/docs/models", "OpenAI")},{" "}

@@ -25,7 +25,7 @@ export function GuidesIndex() {
     <main className={sitePage}>
       <SiteHeader />
       <JsonLd data={breadcrumbSchema([{ name: "Home", path: "/" }, { name: "Guides", path: "/guides" }])} />
-      <div className="grid w-full max-w-4xl gap-8">
+      <div className="mx-auto grid w-full max-w-4xl gap-8">
         <div className="grid max-w-2xl gap-2">
           <h1 className="font-display text-4xl font-extrabold tracking-tight">Guides</h1>
           <p className="text-ink-soft">
@@ -89,7 +89,7 @@ export function GuideArticle({ slug, children }: { slug: string; children: React
         })}
       />
       <JsonLd data={faqSchema(g.faq.map((f): [string, string] => [f.question, f.answer]), `${SITE_URL}/guides/${g.slug}`)} />
-      <article className="grid w-full max-w-3xl gap-6">
+      <article className="mx-auto grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">
         <nav aria-label="Guides" className="text-sm">
           <Link href="/guides" className={link}>
             All guides
