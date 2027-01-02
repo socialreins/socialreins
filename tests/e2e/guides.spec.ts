@@ -91,3 +91,14 @@ test("the index and an article fit a phone with no sideways scroll", async ({ pa
     }
   }
 });
+
+test("a guide sits in the middle of a wide screen, and the model guide compares in a table", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/guides/which-ai-model-for-social-content");
+  const box = (await page.getByRole("article").boundingBox())!;
+  expect(Math.abs(box.x - (1440 - box.x - box.width))).toBeLessThan(20);
+  await expect(page.getByRole("table").getByRole("columnheader")).toHaveText(["You need", "OpenAI", "Google", "xAI", "Anthropic"]);
+  // On a phone the table scrolls in its own box; the page does not.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
