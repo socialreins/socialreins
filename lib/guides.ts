@@ -26,6 +26,35 @@ export const author = "The SocialReins team";
 
 export const guides: Guide[] = [
   {
+    slug: "which-ai-model-for-social-content",
+    title: "Which AI model for social content?",
+    description:
+      "ChatGPT, Claude, Gemini or Grok for social content in January 2027: what each one can make, their rules on real people, and what to check before posting.",
+    keywords: ["AI model for content creation", "best AI for social media posts", "AI image rules real people", "ChatGPT Claude Gemini Grok"],
+    intro:
+      "Pick by what you need to make, then check that company's rules before you post. This is how it stood in January 2027. No model takes over your responsibility for what you publish.",
+    published: "2027-01-02",
+    updated: "2027-01-02",
+    related: ["social-media-mcp-server", "social-media-approval-workflow"],
+    faq: [
+      {
+        question: "Which AI model is best for captions and scripts?",
+        answer:
+          "There is no single best one for every voice. Give the same brief to two of ChatGPT, Claude, Gemini or Grok, read both aloud, and keep the one that needs less rewriting.",
+      },
+      {
+        question: "Can I use AI to put a celebrity in my image?",
+        answer:
+          "Not safely. The companies' rules restrict using a real person's likeness or impersonating them, and the law and the network you post on still apply. Get written permission before you use a real face or voice.",
+      },
+      {
+        question: "Can Claude make images or video?",
+        answer:
+          "No. In January 2027 Anthropic's model list shows Claude reading images and writing text. For pictures, video or voice you need a tool from another company.",
+      },
+    ],
+  },
+  {
     slug: "schedule-post-to-several-networks",
     title: "Post to several social networks at once",
     description:

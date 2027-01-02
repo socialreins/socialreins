@@ -2,6 +2,7 @@ import { expect, test } from "./brain";
 
 // Kept here rather than read from lib/guides: the test should fail when the copy or a slug changes unexpectedly.
 const guides = [
+  { slug: "which-ai-model-for-social-content", title: "Which AI model for social content?", updated: "2 January 2027" },
   { slug: "schedule-post-to-several-networks", title: "Post to several social networks at once", updated: "4 December 2026" },
   { slug: "social-media-approval-workflow", title: "Self-hosted approvals before team posts go live", updated: "4 December 2026" },
   { slug: "self-hosting-a-social-media-scheduler", title: "Self-hosted social media scheduler setup", updated: "4 December 2026" },
